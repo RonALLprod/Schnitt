@@ -62,7 +62,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -3413,6 +3416,7 @@ private fun DeckEqCurve(fx: AudioFx) {
         return g.coerceIn(-24f, 24f)
     }
     val lineColor = if (fx.bypass) Am.HomeMid else Am.Accent
+    val textMeasurer = rememberTextMeasurer()
     Box(
         Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).background(Am.PanelInset)
             .border(1.dp, Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
@@ -3449,16 +3453,10 @@ private fun DeckEqCurve(fx: AudioFx) {
                 drawCircle(lineColor, 6.dp.toPx(), Offset(nx, ny), style = Stroke(1.8.dp.toPx()))
                 drawCircle(lineColor, 2.2.dp.toPx(), Offset(nx, ny))
             }
-            drawContext.canvas.nativeCanvas.apply {
-                val paint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.GRAY
-                    textSize = 8.dp.toPx()
-                    isAntiAlias = true
-                    textAlign = android.graphics.Paint.Align.CENTER
-                }
-                for ((gf, label) in listOf(20f to "20", 100f to "100", 1000f to "1k", 10000f to "10k", 20000f to "20k")) {
-                    drawText(label, xFor(gf).coerceIn(10.dp.toPx(), size.width - 10.dp.toPx()), size.height - 1.dp.toPx(), paint)
-                }
+            for ((gf, label) in listOf(20f to "20", 100f to "100", 1000f to "1k", 10000f to "10k", 20000f to "20k")) {
+                val layout = textMeasurer.measure(label, TextStyle(color = Color.Gray, fontSize = 8.sp))
+                val cx = xFor(gf).coerceIn(10.dp.toPx(), size.width - 10.dp.toPx())
+                drawText(layout, topLeft = Offset(cx - layout.size.width / 2, size.height - 1.dp.toPx() - layout.size.height))
             }
         }
         Text("EQ", color = Am.HomeInk, fontSize = 8.sp, fontWeight = FontWeight.Bold,
@@ -3477,6 +3475,7 @@ private fun DeckEqCurve(fx: AudioFx) {
 
 @Composable
 private fun LoudnessGauge(text: String) {
+    val textMeasurer = rememberTextMeasurer()
     val integrated = Regex("Integrated (-?[0-9.]+)").find(text)?.groupValues?.getOrNull(1)?.toFloatOrNull()
     val shortTerm = Regex("Short-term (-?[0-9.]+)").find(text)?.groupValues?.getOrNull(1)?.toFloatOrNull()
     val lra = Regex("LRA (-?[0-9.]+)").find(text)?.groupValues?.getOrNull(1)?.toFloatOrNull()
@@ -3511,16 +3510,10 @@ private fun LoudnessGauge(text: String) {
                 }
                 drawPath(tri, markerColor)
                 drawLine(markerColor, Offset(mx, trackY - 2.dp.toPx()), Offset(mx, trackY + trackH + 3.dp.toPx()), 2.dp.toPx())
-                drawContext.canvas.nativeCanvas.apply {
-                    val paint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.GRAY
-                        textSize = 8.dp.toPx()
-                        isAntiAlias = true
-                        textAlign = android.graphics.Paint.Align.CENTER
-                    }
-                    for ((v, label) in listOf(-36f to "-36", -24f to "-24", -14f to "-14", -6f to "-6", 0f to "0")) {
-                        drawText(label, xFor(v).coerceIn(9.dp.toPx(), size.width - 9.dp.toPx()), size.height - 1.dp.toPx(), paint)
-                    }
+                for ((v, label) in listOf(-36f to "-36", -24f to "-24", -14f to "-14", -6f to "-6", 0f to "0")) {
+                    val layout = textMeasurer.measure(label, TextStyle(color = Color.Gray, fontSize = 8.sp))
+                    val cx = xFor(v).coerceIn(9.dp.toPx(), size.width - 9.dp.toPx())
+                    drawText(layout, topLeft = Offset(cx - layout.size.width / 2, size.height - 1.dp.toPx() - layout.size.height))
                 }
             }
             Text(
@@ -4406,6 +4399,7 @@ private fun NodeGraphPanel(state: EditorState, layer: Layer, onJump: (Int) -> Un
     val catalog by state.engine.effects.collectAsState()
     var selected by remember(layer.id) { mutableStateOf(-1) }
     val nodes = remember(layer.effects) { graphLayout(layer) }
+    val textMeasurer = rememberTextMeasurer()
     Column(deckCardModifier()) {
         DeckSectionHeader("Node Editor", IconNodes, "Serial chain · Tap node to edit")
         Spacer(Modifier.height(8.dp))
@@ -4488,27 +4482,15 @@ private fun NodeGraphPanel(state: EditorState, layer: Layer, onJump: (Int) -> Un
                     )
                     drawCircle(Color.White, 3.5.dp.toPx(), Offset(x, y + cellH / 2))
                     drawCircle(Am.Accent, 3.5.dp.toPx(), Offset(x + cellW, y + cellH / 2))
-                    drawContext.canvas.nativeCanvas.apply {
-                        val paint = android.graphics.Paint().apply {
-                            color = if (node.effectIndex == selected) android.graphics.Color.WHITE else android.graphics.Color.LTGRAY
-                            textSize = 10.dp.toPx()
-                            isAntiAlias = true
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            typeface = android.graphics.Typeface.DEFAULT_BOLD
-                        }
-                        drawText(node.label.take(12), x + cellW / 2, y + cellH / 2 + 8.dp.toPx(), paint)
-                    }
+                    val nodeLayout = textMeasurer.measure(
+                        node.label.take(12),
+                        TextStyle(color = if (node.effectIndex == selected) Color.White else Color.LightGray, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    )
+                    drawText(nodeLayout, topLeft = Offset(x + cellW / 2 - nodeLayout.size.width / 2, y + cellH / 2 + 8.dp.toPx() - nodeLayout.size.height))
                 }
                 if (nodes.isEmpty()) {
-                    drawContext.canvas.nativeCanvas.apply {
-                        val paint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.GRAY
-                            textSize = 11.dp.toPx()
-                            isAntiAlias = true
-                            textAlign = android.graphics.Paint.Align.CENTER
-                        }
-                        drawText("No nodes yet", size.width / 2, size.height / 2 + 4.dp.toPx(), paint)
-                    }
+                    val emptyLayout = textMeasurer.measure("No nodes yet", TextStyle(color = Color.Gray, fontSize = 11.sp))
+                    drawText(emptyLayout, topLeft = Offset(size.width / 2 - emptyLayout.size.width / 2, size.height / 2 + 4.dp.toPx() - emptyLayout.size.height))
                 }
             }
         }

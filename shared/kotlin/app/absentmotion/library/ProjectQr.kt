@@ -12,6 +12,7 @@ import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import com.google.zxing.qrcode.QRCodeReader
 
 internal const val ProjectQrMaxSide = 2000
+internal const val ProjectQrMaxPictures = 10
 private const val ProjectQrSmallSide = 320
 private val qrHints = mapOf(DecodeHintType.TRY_HARDER to true)
 

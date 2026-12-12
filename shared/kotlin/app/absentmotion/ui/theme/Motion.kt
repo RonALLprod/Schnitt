@@ -295,7 +295,7 @@ fun Swap(
 }
 
 private fun ContentDrawScope.recordInto(layer: GraphicsLayer) {
-    layer.record { this@recordInto.drawContent() }
+    layer.record(this, layoutDirection, layer.size) { this@recordInto.drawContent() }
     layer.alpha = 1f
     drawLayer(layer)
 }

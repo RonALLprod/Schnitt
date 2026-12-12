@@ -41,7 +41,7 @@ object AiAgent {
     private val main = Handler(Looper.getMainLooper())
 
     private fun ui(block: () -> Unit) {
-        if (Looper.myLooper() == main.looper) block() else main.post(block)
+        if (Looper.myLooper() == main.getLooper()) block() else main.post(block)
     }
 
     fun reset() {

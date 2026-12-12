@@ -251,7 +251,7 @@ internal fun DepthMapToolScreen(store: ProjectStore, onClose: () -> Unit) {
             containerColor = Am.Card,
         )
     }
-    if (pickingProject) Dialog({ pickingProject = false }) {
+    if (pickingProject) Dialog(onDismissRequest = { pickingProject = false }) {
         Column(
             Modifier.padding(14.dp).widthIn(max = 470.dp).clip(RoundedCornerShape(18.dp)).background(Am.Card)
                 .verticalScroll(rememberScrollState()),

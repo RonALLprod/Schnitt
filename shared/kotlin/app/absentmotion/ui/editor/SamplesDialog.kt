@@ -50,7 +50,7 @@ internal fun SamplesDialog(state: EditorState) {
         16 to stringResource(R.string.settings_preview_sixteenth),
         32 to stringResource(R.string.samples_thirty_second),
     )
-    Dialog({ state.samplesOpen = false }) {
+    Dialog(onDismissRequest = { state.samplesOpen = false }) {
         Column(
             Modifier.padding(16.dp).widthIn(min = 300.dp, max = 440.dp).clip(RoundedCornerShape(18.dp))
                 .background(Am.Card).verticalScroll(rememberScrollState()),
