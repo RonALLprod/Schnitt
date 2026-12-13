@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import app.absentmotion.R
 import app.absentmotion.i18n.AppText
 import app.absentmotion.ui.home.HOME_PAGE
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -25,7 +26,7 @@ internal const val CUTOUT_PARAM_768 = "absent-cutout-768.param"
 internal const val CUTOUT_PARAM_1024 = "absent-cutout-1024.param"
 internal const val CUTOUT_SMALL_PARAM = "absent-cutout-s-512.param"
 
-internal class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String, val wrong: Int = R.string.ai_model_download_wrong)
+internal class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String, val wrong: Int = R.string.ai_model_download_wrong, val fallback: String? = null)
 
 internal const val MODEL_RELEASE = "$HOME_PAGE/releases/download/ai-models-1/"
 internal const val MODEL_RELEASE_2 = "$HOME_PAGE/releases/download/ai-models-2/"
@@ -45,7 +46,14 @@ internal object AddonRelease {
     @Volatile var base = "$HOME_PAGE/releases/download/ai-models-4/"
 }
 
-internal fun addon(name: String, bytes: Long, sha: String) = ModelFile(name, AddonRelease.base + name, bytes, sha)
+private const val UPSTREAM_RELEASES = "https://github.com/Comett1225/AbsentMotion/releases/download/"
+
+private fun upstreamFallback(release: String, name: String): String? {
+    val tail = release.removePrefix("$HOME_PAGE/releases/download/")
+    return if (tail != release) UPSTREAM_RELEASES + tail + name else null
+}
+
+internal fun addon(name: String, bytes: Long, sha: String) = ModelFile(name, AddonRelease.base + name, bytes, sha, fallback = upstreamFallback(AddonRelease.base, name))
 private const val RIFE_SOURCE = "https://raw.githubusercontent.com/TNTwise/rife-ncnn-vulkan/13338e38debe2e400b3eeecf6792312d01a692f9/models/"
 
 private fun rife(folder: String, paramBytes: Long, paramSha: String, binBytes: Long, binSha: String) = listOf(
@@ -53,7 +61,8 @@ private fun rife(folder: String, paramBytes: Long, paramSha: String, binBytes: L
     ModelFile("flownet.bin", "$RIFE_SOURCE$folder/flownet.bin", binBytes, binSha),
 )
 
-private fun hosted(name: String, bytes: Long, sha: String, release: String = MODEL_RELEASE) = ModelFile(name, release + name, bytes, sha)
+private fun hosted(name: String, bytes: Long, sha: String, release: String = MODEL_RELEASE) =
+    ModelFile(name, release + name, bytes, sha, fallback = upstreamFallback(release, name))
 
 internal enum class AiModel(val folder: String, @StringRes val title: Int, val licence: String, val gmacPerMegapixel: Double, val files: List<ModelFile>) {
     SmoothLow("rife-v4.25-lite", R.string.ai_model_smooth_low, "RIFE 4.25 lite (MIT)", 10.7, rife("rife-v4.25-lite",
@@ -175,7 +184,18 @@ internal enum class AiModel(val folder: String, @StringRes val title: Int, val l
 
 @Volatile internal var modelConnection: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }
 
-internal suspend fun fetch(file: ModelFile, target: File, active: () -> Unit, progress: (Float) -> Unit) = coroutineScope {
+internal suspend fun fetch(file: ModelFile, target: File, active: () -> Unit, progress: (Float) -> Unit) {
+    try {
+        fetchOnce(file, target, active, progress)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val fb = file.fallback ?: throw e
+        fetchOnce(ModelFile(file.name, fb, file.bytes, file.sha256, file.wrong), target, active, progress)
+    }
+}
+
+private suspend fun fetchOnce(file: ModelFile, target: File, active: () -> Unit, progress: (Float) -> Unit) = coroutineScope {
     val part = File(target.path + ".part")
     if (part.length() >= file.bytes) part.delete()
     val have = part.length()

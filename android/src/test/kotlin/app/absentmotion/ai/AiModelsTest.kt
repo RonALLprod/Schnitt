@@ -42,6 +42,10 @@ class AiModelsTest {
         assertTrue(listOf(AiModel.RemoveLight, AiModel.RemoveStrong).all { model -> model.files.all { it.url == MODEL_RELEASE_7 + it.name } })
         assertTrue(MODEL_RELEASE_7.endsWith("/releases/download/ai-models-7/"))
         assertTrue(MODEL_RELEASE.endsWith("/releases/download/ai-models-1/"))
+        assertTrue(AiModel.SplitParts.files.all { it.url == MODEL_RELEASE_8 + it.name && it.fallback == "https://github.com/Comett1225/AbsentMotion/releases/download/ai-models-8/" + it.name })
+        assertTrue(AiModel.CutoutSmall.files.all { it.fallback?.contains("/ai-models-9/") == true })
+        assertTrue(AiModel.Detail.files.all { it.fallback?.contains("/ai-models-1/") == true })
+        assertTrue(rife.all { m -> m.files.all { it.fallback == null } })
         assertNull(AiModel.Grain.param)
         assertEquals("realesr-general-x4v3.param", AiModel.Detail.param)
         assertEquals(11_276_252L + 35_830L, AiModel.SmoothLow.bytes)
@@ -391,6 +395,36 @@ class AiModelsTest {
             assertNotNull(kotlinx.coroutines.withTimeoutOrNull(3_000) { job.join() })
         } finally {
             closed.countDown()
+            modelConnection = open
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun a404PrimaryDownloadFallsBackToTheUpstreamMirror() = kotlinx.coroutines.runBlocking {
+        val data = ByteArray(200_000) { (it * 13 % 251).toByte() }
+        val open = modelConnection
+        val asked = mutableListOf<String>()
+        modelConnection = { url ->
+            asked += url
+            object : java.net.HttpURLConnection(java.net.URL(url)) {
+                override fun connect() {}
+                override fun usingProxy() = false
+                override fun disconnect() {}
+                override fun getResponseCode() = if (url.contains("fleurdeur")) HTTP_NOT_FOUND else HTTP_OK
+                override fun getInputStream() = data.inputStream()
+            }
+        }
+        val dir = java.nio.file.Files.createTempDirectory("ai-fallback").toFile()
+        try {
+            val target = File(dir, "model.bin")
+            val file = ModelFile("model.bin", "https://github.com/fleurdeur/Schnitt/releases/download/ai-models-8/model.bin", data.size.toLong(), sha(data),
+                fallback = "https://github.com/Comett1225/AbsentMotion/releases/download/ai-models-8/model.bin")
+            fetch(file, target, {}, {})
+            assertTrue(target.readBytes().contentEquals(data))
+            assertEquals(2, asked.size)
+            assertTrue(asked[0].contains("fleurdeur"))
+            assertTrue(asked[1].contains("Comett1225"))
+        } finally {
             modelConnection = open
             dir.deleteRecursively()
         }
