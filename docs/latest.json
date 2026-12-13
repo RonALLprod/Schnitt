@@ -2,7 +2,7 @@
   "tag": "v5.33.5",
   "name": "Schnitt 5.33.5",
   "published": "2026-12-13T05:02:16Z",
-  "notes": "# What's new in 5.33.5\n\nEverything from 5.33.4, plus freeze and memory fixes. Same app, no quality loss.\n\n## Stability\n\n- The preview can no longer lock up forever: interactive engine queries time out cleanly instead of waiting on a stuck render, and a watchdog replaces a wedged render thread in place (no force-stop, no phone restart) and stops using the graphics backend that wedged.\n- Memory pressure now actually frees the preview cache: low pressure drops decoded frames and evicts distant cached frames, critical pressure clears the cache completely, instead of holding on to it.\n",
+  "notes": "# What's new in 5.33.5\n\nEverything from 5.33.4, plus freeze and memory fixes. Same app, no quality loss.\n\n## Stability\n\n- The preview can no longer lock up forever: interactive engine queries time out cleanly instead of waiting on a stuck render, and a watchdog replaces a wedged render thread in place (no force-stop, no phone restart) and stops using the graphics backend that wedged.\n- Memory pressure now actually frees the preview cache: low pressure drops decoded frames and evicts distant cached frames, critical pressure clears the cache completely, instead of holding on to it.\n- Heavy effects stay fluid in preview: Spin Blur, Lens Blur, Radial Blur, Vortex Blur, Directional Blur and the streak effects sample with far fewer taps, Polar Displacement does its math cheaper, and Circular Ripple / Displacement Map skip sub-pixel work. No look change at normal sizes, a fraction of the cost.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
