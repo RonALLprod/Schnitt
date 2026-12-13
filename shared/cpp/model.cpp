@@ -19,12 +19,12 @@ namespace {
 constexpr float kRadians = 3.14159265f / 180;
 constexpr float kNear = 1;
 
-void ClearModels() { Models().clear(); }
-
 std::map<std::string, std::shared_ptr<const Model>>& Models() {
     thread_local std::map<std::string, std::shared_ptr<const Model>> models;
     return models;
 }
+
+void ClearModels() { Models().clear(); }
 
 struct Face {
     float depth;
