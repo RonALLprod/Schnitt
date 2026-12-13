@@ -91,6 +91,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
     val audio = context?.let { AudioEngine(it) }
     private val captureLock = Mutex()
     @Volatile var lastStillMs = 0.0
+    @Volatile var renderEmaMs = 0f
     @Volatile private var closed = false
     @Volatile private var playing = false
     private val effectCatalog = MutableStateFlow(EffectCatalog(message = AppText.get(R.string.engine_loading_effects)))
@@ -651,7 +652,10 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 applyPending(timeMs)
                 if (!syncVideo(document, timeMs, preview = true)) return@withContext null
                 val started = System.nanoTime()
-                engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6 }
+                engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also {
+                    lastStillMs = (System.nanoTime() - started) / 1e6
+                    renderEmaMs = if (renderEmaMs == 0f) lastStillMs.toFloat() else renderEmaMs * 0.8f + lastStillMs.toFloat() * 0.2f
+                }
             }
         } finally { captureLock.unlock() }
     }
