@@ -51,6 +51,11 @@ enum class AiAction(@StringRes val title: Int) {
         Smooth, Reverse -> false
     }
 
+    val aliases: List<String> get() = when (this) {
+        Smooth -> listOf("twixtor", "slowmo", "slow mo", "slow motion", "rife", "optical flow")
+        else -> emptyList()
+    }
+
     fun unavailable(layer: Layer?): UiText? = when (this) {
         Background -> when {
             layer?.mediaFill?.video != false -> txt(R.string.ai_select_image_layer)

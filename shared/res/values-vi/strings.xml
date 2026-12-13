@@ -3557,6 +3557,14 @@
     <string name="beat_mid">Âm trung</string>
     <string name="beat_high">âm cao</string>
     <string name="beat_link">Đánh bại liên kết</string>
+    <string name="beat_add">Thêm nhịp</string>
+    <string name="beat_delete">Xóa nhịp</string>
+    <string name="beat_auto_generate">Tự động tạo</string>
+    <string name="beat_intensity_light">Nhẹ</string>
+    <string name="beat_intensity_intense">Mạnh</string>
+    <string name="beat_shift">Dịch</string>
+    <string name="settings_packs_in_categories">Hiển thị Thêm hiệu ứng trong danh mục</string>
+    <string name="effects_section_default">Mặc định</string>
     <string name="beat_linked">Đã liên kết</string>
     <string name="beat_band">Tần số</string>
     <string name="beat_markers">Thêm điểm đánh dấu</string>

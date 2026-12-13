@@ -271,6 +271,10 @@ bool DrawingEffect(const std::string& id);
 const Anim* StrokeRecolor(const Layer& layer);
 bool ShutterBlurOf(const Layer& layer, double timeMs, ShutterBlur* blur);
 void SetFastShutterBlur(bool fast);
+void SetMemoryTight(bool tight);
+bool MemoryTight();
+void SetPreviewSettle(const std::function<void()>* settle);
+void StopPreview();
 void SetPreviewDivisor(int divisor);
 int PreviewDivisor();
 void SetShutterAnyTime(bool on);
@@ -322,6 +326,12 @@ struct Scene {
 
 bool PropertyNumbers(const Layer& layer, int effect, const std::string& name, double timeMs, float values[3]);
 bool ParseScene(const std::string& xml, Scene* scene, std::string* error);
+struct SceneKeys {
+    std::vector<uint64_t> layers;
+    int fps = 0;
+};
+
+bool ParseScene(const std::string& xml, Scene* scene, std::string* error, SceneKeys* keys);
 bool ParseScene(std::istream& source, Scene* scene, std::string* error);
 Anim ParseAnimNode(const XmlNode* node);
 void ParseStyle(const XmlNode& node, Layer* layer);
@@ -389,7 +399,7 @@ struct LayerEffects {
     std::function<float(const Layer&, double)> reach;
     std::function<bool(const Layer&)> wraps;
     std::function<bool(SkCanvas*, const Scene&, const Layer&, double, const SkRect&, const SkMatrix&, const std::function<void(SkCanvas*)>&,
-                       const std::function<void(SkCanvas*)>&)> draw;
+                       const std::function<void(SkCanvas*)>&, const std::function<void(SkCanvas*)>&)> draw;
     std::function<bool(const Layer&, float, float)> steady;
     std::function<sk_sp<SkImage>(const sk_sp<SkImage>&, bool)> upload;
     std::function<sk_sp<SkImage>(const std::string&, int64_t, int, float)> past;

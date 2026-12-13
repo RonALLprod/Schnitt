@@ -3686,6 +3686,14 @@
     <string name="beat_mid">Средние частоты</string>
     <string name="beat_high">Высокие частоты</string>
     <string name="beat_link">Бит ссылка</string>
+    <string name="beat_add">Добавить бит</string>
+    <string name="beat_delete">Удалить бит</string>
+    <string name="beat_auto_generate">Автогенерация</string>
+    <string name="beat_intensity_light">Мягко</string>
+    <string name="beat_intensity_intense">Интенсивно</string>
+    <string name="beat_shift">Сдвиг</string>
+    <string name="settings_packs_in_categories">Показывать Больше эффектов в категориях</string>
+    <string name="effects_section_default">Стандартные</string>
     <string name="beat_linked">Связано</string>
     <string name="beat_band">Частоты</string>
     <string name="beat_markers">Добавить маркеры</string>

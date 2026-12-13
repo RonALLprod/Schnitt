@@ -3600,6 +3600,14 @@
     <string name="beat_mid">Mitten</string>
     <string name="beat_high">Höhen</string>
     <string name="beat_link">Schlage Link</string>
+    <string name="beat_add">Beat hinzufügen</string>
+    <string name="beat_delete">Beat löschen</string>
+    <string name="beat_auto_generate">Automatisch erzeugen</string>
+    <string name="beat_intensity_light">Leicht</string>
+    <string name="beat_intensity_intense">Intensiv</string>
+    <string name="beat_shift">Versatz</string>
+    <string name="settings_packs_in_categories">Mehr Effekte in Kategorien anzeigen</string>
+    <string name="effects_section_default">Standard</string>
     <string name="beat_linked">Verlinkt</string>
     <string name="beat_band">Frequenzen</string>
     <string name="beat_markers">Markierungen hinzufügen</string>

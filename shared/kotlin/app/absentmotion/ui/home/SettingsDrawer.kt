@@ -315,6 +315,7 @@ internal fun EditorRows(settings: AppSettings) {
     if (!DESK) SwitchRow(stringResource(R.string.settings_vibration), settings.vibration, enabled = true) { settings.vibration = it }
     if (!DESK) SwitchRow(stringResource(R.string.settings_scrub_snap), settings.scrubSnap, enabled = true) { settings.scrubSnap = it }
     SwitchRow(stringResource(R.string.settings_transition_in_preview), settings.transitionInPreview, enabled = true) { settings.transitionInPreview = it }
+    SwitchRow(stringResource(R.string.settings_packs_in_categories), settings.packsInCategories, enabled = true) { settings.packsInCategories = it }
     SwitchRow(stringResource(R.string.settings_timeline_deck), settings.timelineDeckSwitch, enabled = true) { settings.timelineDeckSwitch = it }
     SwitchRow(stringResource(R.string.settings_show_touches), settings.showTouches, enabled = true) { settings.showTouches = it }
     SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
@@ -622,7 +623,7 @@ internal fun PlaybackAdvancedRows(settings: AppSettings) {
     Text(stringResource(R.string.settings_model_detail_note, triangles(MODEL_HIGH_DETAIL_BUDGET), triangles(MODEL_TRIANGLE_BUDGET)), Modifier.padding(horizontal = 10.dp),
         color = Am.HomeMid, fontSize = 12.sp, lineHeight = 16.sp)
     Divider(10.dp)
-    if (!DESK) {
+    if (app.absentmotion.platform.PlatformFeatures.graphicsChoice) {
         val now = stringResource(R.string.settings_graphics_note, if (app.absentmotion.Tier.openGl) "OpenGL" else "Vulkan")
         ChoicesBlock(R.string.settings_graphics, note = {
             Text(
@@ -818,7 +819,7 @@ internal fun ScreenRecorderRows(settings: AppSettings) {
 internal fun ProjectsSettings(settings: AppSettings, onDemoMode: (Boolean) -> Unit) {
     if (!DESK) SwitchRow(stringResource(R.string.settings_open_xml), settings.xmlUpload, enabled = true) { settings.xmlUpload = it }
     SwitchRow(stringResource(R.string.settings_keep_media_copies), settings.keepMediaCopies, enabled = true) { settings.keepMediaCopies = it }
-    ExportFolderRows(settings)
+    if (app.absentmotion.platform.PlatformFeatures.exportFolders) ExportFolderRows(settings)
     DemoModeRow(settings, onDemoMode)
     if (!DESK) SwitchRow(stringResource(R.string.settings_ask_mobile_data), settings.askMobileData, enabled = true) { settings.askMobileData = it }
     AiRows()
@@ -829,7 +830,7 @@ internal fun ProjectsSettings(settings: AppSettings, onDemoMode: (Boolean) -> Un
 internal fun ProjectRows(settings: AppSettings) {
     if (!DESK) SwitchRow(stringResource(R.string.settings_open_xml), settings.xmlUpload, enabled = true) { settings.xmlUpload = it }
     SwitchRow(stringResource(R.string.settings_keep_media_copies), settings.keepMediaCopies, enabled = true) { settings.keepMediaCopies = it }
-    ExportFolderRows(settings)
+    if (app.absentmotion.platform.PlatformFeatures.exportFolders) ExportFolderRows(settings)
     if (!DESK) SwitchRow(stringResource(R.string.settings_ask_mobile_data), settings.askMobileData, enabled = true) { settings.askMobileData = it }
 }
 

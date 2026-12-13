@@ -118,12 +118,17 @@ class ToolStore internal constructor(private val root: File, private val appVers
         root.mkdirs()
         val key = toolKey(review.manifest)
         val staging = File(root, ".new-$key").apply { deleteRecursively(); mkdirs() }
-        val dir = File(staging, "files").apply { mkdirs() }
-        review.files.forEach { (name, bytes) ->
-            require(allowedFile(name))
-            File(dir, name).writeBytes(bytes)
+        try {
+            val dir = File(staging, "files").apply { mkdirs() }
+            review.files.forEach { (name, bytes) ->
+                require(allowedFile(name))
+                File(dir, name).writeBytes(bytes)
+            }
+            writeRecord(staging, review.hash, review.manifest.perms, review.manifest.hosts, enabled = true, revoked = false, source = review.source)
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
         }
-        writeRecord(staging, review.hash, review.manifest.perms, review.manifest.hosts, enabled = true, revoked = false, source = review.source)
         val target = File(root, key)
         val old = File(root, ".old-$key")
         old.deleteRecursively()

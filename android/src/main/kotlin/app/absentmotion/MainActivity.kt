@@ -287,7 +287,6 @@ class MainActivity : ComponentActivity() {
         recovery = Recovery(File(filesDir, "recovery"))
         CrashLogs.install(this)
         app.absentmotion.library.StallWatch.start(this)
-        CrashLogs.project = { editor?.project }
         crashSaver = RecoveryHandler.install(recovery) { editor?.let { it.projectId to it.project } }
         val reopen = savedInstanceState?.getString(OPEN_PROJECT)
         lifecycleScope.launch {
@@ -326,14 +325,7 @@ class MainActivity : ComponentActivity() {
             open(id)
         }
         elementNav = openElement
-        app.absentmotion.editor.ElementNav.open = openElement
-        MediaPicks.install(
-            this,
-            { visualPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-            { filePicker.launch(arrayOf("image/*", "video/*", "audio/*")) },
-            { soundPicker.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) },
-        ) { editor?.projectId }
-        app.absentmotion.platform.LinkedMediaTrees.install(this, applicationContext) { treePicker.launch(null) }
+        ownSharedHooks()
         app.absentmotion.media.MediaLibrarySource.linkedMedia = app.absentmotion.platform.LinkedMediaTrees::listVisual
         lifecycleScope.launch {
             androidx.compose.runtime.snapshotFlow { editor }.collectLatest { state ->
@@ -347,9 +339,6 @@ class MainActivity : ComponentActivity() {
         }
         watchMemory()
         TestHooks.start(this)
-        app.absentmotion.ui.home.DeviceSend.importer = { file -> importProjectFiles(listOf(Uri.fromFile(file)), quiet = true) }
-        app.absentmotion.ui.home.DeviceSend.opener = ::open
-        app.absentmotion.ui.home.DeviceSend.changed = { projectsChanged++ }
         lifecycleScope.launch { androidx.compose.runtime.snapshotFlow { settings.openGl }.drop(1).collect { engine.restart() } }
         engine.fonts?.let { fonts -> lifecycleScope.launch { fonts.revision.collect { settings.uiFont?.takeIf { FontName.parse(it).source == "imported" && fonts.localFile(it) == null }?.let { settings.uiFont = null } } } }
         Updater.calm = ::updateCalm
@@ -361,7 +350,7 @@ class MainActivity : ComponentActivity() {
         runCatching { app.absentmotion.ui.home.AppIconSwitcher.ensureOneEnabled(applicationContext, settings) }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Am.HomeBg.toArgb()))
         importShared()
-        receiveAlightLink(intent)
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receiveAlightLink(intent)
         setContent {
             app.absentmotion.ui.theme.ThemeFadeHost { app.absentmotion.ui.theme.UiFontHost(settings) {
             app.absentmotion.ui.theme.FollowSystemTheme(settings)
@@ -556,6 +545,21 @@ class MainActivity : ComponentActivity() {
     private fun updateCalm() = updateVisible() && editor == null && !closingEditor && !opening && !openingProject &&
         editingTemplate == null && exportingFromList == null && app.absentmotion.ui.export.PresetSharing.preset == null && firstRun == null && recovered == null && crashed == null && !problemShown && whatsNew == null &&
         settings.updatesAsked && !app.absentmotion.export.ExportRun.running
+
+    private fun ownSharedHooks() {
+        CrashLogs.project = { editor?.project }
+        app.absentmotion.editor.ElementNav.open = elementNav
+        MediaPicks.install(
+            this,
+            { visualPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            { filePicker.launch(arrayOf("image/*", "video/*", "audio/*")) },
+            { soundPicker.launch(arrayOf("audio/*", "application/ogg", "application/x-flac")) },
+        ) { editor?.projectId }
+        app.absentmotion.platform.LinkedMediaTrees.install(this, applicationContext) { treePicker.launch(null) }
+        app.absentmotion.ui.home.DeviceSend.importer = { file -> importProjectFiles(listOf(Uri.fromFile(file)), quiet = true) }
+        app.absentmotion.ui.home.DeviceSend.opener = ::open
+        app.absentmotion.ui.home.DeviceSend.changed = { projectsChanged++ }
+    }
 
     private fun updateVisible() = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
 
@@ -1124,6 +1128,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ownSharedHooks()
         Updater.resumed(this)
         androidx.core.app.NotificationManagerCompat.from(this).cancel(app.absentmotion.ui.home.UPDATED_NOTIFICATION_ID)
         engine.refreshMedia()

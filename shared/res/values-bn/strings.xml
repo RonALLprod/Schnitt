@@ -3600,6 +3600,14 @@
     <string name="beat_mid">মিডস</string>
     <string name="beat_high">ট্রেবল</string>
     <string name="beat_link">বীট লিঙ্ক</string>
+    <string name="beat_add">বিট যোগ</string>
+    <string name="beat_delete">বিট মুছুন</string>
+    <string name="beat_auto_generate">স্বয়ংক্রিয় তৈরি</string>
+    <string name="beat_intensity_light">হালকা</string>
+    <string name="beat_intensity_intense">তীব্র</string>
+    <string name="beat_shift">সরান</string>
+    <string name="settings_packs_in_categories">ক্যাটাগরিতে আরও ইফেক্ট দেখান</string>
+    <string name="effects_section_default">ডিফল্ট</string>
     <string name="beat_linked">লিঙ্কযুক্ত</string>
     <string name="beat_band">ফ্রিকোয়েন্সি</string>
     <string name="beat_markers">মার্কার যোগ করুন</string>

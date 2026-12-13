@@ -3557,6 +3557,14 @@
     <string name="beat_mid">中域</string>
     <string name="beat_high">高音域</string>
     <string name="beat_link">ビートリンク</string>
+    <string name="beat_add">ビートを追加</string>
+    <string name="beat_delete">ビートを削除</string>
+    <string name="beat_auto_generate">自動生成</string>
+    <string name="beat_intensity_light">控えめ</string>
+    <string name="beat_intensity_intense">強め</string>
+    <string name="beat_shift">ずらす</string>
+    <string name="settings_packs_in_categories">カテゴリ内にその他のエフェクトを表示</string>
+    <string name="effects_section_default">標準</string>
     <string name="beat_linked">リンク済み</string>
     <string name="beat_band">周波数</string>
     <string name="beat_markers">マーカーを追加する</string>

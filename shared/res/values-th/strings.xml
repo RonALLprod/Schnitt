@@ -3557,6 +3557,14 @@
     <string name="beat_mid">เสียงกลาง</string>
     <string name="beat_high">เสียงแหลม</string>
     <string name="beat_link">เอาชนะลิงค์</string>
+    <string name="beat_add">เพิ่มบีต</string>
+    <string name="beat_delete">ลบบีต</string>
+    <string name="beat_auto_generate">สร้างอัตโนมัติ</string>
+    <string name="beat_intensity_light">เบา</string>
+    <string name="beat_intensity_intense">เข้มข้น</string>
+    <string name="beat_shift">เลื่อน</string>
+    <string name="settings_packs_in_categories">แสดงเอฟเฟกต์เพิ่มเติมในหมวดหมู่</string>
+    <string name="effects_section_default">ค่าเริ่มต้น</string>
     <string name="beat_linked">เชื่อมโยงแล้ว</string>
     <string name="beat_band">ความถี่</string>
     <string name="beat_markers">เพิ่มเครื่องหมาย</string>

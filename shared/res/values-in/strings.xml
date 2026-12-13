@@ -3557,6 +3557,14 @@
     <string name="beat_mid">Pertengahan</string>
     <string name="beat_high">tiga kali lipat</string>
     <string name="beat_link">Tautan Kalahkan</string>
+    <string name="beat_add">Tambah beat</string>
+    <string name="beat_delete">Hapus beat</string>
+    <string name="beat_auto_generate">Buat otomatis</string>
+    <string name="beat_intensity_light">Ringan</string>
+    <string name="beat_intensity_intense">Intens</string>
+    <string name="beat_shift">Geser</string>
+    <string name="settings_packs_in_categories">Tampilkan Efek Lainnya di kategori</string>
+    <string name="effects_section_default">Bawaan</string>
     <string name="beat_linked">Tertaut</string>
     <string name="beat_band">Frekuensi</string>
     <string name="beat_markers">Tambahkan penanda</string>

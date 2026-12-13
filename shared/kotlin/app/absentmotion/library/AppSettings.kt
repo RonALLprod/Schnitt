@@ -131,20 +131,14 @@ class AppSettings(private val context: Context) {
             app.absentmotion.media.VideoProxies.settingChanged()
         }
 
-    val quickerWhileMoving: Boolean get() = previewQualityState == null && lighterPreview
+    val quickerWhileMoving: Boolean get() = previewQualityState == null && lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop
 
     var adaptivePreview: Boolean
         get() = adaptivePreviewState
         set(value) { adaptivePreviewState = value; prefs.edit().putBoolean("adaptivePreview", value).apply() }
 
     var previewQuality: PreviewQuality
-        get() = previewQualityState ?: when {
-            // Very low RAM (2-3 GB class): start at quarter preview so heavy
-            // projects stay playable; users can raise it in Settings.
-            ramBytes in 1..(3500L * 1024 * 1024) -> PreviewQuality.Quarter
-            lighterPreview -> PreviewQuality.Half
-            else -> PreviewQuality.Full
-        }
+        get() = previewQualityState ?: if (lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop) PreviewQuality.Half else PreviewQuality.Full
         set(value) { previewQualityState = value; prefs.edit().putString("previewQuality", value.name).apply() }
 
     var defaultLayerDuration: Int
@@ -242,8 +236,16 @@ class AppSettings(private val context: Context) {
     /** Extra preview reduction in Hone mode; export always renders full quality. */
     val honeDivisorBoost: Int get() = if (honePreview) 2 else 1
 
+    /** Dynamic-resolution boost (1/2/4/8), driven by measured frame times
+     *  when adaptive preview is on; 1 means purely=user settings. */
+    var autoPreviewBoostState by mutableStateOf(1)
+
+    var autoPreviewBoost: Int
+        get() = autoPreviewBoostState
+        set(value) { autoPreviewBoostState = value.coerceIn(1, 8) }
+
     fun effectivePreviewDivisor(quality: PreviewQuality = previewQuality): Int =
-        quality.divisor * honeDivisorBoost
+        (quality.divisor * honeDivisorBoost * samplesDivisor).coerceAtMost(32)
 
     var vibration: Boolean
         get() = vibrationState
@@ -378,6 +380,12 @@ class AppSettings(private val context: Context) {
     var dragPastEdge: Boolean
         get() = dragPastEdgeState
         set(value) { dragPastEdgeState = value; prefs.edit().putBoolean("dragPastEdge", value).apply() }
+
+    private var packsInCategoriesState by mutableStateOf(prefs.getBoolean("packsInCategories", false))
+
+    var packsInCategories: Boolean
+        get() = packsInCategoriesState
+        set(value) { packsInCategoriesState = value; prefs.edit().putBoolean("packsInCategories", value).apply() }
 
     private var emojiStyleState by mutableIntStateOf(
         if (prefs.contains(app.absentmotion.fonts.FontLibrary.EMOJI_STYLE)) prefs.getInt(app.absentmotion.fonts.FontLibrary.EMOJI_STYLE, 0).coerceIn(0, 2)

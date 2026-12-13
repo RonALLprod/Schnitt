@@ -16,7 +16,6 @@ internal interface ClipFx : Closeable {
 internal typealias FxMaker = (FxSpec, Int) -> ClipFx?
 
 internal object NativeFx {
-    const val LIMITER = 7
     const val PITCH = 8
     const val MAX_BLOCK = 1024
 
@@ -28,11 +27,6 @@ internal object NativeFx {
         if (!available) return null
         val handle = nativeCreate(spec.kinds, rate, MAX_BLOCK)
         return if (handle == 0L) null else NativeChain(spec.kinds.copyOf(), handle)
-    }
-
-    fun limiter(rate: Int): ClipFx? {
-        val spec = FxSpec(intArrayOf(LIMITER), floatArrayOf(1f, 0f, 3f, CEILING_DB, 100f))
-        return chain(spec, rate)?.also { it.set(spec.values) }
     }
 
     @JvmStatic external fun nativeCreate(kinds: IntArray, rate: Int, maxBlock: Int): Long
@@ -78,6 +72,14 @@ internal class SafeLimiter(rate: Int, releaseMs: Double = 100.0) : ClipFx {
     }
 
     override fun reset() { gain = 1f }
+    override fun close() {}
+}
+
+internal object FullScale : ClipFx {
+    override fun fits(spec: FxSpec) = false
+    override fun set(values: FloatArray) {}
+    override fun process(buf: FloatArray, frames: Int) { for (i in 0 until 2 * frames) buf[i] = buf[i].coerceIn(-1f, 1f) }
+    override fun reset() {}
     override fun close() {}
 }
 

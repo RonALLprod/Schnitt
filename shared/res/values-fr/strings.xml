@@ -3643,6 +3643,14 @@
     <string name="beat_mid">Médiums</string>
     <string name="beat_high">Aigus</string>
     <string name="beat_link">Battre le lien</string>
+    <string name="beat_add">Ajouter un beat</string>
+    <string name="beat_delete">Supprimer le beat</string>
+    <string name="beat_auto_generate">Générer automatiquement</string>
+    <string name="beat_intensity_light">Léger</string>
+    <string name="beat_intensity_intense">Intense</string>
+    <string name="beat_shift">Décalage</string>
+    <string name="settings_packs_in_categories">Afficher Plus d\'effets dans les catégories</string>
+    <string name="effects_section_default">Par défaut</string>
     <string name="beat_linked">Lié</string>
     <string name="beat_band">Fréquences</string>
     <string name="beat_markers">Ajouter des marqueurs</string>

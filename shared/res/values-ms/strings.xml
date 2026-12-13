@@ -3557,6 +3557,14 @@
     <string name="beat_mid">Pertengahan</string>
     <string name="beat_high">Treble</string>
     <string name="beat_link">Pukul Pautan</string>
+    <string name="beat_add">Tambah beat</string>
+    <string name="beat_delete">Padam beat</string>
+    <string name="beat_auto_generate">Jana automatik</string>
+    <string name="beat_intensity_light">Ringan</string>
+    <string name="beat_intensity_intense">Intensif</string>
+    <string name="beat_shift">Anjak</string>
+    <string name="settings_packs_in_categories">Tunjukkan Lagi Kesan dalam kategori</string>
+    <string name="effects_section_default">Lalai</string>
     <string name="beat_linked">Dipautkan</string>
     <string name="beat_band">Kekerapan</string>
     <string name="beat_markers">Tambah penanda</string>

@@ -288,16 +288,25 @@ suspend fun mergeOnDesktop(uris: List<String>, clips: List<app.absentmotion.tool
 val platformSdk: Int get() = android.os.Build.VERSION.SDK_INT
 
 object PlatformFeatures {
+    const val proxies = true
     const val desktop = false
+    const val desktopAi = false
     const val ai = true
     const val aiFaces = true
     const val dragPastEdge = false
+    const val timelineSideButtons = false
     const val camera = true
     const val tools = true
     const val userFiles = false
     const val linkFolders = true
+    const val deviceSend = true
+    const val graphicsChoice = true
+    const val exportFolders = true
+    const val opticalFlow = false
     val ffamp = android.os.Process.is64Bit()
 }
+
+fun exportGpuPaused(): Boolean = false
 
 fun textFieldFocused(): Boolean = app.absentmotion.desk.DeskTyping.active > 0
 

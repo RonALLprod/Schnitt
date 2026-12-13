@@ -3600,6 +3600,14 @@
     <string name="beat_mid">मध्य</string>
     <string name="beat_high">तिगुना</string>
     <string name="beat_link">लिंक मारो</string>
+    <string name="beat_add">बीट जोड़ें</string>
+    <string name="beat_delete">बीट हटाएं</string>
+    <string name="beat_auto_generate">स्वतः बनाएं</string>
+    <string name="beat_intensity_light">हल्का</string>
+    <string name="beat_intensity_intense">तीव्र</string>
+    <string name="beat_shift">ऑफ़सेट</string>
+    <string name="settings_packs_in_categories">श्रेणियों में और इफ़ेक्ट दिखाएँ</string>
+    <string name="effects_section_default">डिफ़ॉल्ट</string>
     <string name="beat_linked">जुड़ा हुआ</string>
     <string name="beat_band">आवृत्तियाँ</string>
     <string name="beat_markers">मार्कर जोड़ें</string>

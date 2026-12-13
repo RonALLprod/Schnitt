@@ -265,14 +265,19 @@ object PlatformFeatures {
     val aiFaces = app.absentmotion.desk.DeskOs.mac
     val dragPastEdge = app.absentmotion.desk.DeskOs.mac || app.absentmotion.desk.DeskOs.windows
     const val nativeSideButtons = false
+    const val timelineSideButtons = true
     const val camera = true
     const val tools = true
     const val userFiles = true
     const val linkFolders = true
+    const val exportFolders = true
+    const val graphicsChoice = false
     const val deviceSend = true
     val ffamp: Boolean by lazy { runCatching { app.absentmotion.media.FfampNative.divxDecoder() }.isSuccess }
     val opticalFlow: Boolean by lazy { app.absentmotion.media.FfampEngine.opticalFlow() }
 }
+
+fun exportGpuPaused(): Boolean = false
 
 fun textFieldFocused(): Boolean = app.absentmotion.desk.DeskTyping.active > 0
 

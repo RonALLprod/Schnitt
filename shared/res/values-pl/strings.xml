@@ -3686,6 +3686,14 @@
     <string name="beat_mid">Średnie</string>
     <string name="beat_high">Wysokie</string>
     <string name="beat_link">Pokonaj Linka</string>
+    <string name="beat_add">Dodaj beat</string>
+    <string name="beat_delete">Usuń beat</string>
+    <string name="beat_auto_generate">Auto-generuj</string>
+    <string name="beat_intensity_light">Lekki</string>
+    <string name="beat_intensity_intense">Intensywny</string>
+    <string name="beat_shift">Przesuń</string>
+    <string name="settings_packs_in_categories">Pokaż Więcej efektów w kategoriach</string>
+    <string name="effects_section_default">Domyślne</string>
     <string name="beat_linked">Połączone</string>
     <string name="beat_band">Częstotliwości</string>
     <string name="beat_markers">Dodaj znaczniki</string>

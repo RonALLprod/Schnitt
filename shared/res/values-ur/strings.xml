@@ -3600,6 +3600,14 @@
     <string name="beat_mid">مڈز</string>
     <string name="beat_high">تگنا</string>
     <string name="beat_link">بیٹ لنک</string>
+    <string name="beat_add">بیٹ شامل کریں</string>
+    <string name="beat_delete">بیٹ حذف کریں</string>
+    <string name="beat_auto_generate">خودکار بنائیں</string>
+    <string name="beat_intensity_light">ہلکا</string>
+    <string name="beat_intensity_intense">شدید</string>
+    <string name="beat_shift">شفٹ</string>
+    <string name="settings_packs_in_categories">زمروں میں مزید ایفیکٹس دکھائیں</string>
+    <string name="effects_section_default">ڈیفالٹ</string>
     <string name="beat_linked">منسلک</string>
     <string name="beat_band">تعدد</string>
     <string name="beat_markers">مارکر شامل کریں۔</string>

@@ -3643,6 +3643,14 @@
     <string name="beat_mid">Médios</string>
     <string name="beat_high">Agudos</string>
     <string name="beat_link">Bater Link</string>
+    <string name="beat_add">Adicionar batida</string>
+    <string name="beat_delete">Excluir batida</string>
+    <string name="beat_auto_generate">Gerar automaticamente</string>
+    <string name="beat_intensity_light">Leve</string>
+    <string name="beat_intensity_intense">Intenso</string>
+    <string name="beat_shift">Deslocar</string>
+    <string name="settings_packs_in_categories">Mostrar Mais efeitos nas categorias</string>
+    <string name="effects_section_default">Padrão</string>
     <string name="beat_linked">Vinculado</string>
     <string name="beat_band">Frequências</string>
     <string name="beat_markers">Adicionar marcadores</string>

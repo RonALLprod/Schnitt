@@ -485,7 +485,7 @@ half4 main(float2 xy) {
     }();
     if (!effect) return nullptr;
     const float reach = radius * 3.14159265f / 16;
-    const int count = std::clamp((int)std::ceil(reach * 2), 1, 64);
+    const int count = std::max(1, std::clamp((int)std::ceil(reach * 2), 1, 64) / std::max(1, PreviewDivisor()));
     sk_sp<SkImageFilter> f;
     for (int k = 0; k < 8; k++) {
         const float angle = k * 3.14159265f / 8;
@@ -793,7 +793,8 @@ Drawn DrawLayerBody(SkCanvas* canvas, const Layer& l, double timeMs, float t, co
         else canvas->drawPath(path, FillPaint(fill));
     } else if (l.fillType == "media" || l.fillType == "gradient") {
         drawn.fill = true;
-        const bool masked = l.text && TextAnimated(l);
+        const LayerEffect* dp = l.text ? l.effect("absent.drawingprogress") : nullptr;
+        const bool masked = l.text && (TextAnimated(l) || (dp && dp->value("style", t, 0) >= 0.5f));
         canvas->save();
         if (masked) {
             SkPaint inside;
@@ -1436,7 +1437,7 @@ void DrawContent(SkCanvas* canvas, const std::vector<Layer>& siblings, const Lay
             effectMatrix = SkMatrix::RectToRect(path.getBounds(), body);
         }
     }
-    if (!effects || !gEffects->draw(canvas, *gScene, l, timeMs, effectArea, effectMatrix, picture, below)) picture(canvas);
+    if (!effects || !gEffects->draw(canvas, *gScene, l, timeMs, effectArea, effectMatrix, picture, below, nullptr)) picture(canvas);
     if (onPlane) {
         gGroupDepth--;
         canvas->restore();
@@ -1663,7 +1664,7 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
     } anyTimeScope(shutter.anyTime);
     const bool steady = Steady(siblings, l, at(0), at(1));
     int samples = shutter.samples;
-    if (shutter.adaptive && !steady) samples = std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / 2), samples, 64);
+    if (shutter.adaptive && !steady) samples = std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / 2), samples, std::max(samples, 64 / std::max(1, PreviewDivisor())));
     const SkPoint middle = ShapePath(l, l.localTime(timeMs)).getBounds().center();
     const auto gap = [&](int from, int to) {
         if (steady) return SkVector{0, 0};
@@ -1694,7 +1695,7 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
         const SkRect shown = ContentRect(l, timeMs, SiblingMatrix(siblings, l, timeMs), &body, true, false, SIZE_MAX) ? toDevice.mapRect(body) : SkRect::MakeEmpty();
         const float spacing = std::clamp(std::min(shown.width(), shown.height()) / 2, 1.0f, 2.0f) / std::max(toDevice.getMaxScale(), 1e-3f);
         const int64_t budget = std::max<int64_t>(samples, (int64_t)64 * 1920 * 1080 / std::max<int64_t>((int64_t)region.width() * region.height(), 1));
-        const int dense = (int)std::min<int64_t>(std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / spacing), samples, 256), budget);
+        const int dense = (int)std::min<int64_t>(std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / spacing), samples, std::max(samples, 256 / std::max(1, PreviewDivisor()))), budget);
         const SkMatrix local = canvas->getTotalMatrix();
         canvas->save();
         canvas->concat(fromDevice);

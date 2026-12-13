@@ -3557,6 +3557,14 @@
     <string name="beat_mid">中頻</string>
     <string name="beat_high">高音</string>
     <string name="beat_link">節拍連結</string>
+    <string name="beat_add">新增節拍</string>
+    <string name="beat_delete">刪除節拍</string>
+    <string name="beat_auto_generate">自動生成</string>
+    <string name="beat_intensity_light">輕度</string>
+    <string name="beat_intensity_intense">強烈</string>
+    <string name="beat_shift">偏移</string>
+    <string name="settings_packs_in_categories">在分類中顯示更多特效</string>
+    <string name="effects_section_default">預設</string>
     <string name="beat_linked">連結</string>
     <string name="beat_band">頻率</string>
     <string name="beat_markers">添加標記</string>

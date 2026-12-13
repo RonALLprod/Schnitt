@@ -3600,6 +3600,14 @@
     <string name="beat_mid">اواسط</string>
     <string name="beat_high">سه گانه</string>
     <string name="beat_link">بیت لینک</string>
+    <string name="beat_add">افزودن ضرب</string>
+    <string name="beat_delete">حذف ضرب</string>
+    <string name="beat_auto_generate">ساخت خودکار</string>
+    <string name="beat_intensity_light">ملایم</string>
+    <string name="beat_intensity_intense">شدید</string>
+    <string name="beat_shift">جابجایی</string>
+    <string name="settings_packs_in_categories">نمایش افکت‌های بیشتر در دسته‌ها</string>
+    <string name="effects_section_default">پیش‌فرض</string>
     <string name="beat_linked">پیوند داده شده است</string>
     <string name="beat_band">فرکانس ها</string>
     <string name="beat_markers">نشانگرها را اضافه کنید</string>

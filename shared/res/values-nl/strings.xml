@@ -3600,6 +3600,14 @@
     <string name="beat_mid">Midden</string>
     <string name="beat_high">Drievoudig</string>
     <string name="beat_link">Versla Link</string>
+    <string name="beat_add">Beat toevoegen</string>
+    <string name="beat_delete">Beat verwijderen</string>
+    <string name="beat_auto_generate">Automatisch genereren</string>
+    <string name="beat_intensity_light">Licht</string>
+    <string name="beat_intensity_intense">Intens</string>
+    <string name="beat_shift">Offset</string>
+    <string name="settings_packs_in_categories">Meer effecten tonen in categorieën</string>
+    <string name="effects_section_default">Standaard</string>
     <string name="beat_linked">Gekoppeld</string>
     <string name="beat_band">Frequenties</string>
     <string name="beat_markers">Voeg markeringen toe</string>

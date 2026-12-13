@@ -599,6 +599,7 @@ class EditorState(
         Glide.interrupt()
         val previous = liveRecording
         if (previous != null && (step != previous.key || pivot != previous.pivotId)) endGesture()
+        if (staleKey != null && step != staleKey) followStalePaths()
         val before = scene
         val direct = change(before)
         // Faster edits: matte/outline/face/stab following only runs when the
@@ -607,8 +608,13 @@ class EditorState(
         var changed = direct
         if (flags and app.absentmotion.model.EDIT_FLAG_GROUPS != 0) changed = changed.withMattesFollowing(before)
         if (flags and app.absentmotion.model.EDIT_FLAG_OUTLINE != 0) changed = changed.withOutlinesFollowing(before)
-        if (flags and app.absentmotion.model.EDIT_FLAG_FACE != 0) changed = changed.withFacePathsFollowing()
-        if (flags and app.absentmotion.model.EDIT_FLAG_STAB != 0) changed = changed.withStabPathsFollowing()
+        if (flags and (app.absentmotion.model.EDIT_FLAG_FACE or app.absentmotion.model.EDIT_FLAG_STAB) != 0) {
+            if (step != null && !playing) staleKey = step
+            else {
+                staleKey = null
+                changed = changed.withTrackPathsFollowing(flags)
+            }
+        }
         if (direct.node !== before.node) lockRefusal(before, direct, groupPath.indices.any { root.focused(groupPath.take(it))?.layer(groupPath[it])?.locked == true })?.let { return hint(it) }
         if (playing) {
             val recording = liveRecording ?: LiveRecording(before, step, settings.overwriteRecording, pivot, ::normalizedPoint)
@@ -631,6 +637,23 @@ class EditorState(
     }
 
     private var batchKey: Any? = null
+    private var staleKey: Any? = null
+
+    private fun Scene.withTrackPathsFollowing(flags: Int): Scene {
+        var next = this
+        if (flags and app.absentmotion.model.EDIT_FLAG_FACE != 0) next = next.withFacePathsFollowing()
+        if (flags and app.absentmotion.model.EDIT_FLAG_STAB != 0) next = next.withStabPathsFollowing()
+        return next
+    }
+
+    private fun followStalePaths() {
+        val key = staleKey ?: return
+        staleKey = null
+        if (history.lastEditKey != key) return
+        val now = scene
+        val followed = now.withTrackPathsFollowing(now.node.editFlags())
+        if (followed != now) history.edit(key, root.withFocused(groupPath, followed))
+    }
 
     suspend fun oneStep(block: suspend () -> Unit) {
         val key = Any()
@@ -651,6 +674,7 @@ class EditorState(
 
     fun endGesture() {
         finishRecording()
+        followStalePaths()
         val pending = drafted != null
         val ended = history.endGesture()
         if (pending || ended) {
@@ -844,7 +868,8 @@ internal class EditHistory(private val current: () -> Scene, private val show: (
     private val redoStack = ArrayDeque<Entry>()
     var lastActionNote: Int? = null
         private set
-    private var lastEditKey: Any? = null
+    var lastEditKey: Any? = null
+        private set
     private var redoBeforeGesture: List<Entry> = emptyList()
     private var droppedBeforeGesture: Entry? = null
 

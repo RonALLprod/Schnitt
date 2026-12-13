@@ -3600,6 +3600,14 @@
     <string name="beat_mid">Ortalar</string>
     <string name="beat_high">tiz</string>
     <string name="beat_link">Beat Bağlantısı</string>
+    <string name="beat_add">Vuruş ekle</string>
+    <string name="beat_delete">Vuruş sil</string>
+    <string name="beat_auto_generate">Otomatik oluştur</string>
+    <string name="beat_intensity_light">Hafif</string>
+    <string name="beat_intensity_intense">Yoğun</string>
+    <string name="beat_shift">Kaydır</string>
+    <string name="settings_packs_in_categories">Kategorilerde Daha Fazla Efekt göster</string>
+    <string name="effects_section_default">Varsayılan</string>
     <string name="beat_linked">Bağlantılı</string>
     <string name="beat_band">Frekanslar</string>
     <string name="beat_markers">İşaretçi ekle</string>

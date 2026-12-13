@@ -122,6 +122,8 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private var capturing = false
     @Volatile var lastStillMs = 0.0
         private set
+    @Volatile var renderEmaMs = 0f
+        private set
     @Volatile private var requestedView: PreviewView? = null
     @Volatile private var playing = false
     private val effectCatalog = MutableStateFlow(EffectCatalog(message = AppText.get(R.string.engine_loading_effects)))
@@ -813,7 +815,9 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                         watchedFrames = -1
                         gpuCheck?.survived()
                     }
-                    if (RenderStats.recording) RenderStats.add((System.nanoTime() - started) / 1e6, v.timeMs)
+                    val renderMs = (System.nanoTime() - started) / 1e6f
+                    renderEmaMs = if (renderEmaMs == 0f) renderMs else renderEmaMs * 0.8f + renderMs * 0.2f
+                    if (RenderStats.recording) RenderStats.add(renderMs.toDouble(), v.timeMs)
                     renders++
                     lastRenderDoneNs = System.nanoTime()
                     if (presentedTo.value !== surface) presentedTo.value = surface

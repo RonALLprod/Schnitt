@@ -55,7 +55,11 @@ internal fun pauseMs(level: ThermalLevel): Long = when (level) {
     ThermalLevel.Critical -> 120
 }
 
+private const val HEADROOM_INTERVAL_MS = 12_000L
+
 class ThermalMonitor private constructor(context: Context) {
+    private var lastHeadroomAt = 0L
+    private var cachedHeadroom = Float.NaN
     private val app = context.applicationContext
     private val power = app.getSystemService(PowerManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -68,9 +72,16 @@ class ThermalMonitor private constructor(context: Context) {
 
     @Volatile var forced: ThermalLevel? = null
 
-    fun refresh(): ThermalState {
+    @Synchronized fun refresh(): ThermalState {
         val status = if (Build.VERSION.SDK_INT >= 29) power?.currentThermalStatus ?: 0 else 0
-        val headroom = if (Build.VERSION.SDK_INT >= 30) runCatching { power?.getThermalHeadroom(10) ?: Float.NaN }.getOrDefault(Float.NaN) else Float.NaN
+        val now = System.currentTimeMillis()
+        val headroom = if (Build.VERSION.SDK_INT >= 30) {
+            if (now - lastHeadroomAt >= HEADROOM_INTERVAL_MS) {
+                lastHeadroomAt = now
+                cachedHeadroom = runCatching { power?.getThermalHeadroom(10) ?: Float.NaN }.getOrDefault(Float.NaN).takeUnless { it.isNaN() } ?: cachedHeadroom
+            }
+            cachedHeadroom
+        } else Float.NaN
         val battery = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)?.takeIf { it != Int.MIN_VALUE }?.let { it / 10f } ?: Float.NaN
         val level = forced ?: thermalLevel(status, headroom, battery)

@@ -302,11 +302,12 @@ private:
         fx.upload = [this](const sk_sp<SkImage>& image, bool mipmapped) { return this->upload(image, mipmapped); };
         fx.past = [this](const std::string& uri, int64_t id, int copy, float gain) { return fTrails.at(uri, id, copy, gain); };
         fx.draw = [this](SkCanvas* canvas, const Scene& scene, const Layer& layer, double time, const SkRect& area, const SkMatrix& placed,
-                         const std::function<void(SkCanvas*)>& source, const std::function<void(SkCanvas*)>& below) {
+                         const std::function<void(SkCanvas*)>& source, const std::function<void(SkCanvas*)>& below,
+                         const std::function<void(SkCanvas*)>& over) {
             return fEffects.draw(canvas, scene, layer, time, area, placed, source, below,
                                  [this](int w, int h, const std::function<void(SkCanvas*)>& paint, std::vector<uint8_t>* rgba) {
                                      return this->grab(w, h, paint, rgba);
-                                 }, [this](const sk_sp<SkImage>& image) { return this->upload(image, false); });
+                                 }, [this](const sk_sp<SkImage>& image) { return this->upload(image, false); }, 0, over);
         };
         return fx;
     }
@@ -328,6 +329,8 @@ private:
     EGLConfig fConfig = nullptr;
     EGLContext fContext = EGL_NO_CONTEXT;
     EGLSurface fPbuffer = EGL_NO_SURFACE;
+    EGLContext fPrevContext = EGL_NO_CONTEXT;
+    EGLSurface fPrevDraw = EGL_NO_SURFACE, fPrevRead = EGL_NO_SURFACE;
     PFNEGLPRESENTATIONTIMEANDROIDPROC fPresentationTime = nullptr;
     GlYuv fYuv;
 
@@ -556,6 +559,9 @@ bool EngineImpl::initGl(std::string* error) {
     const EGLint size[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
     fPbuffer = eglCreatePbufferSurface(fDisplay, fConfig, size);
     if (fPbuffer == EGL_NO_SURFACE) return fail("OpenGL pbuffer");
+    fPrevContext = eglGetCurrentContext();
+    fPrevDraw = eglGetCurrentSurface(EGL_DRAW);
+    fPrevRead = eglGetCurrentSurface(EGL_READ);
     if (!eglMakeCurrent(fDisplay, fPbuffer, fPbuffer, fContext)) return fail("OpenGL eglMakeCurrent");
     fPresentationTime = (PFNEGLPRESENTATIONTIMEANDROIDPROC)eglGetProcAddress("eglPresentationTimeANDROID");
     sk_sp<const GrGLInterface> gl = GrGLInterfaces::MakeEGL();
@@ -657,10 +663,13 @@ EngineImpl::~EngineImpl() {
     }
     if (fInstance) vkDestroyInstance(fInstance, nullptr);
     if (fDisplay != EGL_NO_DISPLAY) {
+        EGLContext back = eglGetCurrentContext();
+        EGLSurface draw = eglGetCurrentSurface(EGL_DRAW), read = eglGetCurrentSurface(EGL_READ);
+        if (back == fContext) back = fPrevContext, draw = fPrevDraw, read = fPrevRead;
         eglMakeCurrent(fDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (fPbuffer != EGL_NO_SURFACE) eglDestroySurface(fDisplay, fPbuffer);
         if (fContext != EGL_NO_CONTEXT) eglDestroyContext(fDisplay, fContext);
-        eglReleaseThread();
+        if (back == EGL_NO_CONTEXT || !eglMakeCurrent(fDisplay, draw, read, back)) eglReleaseThread();
     }
 }
 
@@ -1083,13 +1092,12 @@ bool EngineImpl::setPicture(const std::string& uri, int64_t layerId, AHardwareBu
 }
 
 bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t pts, AHardwareBuffer* buffer, int colorStandard, int colorRange, const FrameCrop& crop) {
-    const auto start = std::chrono::steady_clock::now();
     const auto key = std::make_pair(uri, layerId);
     auto image = buffer ? this->copyFrame(buffer, true, colorStandard, colorRange, crop, &key) : nullptr;
     if (!image) return false;
-    __android_log_print(ANDROID_LOG_INFO, "AMInterp", "import pts=%" PRId64 " size=%dx%d ms=%.2f", pts, image->width(),
-                        image->height(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-    fVideoFrames[{uri, layerId}].frames[pts] = std::move(image);
+    auto& slot = fVideoFrames[{uri, layerId}];
+    slot.frames[pts] = std::move(image);
+    while (slot.frames.size() > 8) slot.frames.erase(slot.frames.begin());
     return true;
 }
 
@@ -1428,6 +1436,8 @@ void EngineImpl::releaseBuffers() {
 
 void EngineImpl::flushPartial() {
     if (!fGraphite || fGpuFailed) return;
+    thread_local int breaks = 0;
+    if (++breaks % 8 != 0) return;
     std::unique_ptr<skgpu::graphite::Recording> recording = fRecorder->snap();
     if (!recording) return;
     if (!fGraphite->insertRecording({recording.get()}) || !fGraphite->submit(skgpu::graphite::SyncToCpu::kNo)) {
@@ -1542,7 +1552,10 @@ bool EngineImpl::previewStill(double timeMs, int width, int height, bool accurat
         canvas->scale((float)width / fScene.width, (float)height / fScene.height);
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!accurateBlur);
+        const int stillDivisor = std::clamp((int)((float)std::max(fScene.width, fScene.height) / std::max(1, std::max(width, height)) + 0.5f), 1, 32);
+        SetPreviewDivisor(stillDivisor);
         DrawScene(canvas, fScene, timeMs, this->pictures(), &fx);
+        SetPreviewDivisor(1);
         SetFastShutterBlur(false);
     }, rgba);
     SetFastShutterBlur(false);

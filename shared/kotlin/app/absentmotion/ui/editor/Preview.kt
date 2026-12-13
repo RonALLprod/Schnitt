@@ -120,6 +120,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
@@ -152,9 +153,43 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
     val viewPan = if (fixedView) Offset.Zero else state.canvasPan
     val (scale, dx, dy) = previewFrame(size.width.toFloat(), size.height.toFloat(), with(LocalDensity.current) { reserveEnd.toPx() }, scene.width.toFloat(), scene.height.toFloat(), viewZoom, viewPan)
     var gesture by remember { mutableIntStateOf(IDLE) }
-    val divisor = state.settings.effectivePreviewDivisor(
+    val settingsDivisor = state.settings.effectivePreviewDivisor(
         if (state.settings.quickerWhileMoving && (state.playing || gesture != IDLE)) PreviewQuality.Quarter else state.settings.previewQuality
     )
+    // Dynamic resolution: while the measured frame time stays high, render
+    // the live preview at a larger divisor (smoother playback); ease back
+    // down when frames are cheap again. Cache/export keep the settings divisor.
+    LaunchedEffect(state) {
+        var slowStreak = 0
+        var fastStreak = 0
+        while (isActive) {
+            kotlinx.coroutines.delay(500)
+            if (!state.settings.adaptivePreview) {
+                if (state.settings.autoPreviewBoost != 1) state.settings.autoPreviewBoost = 1
+                slowStreak = 0; fastStreak = 0
+                continue
+            }
+            val ms = state.engine.renderEmaMs
+            when {
+                ms > 26f -> {
+                    slowStreak++; fastStreak = 0
+                    if (slowStreak >= 3) {
+                        slowStreak = 0
+                        state.settings.autoPreviewBoost = state.settings.autoPreviewBoost * 2
+                    }
+                }
+                ms > 0f && ms < 9f -> {
+                    fastStreak++; slowStreak = 0
+                    if (fastStreak >= 6) {
+                        fastStreak = 0
+                        state.settings.autoPreviewBoost = state.settings.autoPreviewBoost / 2
+                    }
+                }
+                else -> { slowStreak = 0; fastStreak = 0 }
+            }
+        }
+    }
+    val divisor = (settingsDivisor * state.settings.autoPreviewBoost).coerceAtMost(32)
     val quality = 1f / divisor
     val selection = if (MultiSelect.ids.isNotEmpty()) MultiSelect.ids.toList() else listOfNotNull(state.selectedId)
     val refPx = if (LocalWide.current) LocalDensity.current.density * PhoneWidth.value / 1080f else 0f
@@ -333,7 +368,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
                     // Motion Sculpt owns the preview while recording.
                     if (state.sculptOpen && (state.sculptSession?.stage == app.absentmotion.editor.SculptStage.Ready || state.sculptSession?.stage == app.absentmotion.editor.SculptStage.Recording)) return@awaitEachGesture
                     tapGeneration++
-                    if (deskLayout && app.absentmotion.platform.textFieldFocused()) focusManager.clearFocus()
+                    if (deskLayout && state.livePanel != EditorPanel.EditText && app.absentmotion.platform.textFieldFocused()) focusManager.clearFocus()
                     val canvasGesture = (state.selectedId == null && MultiSelect.ids.isEmpty()) || state.panZoomMode || state.livePanel == EditorPanel.Crop
                     val multi = MultiSelect.ids.takeIf { it.isNotEmpty() && state.selectedId == null && !canvasGesture && !state.playing && state.drawing == null }
                     val multiFrom = multi?.let { state.scene }

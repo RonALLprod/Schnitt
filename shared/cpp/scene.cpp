@@ -1,6 +1,7 @@
 #include "scene.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -891,5 +892,38 @@ void DrawScene(SkCanvas* canvas, const Scene& scene, double timeMs, const MediaP
     SetLayerEffects(nullptr, nullptr);
     canvas->restore();
 }
+
+bool ParseScene(const std::string& xml, Scene* scene, std::string* error, SceneKeys* keys) {
+    if (!ParseScene(xml, scene, error)) {
+        if (keys) keys->layers.clear();
+        return false;
+    }
+    if (keys) {
+        keys->fps = scene->fps;
+        keys->layers.clear();
+        std::function<void(const std::vector<Layer>&)> walk = [&](const std::vector<Layer>& layers) {
+            for (const Layer& layer : layers) {
+                keys->layers.push_back(static_cast<uint64_t>(layer.id));
+                walk(layer.inner());
+            }
+        };
+        walk(scene->layers);
+    }
+    return true;
+}
+
+static std::atomic<bool> gMemoryTight{false};
+static const std::function<void()>* gPreviewSettle = nullptr;
+static std::atomic<bool> gStopPreview{false};
+
+void SetMemoryTight(bool tight) { gMemoryTight.store(tight, std::memory_order_relaxed); }
+bool MemoryTight() { return gMemoryTight.load(std::memory_order_relaxed); }
+
+void SetPreviewSettle(const std::function<void()>* settle) {
+    gPreviewSettle = settle;
+    gStopPreview.store(false, std::memory_order_relaxed);
+}
+
+void StopPreview() { gStopPreview.store(true, std::memory_order_relaxed); }
 
 }

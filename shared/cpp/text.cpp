@@ -104,7 +104,10 @@ sk_sp<SkTypeface> EmojiFace(const std::string& path) {
     const char* locale[] = {kEmojiLocale};
     sk_sp<SkTypeface> face = path.empty() ? systemFonts()->matchFamilyStyleCharacter(nullptr, SkFontStyle(), locale, 1, 0x1F600)
                                           : FileFonts(systemFonts())->makeFromFile(path.c_str());
-    if (face) faces[path] = face;
+    if (face) {
+        if (faces.size() > 32) faces.clear();
+        faces[path] = face;
+    }
     return face;
 }
 sk_sp<SkTypeface> TextFace(const TextLayout& text, const sk_sp<SkFontMgr>& manager) {
