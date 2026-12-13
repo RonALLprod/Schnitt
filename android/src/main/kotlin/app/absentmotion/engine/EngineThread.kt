@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -66,9 +67,9 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private val gpuCheck = context?.let { GpuCheck(it.applicationContext) }
     private val appContext = context?.applicationContext
     private val gpuCache = context?.cacheDir
-    private val thread = HandlerThread("am-engine").apply { start() }
-    private val handler = Handler(thread.looper)
-    private val dispatcher = handler.asCoroutineDispatcher()
+    private var thread = HandlerThread("am-engine").apply { start() }
+    private var handler = Handler(thread.looper)
+    private var dispatcher = handler.asCoroutineDispatcher()
     private val mediaScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val fonts = context?.let { FontLibrary(it) }
     private var fontJob: Job? = null
@@ -78,6 +79,46 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private val videos = context?.let { VideoLibrary(it, this) }
     val audio = context?.let { AudioEngine(it) }
     private val captureLock = Mutex()
+    @Volatile private var lastRenderDoneNs = System.nanoTime()
+    @Volatile private var lastRequestNs = 0L
+    @Volatile private var lastRecoverNs = 0L
+    @Volatile private var recoverCooldownNs = 10_000_000_000L
+    private val watchdogThread = HandlerThread("am-engine-watch").apply { start() }
+    private val watchdogHandler = Handler(watchdogThread.looper)
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (closed) return
+            watchdogCheck()
+            watchdogHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    init {
+        watchdogHandler.postDelayed(watchdog, 1000L)
+    }
+
+    private fun watchdogCheck() {
+        if (closed || capturing) return
+        val now = System.nanoTime()
+        if (lastRequestNs <= lastRenderDoneNs) return
+        if (now - lastRenderDoneNs < 4_000_000_000L) return
+        if (now - lastRecoverNs < recoverCooldownNs) return
+        lastRecoverNs = now
+        recoverCooldownNs = minOf(recoverCooldownNs * 2, 60_000_000_000L)
+        Log.e("AMEngine", "preview render wedged for ${(now - lastRenderDoneNs) / 1_000_000} ms; replacing engine thread")
+        engine?.let { gpuCheck?.markBad(it.openGl) }
+        lost = true
+        engine = null
+        installed = null
+        target = 0L
+        val old = thread
+        thread = HandlerThread("am-engine").apply { start() }
+        handler = Handler(thread.looper)
+        dispatcher = handler.asCoroutineDispatcher()
+        runCatching { old.quitSafely() }
+        lastRenderDoneNs = now
+        requestRender()
+    }
     private var capturing = false
     @Volatile var lastStillMs = 0.0
         private set
@@ -685,6 +726,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
 
     private fun requestRender() {
         if (closed || !renderPosted.compareAndSet(false, true)) return
+        lastRequestNs = System.nanoTime()
         if (!handler.post {
             renderPosted.set(false)
             renderNow()
@@ -773,6 +815,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                     }
                     if (RenderStats.recording) RenderStats.add((System.nanoTime() - started) / 1e6, v.timeMs)
                     renders++
+                    lastRenderDoneNs = System.nanoTime()
                     if (presentedTo.value !== surface) presentedTo.value = surface
                     if (exact) renderedView.value = RenderedView(shownSerial, v.timeMs)
                 }
@@ -798,7 +841,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                 try {
                     prepareTextTime(timeMs)
                     val started = System.nanoTime()
-                    engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6 }
+                    engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6; lastRenderDoneNs = System.nanoTime() }
                 } finally {
                     capturing = false
                     prepareTextTime(requestedView?.timeMs ?: 0)
@@ -809,60 +852,60 @@ class EngineThread(private val background: Int, context: Context? = null, privat
         }
     }
 
-    suspend fun layerQuad(layerId: Long, timeMs: Int): FloatArray? = captureLock.withLock {
+    suspend fun layerQuad(layerId: Long, timeMs: Int): FloatArray? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().layerQuad(layerId, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun propertyNumbers(layerId: Long, effect: Int, name: String, timeMs: Int): FloatArray? = captureLock.withLock {
+    suspend fun propertyNumbers(layerId: Long, effect: Int, name: String, timeMs: Int): FloatArray? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             engine().propertyNumbers(layerId, effect, name, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun layerMatrix(layerId: Long, timeMs: Int): FloatArray? = captureLock.withLock {
+    suspend fun layerMatrix(layerId: Long, timeMs: Int): FloatArray? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().layerMatrix(layerId, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun layerBounds(layerId: Long, timeMs: Int): FloatArray? = captureLock.withLock {
+    suspend fun layerBounds(layerId: Long, timeMs: Int): FloatArray? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().layerBounds(layerId, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun modelJoints(layerId: Long, timeMs: Int): FloatArray? = captureLock.withLock {
+    suspend fun modelJoints(layerId: Long, timeMs: Int): FloatArray? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().modelJoints(layerId, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun layerOutline(layerId: Long, timeMs: Int): String? = captureLock.withLock {
+    suspend fun layerOutline(layerId: Long, timeMs: Int): String? = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().layerOutline(layerId, timeMs.toDouble())
         }
-    }
+    } }
 
-    suspend fun hitTest(x: Float, y: Float, timeMs: Int): Long = captureLock.withLock {
+    suspend fun hitTest(x: Float, y: Float, timeMs: Int): Long = withTimeoutOrNull(300) { captureLock.withLock {
         withContext(dispatcher) {
             applyPending()
             prepareTextTime(timeMs)
             engine().hitTest(x, y, timeMs.toDouble())
         }
-    }
+    } } ?: -1L
 
     internal suspend fun previewForTest(width: Int, height: Int): ByteArray? = withContext(dispatcher) {
         applyPending()
@@ -1016,6 +1059,8 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     @Synchronized fun close() {
         if (closed) return
         closed = true
+        watchdogHandler.removeCallbacks(watchdog)
+        watchdogThread.quitSafely()
         if (playing) app.absentmotion.media.VideoProxies.playing = false
         audio?.close()
         mediaJob?.cancel()

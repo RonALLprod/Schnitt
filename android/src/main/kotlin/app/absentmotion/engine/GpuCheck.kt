@@ -40,6 +40,11 @@ internal class GpuCheck(private val context: Context) {
 
     fun knownBad(gl: Boolean): Boolean = bad(state(gl))
 
+    /** Marks a backend bad for this device/version (used after a render wedge). */
+    fun markBad(gl: Boolean) {
+        prefs.edit().putString(key(gl), "bad").apply()
+    }
+
     fun recover() {
         val record = prefs.getString(TRYING, null) ?: return
         val pid = record.substringBefore(':').toIntOrNull()

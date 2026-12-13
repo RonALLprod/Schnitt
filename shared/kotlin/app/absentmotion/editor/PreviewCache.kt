@@ -324,6 +324,7 @@ object PreviewCache {
         private set
     private var resumable = false
     private var storeSize = 0 to 0
+    @Volatile private var playheadFrame = 0
     @Volatile private var store: FrameStore? = null
     @Volatile private var stopRequested = false
     @Volatile private var memoryStopped = false
@@ -367,6 +368,7 @@ object PreviewCache {
         if (!accept() || phase == Phase.Rendering || fit <= 0f || !state.settings.backgroundPreview) return
         val next = keyOf(state)
         val at = state.frame
+        playheadFrame = at
         val cell = checkerCell
         val (width, height) = cacheFrameSize(next.scene.width, next.scene.height, fit, next.divisor)
         val previous = key
@@ -662,12 +664,23 @@ object PreviewCache {
     }
 
     fun trim(level: Int) {
-        if (level == RUNNING_LOW || level == RUNNING_CRITICAL) {
+        if (level == RUNNING_CRITICAL) {
+            memoryStopped = true
+            cancel()
+            remove()
+            Log.i(TAG, "cache freed at trim level $level")
+            return
+        }
+        if (level == RUNNING_LOW) {
             if (phase == Phase.Rendering && building?.onDisk != true) {
                 memoryStopped = true
                 cancel()
                 Log.i(TAG, "rendering stopped early at trim level $level")
             }
+            player?.drop()
+            val at = playheadFrame
+            store?.removeWhere { kotlin.math.abs(it - at) > 90 }
+            revise(force = true)
             return
         }
         if (level < BACKGROUND) {
