@@ -68,7 +68,7 @@ class NativeEngine(backend: Backend = Backend.GANESH, processor: Boolean = false
         val pixels = target.peekPixels() ?: return false
         val ok = try {
             DesktopNative.renderPreview(handle, timeMs, target.width, target.height, pixels.addr, pixels.rowBytes.toLong(), scale, dx, dy, background, selectedId, handles,
-                view.pixels, view.divisor, view.gridSpacing, view.solo, view.soloIds.takeIf { it.isNotEmpty() }?.toLongArray(),
+                view.pixels, view.divisor, view.sampleDivisor, view.gridSpacing, view.solo, view.soloIds.takeIf { it.isNotEmpty() }?.toLongArray(),
                 view.guides.flatMap { listOf(if (it.vertical) 1f else 0f, it.at, if (it.wide) 1f else 0f) }.toFloatArray(), view.refPx)
         } finally {
             pixels.close()
@@ -90,6 +90,7 @@ class NativeEngine(backend: Backend = Backend.GANESH, processor: Boolean = false
     fun exportFlush(out: ByteArray?): Int = if (handle == 0L) 0 else DesktopNative.exportFlush(handle, out)
     fun gpuLost(): Boolean = handle != 0L && DesktopNative.gpuLost(handle)
     fun previewStill(timeMs: Double, width: Int, height: Int, accurateBlur: Boolean): ByteArray? = DesktopNative.still(handle, timeMs, width, height, accurateBlur)
+    fun setPreviewDivisor(divisor: Int) = DesktopNative.setPreviewDivisor(divisor)
     fun shapeIcon(xml: String, size: Int, color: Int): ByteArray? = DesktopNative.shapeIcon(handle, xml, size, color)
 
     override fun close() {

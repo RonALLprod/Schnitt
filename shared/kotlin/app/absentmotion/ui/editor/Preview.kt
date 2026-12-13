@@ -110,7 +110,6 @@ import app.absentmotion.ui.editor.panels.EyedropperLoupe
 import app.absentmotion.ui.editor.panels.SnapScene
 import app.absentmotion.ui.editor.panels.pivotFrame
 import app.absentmotion.ui.editor.panels.previewSnapAxes
-import app.absentmotion.library.PreviewQuality
 import app.absentmotion.ui.editor.panels.snapScene
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.absentmotion.ui.theme.Am
@@ -153,12 +152,14 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
     val viewPan = if (fixedView) Offset.Zero else state.canvasPan
     val (scale, dx, dy) = previewFrame(size.width.toFloat(), size.height.toFloat(), with(LocalDensity.current) { reserveEnd.toPx() }, scene.width.toFloat(), scene.height.toFloat(), viewZoom, viewPan)
     var gesture by remember { mutableIntStateOf(IDLE) }
-    val settingsDivisor = state.settings.effectivePreviewDivisor(
-        if (state.settings.quickerWhileMoving && (state.playing || gesture != IDLE)) PreviewQuality.Quarter else state.settings.previewQuality
+    val settingsDivisor = state.settings.effectivePreviewDivisor()
+    val samplesDivisor = state.settings.effectiveSamplesDivisor(
+        if (state.settings.quickerWhileMoving && (state.playing || gesture != IDLE)) state.settings.autoPreviewBoost * 4 else state.settings.autoPreviewBoost
     )
-    // Dynamic resolution: while the measured frame time stays high, render
-    // the live preview at a larger divisor (smoother playback); ease back
-    // down when frames are cheap again. Cache/export keep the settings divisor.
+    // Dynamic sampling: while the measured frame time stays high, sample
+    // effect maths more coarsely (smoother playback); ease back down when
+    // frames are cheap again. Output resolution stays at Preview Quality;
+    // cache/export keep the plain Samples divisor.
     LaunchedEffect(state) {
         var slowStreak = 0
         var fastStreak = 0
@@ -189,7 +190,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
             }
         }
     }
-    val divisor = (settingsDivisor * state.settings.autoPreviewBoost).coerceAtMost(32)
+    val divisor = settingsDivisor
     val quality = 1f / divisor
     val selection = if (MultiSelect.ids.isNotEmpty()) MultiSelect.ids.toList() else listOfNotNull(state.selectedId)
     val refPx = if (LocalWide.current) LocalDensity.current.density * PhoneWidth.value / 1080f else 0f
@@ -215,7 +216,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
     }
     val baseView = if (size.width > 0) PreviewView(
         0, scale * quality, dx * quality, dy * quality, shownId, handles,
-        pixels = state.pixelMode, divisor = divisor, gridSpacing = if (state.gridMode) state.gridSpacing.toFloat() else 0f,
+        pixels = state.pixelMode, divisor = divisor, sampleDivisor = samplesDivisor, gridSpacing = if (state.gridMode) state.gridSpacing.toFloat() else 0f,
         solo = state.soloMode, soloIds = selection, camera = state.cameraMode, guides = state.snapGuides, refPx = refPx * quality,
         accurateBlur = state.settings.fullMotionBlur || blurSettled,
     ) else null
@@ -354,7 +355,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
         awaitPointerEventScope { while (true) touching = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } }
     }
     Box(modifier.background(Am.PreviewBg).onSizeChanged { size = it }.onGloballyPositioned { origin = it.positionInRoot() }.then(wheelView).then(middlePan).then(touchWatch)) {
-        app.absentmotion.platform.SceneSurface(state.engine, divisor, size, Modifier.fillMaxSize(), stillKey = state) { state.previewSurface = it }
+        app.absentmotion.platform.SceneSurface(state.engine, divisor, samplesDivisor, size, Modifier.fillMaxSize(), stillKey = state) { state.previewSurface = it }
         CachedFrame(state, cacheUsable, live, dx, dy, scene.width * scale, scene.height * scale)
         if (state.countInRemaining > 0) Text(
             state.countInRemaining.toString(), Modifier.align(Alignment.Center), color = Color.White,

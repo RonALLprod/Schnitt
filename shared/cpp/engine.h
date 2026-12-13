@@ -22,6 +22,7 @@ struct SnapGuide {
 struct PreviewOptions {
     bool pixels = false;
     int pixelDivisor = 1;
+    int sampleDivisor = 1;
     float gridSpacing = 0;
     int solo = 0;
     std::vector<int64_t> ids;

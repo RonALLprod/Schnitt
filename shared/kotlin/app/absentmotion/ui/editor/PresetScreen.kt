@@ -139,7 +139,7 @@ fun PresetScreen(state: EditorState) {
     }
     val fit = if (box.width == 0) 1f else min(box.width.toFloat() / scene.width, box.height.toFloat() / scene.height)
     LaunchedEffect(fit, pos, scene) {
-        if (box.width > 0) state.engine.setView(PreviewView(shown.startTime + pos, fit, (box.width - scene.width * fit) / 2, (box.height - scene.height * fit) / 2, 0, -1))
+        if (box.width > 0) state.engine.setView(PreviewView(shown.startTime + pos, fit, (box.width - scene.width * fit) / 2, (box.height - scene.height * fit) / 2, 0, -1, divisor = state.settings.samplesDivisor, sampleDivisor = state.settings.samplesDivisor))
     }
     LaunchedEffect(playing, chosen, length) {
         if (!playing) return@LaunchedEffect

@@ -68,7 +68,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         view: PreviewView,
     ): Int = nativeRenderScene(
         handle, target, timeMs, scale, dx, dy, background, selectedId, handles,
-        view.pixels, view.divisor, view.gridSpacing, view.solo, view.soloIds.takeIf { it.isNotEmpty() }?.toLongArray(),
+        view.pixels, view.divisor, view.sampleDivisor, view.gridSpacing, view.solo, view.soloIds.takeIf { it.isNotEmpty() }?.toLongArray(),
         view.guides.flatMap { listOf(if (it.vertical) 1f else 0f, it.at, if (it.wide) 1f else 0f) }.toFloatArray(), view.refPx,
     )
 
@@ -104,6 +104,8 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
     fun still(timeMs: Double, width: Int, height: Int): ByteArray? = nativeStill(handle, timeMs, width, height)
 
     fun previewStill(timeMs: Double, width: Int, height: Int, accurateBlur: Boolean): ByteArray? = nativePreviewStill(handle, timeMs, width, height, accurateBlur)
+
+    fun setPreviewDivisor(divisor: Int) = nativeSetPreviewDivisor(handle, divisor)
 
     fun shapeIcon(xml: String, size: Int, color: Int): ByteArray? = nativeShapeIcon(handle, xml.toByteArray(), size, color)
 
@@ -174,7 +176,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeVideoTrailFrame(engine: Long, uri: ByteArray, layerId: Long, tag: Long, buffer: HardwareBuffer, standard: Int, range: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean
         @JvmStatic private external fun nativeRenderScene(
             engine: Long, target: Long, timeMs: Double, scale: Float, dx: Float, dy: Float, background: Int,
-            selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?,
+            selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, sampleDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?,
             guides: FloatArray, refPx: Float,
         ): Int
         @JvmStatic private external fun nativeSetCameraView(engine: Long, on: Boolean)
@@ -199,6 +201,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeHitTest(engine: Long, x: Float, y: Float, timeMs: Double): Long
         @JvmStatic private external fun nativeStill(engine: Long, timeMs: Double, width: Int, height: Int): ByteArray?
         @JvmStatic private external fun nativePreviewStill(engine: Long, timeMs: Double, width: Int, height: Int, accurateBlur: Boolean): ByteArray?
+    @JvmStatic private external fun nativeSetPreviewDivisor(engine: Long, divisor: Int)
         @JvmStatic private external fun nativeShapeIcon(engine: Long, xml: ByteArray, size: Int, color: Int): ByteArray?
         @JvmStatic private external fun nativeSetModel(uri: ByteArray, positions: FloatArray?, normals: FloatArray?, uvs: FloatArray?,
                                                       colors: IntArray?, triangles: IntArray?, slots: IntArray?, twoSided: Boolean,

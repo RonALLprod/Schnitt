@@ -335,7 +335,7 @@ internal object TestHooks {
                     val t1 = android.os.SystemClock.elapsedRealtime()
                     val xml = state.scene.toXml()
                     val t2 = android.os.SystemClock.elapsedRealtime()
-                    val pixels = engine.capturePreviewFrame(state.scene, state.timeMs, state.scene.width / 2, state.scene.height / 2, false) { true }
+                    val pixels = engine.capturePreviewFrame(state.scene, state.timeMs, state.scene.width / 2, state.scene.height / 2, false, { true })
                     val t3 = android.os.SystemClock.elapsedRealtime()
                     Log.i("AMTest", "svgimport ${File(svg).name} import=${t1 - t0}ms toXml=${t2 - t1}ms chars=${xml.length} preview=${t3 - t2}ms ok=${pixels != null} layers=${state.scene.layers.size}")
                 }
@@ -361,7 +361,7 @@ internal object TestHooks {
                 intent.getStringExtra("previewstill")?.let { name ->
                     val before = state.frame
                     for (accurate in listOf(false, true)) {
-                        val pixels = engine.capturePreviewFrame(scene, state.timeMs, scene.width, scene.height, accurate) { true }
+                        val pixels = engine.capturePreviewFrame(scene, state.timeMs, scene.width, scene.height, accurate, { true })
                         if (pixels != null) File(activity.getExternalFilesDir(null), "$name-${if (accurate) "full" else "fast"}.rgba").writeBytes(pixels)
                         Log.i("AMTest", "previewstill $name accurate=$accurate ok=${pixels != null} frame=${state.frame} before=$before")
                     }

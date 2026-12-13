@@ -835,7 +835,7 @@ void RepeatCopies(const Layer& l, double timeMs, const RepeatSpace& space, std::
     const double s = Seconds(l, timeMs);
     std::vector<RepeatCopy> result(1);
     bool repeated = false;
-    size_t limit = kMaxCopies;
+    size_t limit = std::max<size_t>(1, kMaxCopies / std::max(1, PreviewDivisor()));
     for (const LayerEffect& e : l.effects) {
         if (e.hidden) continue;
         if (e.id == "absent.randomdisplace") {
@@ -850,8 +850,8 @@ void RepeatCopies(const Layer& l, double timeMs, const RepeatSpace& space, std::
         }
         if (!RepeatEffect(e.id)) continue;
         repeated = true;
-        for (const char* key : {"copyDelay", "randomRotation", "randomScale", "randomOpacity"}) if (Param(e, key, t, 0) != 0) limit = 256;
-        if (ParamAt(e, "randomPosition", 0, t, 0) != 0 || ParamAt(e, "randomPosition", 1, t, 0) != 0) limit = 256;
+        for (const char* key : {"copyDelay", "randomRotation", "randomScale", "randomOpacity"}) if (Param(e, key, t, 0) != 0) limit = std::max<size_t>(1, 256 / std::max(1, PreviewDivisor()));
+        if (ParamAt(e, "randomPosition", 0, t, 0) != 0 || ParamAt(e, "randomPosition", 1, t, 0) != 0) limit = std::max<size_t>(1, 256 / std::max(1, PreviewDivisor()));
         const std::string_view id = std::string_view(e.id).substr(7);
         std::vector<RepeatCopy> made;
         std::vector<Spot> spots;

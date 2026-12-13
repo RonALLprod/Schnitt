@@ -261,7 +261,7 @@ fun TemplateEditor(templateId: String, engine: EngineThread, settings: AppSettin
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false }
     val fit =if (box.width == 0) 1f else min(box.width.toFloat() / shown.width, box.height.toFloat() / shown.height)
     LaunchedEffect(fit, time, shown, box) {
-        if (box.width > 0) engine.setView(PreviewView(time, fit, (box.width - shown.width * fit) / 2, (box.height - shown.height * fit) / 2, 0, -1))
+        if (box.width > 0) engine.setView(PreviewView(time, fit, (box.width - shown.width * fit) / 2, (box.height - shown.height * fit) / 2, 0, -1, divisor = settings.samplesDivisor, sampleDivisor = settings.samplesDivisor))
     }
     LaunchedEffect(playing) {
         if (!playing) return@LaunchedEffect

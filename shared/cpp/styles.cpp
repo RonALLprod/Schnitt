@@ -1796,7 +1796,7 @@ void DrawOne(SkCanvas* canvas, const std::vector<Layer>& siblings, const Layer& 
     if (!ov.feedback) for (const LayerEffect& e : l.effects) {
         if (e.hidden || e.id != "absent.videofeedback") continue;
         const float t = l.localTime(timeMs);
-        const int count = std::clamp((int)std::lround(Setting(e, "copies", t, 24)), 1, 64);
+        const int count = std::max(1, std::clamp((int)std::lround(Setting(e, "copies", t, 24)), 1, 64) / std::max(1, PreviewDivisor()));
         const float fade = std::clamp(Setting(e, "fade", t, 0.9f), 0.0f, 1.0f);
         const float hue = Setting(e, "hueShift", t, 0), delay = std::clamp(Setting(e, "delay", t, 0), 0.0f, 1.0f);
         const int blend = std::clamp((int)std::lround(Setting(e, "blend", t, 0)), 0, 2);
@@ -1914,9 +1914,9 @@ void DrawOne(SkCanvas* canvas, const std::vector<Layer>& siblings, const Layer& 
             canvas->restore();
             if (gBreak) (*gBreak)();
         };
-        if (!echo.atop) for (int i = echo.count; i >= 1; i--) past(i);
+        if (!echo.atop) for (int i = std::max(1, echo.count / std::max(1, PreviewDivisor())); i >= 1; i--) past(i);
         DrawOne(canvas, siblings, l, timeMs, pictures, plain);
-        if (echo.atop) for (int i = 1; i <= echo.count; i++) past(i);
+        if (echo.atop) for (int i = 1; i <= std::max(1, echo.count / std::max(1, PreviewDivisor())); i++) past(i);
         if (grouped) canvas->restore();
         return;
     }

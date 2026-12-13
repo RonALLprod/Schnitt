@@ -41,7 +41,7 @@ internal fun templatePreviewFrame(scene: Scene, boxWidth: Int, boxHeight: Int, d
 }
 
 /** Fits [scene] inside [box] while keeping the render buffer at [divisor]. */
-internal fun templatePreviewView(scene: Scene, box: IntSize, timeMs: Int, divisor: Int): PreviewView? {
+internal fun templatePreviewView(scene: Scene, box: IntSize, timeMs: Int, divisor: Int, samples: Int = 1): PreviewView? {
     val frame = templatePreviewFrame(scene, box.width, box.height, divisor) ?: return null
-    return PreviewView(timeMs, frame.scale, frame.dx, frame.dy, 0, -1, divisor = divisor.coerceAtLeast(1))
+    return PreviewView(timeMs, frame.scale, frame.dx, frame.dy, 0, -1, divisor = samples.coerceAtLeast(1))
 }

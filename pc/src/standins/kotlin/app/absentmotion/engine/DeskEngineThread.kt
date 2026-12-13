@@ -143,6 +143,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
     private val serials = AtomicLong()
     private var outSize = IntSize.Zero
     private var outDivisor = 1
+    private var outSampleDivisor = 1
     private var shownCurrent: org.jetbrains.skia.Bitmap? = null
     private var shownPrevious: org.jetbrains.skia.Bitmap? = null
     @Volatile private var shownTarget: org.jetbrains.skia.Bitmap? = null
@@ -254,19 +255,20 @@ class EngineThread(private val background: Int, private val context: Context? = 
 
     fun attach(surface: Surface, retry: Boolean = true): Boolean = false
 
-    private val surfaces = ArrayList<Triple<Any, Int, IntSize>>()
+    private val surfaces = ArrayList<Triple<Any, Pair<Int, Int>, IntSize>>()
 
     private val viewsBySurface = HashMap<Any?, PreviewView>()
 
     private fun applySurface() {
         val top = surfaces.lastOrNull()
-        outDivisor = top?.second ?: outDivisor
+        outDivisor = top?.second?.first ?: outDivisor
+        outSampleDivisor = top?.second?.second ?: outSampleDivisor
         outSize = top?.third ?: outSize
         requestRender()
     }
 
-    fun attachDesktop(token: Any, divisor: Int, size: IntSize) = synchronized(surfaces) {
-        val entry = Triple(token, divisor.coerceAtLeast(1), size)
+    fun attachDesktop(token: Any, divisor: Int, sampleDivisor: Int, size: IntSize) = synchronized(surfaces) {
+        val entry = Triple(token, divisor.coerceAtLeast(1) to sampleDivisor.coerceAtLeast(1), size)
         val at = surfaces.indexOfFirst { it.first === token }
         if (at >= 0) surfaces[at] = entry else surfaces += entry
         applySurface()
@@ -612,6 +614,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 val native = engine()
                 native.setCameraView(v.camera)
                 native.setAccurateBlur(v.accurateBlur)
+                engine().setPreviewDivisor(outSampleDivisor)
                 val target = org.jetbrains.skia.Bitmap()
                 target.allocPixels(org.jetbrains.skia.ImageInfo(w, h, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.PREMUL, org.jetbrains.skia.ColorSpace.sRGB))
                 val started = System.nanoTime()
@@ -620,6 +623,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
                     native.renderPreview(target, v.timeMs.toDouble(), v.scale, v.dx, v.dy, background, v.selectedId, v.handles, v)
                 } finally {
                     drawing = null
+                    engine().setPreviewDivisor(1)
                 }
                 if (drawn) {
                     lastRenderMs = (System.nanoTime() - started) / 1e6
@@ -643,7 +647,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
         }
     }
 
-    suspend fun capturePreviewFrame(document: Scene, timeMs: Int, width: Int, height: Int, accurateBlur: Boolean, accept: () -> Boolean): ByteArray? {
+    suspend fun capturePreviewFrame(document: Scene, timeMs: Int, width: Int, height: Int, accurateBlur: Boolean, accept: () -> Boolean, samplesDivisor: Int = 1): ByteArray? {
         ensureEffects()
         if (closed || playing || mediaJob?.isActive == true || effectJob?.isActive == true || !accept() || !captureLock.tryLock()) return null
         try {
@@ -652,9 +656,14 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 applyPending(timeMs)
                 if (!syncVideo(document, timeMs, preview = true)) return@withContext null
                 val started = System.nanoTime()
+                engine().setPreviewDivisor(samplesDivisor)
+                try {
                 engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also {
                     lastStillMs = (System.nanoTime() - started) / 1e6
                     renderEmaMs = if (renderEmaMs == 0f) lastStillMs.toFloat() else renderEmaMs * 0.8f + lastStillMs.toFloat() * 0.2f
+                }
+                } finally {
+                    engine().setPreviewDivisor(1)
                 }
             }
         } finally { captureLock.unlock() }

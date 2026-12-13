@@ -241,12 +241,13 @@ JNIEXPORT void JNICALL JNI_FN(nativeTrim)(JNIEnv*, jclass, jlong engine) {
 
 JNIEXPORT jint JNICALL JNI_FN(nativeRenderScene)(JNIEnv* env, jclass, jlong engine, jlong target, jdouble timeMs,
                                                  jfloat scale, jfloat dx, jfloat dy, jint background,
-                                                 jlong selectedId, jint handles, jboolean pixels, jint pixelDivisor,
+                                                 jlong selectedId, jint handles, jboolean pixels, jint pixelDivisor, jint sampleDivisor,
                                                  jfloat gridSpacing, jint solo, jlongArray soloIds,
                                                  jfloatArray guides, jfloat refPx) {
     am::PreviewOptions view;
     view.pixels = pixels;
     view.pixelDivisor = pixelDivisor;
+    view.sampleDivisor = sampleDivisor;
     view.refPx = refPx;
     view.gridSpacing = gridSpacing;
     view.solo = solo;
@@ -426,6 +427,10 @@ JNIEXPORT jbyteArray JNICALL JNI_FN(nativePreviewStill)(JNIEnv* env, jclass, jlo
     }
     env->SetByteArrayRegion(out, 0, (jsize)rgba.size(), reinterpret_cast<const jbyte*>(rgba.data()));
     return out;
+}
+
+JNIEXPORT void JNICALL JNI_FN(nativeSetPreviewDivisor)(JNIEnv* env, jclass, jlong engine, jint divisor) {
+    am::SetPreviewDivisor(divisor);
 }
 
 JNIEXPORT jbyteArray JNICALL JNI_FN(nativeShapeIcon)(JNIEnv* env, jclass, jlong engine, jbyteArray xml, jint size,

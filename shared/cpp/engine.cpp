@@ -1320,7 +1320,7 @@ int EngineImpl::renderScene(Target* target, double timeMs, float scale, float dx
     return this->frame(target, 0, false, [&](SkCanvas* canvas) {
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!fAccurateBlur);
-        SetPreviewDivisor(view.pixelDivisor);
+        SetPreviewDivisor(view.sampleDivisor);
         RenderPreview(canvas, target->width, target->height, fScene, timeMs, scale, dx, dy, background,
                       selectedId, handles, view, fCameraView, this->pictures(), fx);
         SetPreviewDivisor(1);
@@ -1552,10 +1552,7 @@ bool EngineImpl::previewStill(double timeMs, int width, int height, bool accurat
         canvas->scale((float)width / fScene.width, (float)height / fScene.height);
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!accurateBlur);
-        const int stillDivisor = std::clamp((int)((float)std::max(fScene.width, fScene.height) / std::max(1, std::max(width, height)) + 0.5f), 1, 32);
-        SetPreviewDivisor(stillDivisor);
         DrawScene(canvas, fScene, timeMs, this->pictures(), &fx);
-        SetPreviewDivisor(1);
         SetFastShutterBlur(false);
     }, rgba);
     SetFastShutterBlur(false);

@@ -366,7 +366,7 @@ sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::stri
     });
     if (!changed) return input;
     if (e.owner && !EffectOwnerMatrix(e.owner, timeMs, &placed)) return input;
-    const int density = (int)std::lround(PuppetNumber(e, "density", t, 0, 0, 48));
+    const int density = std::max(0, (int)std::lround(PuppetNumber(e, "density", t, 0, 0, 48)) / std::max(1, PreviewDivisor()));
     const float expansion = PuppetNumber(e, "expansion", t, 0, 0, 500);
     if (density > 0 || expansion > 0 || special)
         return PuppetMesh(pins, Value(e, defaults, "falloff", 0, t, 1), density > 0 ? density : 24, expansion, area, inside, reach, placed, std::move(input));
@@ -557,7 +557,7 @@ sk_sp<SkImageFilter> EdgeGlowEdges(float dist, float threshold, bool invert, con
     static const sk_sp<SkRuntimeEffect> edges = Compiled(kEdgeGlowEdges);
     if (!edges) return input;
     SkRuntimeShaderBuilder b(edges);
-    b.uniform("dist") = std::max(dist, 0.0f);
+    b.uniform("dist") = std::max(dist, 0.0f) / std::max(1, PreviewDivisor());
     b.uniform("gain") = 7.0f / (0.5f + std::clamp(threshold, 0.0f, 0.5f));
     b.uniform("flip") = invert ? 1.0f : 0.0f;
     return SkImageFilters::RuntimeShader(b, std::max(dist, 0.0f) * 1.5f + 2, "image", SkImageFilters::Crop(frame, SkTileMode::kClamp, std::move(input)));
@@ -602,7 +602,8 @@ struct DistanceField {
 DistanceField DistanceTo(sk_sp<SkImageFilter> input, float limit) {
     static const sk_sp<SkRuntimeEffect> rows = Compiled(kGlowRows), columns = Compiled(kGlowColumns);
     if (!rows || !columns) return {nullptr, 0, 0};
-    const float step = std::max(1.0f, (limit + 1) / kGlowCells), cells = (limit + 1) / step;
+    const float step = std::max(1.0f, (limit + 1) / kGlowCells);
+    const int cells = std::max(1, (int)((limit + 1) / step) / std::max(1, PreviewDivisor()));
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     sk_sp<SkImageFilter> mask = input;
     float grown = 0;
@@ -845,9 +846,10 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
     if (id == "absent.blur") {
         float sigma = std::max(v("strength", 0, 10), 0.0f) / 3;
         const float shape = v("shape", 0, 0), iterations = std::clamp(v("iterations", 0, 3), 1.0f, 20.0f);
+        const float div = (float)std::max(1, PreviewDivisor());
+        sigma /= div;
         if (shape > 0.5f && shape < 1.5f && v("style", 0, 0) > 0.5f) {
             const float n = std::clamp(std::floor(std::max(v("strength", 0, 10), 0.0f) / 3.75f + 0.001f), 1.0f, 500.0f);
-            const float div = (float)std::max(1, PreviewDivisor());
             const float taps = std::max(1.0f, std::floor(n / div));
             return TapPass(TapPass(input, 2 * taps, -0.84375f * n, 0.84375f * div, {1, 0}, screen), 2 * taps, 1.5f - 1.5f * n, 1.5f * div, {0, 1}, screen);
         }
@@ -1878,7 +1880,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         for (int i = 0; i < passes; i++) source = BoxPass(BoxPass(source, reach, {1, 0}, {-0.5f, 0}), reach, {0, 1}, {0, -0.5f});
                         return source;
                     }
-                    return sigma > 0 ? SkImageFilters::Blur(sigma, sigma, SkTileMode::kDecal, source) : source;
+                    return sigma > 0 ? SkImageFilters::Blur(std::max(0.0f, sigma / std::max(1, PreviewDivisor())), std::max(0.0f, sigma / std::max(1, PreviewDivisor())), SkTileMode::kDecal, source) : source;
                 };
                 if (d->brightPass) {
                     const float cut = Value(e, defaults, "threshold", 0, t, 0);
@@ -2048,7 +2050,7 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             if (e.hidden || !pieces3d::IsEffect(e.id)) continue;
             const Definition* d = find(e.id);
             if (e.id == "absent.fracture3d" && Value(e, d ? &d->defaults : nullptr, "progress", 0, t, 0) <= 0 && Orientation(layer, timeMs) == SkM44()) continue;
-            float step = std::max(1.0f, std::max(at.width(), at.height()) / 2048.0f);
+            float step = std::max(1.0f, std::max(at.width(), at.height()) / 2048.0f) * std::max(1, PreviewDivisor());
             if (e.id == "absent.scatter3d") {
                 const int depth = std::clamp((int)std::round(Value(e, d ? &d->defaults : nullptr, "depth", 0, t, 1)), 1, 16);
                 step = std::max({step, std::clamp(Value(e, d ? &d->defaults : nullptr, "spacing", 0, t, 24), 1.0f, 10000.0f),
@@ -2194,11 +2196,11 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             if (image) region = bare(done + 1, k) ? imageGrid : bounds;
             const LayerEffect& e = layer.effects[k];
             const Definition* d = find(e.id);
-            const float cell = std::clamp(std::round(Value(e, &d->defaults, "pixel", 0, t, 1)), 1.0f, 256.0f);
+            const float cell = std::clamp(std::round(Value(e, &d->defaults, "pixel", 0, t, 1)) * std::max(1, PreviewDivisor()), 1.0f, 1024.0f);
             const auto snap = [&](float v, float origin, bool up) { return origin + (up ? std::ceil((v - origin) / cell) : std::floor((v - origin) / cell)) * cell; };
             const SkRect grid = SkRect::MakeLTRB(snap(region.left(), at.left(), false), snap(region.top(), at.top(), false),
                                                  snap(region.right(), at.left(), true), snap(region.bottom(), at.top(), true));
-            const int gw = (int)std::lround(grid.width() / cell), gh = (int)std::lround(grid.height() / cell);
+            const int gw = std::max(1, (int)std::lround(grid.width() / cell)), gh = std::max(1, (int)std::lround(grid.height() / cell));
             if (lift >= 0 && !image) {
                 SkDevice* device = SkCanvasPriv::TopDevice(canvas);
                 if (device && device->localToDevice().invert(&fromDevice)) {

@@ -92,12 +92,12 @@ fun versionName(context: Context): String = app.absentmotion.desk.DeskInfo.versi
 fun appVersion(): String = app.absentmotion.desk.DeskInfo.version
 
 @Composable
-fun SceneSurface(engine: app.absentmotion.engine.EngineThread, divisor: Int, size: IntSize, modifier: Modifier, stillKey: Any? = null, onView: (Any) -> Unit = {}) {
+fun SceneSurface(engine: app.absentmotion.engine.EngineThread, divisor: Int, sampleDivisor: Int = 1, size: IntSize, modifier: Modifier, stillKey: Any? = null, onView: (Any) -> Unit = {}) {
     remember(engine) { onView(engine); 0 }
     val token = remember { Any() }
     androidx.compose.runtime.DisposableEffect(engine, token) { onDispose { engine.detachDesktop(token) } }
-    androidx.compose.runtime.DisposableEffect(engine, token, divisor, size) {
-        engine.attachDesktop(token, divisor, size)
+    androidx.compose.runtime.DisposableEffect(engine, token, divisor, sampleDivisor, size) {
+        engine.attachDesktop(token, divisor, sampleDivisor, size)
         onDispose {}
     }
     Box(modifier.drawBehind {

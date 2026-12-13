@@ -74,7 +74,7 @@ object DesktopNative {
     external fun hitTest(handle: Long, x: Float, y: Float, timeMs: Double): Long
     external fun layerQuad(handle: Long, id: Long, timeMs: Double): FloatArray?
     external fun renderPreview(handle: Long, timeMs: Double, width: Int, height: Int, address: Long, rowBytes: Long, scale: Float, dx: Float, dy: Float, background: Int,
-        selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?, guides: FloatArray, refPx: Float): Boolean
+        selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, sampleDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?, guides: FloatArray, refPx: Float): Boolean
     external fun still(handle: Long, timeMs: Double, width: Int, height: Int, accurate: Boolean): ByteArray?
     external fun stillInto(handle: Long, timeMs: Double, width: Int, height: Int, out: ByteArray): Boolean
     external fun exportFrame(handle: Long, timeMs: Double, width: Int, height: Int, out: ByteArray): Int
@@ -86,6 +86,7 @@ object DesktopNative {
     external fun dropPicture(handle: Long, uri: String)
     external fun setCameraView(handle: Long, on: Boolean)
     external fun setAccurateBlur(handle: Long, on: Boolean)
+    external fun setPreviewDivisor(divisor: Int)
     external fun stopPreview()
     external fun propertyNumbers(handle: Long, layerId: Long, effect: Int, name: String, timeMs: Double): FloatArray?
     external fun layerMatrix(handle: Long, id: Long, timeMs: Double): FloatArray?

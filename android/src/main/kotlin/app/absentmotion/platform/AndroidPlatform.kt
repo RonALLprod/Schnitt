@@ -61,7 +61,7 @@ fun appVersion(): String {
     return androidx.compose.runtime.remember { versionName(context) }
 }
 @androidx.compose.runtime.Composable
-fun SceneSurface(engine: app.absentmotion.engine.EngineThread, divisor: Int, size: androidx.compose.ui.unit.IntSize, modifier: androidx.compose.ui.Modifier, stillKey: Any? = null, onView: (Any) -> Unit = {}) {
+fun SceneSurface(engine: app.absentmotion.engine.EngineThread, divisor: Int, sampleDivisor: Int = 1, size: androidx.compose.ui.unit.IntSize, modifier: androidx.compose.ui.Modifier, stillKey: Any? = null, onView: (Any) -> Unit = {}) {
     var surfaceView by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<android.view.SurfaceView?>(null) }
     val createdAt = androidx.compose.runtime.remember { engine.requested.value.first }
     androidx.compose.foundation.layout.Box(modifier) {

@@ -131,14 +131,14 @@ class AppSettings(private val context: Context) {
             app.absentmotion.media.VideoProxies.settingChanged()
         }
 
-    val quickerWhileMoving: Boolean get() = previewQualityState == null && lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop
+    val quickerWhileMoving: Boolean get() = previewQualityState == null && lighterPreview
 
     var adaptivePreview: Boolean
         get() = adaptivePreviewState
         set(value) { adaptivePreviewState = value; prefs.edit().putBoolean("adaptivePreview", value).apply() }
 
     var previewQuality: PreviewQuality
-        get() = previewQualityState ?: if (lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop) PreviewQuality.Half else PreviewQuality.Full
+        get() = previewQualityState ?: PreviewQuality.Full
         set(value) { previewQualityState = value; prefs.edit().putString("previewQuality", value.name).apply() }
 
     var defaultLayerDuration: Int
@@ -244,8 +244,13 @@ class AppSettings(private val context: Context) {
         get() = autoPreviewBoostState
         set(value) { autoPreviewBoostState = value.coerceIn(1, 8) }
 
+    /** Output (raster) divisor only: Preview Quality x Hone boost. Samples never reuse this. */
     fun effectivePreviewDivisor(quality: PreviewQuality = previewQuality): Int =
-        (quality.divisor * honeDivisorBoost * samplesDivisor).coerceAtMost(32)
+        quality.divisor * honeDivisorBoost
+
+    /** Samples divisor for effect maths only: user Samples x dynamic boost (live preview). */
+    fun effectiveSamplesDivisor(boost: Int = autoPreviewBoost): Int =
+        (samplesDivisor * boost).coerceAtMost(32)
 
     var vibration: Boolean
         get() = vibrationState

@@ -834,7 +834,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     }
 
     suspend fun capturePreviewFrame(document: Scene, timeMs: Int, width: Int, height: Int, accurateBlur: Boolean,
-                                    accept: () -> Boolean): ByteArray? {
+                                    accept: () -> Boolean, samplesDivisor: Int = 1): ByteArray? {
         if (closed || playing || mediaJob?.isActive == true || fontJob?.isActive == true || !accept() || !captureLock.tryLock()) return null
         try {
             return withContext(dispatcher) {
@@ -845,9 +845,11 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                 try {
                     prepareTextTime(timeMs)
                     val started = System.nanoTime()
+                    engine().setPreviewDivisor(samplesDivisor)
                     engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6; lastRenderDoneNs = System.nanoTime() }
                 } finally {
                     capturing = false
+                    runCatching { engine().setPreviewDivisor(1) }
                     prepareTextTime(requestedView?.timeMs ?: 0)
                 }
             }
@@ -937,6 +939,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             }
             suspend fun draw(): Boolean = withContext(dispatcher) {
                 val start = System.nanoTime()
+                engine().setPreviewDivisor(1)
                 val pixels = engine().still(timeMs.toDouble(), width, height)
                 lastStillMs = (System.nanoTime() - start) / 1e6
                 pixels != null && writePng(pixels, width, height, file)
