@@ -304,7 +304,7 @@ fun TemplateEditor(templateId: String, engine: EngineThread, settings: AppSettin
         val preview: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.padding(horizontal = 16.dp).clip(Rounded).background(Am.PreviewBg).onSizeChanged { box = it }
             .clickable(enabled = clip == null) { playing = !playing }) {
-            app.absentmotion.platform.SceneSurface(engine, 1, box, Modifier.fillMaxSize())
+            app.absentmotion.platform.SceneSurface(engine, 1, 1, box, Modifier.fillMaxSize())
             if (clip == null && !playing) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(Color(0x66000000)), Alignment.Center) {
                 Icon(ChromeIcons.Play, stringResource(R.string.template_play), Modifier.size(32.dp), tint = Color.White)
                 HoldName(stringResource(R.string.template_play))

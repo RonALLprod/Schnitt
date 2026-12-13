@@ -180,7 +180,7 @@ fun ProjectPreviewScreen(store: ProjectStore, engine: EngineThread, projectId: S
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(Am.Card).padding(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(11.dp)).background(Am.PreviewBg).onSizeChanged { box = it }
                         .clickable { playing = !playing }) {
-                        SceneSurface(engine, divisor, box, Modifier.fillMaxSize())
+                        SceneSurface(engine, divisor, 1, box, Modifier.fillMaxSize())
                         if (!playing) Box(Modifier.align(Alignment.Center).size(54.dp).clip(CircleShape).background(Color(0x66000000)), Alignment.Center) {
                             androidx.compose.material3.Icon(ChromeIcons.Play, null, Modifier.size(30.dp), tint = Color.White)
                         }

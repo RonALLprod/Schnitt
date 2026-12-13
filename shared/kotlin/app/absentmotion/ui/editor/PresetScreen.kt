@@ -221,7 +221,7 @@ fun PresetScreen(state: EditorState) {
             Modifier.padding(horizontal = 16.dp).fillMaxWidth().then(if (desk || wide) Modifier.weight(1f) else Modifier.height(352.dp)).clip(RowShape).background(Am.PreviewBg)
                 .onSizeChanged { box = it }.clickable { playing = !playing },
         ) {
-            app.absentmotion.platform.SceneSurface(state.engine, 1, box, Modifier.fillMaxSize())
+            app.absentmotion.platform.SceneSurface(state.engine, 1, 1, box, Modifier.fillMaxSize())
             if (!playing) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(Color(0x66000000)), Alignment.Center) {
                 Icon(ChromeIcons.Play, stringResource(R.string.preset_play), Modifier.size(32.dp), tint = Color.White)
                 HoldName(stringResource(R.string.preset_play))
