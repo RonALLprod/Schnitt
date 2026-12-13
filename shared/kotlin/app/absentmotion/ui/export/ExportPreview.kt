@@ -162,6 +162,17 @@ private fun StepButton(icon: ImageVector, description: String, enabled: Boolean,
 @Composable
 private fun GifPreview(uri: Uri) {
     val context = LocalContext.current
+    // Desktop has no AnimatedImageDrawable: show the first GIF frame instead.
+    if (app.absentmotion.platform.PlatformFeatures.desktop) {
+        val still by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, uri) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { sampledBitmap(MaxSide) { context.contentResolver.openInputStream(uri) } }.getOrNull()?.asImageBitmap()
+            }
+        }
+        val img = still
+        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) else Box(Modifier.fillMaxSize())
+        return
+    }
     var drawable by remember { mutableStateOf<Drawable?>(null) }
     LaunchedEffect(uri) {
         drawable = withContext(Dispatchers.IO) {

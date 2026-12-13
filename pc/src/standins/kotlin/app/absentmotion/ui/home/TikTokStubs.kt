@@ -23,8 +23,3 @@ internal fun TikTokScreen(onClose: () -> Unit, onImportXml: (Uri) -> Unit) {
         dismissButton = {},
     )
 }
-
-@Composable
-internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
-    Box(androidx.compose.ui.Modifier)
-}

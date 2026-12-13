@@ -23,13 +23,11 @@ kotlin {
         kotlin.exclude(
             "app/absentmotion/ui/filament/FilamentModelPreview.kt",
             "app/absentmotion/ui/home/TikTokScreen.kt",
-            "app/absentmotion/ui/home/TikTokUploadScreen.kt",
-            "app/absentmotion/ui/home/TikTokSpecCheck.kt",
+
             "app/absentmotion/media/FfampProbe.kt",
             "app/absentmotion/compat/AureaBackend.kt",
             "app/absentmotion/ai/GmUpscale.kt",
             "app/absentmotion/ai/FaceLandmarks.kt",
-            "app/absentmotion/ui/editor/ImageLibrarySheet.kt",
         )
     }
 }

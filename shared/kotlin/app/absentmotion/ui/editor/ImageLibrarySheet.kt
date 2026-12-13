@@ -155,7 +155,7 @@ internal fun ImageLibrarySheet(state: EditorState, onClose: () -> Unit) {
                             var attempt by remember(image.id) { mutableIntStateOf(0) }
                             val loadUrl = candidates.getOrElse(attempt) { candidates.lastOrNull().orEmpty() }
                             AsyncImage(
-                                model = ImageRequest.Builder(context).data(loadUrl).httpHeaders(headers).crossfade(false).build(),
+                                model = imageLibraryRequest(context, loadUrl, headers, false),
                                 contentDescription = image.title,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
@@ -195,7 +195,7 @@ internal fun ImageLibrarySheet(state: EditorState, onClose: () -> Unit) {
                 var previewAttempt by remember(image.id) { mutableIntStateOf(0) }
                 val previewUrl = previewCandidates.getOrElse(previewAttempt) { previewCandidates.lastOrNull().orEmpty() }
                 AsyncImage(
-                    model = ImageRequest.Builder(context).data(previewUrl).httpHeaders(headers).crossfade(true).build(),
+                    model = imageLibraryRequest(context, previewUrl, headers, true),
                     contentDescription = image.title,
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(8.dp),
                     contentScale = ContentScale.Fit,
