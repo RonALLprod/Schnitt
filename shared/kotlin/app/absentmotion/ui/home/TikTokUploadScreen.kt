@@ -343,7 +343,7 @@ private fun probeVideo(file: File): Triple<Long, Int, Int> {
     }
 }
 
-private data class TikProbeFull(
+internal data class TikProbeFull(
     val durationMs: Long,
     val width: Int,
     val height: Int,
@@ -357,6 +357,8 @@ private data class TikProbeFull(
     val colorStandard: Int = 0,
     val colorTransfer: Int = 0,
     val colorRange: Int = 0,
+    val keyGapSec: Double = 0.0,
+    val audioBitrateKbps: Int = 0,
 )
 
 /** Display rotation (0/90/180/270) from container metadata, 0 when absent. */
@@ -400,6 +402,31 @@ private fun countSampledFps(extractor: MediaExtractor, trackIndex: Int): Double 
     return counted
 }
 
+private fun maxKeyframeGapSec(file: File, trackIndex: Int): Double {
+    var gap = 0.0
+    runCatching {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            extractor.selectTrack(trackIndex)
+            var lastSync = -1L
+            var guard = 0
+            while (guard++ < 300_000) {
+                val ts = extractor.sampleTime
+                if (ts < 0) break
+                if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                    if (lastSync >= 0) gap = maxOf(gap, (ts - lastSync) / 1_000_000.0)
+                    lastSync = ts
+                }
+                if (!extractor.advance()) break
+            }
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
+    return gap
+}
+
 private fun probeFull(file: File): TikProbeFull {
     val (durMs, w, h) = probeVideo(file)
     var mime = ""
@@ -407,6 +434,8 @@ private fun probeFull(file: File): TikProbeFull {
     var audioMime = ""
     var audioRate = 0
     var audioChannels = 0
+    var audioBitrate = 0
+    var videoTrack = -1
     var profile = 0
     var colStandard = 0
     var colTransfer = 0
@@ -419,6 +448,7 @@ private fun probeFull(file: File): TikProbeFull {
             val m = format.getString(MediaFormat.KEY_MIME) ?: continue
             if (m.startsWith("video") && mime.isEmpty()) {
                 mime = m
+                videoTrack = i
                 profile = runCatching { format.getInteger(MediaFormat.KEY_PROFILE) }.getOrDefault(0)
                 colStandard = runCatching { format.getInteger(MediaFormat.KEY_COLOR_STANDARD) }.getOrDefault(0)
                 colTransfer = runCatching { format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) }.getOrDefault(0)
@@ -432,6 +462,7 @@ private fun probeFull(file: File): TikProbeFull {
                 audioMime = m
                 audioRate = runCatching { format.getInteger(MediaFormat.KEY_SAMPLE_RATE) }.getOrDefault(0)
                 audioChannels = runCatching { format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }.getOrDefault(0)
+                audioBitrate = runCatching { format.getInteger(MediaFormat.KEY_BIT_RATE) / 1000 }.getOrDefault(0)
             }
             if (mime.isNotEmpty() && audioMime.isNotEmpty()) break
         }
@@ -443,6 +474,8 @@ private fun probeFull(file: File): TikProbeFull {
         durMs, w, h, fps, mime, rotation = probeRotation(file),
         audioMime = audioMime, audioSampleRate = audioRate, audioChannels = audioChannels,
         videoProfile = profile, colorStandard = colStandard, colorTransfer = colTransfer, colorRange = colRange,
+        keyGapSec = if (videoTrack >= 0) maxKeyframeGapSec(file, videoTrack) else 0.0,
+        audioBitrateKbps = audioBitrate,
     )
 }
 
@@ -889,6 +922,18 @@ private fun readBoxes(raf: RandomAccessFile, from: Long, to: Long): List<Mp4Box>
         offset += size
     }
     return boxes
+}
+
+private fun mp4MoovFirst(file: File): Boolean {
+    if (file.length() < 16) return false
+    return runCatching {
+        RandomAccessFile(file, "r").use { raf ->
+            val boxes = readBoxes(raf, 0, file.length())
+            val moov = boxes.firstOrNull { it.type == "moov" }
+            val mdat = boxes.firstOrNull { it.type == "mdat" }
+            moov != null && mdat != null && moov.start < mdat.start
+        }
+    }.getOrDefault(false)
 }
 
 /** Moves the moov atom before mdat (faststart), adjusting chunk offsets.
@@ -1609,6 +1654,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
     var encPreset by remember { mutableIntStateOf(0) }
     var optimizeNote by remember { mutableStateOf("") }
     var optimizeStatus by remember { mutableStateOf("") }
+    var specResults by remember { mutableStateOf<List<TikSpecResult>>(emptyList()) }
     var allowComment by remember { mutableStateOf(true) }
     var allowDuet by remember { mutableStateOf(true) }
     var allowStitch by remember { mutableStateOf(true) }
@@ -1723,6 +1769,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                     optimized = null
                     optimizeNote = ""
                     optimizeStatus = ""
+                    specResults = emptyList()
                     done = null
                     error = null
                 }
@@ -1736,6 +1783,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
         error = null
         optimizeNote = ""
         optimizeStatus = ""
+                    specResults = emptyList()
         done = null
         progress = 0f
         eta = ""
@@ -1747,7 +1795,8 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
             var lowBitrateBoost = false
             var boostBps = 0
             var srcKbps = 0
-            val result = runCatching {
+            var checkedResults: List<TikSpecResult> = emptyList()
+            var result = runCatching {
                 val out = File(context.cacheDir, "tiktok-optimized-${System.currentTimeMillis()}.mp4")
                 val dur = probe?.first ?: 0L
                 var working = input
@@ -1859,7 +1908,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 } else {
                     working
                 }
-                if (direct.absolutePath != working.absolutePath) {
+                var produced = if (direct.absolutePath != working.absolutePath) {
                     direct
                 } else {
                     val base = if (needsTranscode) {
@@ -1917,6 +1966,44 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                         }.getOrDefault(base)
                     }
                 }
+            // 1:1 spec check on the produced file: verify every current
+            // TikTok requirement against the actual output, then run one
+            // corrective pass for any hard miss and re-check.
+            runCatching {
+                fun check(p: TikProbeFull, f: File, transcoded: Boolean) =
+                    tikTokSpecCheck(p, f.length(), mp4MoovFirst(f), serverProfile.moovFirst, portraitLimit, transcoded)
+                var probe = probeFull(produced)
+                var results = check(probe, produced, wasTranscode)
+                val hardFails = results.filter { it.hard && !it.ok }
+                if (hardFails.isNotEmpty()) {
+                    val containerOnly = hardFails.all { it.name.startsWith("Container") }
+                    val fixed = if (containerOnly) {
+                        runCatching {
+                            applyContainerPatches(produced, forceIdentityMatrix = probe.rotation != 0, encoderTag = patchEncoderTag, ftypMajor = serverProfile.ftypMajor, ftypCompat = serverProfile.ftypCompat, moovFirst = true, hasFree = serverProfile.hasFree) { }
+                        }.getOrDefault(produced)
+                    } else {
+                        val (tw, th) = tikTokTranscodeTargetSize(probe.width, probe.height, portraitLimit)
+                        val corrected = File(context.cacheDir, "tiktok-spec-fix.mp4")
+                        transcodeToSpec(
+                            context, produced, corrected, tw, th, probe.fps,
+                            onProgress = { fraction -> progress = 0.9f + fraction * 0.1f },
+                            preset = preset,
+                            rotationDegrees = probe.rotation,
+                        )
+                        wasTranscode = true
+                        runCatching {
+                            applyContainerPatches(corrected, forceIdentityMatrix = probe.rotation != 0, encoderTag = patchEncoderTag, ftypMajor = serverProfile.ftypMajor, ftypCompat = serverProfile.ftypCompat, moovFirst = serverProfile.moovFirst, hasFree = serverProfile.hasFree) { }
+                        }.getOrDefault(corrected)
+                    }
+                    if (fixed.absolutePath != produced.absolutePath) {
+                        produced = fixed
+                        probe = probeFull(produced)
+                        results = check(probe, produced, wasTranscode)
+                    }
+                }
+                checkedResults = results
+            }
+                produced
             }.getOrElse { e ->
                 failureMessage = e.message ?: e.javaClass.simpleName
                 input
@@ -1932,6 +2019,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                     else if (wasTranscode) " · re-encoded to spec, verified"
                     else if (hevcPassthrough) " · HEVC packaged lossless for TikTok's original path, verified"
                     else " · packaged lossless, verified"
+                if (checkedResults.isNotEmpty()) readyStatus += " \u00b7 spec ${checkedResults.count { it.ok }}/${checkedResults.size}"
                 if (kbps in 1..5999 && maxOf(p.width, p.height) >= 1080) {
                     context.getString(R.string.tiktok_low_bitrate_note, kbps)
                 } else {
@@ -1942,6 +2030,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 optimized = result
                 optimizeNote = note
                 optimizeStatus = readyStatus
+                specResults = checkedResults
                 busy = null
                 progress = 1f
                 eta = ""
@@ -2121,6 +2210,14 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 }
                 if (optimizeStatus.isNotBlank()) {
                     Text(optimizeStatus, color = Am.HomeMid, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+                if (specResults.isNotEmpty()) {
+                    Text("TikTok spec check", color = Am.HomeInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    for (r in specResults) {
+                        val mark = if (r.ok) "OK" else if (r.hard) "FAIL" else "!"
+                        val tint = when { r.ok -> Am.HomeMid; r.hard -> Color(0xFFE5484D); else -> Color(0xFFB7791F) }
+                        Text("$mark ${r.name}: ${r.measured} (needs ${r.required})", color = tint, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
                 }
             }
             Box(

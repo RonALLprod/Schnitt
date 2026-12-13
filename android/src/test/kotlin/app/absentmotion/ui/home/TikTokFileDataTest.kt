@@ -348,6 +348,57 @@ class TikTokFileDataTest {
         assertEquals(992L, bare.delta)
     }
 
+    private fun probe(
+        mime: String = "video/avc",
+        width: Int = 1080,
+        height: Int = 1920,
+        fps: Double = 30.0,
+        profile: Int = android.media.MediaCodecInfo.CodecProfileLevel.AVCProfileHigh,
+        keyGapSec: Double = 1.0,
+        audioBitrateKbps: Int = 192,
+    ) = TikProbeFull(
+        durationMs = 60_000, width = width, height = height, fps = fps, mime = mime,
+        audioMime = "audio/mp4a-latm", audioSampleRate = 48_000, audioChannels = 2,
+        videoProfile = profile, colorStandard = 1, colorTransfer = 13, colorRange = 2,
+        keyGapSec = keyGapSec, audioBitrateKbps = audioBitrateKbps,
+    )
+
+    private fun check(p: TikProbeFull, bytes: Long, moovFirst: Boolean = true, expectMoovFirst: Boolean = true, transcoded: Boolean = true) =
+        tikTokSpecCheck(p, bytes, moovFirst, expectMoovFirst, 1920, transcoded)
+
+    @Test fun specCheckPassesCompliantTranscode() {
+        val results = check(probe(), bytes = 120_000_000L)
+        assertEquals(emptyList<String>(), results.filter { it.hard && !it.ok }.map { it.name })
+        assertTrue(results.all { it.ok || !it.hard })
+    }
+
+    @Test fun specCheckFailsStarvedBitrate() {
+        val results = check(probe(), bytes = 15_000_000L)
+        val density = results.single { it.name == "Bitrate density" }
+        assertFalse(density.ok)
+        assertTrue(density.hard)
+    }
+
+    @Test fun specCheckHevcPassthroughAndWrongCodec() {
+        val hevc = check(probe(mime = "video/hevc"), bytes = 120_000_000L, transcoded = false)
+        assertTrue(hevc.single { it.name == "Video codec" }.ok)
+        val webm = check(probe(mime = "video/webm"), bytes = 120_000_000L)
+        val codec = webm.single { it.name == "Video codec" }
+        assertFalse(codec.ok)
+        assertTrue(codec.hard)
+    }
+
+    @Test fun specCheckKeyframeGapAndContainer() {
+        val gap = check(probe(keyGapSec = 4.0), bytes = 120_000_000L)
+        val kg = gap.single { it.name == "Keyframe interval" }
+        assertFalse(kg.ok)
+        assertTrue(kg.hard)
+        val container = check(probe(), bytes = 120_000_000L, moovFirst = false)
+        val cont = container.single { it.name == "Container faststart" }
+        assertFalse(cont.ok)
+        assertTrue(cont.hard)
+    }
+
     @Test fun scrapeScriptReadsOriginalLaneFields() {
         assertTrue(TIKTOK_SCRAPE_JS.contains("playAddrStruct"))
         assertTrue(TIKTOK_SCRAPE_JS.contains("encodedType"))
