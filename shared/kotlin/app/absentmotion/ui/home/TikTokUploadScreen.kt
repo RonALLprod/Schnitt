@@ -4643,30 +4643,45 @@ private fun TikTokCheckPane(appSettings: AppSettings?, original: TikProbeFull?, 
                     )
                     Spacer(Modifier.height(10.dp))
                 }
-                AndroidView(
-                    factory = { ctx ->
-                        runCatching {
-                            WebView(ctx).apply {
-                                setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
-                                setBackgroundColor(android.graphics.Color.WHITE)
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.userAgentString = TIKTOK_UA
-                                webViewClient = WebViewClient()
-                                webViewRef.view = this
-                            }
-                        }.getOrDefault(android.view.View(ctx))
-                    },
-                    onRelease = { view ->
-                        if (view is WebView) view.destroy()
-                        if (webViewRef.view === view) webViewRef.view = null
-                    },
-                    modifier = if (scrapeVisible) {
-                        Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(16.dp))
-                    } else {
-                        Modifier.size(1.dp)
-                    },
-                )
+                if (app.absentmotion.platform.PlatformFeatures.desktop) {
+                    val scrapeContext = LocalContext.current
+                    Box(
+                        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(Am.Card)
+                            .clickable { app.absentmotion.platform.openExternalUrl(scrapeContext, scrapeUrl!!) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Open TikTok in your browser to finish — posting still works here via Zernio.",
+                            color = Am.HomeInk, fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            runCatching {
+                                WebView(ctx).apply {
+                                    setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                                    setBackgroundColor(android.graphics.Color.WHITE)
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.userAgentString = TIKTOK_UA
+                                    webViewClient = WebViewClient()
+                                    webViewRef.view = this
+                                }
+                            }.getOrDefault(android.view.View(ctx))
+                        },
+                        onRelease = { view ->
+                            if (view is WebView) view.destroy()
+                            if (webViewRef.view === view) webViewRef.view = null
+                        },
+                        modifier = if (scrapeVisible) {
+                            Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(16.dp))
+                        } else {
+                            Modifier.size(1.dp)
+                        },
+                    )
+                }
             }
         }
     }

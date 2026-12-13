@@ -22,7 +22,7 @@ kotlin {
         kotlin.srcDir(layout.buildDirectory.dir("generated/strings"))
         kotlin.exclude(
             "app/absentmotion/ui/filament/FilamentModelPreview.kt",
-            "app/absentmotion/ui/home/TikTokScreen.kt",
+
 
             "app/absentmotion/media/FfampProbe.kt",
             "app/absentmotion/compat/AureaBackend.kt",

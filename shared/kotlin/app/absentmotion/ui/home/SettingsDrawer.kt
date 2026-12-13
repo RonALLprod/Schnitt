@@ -671,7 +671,43 @@ internal fun PlaybackAdvancedRows(settings: AppSettings) {
 
 @Composable
 internal fun ScreenRecorderRows(settings: AppSettings) {
-    if (DESK) return
+    if (DESK) {
+        val context = LocalContext.current
+        val recording by app.absentmotion.recorder.DesktopScreenRecorder.recording.collectAsState()
+        val savedMessage by app.absentmotion.recorder.DesktopScreenRecorder.message.collectAsState()
+        Text(
+            stringResource(R.string.settings_recorder_resolution),
+            Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        )
+        Box(
+            Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 15.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (recording) Color(0xFFE5484D) else Am.Accent)
+                .clickable {
+                    if (recording) app.absentmotion.recorder.DesktopScreenRecorder.stop()
+                    else app.absentmotion.recorder.DesktopScreenRecorder.start(context)
+                },
+            Alignment.Center,
+        ) {
+            Text(
+                stringResource(if (recording) R.string.settings_recorder_stop else R.string.settings_recorder_start),
+                color = if (recording) Color.White else Am.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+        if (recording) {
+            Text(
+                stringResource(R.string.settings_recorder_recording),
+                Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Color(0xFFE5484D), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            )
+        } else if (!savedMessage.isNullOrBlank()) {
+            Text(
+                savedMessage ?: "",
+                Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Am.HomeMid, fontSize = 12.sp,
+            )
+        }
+        Divider(10.dp)
+        return
+    }
     val context = LocalContext.current
     val recording by ScreenRecorderState.recording.collectAsState()
     val savedMessage by ScreenRecorderState.message.collectAsState()
