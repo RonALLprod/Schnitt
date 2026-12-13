@@ -436,7 +436,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 }
             }
         }
-        mediaScope.launch { runCatching { media?.invalidate() } }
+        loadedPictures = emptyMap()
     }
 
     fun releaseVideo(): Job? { VideoProxies.paused = false; return null }
@@ -819,7 +819,6 @@ class EngineThread(private val background: Int, private val context: Context? = 
         exportSession(withContext(Dispatchers.Default) { Scene.parse(xml) }, smoothing, fps, block = block)
 
     suspend fun <T> exportSession(document: Scene, smoothing: Smoothing = Smoothing(), fps: Int = 0, fullQuality: Boolean = false, block: suspend ExportSession.() -> T): T {
-        media?.fullQuality = fullQuality
         try {
             return withDocument(document, 0) {
             val interpolation = if (smoothing.active) DeskInterpolation.open(checkNotNull(context), smoothing, fps) else null
@@ -833,7 +832,6 @@ class EngineThread(private val background: Int, private val context: Context? = 
             }
             }
         } finally {
-            media?.fullQuality = false
         }
     }
 
