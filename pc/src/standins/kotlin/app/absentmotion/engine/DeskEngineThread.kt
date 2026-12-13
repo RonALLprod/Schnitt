@@ -436,6 +436,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 }
             }
         }
+        mediaScope.launch { runCatching { media?.invalidate() } }
     }
 
     fun releaseVideo(): Job? { VideoProxies.paused = false; return null }
@@ -815,10 +816,12 @@ class EngineThread(private val background: Int, private val context: Context? = 
     }
 
     suspend fun <T> exportSession(xml: String, smoothing: Smoothing = Smoothing(), fps: Int = 0, block: suspend ExportSession.() -> T): T =
-        exportSession(withContext(Dispatchers.Default) { Scene.parse(xml) }, smoothing, fps, block)
+        exportSession(withContext(Dispatchers.Default) { Scene.parse(xml) }, smoothing, fps, block = block)
 
-    suspend fun <T> exportSession(document: Scene, smoothing: Smoothing = Smoothing(), fps: Int = 0, block: suspend ExportSession.() -> T): T =
-        withDocument(document, 0) {
+    suspend fun <T> exportSession(document: Scene, smoothing: Smoothing = Smoothing(), fps: Int = 0, fullQuality: Boolean = false, block: suspend ExportSession.() -> T): T {
+        media?.fullQuality = fullQuality
+        try {
+            return withDocument(document, 0) {
             val interpolation = if (smoothing.active) DeskInterpolation.open(checkNotNull(context), smoothing, fps) else null
             val session = ExportSession(document, interpolation)
             try { session.block() } finally {
@@ -828,7 +831,11 @@ class EngineThread(private val background: Int, private val context: Context? = 
                     if (mediaScene != null) mediaScope.launch(Dispatchers.Main) { refreshMedia() }
                 }
             }
+            }
+        } finally {
+            media?.fullQuality = false
         }
+    }
 
     suspend fun shapeIcon(xml: String, size: Int, color: Int): Bitmap? {
         awaitMedia()

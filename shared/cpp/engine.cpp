@@ -1454,6 +1454,11 @@ void EngineImpl::syncPipelines() {
 
 void EngineImpl::trim() {
     fTrails.clear();
+    fPictures.clear();
+    fMasks.clear();
+    fVideoFrames.clear();
+    fMosh.clear();
+    ClearModels();
     fEffects.forgetHeld();
     fUploads.clear();
     for (auto& [key, video] : fVideoFrames) video.flows.clear();

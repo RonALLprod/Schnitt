@@ -19,6 +19,8 @@ namespace {
 constexpr float kRadians = 3.14159265f / 180;
 constexpr float kNear = 1;
 
+void ClearModels() { Models().clear(); }
+
 std::map<std::string, std::shared_ptr<const Model>>& Models() {
     thread_local std::map<std::string, std::shared_ptr<const Model>> models;
     return models;
@@ -105,7 +107,7 @@ struct Shape {
     const float* normals(const Model& m) const { return turned.empty() ? m.normals.data() : turned.data(); }
 };
 
-Shape Posed(const Model& m, const Layer& l, float t) {
+Shape ComputePosed(const Model& m, const Layer& l, float t) {
     Shape shape;
     if (!m.skin) return shape;
     const ModelSkin& s = *m.skin;
@@ -140,6 +142,20 @@ Shape Posed(const Model& m, const Layer& l, float t) {
     return shape;
 }
 
+const Shape& CPosed(const Model& m, const Layer& l, float t) {
+    thread_local const Model* cachedModel = nullptr;
+    thread_local int64_t cachedLayer = 0;
+    thread_local float cachedT = 0;
+    thread_local Shape cached;
+    if (cachedModel != &m || cachedLayer != l.id || cachedT != t) {
+        cached = ComputePosed(m, l, t);
+        cachedModel = &m;
+        cachedLayer = l.id;
+        cachedT = t;
+    }
+    return cached;
+}
+
 uint32_t Tinted(uint32_t c, uint32_t tint) {
     auto mix = [&](int shift) { return ((((c >> shift) & 0xff) * ((tint >> shift) & 0xff) + 127) / 255) << shift; };
     return mix(24) | mix(16) | mix(8) | mix(0);
@@ -170,7 +186,7 @@ SkRect ModelBounds(const Layer& l, double timeMs) {
     if (found == Models().end() || !l.projected || !SeenPlacement(l, timeMs, &p)) return SkRect::MakeEmpty();
     const Model& m = *found->second;
     const SkM44 body = Body(l, p, timeMs);
-    const Shape shape = Posed(m, l, l.localTime(timeMs));
+    const Shape shape = CPosed(m, l, l.localTime(timeMs));
     const float* positions = shape.positions(m);
     float left = INFINITY, top = INFINITY, right = -INFINITY, bottom = -INFINITY;
     for (size_t v = 0; v + 2 < m.positions.size(); v += 3) {
@@ -228,7 +244,7 @@ void DrawModel(SkCanvas* canvas, const Layer& l, double timeMs, float alpha, con
     const SkV3 light = SkV3{std::cos(angle), -std::sin(angle), -1.2f}.normalize();
     const float ambient = l.value("ambient", 0, t, 0.35f), intensity = l.value("intensity", 0, t, 1);
 
-    const Shape shape = Posed(m, l, t);
+    const Shape shape = CPosed(m, l, t);
     const float* vertexAt = shape.positions(m);
     const float* normalAt = shape.normals(m);
     std::vector<uint32_t> tints;

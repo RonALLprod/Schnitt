@@ -271,6 +271,7 @@ bool DrawingEffect(const std::string& id);
 const Anim* StrokeRecolor(const Layer& layer);
 bool ShutterBlurOf(const Layer& layer, double timeMs, ShutterBlur* blur);
 void SetFastShutterBlur(bool fast);
+void ClearModels();
 void SetMemoryTight(bool tight);
 bool MemoryTight();
 void SetPreviewSettle(const std::function<void()>* settle);

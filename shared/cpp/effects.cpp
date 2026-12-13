@@ -358,7 +358,16 @@ half4 main(float2 p) {
 sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t, double timeMs, const SkRect& area,
                                   SkMatrix placed, const SkRect& seen, const SkRect& inside, float reach, sk_sp<SkImageFilter> input) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(kPuppetShader)).effect;
-    const std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
+    std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
+    if (pins.size() > 4) {
+        const size_t want = std::max<size_t>(4, pins.size() / (size_t)std::max(1, PreviewDivisor()));
+        if (want < pins.size()) {
+            std::vector<warp::Pin> thinned;
+            const size_t step = (pins.size() + want - 1) / want;
+            for (size_t i = 0; i < pins.size(); i += step) thinned.push_back(pins[i]);
+            pins = std::move(thinned);
+        }
+    }
     if (!effect || pins.empty()) return input;
     const bool special = std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) { return p.mode != 0; });
     const bool changed = !warp::AtRest(pins) || std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) {
@@ -874,7 +883,7 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
     if (!(length > 0) || !std::isfinite(angle)) return input;
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     auto turned = SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(-angle), linear, input);
-    auto blurred = SkImageFilters::Blur(length * 0.3f, 0, SkTileMode::kDecal, turned);
+    auto blurred = SkImageFilters::Blur(std::max(0.0f, length * 0.3f / std::max(1, PreviewDivisor())), 0, SkTileMode::kDecal, turned);
     return SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(angle), linear, blurred);
 }
 
@@ -1555,7 +1564,7 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
                                                   : SkImageFilters::RuntimeShader(b, radius * s, names.data(), inputs.data(), (int)inputs.size());
         return down > 1 ? SkImageFilters::MatrixTransform(SkMatrix::Scale(down, down), linear, std::move(out)) : out;
     };
-    const int rounds = d.repeat.empty() ? 1 : std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10);
+    const int rounds = d.repeat.empty() ? 1 : std::max(1, std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10) / std::max(1, PreviewDivisor()));
     for (int round = 0; round < rounds; round++) {
         std::map<std::string, sk_sp<SkImageFilter>> buffers;
         for (const Pass& p : d.passes) {

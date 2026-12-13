@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import app.absentmotion.library.CrashLogs
 import kotlinx.coroutines.delay
 
 private const val MIB = 1L shl 20
@@ -197,7 +198,7 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
 
 fun diskBudget(free: Long): Long = minOf(MAX_DISK_BUDGET, (free - DISK_RESERVE) / 4).coerceAtLeast(0L)
 
-data class CacheKey(val projectId: String, val scene: Scene, val divisor: Int, val emojiStyle: Int, val resources: Long = 0, val accurateBlur: Boolean = true, val group: List<Long> = emptyList(), val proxies: Boolean = true)
+data class CacheKey(val projectId: String, val scene: Scene, val divisor: Int, val emojiStyle: Int, val resources: Long = 0, val accurateBlur: Boolean = true, val group: List<Long> = emptyList(), val proxies: Boolean = true, val samples: Int = 1)
 
 internal fun cacheBarShows(cached: CacheKey, now: CacheKey, catchingUp: Boolean): Boolean =
     cached.projectId == now.projectId && (cached.scene.node === now.scene.node || catchingUp && cached.copy(scene = now.scene) == now)
@@ -405,7 +406,7 @@ object PreviewCache {
                 if (frame in built) { index++; continue }
                 if (!heapRoom(width.toLong() * height * 12)) return
                 val started = System.nanoTime()
-                val pixels = state.engine.capturePreviewFrame(next.scene, next.scene.frameStart(frame), width, height, next.accurateBlur, ::current)
+                val pixels = state.engine.capturePreviewFrame(next.scene, next.scene.frameStart(frame), width, height, next.accurateBlur, ::current, samplesDivisor = next.samples)
                 if (pixels == null) {
                     if (!built.raw || ++refused >= 20) { refused = 0; index++; continue }
                     delay(50)
@@ -453,7 +454,7 @@ object PreviewCache {
     }
 
     fun keyOf(state: EditorState, resources: Long = state.engine.mediaRevision.value) =
-        CacheKey(state.projectId, state.scene, state.settings.effectivePreviewDivisor(), state.settings.emojiStyle, resources, state.settings.fullMotionBlur, state.groupPath, state.settings.useProxies)
+        CacheKey(state.projectId, state.scene, state.settings.effectivePreviewDivisor(), state.settings.emojiStyle, resources, state.settings.fullMotionBlur, state.groupPath, state.settings.useProxies, state.settings.samplesDivisor)
 
     fun render(state: EditorState, context: Context, scope: CoroutineScope, allFrames: Boolean = false) {
         if (phase == Phase.Rendering) return
@@ -521,6 +522,7 @@ object PreviewCache {
                 val per = built.count.coerceAtLeast(1)
                 Log.i(TAG, "render %s frames=%d of %d size=%dx%d bytes=%d avg=%d budget=%d ms=%.0f perFrame=%.1f still=%.1f encode=%.1f".format(
                     outcome, built.count, range.count(), width, height, built.bytes, built.bytes / per, budget, ms, ms / per, stillNs / 1e6 / per, encodeNs / 1e6 / per))
+                CrashLogs.note("preview cache $outcome: ${built.count}/${range.count()} frames, ${ms.toLong()}ms, store ${built.bytes / 1048576}MB, still avg ${stillNs / per / 1_000_000}ms/frame")
                 finish(app, next.copy(resources = resources), built, width, height, outcome, scene.lastFrame, scene.fps)
             } finally {
                 if (building === made) building = null
