@@ -277,6 +277,8 @@ bool MemoryTight();
 void SetPreviewSettle(const std::function<void()>* settle);
 void StopPreview();
 void SetPreviewDivisor(int divisor);
+void SetShutterDivisor(int divisor);
+int ShutterDivisor();
 int PreviewDivisor();
 void SetShutterAnyTime(bool on);
 bool ShutterAnyTime();

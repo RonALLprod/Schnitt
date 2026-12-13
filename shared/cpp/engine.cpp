@@ -1321,9 +1321,11 @@ int EngineImpl::renderScene(Target* target, double timeMs, float scale, float dx
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!fAccurateBlur);
         SetPreviewDivisor(view.sampleDivisor);
+        SetShutterDivisor(view.pixelDivisor);
         RenderPreview(canvas, target->width, target->height, fScene, timeMs, scale, dx, dy, background,
                       selectedId, handles, view, fCameraView, this->pictures(), fx);
         SetPreviewDivisor(1);
+        SetShutterDivisor(1);
         SetFastShutterBlur(false);
     });
 }
