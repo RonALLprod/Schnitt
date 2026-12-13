@@ -1,33 +1,33 @@
 {
-  "tag": "v5.33.5",
-  "name": "Schnitt 5.33.5",
-  "published": "2026-12-13T05:02:16Z",
-  "notes": "# What's new in 5.33.5\n\nEverything from 5.33.4, plus freeze and memory fixes. Same app, no quality loss.\n\n## Stability\n\n- The preview can no longer lock up forever: interactive engine queries time out cleanly instead of waiting on a stuck render, and a watchdog replaces a wedged render thread in place (no force-stop, no phone restart) and stops using the graphics backend that wedged.\n- Memory pressure now actually frees the preview cache: low pressure drops decoded frames and evicts distant cached frames, critical pressure clears the cache completely, instead of holding on to it.\n- Heavy effects stay fluid in preview: Spin Blur, Lens Blur, Radial Blur, Vortex Blur, Directional Blur and the streak effects sample with far fewer taps, Polar Displacement does its math cheaper, and Circular Ripple / Displacement Map skip sub-pixel work. No look change at normal sizes, a fraction of the cost.\n",
+  "tag": "v5.33.6",
+  "name": "Schnitt 5.33.6",
+  "published": "2026-12-13T08:54:47Z",
+  "notes": "# What's new in 5.33.6\n\nEverything from 5.33.5, plus the 5.6.1 beat engine, After Effects effect packs, and a full performance pass. Same app, same look at full quality.\n\n## Beats\n\n- New beat detector (SuperFlux onset tracking with harmonic grid fitting): steadier grids on real music, hits mode for drums, and beat intensity (Light/Intense) detection.\n- Beat marker editor: tap the timeline to add or remove beats, shift the whole grid, halve/double the tempo, and auto-generate — all non-destructive.\n- Beat Link fixes: linked properties now follow the right beats after edits and copies.\n\n## Effects\n\n- Three new downloadable After Effects packs: **AE Studio** (247 effects), **AE Compositor** (147) and **AE Classic** (69), joining Toji Motion and Ultra Motion. Open any pack to install the whole bundle at once.\n- New setting **Show More Effects in categories** lists pack effects inside the effect categories instead of only under their pack.\n\n## Downloads\n\n- AI model downloads fixed: Split into Layers, cut-out, noise removal, object removal and upscale models now download from Schnitt's own hosting, with the original AbsentMotion ai-models releases as fallback — no more HTTP 404.\n\n## Performance (everything)\n\n- The Samples divisor now actually scales the live preview: the picture renders at divisor resolution and upscales smoothly, and tap-heavy effects (blur taps/box passes, feather, inner blur, border morphs, extent scans), shutter sampling and particle counts all scale with it. Exports stay full quality.\n- Preview stills and the background preview cache use the same divisor scaling, plus an automatic resolution boost that reacts to real frame times.\n- Less churn per frame: shader uniform filling reuses buffers instead of allocating, picture decoding respects a RAM-based size budget, text blips and video frames are cached with hard bounds, palette/glyph/emoji caches evict instead of clearing, export flushes are coarsened, thermal checks are cached, and the AI speed learner now remembers per-device results across restarts.\n- Fixed a hard freeze path in the focus-pull graph, AI sound gap placement in mixed audio, keeping copies of cached media, and leftover staging folders after failed tool installs.\n\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 156322394,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.5/app-arm64-v8a.apk"
+      "size": 157348459,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.6/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 151444947,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.5/app-armeabi-v7a.apk"
+      "size": 152469840,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.6/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 139897142,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.5/app-compatible-arm64-v8a.apk"
+      "size": 140571787,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.6/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 134984759,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.5/app-compatible-armeabi-v7a.apk"
+      "size": 135658908,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.6/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 177298344,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.5/app-universal.apk"
+      "size": 178325461,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.6/app-universal.apk"
     }
   ]
 }
