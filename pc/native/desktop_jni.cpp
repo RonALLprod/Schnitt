@@ -612,11 +612,13 @@ JNIEXPORT jboolean JNICALL JNI(renderPreview)(JNIEnv* e, jobject, jlong h, jdoub
     am::SetFastShutterBlur(!d->accurateBlur);
     am::SetPreviewSettle(d->accurateBlur ? &settle : nullptr);
     am::SetPreviewDivisor(view.sampleDivisor);
+    am::SetShutterDivisor(view.pixelDivisor);
     {
         SkAutoCanvasRestore keep(surface->getCanvas(), true);
         am::RenderPreview(surface->getCanvas(), w, height, d->scene, time, scale, dx, dy, (uint32_t)background, selectedId, handles, view, d->cameraView, d->media(), fx);
     }
     am::SetPreviewDivisor(1);
+    am::SetShutterDivisor(1);
     am::SetPreviewSettle(nullptr);
     am::SetFastShutterBlur(false);
     return !gpu || surface->readPixels(info, reinterpret_cast<void*>(address), (size_t)rowBytes, 0, 0);
