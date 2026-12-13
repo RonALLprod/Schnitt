@@ -1,33 +1,33 @@
 {
-  "tag": "v5.33.7",
-  "name": "Schnitt 5.33.7",
-  "published": "2026-12-13T14:55:36Z",
-  "notes": "# What's new in 5.33.7\n\nEverything from 5.33.6, plus a major preview-performance overhaul. Same app, same look at full quality.\n\n## Preview performance\n\n- **Preview Quality and Samples are now fully separate controls.** Preview Quality sets the output raster resolution only; Samples scales the effect maths (blur taps, box passes, glow/shutter sampling, particle counts, border morphs, extent scans, puppet density, echo/feedback/repeat copies, dither resolution). Lowering Preview Quality no longer drags effect maths down with it, and Samples no longer shrinks the output canvas.\n- **Dynamic resolution boost:** when adaptive preview is on, the app automatically coarsens effect sampling while frames are expensive and eases back to full quality when they're cheap — smoother playback on low-end devices without touching output resolution.\n- **Heavy effects scale with Samples:** Spin/Lens/Radial/Vortex/Directional blur, glow, outline, feather, morph, shutter, echo, video feedback, repeats, scatter3d, fracture3d, dither, particles and the depth/displacement paths all reduce their per-pixel work proportionally. Exports always render at full quality regardless of preview settings.\n\n## Downloads\n\n- AI model downloads (Split into Layers, cut-out, noise removal, object removal, upscale) are served from Schnitt's own hosting with the original AbsentMotion releases as fallback — no more HTTP 404 on model download.\n",
+  "tag": "v5.33.8",
+  "name": "Schnitt 5.33.8",
+  "published": "2026-12-13T23:34:27Z",
+  "notes": "# What's new in 5.33.8\n\nEverything from 5.33.7, plus major memory fixes for heavy projects.\n\n## Memory\n\n- Opening and editing large projects (100+ layers) now uses a fraction of the memory: picture decoding is bounded by your RAM and the number of images, the engine frees its GPU textures, video frames and 3D models under memory pressure instead of holding them until Android closes the app, and the preview cache trims harder when the system is low.\n- Exports always decode at full quality; the smaller preview decode limit never affects export output.\n\n## Performance\n\n- Every bundled effect now scales its sampling with Samples: distortion/warp, procedural, 3D raymarched shapes, blurs, glow, echo, repeats and more. The downloaded Toji Motion and Ultra Motion blur/glow packs scale too.\n\n## Crash logs\n\n- Crash logs now include a memory breakdown (app, peak, swap, Java heap), project media/effect counts, first-frame render time, preview-cache build stats (frames built/reused, duration) and export start/end timing, so freezes and low-memory closes are much easier to understand.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 157351227,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-arm64-v8a.apk"
+      "size": 157358515,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 152473232,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-armeabi-v7a.apk"
+      "size": 152480732,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 140573383,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-compatible-arm64-v8a.apk"
+      "size": 140579983,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 135660596,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-compatible-armeabi-v7a.apk"
+      "size": 135667100,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 178328641,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-universal.apk"
+      "size": 178336937,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-universal.apk"
     }
   ]
 }
