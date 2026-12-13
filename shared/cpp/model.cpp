@@ -24,8 +24,6 @@ std::map<std::string, std::shared_ptr<const Model>>& Models() {
     return models;
 }
 
-void ClearModels() { Models().clear(); }
-
 struct Face {
     float depth;
     int index;
@@ -33,6 +31,8 @@ struct Face {
 };
 
 }
+
+void ClearModels() { Models().clear(); }
 
 void SetModel(const std::string& uri, std::shared_ptr<const Model> model) {
     if (model) Models()[uri] = std::move(model);
