@@ -70,6 +70,11 @@ static size_t MemoryLeft() {
     return 0;
 #endif
 }
+#if TARGET_OS_IPHONE
+static bool LowRamMac() { return false; }
+#else
+static bool LowRamMac() { const size_t ram = Ram(); return ram > 0 && ram <= (size_t(8704) << 20); }
+#endif
 static bool MemoryTight(size_t used) {
     if (const size_t left = MemoryLeft()) return left < (size_t(1) << 30);
     return used > Ram() / 5 * 2;
@@ -82,6 +87,7 @@ static bool MemoryCritical(size_t used) {
 struct AutoReleaseScope {};
 static size_t Footprint() { return 0; }
 static bool MemoryHeavy(size_t) { return true; }
+static bool LowRamMac() { return false; }
 static bool MemoryTight(size_t) { return false; }
 static bool MemoryCritical(size_t) { return false; }
 #endif
@@ -130,10 +136,11 @@ struct Desktop {
 #else
             const size_t minCache = size_t(128) << 20;
 #endif
-            gpu->context()->setResourceCacheLimit(std::clamp(gpu->budget ? gpu->budget / 4 : size_t(512) << 20, minCache, size_t(512) << 20));
+            const size_t most = LowRamMac() ? size_t(256) << 20 : size_t(512) << 20;
+            gpu->context()->setResourceCacheLimit(std::clamp(gpu->budget ? gpu->budget / 4 : most, minCache, most));
         }
-        trails.layerBudget = size_t(128) << 20;
-        trails.budget = size_t(384) << 20;
+        trails.layerBudget = size_t(LowRamMac() ? 64 : 128) << 20;
+        trails.budget = size_t(LowRamMac() ? 192 : 384) << 20;
         if (gpu && gpu->budget) {
             trails.budget = std::min(trails.budget, gpu->budget / 4);
             trails.layerBudget = std::min(trails.layerBudget, trails.budget / 3);
@@ -359,6 +366,14 @@ JNIEXPORT void JNICALL JNI(trim)(JNIEnv*, jobject, jlong h) {
     if (!d->exportPending) d->exportSurface.reset();
     std::vector<uint8_t>().swap(d->frameBytes);
     if (GrDirectContext* context = DesktopContext(h)) context->freeGpuResources();
+}
+JNIEXPORT void JNICALL JNI(release)(JNIEnv* e, jobject o, jlong h) {
+    Desktop* d = ptr(h);
+    d->trails.clear();
+    d->mosh.clear();
+    d->layerPictures.clear();
+    d->masks.clear();
+    JNI(trim)(e, o, h);
 }
 JNIEXPORT jlong JNICALL JNI(gpuBytes)(JNIEnv*, jobject, jlong h) {
     size_t bytes = 0;

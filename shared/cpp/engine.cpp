@@ -271,7 +271,7 @@ private:
             return found == fMasks.end() ? nullptr : found->second;
         };
     }
-    int frame(Target*, int64_t presentTimeNs, bool sync, const std::function<void(SkCanvas*)>& paint);
+    int frame(Target*, int64_t presentTimeNs, bool sync, const std::function<void(SkCanvas*)>& paint, double timeMs);
     bool grab(int width, int height, const std::function<void(SkCanvas*)>& paint, std::vector<uint8_t>* rgba);
     bool readSurface(SkSurface* surface, const SkImageInfo& out, bool tidy, std::vector<uint8_t>* rgba);
     bool offscreen(int width, int height, bool premultiplied, const std::function<void(SkCanvas*)>& paint,
@@ -1093,7 +1093,9 @@ bool EngineImpl::setPicture(const std::string& uri, int64_t layerId, AHardwareBu
 
 bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t pts, AHardwareBuffer* buffer, int colorStandard, int colorRange, const FrameCrop& crop) {
     const auto key = std::make_pair(uri, layerId);
-    auto image = buffer ? this->copyFrame(buffer, true, colorStandard, colorRange, crop, &key) : nullptr;
+    AHardwareBuffer_Desc desc{};
+    if (buffer) AHardwareBuffer_describe(buffer, &desc);
+    auto image = buffer ? this->copyFrame(buffer, desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || !(desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK), colorStandard, colorRange, crop, &key) : nullptr;
     if (!image) return false;
     auto& slot = fVideoFrames[{uri, layerId}];
     slot.frames[pts] = std::move(image);
@@ -1327,7 +1329,7 @@ int EngineImpl::renderScene(Target* target, double timeMs, float scale, float dx
         SetPreviewDivisor(1);
         SetShutterDivisor(1);
         SetFastShutterBlur(false);
-    });
+    }, timeMs);
 }
 
 int EngineImpl::renderFrame(Target* target, double timeMs, uint32_t background, int64_t presentTimeNs) {
@@ -1338,7 +1340,7 @@ int EngineImpl::renderFrame(Target* target, double timeMs, uint32_t background, 
         canvas->scale((float)target->width / fScene.width, (float)target->height / fScene.height);
         const LayerEffects fx = this->layerEffects();
         DrawScene(canvas, fScene, timeMs, this->pictures(), &fx);
-    });
+    }, timeMs);
 }
 
 SkSurface* EngineImpl::bufferSurface(AHardwareBuffer* buffer) {
@@ -1705,7 +1707,7 @@ int EngineImpl::failGpu(Target* target) {
 }
 
 int EngineImpl::frame(Target* target, int64_t presentTimeNs, bool sync,
-                      const std::function<void(SkCanvas*)>& paint) {
+                      const std::function<void(SkCanvas*)>& paint, double timeMs) {
     if (fGpuFailed || !target || std::none_of(fTargets.begin(), fTargets.end(),
             [&](const auto& t) { return t.get() == target; }) || (this->gl() ? target->eglSurface == EGL_NO_SURFACE : !target->swapchain)) return -1000;
     if (presentTimeNs > 0 && !(this->gl() ? fPresentationTime != nullptr : fDisplayTiming)) {
@@ -1741,7 +1743,7 @@ int EngineImpl::frame(Target* target, int64_t presentTimeNs, bool sync,
     if (fBackend == Backend::kGraphite) {
         {
             SkAutoCanvasRestore restore(surface->getCanvas(), true);
-            const bool grabbing = fEffects.grabs(fScene.layers);
+            const bool grabbing = fEffects.grabs(fScene.layers, timeMs);
             sk_sp<SkSurface> layer = target->encoder || grabbing || fAccurateBlur ? SkSurfaces::RenderTarget(fRecorder.get(), surface->imageInfo()) : nullptr;
             if (layer) {
                 const std::function<void()> flush = [this] { this->flushPartial(); };

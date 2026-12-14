@@ -42,6 +42,7 @@ class AppSettings(private val context: Context) {
     private var basicTransformState by mutableStateOf(prefs.getBoolean("basicTransform", true))
     private var rotate3dState by mutableStateOf(prefs.getBoolean("rotate3d", false))
     private var rotateFreeState by mutableStateOf(prefs.getBoolean("rotateFree", false))
+    private var moveXyzRotationState by mutableStateOf(prefs.getBoolean("moveXyzRotation", false))
     private var openGlState by mutableStateOf(prefs.getBoolean("graphicsOpenGl", false))
     private var previewEngineState by mutableStateOf(
         PreviewEngine.entries.firstOrNull { it.name == prefs.getString("previewEngine", null) }
@@ -184,6 +185,10 @@ class AppSettings(private val context: Context) {
     var rotateFree: Boolean
         get() = rotateFreeState
         set(value) { rotateFreeState = value; prefs.edit().putBoolean("rotateFree", value).apply() }
+
+    var moveXyzRotation: Boolean
+        get() = moveXyzRotationState
+        set(value) { moveXyzRotationState = value; prefs.edit().putBoolean("moveXyzRotation", value).apply() }
 
     var openGl: Boolean
         get() = openGlState

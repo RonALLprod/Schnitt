@@ -155,16 +155,60 @@ struct Sight {
     std::vector<depth::Cut> cuts;
 };
 
+struct MediaCrop {
+    float left = 0, top = 0, right = 1, bottom = 1;
+};
+
+struct LiveBoneDynamics {
+    float stiffness, damping, delayMs;
+};
+
+struct SpriteFrame {
+    std::string uri;
+    MediaCrop crop;
+    bool hasCrop = false;
+};
+
+struct SpriteState {
+    std::string id, name, trigger;
+    float fps = 8.0f;
+    bool loop = true;
+    bool flipX = false;
+    std::vector<SpriteFrame> frames;
+};
+
+struct SpriteController {
+    std::string mode = "auto4";
+    float threshold = 20.0f;
+    std::string idleMode = "lastDir";
+    bool pixelArt = true;
+    std::vector<SpriteState> states;
+};
+
+struct ResolvedSprite {
+    bool active = false;
+    std::string uri;
+    MediaCrop crop;
+    bool hasCrop = false;
+    bool flipX = false;
+    bool pixelArt = false;
+    int stateIndex = -1;
+    int frameIndex = 0;
+};
+
 struct Layer {
     int64_t id = 0;
     int64_t noiseId = 0;
     std::string kind;
     std::string label, shape, fillType, outlineShape;
     std::string mediaUri, mediaFillMode;
+    MediaCrop mediaCrop;
     int startTime = 0, endTime = 0;
     bool hidden = false, video = false, force3d = false, mixPieces = true, alight = false;
     Anim location, pivot, scale, rotation, skew, opacity, fillColor, tilt;
     std::vector<Property> props;
+    std::shared_ptr<const LiveBoneDynamics> liveBones;
+    std::shared_ptr<const SpriteController> sprite;
     std::vector<LayerEffect> effects;
     Stroke stroke;
     std::shared_ptr<TextLayout> text;
@@ -371,9 +415,11 @@ SkPath StrokePath(const Layer& layer, const SkPath& path, float t);
 SkPath OutlineAt(const Layer& layer, float t);
 SkMatrix LayerMatrix(const Layer& layer, float t);
 
-SkRect MediaRect(const Layer& layer, const SkRect& bounds, int width, int height);
+SkRect MediaSourceRect(const Layer& layer, int width, int height);
+SkRect MediaRect(const Layer& layer, const SkRect& bounds, float width, float height);
+ResolvedSprite ResolveSprite(const std::vector<Layer>* siblings, const Layer& layer, double timeMs);
 void DrawMedia(SkCanvas* canvas, const Layer& layer, const SkPath& path, float opacity,
-               const MediaPictures& pictures, float t = -1);
+               const MediaPictures& pictures, float t = -1, double timeMs = -1);
 
 struct ModelSkin {
     std::vector<int> parents, ids, jointBones, joints;

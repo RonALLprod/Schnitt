@@ -68,8 +68,6 @@ internal fun frameBufferCount(width: Int, height: Int): Int {
     return (cap / (width.toLong() * height * 4)).toInt().coerceIn(2, FrameBuffers)
 }
 
-internal fun exportThermalPauseMs(pauseMs: Long, frameNs: Long): Long = pauseMs
-
 internal suspend fun <T> holdingVideo(hold: () -> Job?, release: () -> Job?, block: suspend () -> T): T {
     val held = hold()
     try {
@@ -151,6 +149,7 @@ internal object DeskEncoders {
         Codec.Av1 -> listOf("av1_nvenc", "av1_qsv", "av1_amf", "av1_vaapi", "libsvtav1", "libaom-av1")
         Codec.Vp9 -> listOf("vp9_qsv", "libvpx-vp9")
         Codec.Apv -> listOf("liboapv")
+        Codec.ProRes -> listOf("prores_ffamp")
     }.filter { it in available }
 
     fun audio(codec: AudioCodec, kbps: Int = 0): List<String> = when (codec) {
