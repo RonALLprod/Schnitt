@@ -1,33 +1,33 @@
 {
-  "tag": "v5.33.10",
-  "name": "Schnitt 5.33.10",
-  "published": "2026-12-14T07:13:17Z",
-  "notes": "# What's new in 5.33.10\n\nEverything from 5.33.9, plus fixes for freezes and crashes with heavy effects.\n\n## Heavy effects (displacement map, blurs, glow, 3D)\n\n- The engine now actually enters its low-memory mode: it listens to Android's memory-pressure signal and low-RAM devices from the start, so big effect captures (2048px reads, 3D grabs) shrink on phones that need it instead of always running at full size.\n- Blur, glow and directional-blur radii are clamped to their designed ranges — a project file with an out-of-range value can no longer force multi-megapixel intermediate textures.\n- 3D effect captures now have the same hard size guard as pixel sort.\n- Under memory pressure the GPU flushes after every layer instead of every eighth, so intermediate textures don't pile up.\n- Trimming (memory pressure, backgrounding) now also frees the palette and glyph-atlas caches.\n\n## Community themes\n\n- Downloading a theme from the community feed now applies it (previously the tap did nothing).\n\n## Help\n\n- Localized help pages updated everywhere: Bend's angle range, pager links to the new effects, and the full 251-effect index in all 25 languages.\n\nNote: this release is Android only. The Windows build is unchanged from 5.33.9 while the build machine's Visual Studio tools are restored.\n",
+  "tag": "v5.33.11",
+  "name": "Schnitt 5.33.11",
+  "published": "2026-12-14T09:17:54Z",
+  "notes": "# What's new in 5.33.11\n\nEverything from 5.33.10, plus updater fixes.\n\n## Updates\n\n- **Fixed updates being refused as \"signed with a different key\".** The check demanded exactly one signature per side, so a device that reported several certificates, a rotation history, or none at all was quietly sent to the browser download instead of installing in place — even though the keys matched. It now accepts an identical key set, a rotation proven in both directions by the APK's history, or an installed app whose history names the APK's keys.\n- **A key change can now install over the running app.** Trust is keyed on the set of release certificates rather than one pinned fingerprint, so a future rotation does not force a reinstall. An APK signed by a key the app has never been published with is still refused, and the system installer still enforces the match.\n- **The update screen lists earlier releases.** Only the newest release was ever parsed; the rest of the page was discarded before it reached the UI. You can now read the version history there.\n\n## Also\n\n- In-app What's new no longer falls back to an older release's notes when the current version's page is missing.\n\n## Notes\n\n- Android only. PC stays at 5.33.9 (`Schnitt-5.33.9-windows-x64-setup.exe`) — the Visual Studio C++ toolchain is still being reinstalled on the build machine.\n- All five APKs are signed with the release certificate `df8c29edd8310850e2e1382aa33b3d81ba1b9f7ef79814dd59dc8fc208bad3e8`, the same one used by every release from 5.24.6 onward, so they install as an update over the running app.\n- 2827 unit tests pass (81 skipped).",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158068493,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.10/app-arm64-v8a.apk"
+      "size": 158072407,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.11/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153185510,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.10/app-armeabi-v7a.apk"
+      "size": 153189424,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.11/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141290521,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.10/app-compatible-arm64-v8a.apk"
+      "size": 141296235,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.11/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136374018,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.10/app-compatible-armeabi-v7a.apk"
+      "size": 136379732,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.11/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 162341923,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.10/app-universal.apk"
+      "size": 162347641,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.11/app-universal.apk"
     }
   ]
 }
