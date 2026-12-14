@@ -336,6 +336,7 @@
     <string name="update_available">Available na ang Schnitt %1$s</string>
     <string name="update_download">I-download</string>
     <string name="update_later">Mamaya na</string>
+<string name="update_history">Mga naunang release</string>
     <string name="update_latest">Nasa pinakabagong version ka na</string>
     <string name="update_failed">Hindi makapag-check, subukan ulit kapag online ka na</string>
     <string name="update_turn_on">I-on</string>

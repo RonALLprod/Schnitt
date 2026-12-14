@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s 已推出</string>
     <string name="update_download">下載</string>
     <string name="update_later">稍後</string>
+<string name="update_history">更早的版本</string>
     <string name="update_latest">你使用的是最新版本</string>
     <string name="update_failed">無法檢查，請連線後再試</string>
     <string name="update_turn_on">開啟</string>

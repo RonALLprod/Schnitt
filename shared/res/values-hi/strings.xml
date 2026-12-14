@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s उपलब्ध है</string>
     <string name="update_download">डाउनलोड</string>
     <string name="update_later">बाद में</string>
+<string name="update_history">पिछले संस्करण</string>
     <string name="update_latest">आपके पास नवीनतम वर्शन है</string>
     <string name="update_failed">जाँच नहीं हो सकी, ऑनलाइन होने पर फिर कोशिश करें</string>
     <string name="update_turn_on">चालू करें</string>

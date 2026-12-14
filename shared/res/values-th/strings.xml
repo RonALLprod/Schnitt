@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s พร้อมใช้งาน</string>
     <string name="update_download">ดาวน์โหลด</string>
     <string name="update_later">ไว้ทีหลัง</string>
+<string name="update_history">เวอร์ชันก่อนหน้า</string>
     <string name="update_latest">คุณใช้เวอร์ชันล่าสุดแล้ว</string>
     <string name="update_failed">ตรวจสอบไม่สำเร็จ ลองอีกครั้งเมื่อออนไลน์</string>
     <string name="update_turn_on">เปิดใช้งาน</string>

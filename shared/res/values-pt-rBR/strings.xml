@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s está disponível</string>
     <string name="update_download">Baixar</string>
     <string name="update_later">Depois</string>
+<string name="update_history">Versões anteriores</string>
     <string name="update_latest">Você já está na versão mais recente</string>
     <string name="update_failed">Não foi possível verificar. Tente novamente quando estiver online.</string>
     <string name="update_turn_on">Ativar</string>

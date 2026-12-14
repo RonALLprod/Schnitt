@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$sが利用可能です</string>
     <string name="update_download">ダウンロード</string>
     <string name="update_later">あとで</string>
+<string name="update_history">以前のリリース</string>
     <string name="update_latest">最新バージョンです</string>
     <string name="update_failed">確認できませんでした。オンラインのときにもう一度お試しください。</string>
     <string name="update_turn_on">オンにする</string>

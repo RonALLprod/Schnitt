@@ -336,6 +336,7 @@
     <string name="update_available">Доступна версия Schnitt %1$s</string>
     <string name="update_download">Скачать</string>
     <string name="update_later">Позже</string>
+<string name="update_history">Предыдущие версии</string>
     <string name="update_latest">У вас последняя версия</string>
     <string name="update_failed">Не удалось проверить. Повторите при подключении к интернету</string>
     <string name="update_turn_on">Включить</string>

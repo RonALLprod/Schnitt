@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s ist verfügbar</string>
     <string name="update_download">Herunterladen</string>
     <string name="update_later">Später</string>
+<string name="update_history">Frühere Versionen</string>
     <string name="update_latest">Du hast die neueste Version</string>
     <string name="update_failed">Prüfung fehlgeschlagen. Versuche es erneut, wenn du online bist</string>
     <string name="update_turn_on">Aktivieren</string>

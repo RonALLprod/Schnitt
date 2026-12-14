@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s kullanılabilir</string>
     <string name="update_download">İndir</string>
     <string name="update_later">Daha sonra</string>
+<string name="update_history">Önceki sürümler</string>
     <string name="update_latest">En son sürümdesiniz</string>
     <string name="update_failed">Denetlenemedi, çevrimiçi olduğunuzda tekrar deneyin</string>
     <string name="update_turn_on">Aç</string>

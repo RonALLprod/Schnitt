@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s is beschikbaar</string>
     <string name="update_download">Downloaden</string>
     <string name="update_later">Later</string>
+<string name="update_history">Eerdere uitgaven</string>
     <string name="update_latest">Je hebt de nieuwste versie</string>
     <string name="update_failed">Controleren mislukt, probeer het opnieuw als je online bent</string>
     <string name="update_turn_on">Aanzetten</string>

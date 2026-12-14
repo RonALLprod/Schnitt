@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s tersedia</string>
     <string name="update_download">Unduh</string>
     <string name="update_later">Nanti</string>
+<string name="update_history">Rilis sebelumnya</string>
     <string name="update_latest">Anda sudah memakai versi terbaru</string>
     <string name="update_failed">Tidak dapat memeriksa, coba lagi saat online</string>
     <string name="update_turn_on">Aktifkan</string>

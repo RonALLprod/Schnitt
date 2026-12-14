@@ -336,6 +336,7 @@
     <string name="update_available">‏Schnitt %1$s متاح</string>
     <string name="update_download">تنزيل</string>
     <string name="update_later">لاحقًا</string>
+<string name="update_history">الإصدارات السابقة</string>
     <string name="update_latest">لديك أحدث إصدار</string>
     <string name="update_failed">تعذر التحقق، أعد المحاولة عند الاتصال بالإنترنت</string>
     <string name="update_turn_on">تشغيله</string>

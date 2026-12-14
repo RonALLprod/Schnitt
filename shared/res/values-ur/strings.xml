@@ -336,6 +336,7 @@
     <string name="update_available">‏Schnitt %1$s دستیاب ہے</string>
     <string name="update_download">ڈاؤن لوڈ</string>
     <string name="update_later">بعد میں</string>
+<string name="update_history">سابقہ ریلیزز</string>
     <string name="update_latest">آپ کے پاس تازہ ترین ورژن ہے</string>
     <string name="update_failed">چیک نہیں ہو سکا، آن لائن ہونے پر دوبارہ کوشش کریں</string>
     <string name="update_turn_on">اسے آن کریں</string>

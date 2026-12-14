@@ -77,6 +77,8 @@ internal object Updates {
     var checking by globalState { mutableStateOf(false) }
         private set
     var answer by globalState { mutableStateOf<UpdateAnswer?>(null) }
+    /** Every release the last check saw, newest first. The offer dialog shows one. */
+    var releases by globalState { mutableStateOf<List<Release>>(emptyList()) }
     var installedOverride: String? = null
     var source: UpdateSource = GitHubSource
     private var checkedAtStart = false
@@ -104,25 +106,29 @@ internal object Updates {
         val from = source
         val app = context.applicationContext
         scope.launch {
-            val (release, inApp) = withContext(Dispatchers.IO) {
-                val release = try {
+            val (history, inApp) = withContext(Dispatchers.IO) {
+                val history = try {
                     fetchLatest(from, quiet = !manual, cache = java.io.File(app.cacheDir, "http"))
                 } catch (e: Exception) {
                     Log.i("AMUpdate", "update check failed: $e")
-                    null
+                    emptyList()
                 }
-                release to (release?.apk == null || Updater.inApp(app, from))
+                val newest = history.firstOrNull()
+                history to (newest?.apk == null || Updater.inApp(app, from))
             }
+            val release = history.firstOrNull()
             release?.let { settings.rememberNewest(it.version, it.link) }
+            releases = history
             val result = offerFor(answerFor(release, current), inApp)
             if (manual) checking = false
             if (manual || (result is UpdateAnswer.Available && !quiet)) answer = result
         }
     }
 
-    private fun fetchLatest(from: UpdateSource, quiet: Boolean, cache: java.io.File): Release? =
+    private fun fetchLatest(from: UpdateSource, quiet: Boolean, cache: java.io.File): List<Release> =
         HttpCache(cache).get(TrustedHttp(from, TIMEOUT_MS, TIMEOUT_MS, quiet), from.releases, MAX_BYTES, mapOf("Accept" to "application/vnd.github+json"))
-            ?.let { parseReleases(it.decodeToString(), source = from) }
+            ?.let { parseReleaseHistory(it.decodeToString(), source = from) }
+            .orEmpty()
 
     private const val TIMEOUT_MS = 5_000
     private const val MAX_BYTES = 4 shl 20
@@ -141,13 +147,17 @@ internal fun offerFor(answer: UpdateAnswer, inApp: Boolean): UpdateAnswer =
 internal fun parseRelease(json: String, flavour: String = app.absentmotion.BuildConfig.FLAVOR, source: UpdateSource = GitHubSource, abi: String? = deviceAbi()): Release? =
     runCatching { JSONObject(json) }.getOrNull()?.let { releaseOf(it, flavour, source, abi) }
 
-internal fun parseReleases(json: String, flavour: String = app.absentmotion.BuildConfig.FLAVOR, source: UpdateSource = GitHubSource, abi: String? = deviceAbi()): Release? {
-    val list = runCatching { JSONArray(json) }.getOrNull() ?: return null
+/** Every published release the listing contains, newest first. */
+internal fun parseReleaseHistory(json: String, flavour: String = app.absentmotion.BuildConfig.FLAVOR, source: UpdateSource = GitHubSource, abi: String? = deviceAbi()): List<Release> {
+    val list = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
     return (0 until list.length()).mapNotNull { list.optJSONObject(it) }
         .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
         .mapNotNull { releaseOf(it, flavour, source, abi) }
-        .maxWithOrNull(compareBy<Release> { Version.parse(it.version) })
+        .sortedWith(compareByDescending<Release> { Version.parse(it.version) })
 }
+
+internal fun parseReleases(json: String, flavour: String = app.absentmotion.BuildConfig.FLAVOR, source: UpdateSource = GitHubSource, abi: String? = deviceAbi()): Release? =
+    parseReleaseHistory(json, flavour, source, abi).firstOrNull()
 
 private fun releaseOf(release: JSONObject, flavour: String, source: UpdateSource, abi: String?): Release? {
     val tag = release.optString("tag_name").trim()
@@ -402,7 +412,17 @@ private fun abiChoiceLabel(name: String): String {
 }
 
 @Composable
-internal fun UpdateOfferContent(available: UpdateAnswer.Available, installed: String, metered: Boolean, sourceLabel: String?, onChangelog: () -> Unit, onLater: () -> Unit, onDownload: (Release) -> Unit) {
+internal fun UpdateOfferContent(
+    available: UpdateAnswer.Available,
+    installed: String,
+    metered: Boolean,
+    sourceLabel: String?,
+    onChangelog: () -> Unit,
+    onLater: () -> Unit,
+    onDownload: (Release) -> Unit,
+    history: List<Release> = emptyList(),
+    onOpenRelease: (Release) -> Unit = {},
+) {
     val release = available.release
     var picked by remember(release) { mutableStateOf(release.apk) }
     @Composable fun detail(text: String) {
@@ -428,6 +448,17 @@ internal fun UpdateOfferContent(available: UpdateAnswer.Available, installed: St
     }
     if (available.external) detail(stringResource(R.string.update_external))
     if (metered) detail(stringResource(R.string.update_metered))
+    if (history.isNotEmpty()) {
+        detail(stringResource(R.string.update_history))
+        for (older in history.take(10)) Column(
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
+                .background(Am.Card)
+                .clickable { onOpenRelease(older) }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(older.version, color = Am.HomeInk, fontSize = 14.sp)
+        }
+    }
     sourceLabel?.let { detail(it) }
     FlowRow(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DialogPill(stringResource(R.string.update_changelog), primary = false, onClick = onChangelog)

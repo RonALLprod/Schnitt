@@ -336,6 +336,7 @@
     <string name="update_available">‏Schnitt %1$s در دسترس است</string>
     <string name="update_download">دانلود</string>
     <string name="update_later">بعداً</string>
+<string name="update_history">انتشارهای پیشین</string>
     <string name="update_latest">شما آخرین نسخه را دارید</string>
     <string name="update_failed">بررسی ممکن نشد؛ وقتی آنلاین بودید دوباره امتحان کنید</string>
     <string name="update_turn_on">روشنش کنید</string>

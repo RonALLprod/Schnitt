@@ -336,6 +336,7 @@
     <string name="update_available">Schnitt %1$s tersedia</string>
     <string name="update_download">Muat turun</string>
     <string name="update_later">Kemudian</string>
+<string name="update_history">Siaran terdahulu</string>
     <string name="update_latest">Anda mempunyai versi terkini</string>
     <string name="update_failed">Tidak dapat menyemak, cuba lagi apabila dalam talian</string>
     <string name="update_turn_on">Hidupkan</string>

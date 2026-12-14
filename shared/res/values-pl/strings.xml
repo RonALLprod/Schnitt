@@ -336,6 +336,7 @@
     <string name="update_available">Dostępna jest wersja Schnitt %1$s</string>
     <string name="update_download">Pobierz</string>
     <string name="update_later">Później</string>
+<string name="update_history">Poprzednie wersje</string>
     <string name="update_latest">Masz najnowszą wersję</string>
     <string name="update_failed">Nie udało się sprawdzić. Spróbuj ponownie po połączeniu z internetem</string>
     <string name="update_turn_on">Włącz</string>
