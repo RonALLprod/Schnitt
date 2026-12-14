@@ -2352,6 +2352,7 @@
     <string name="tilt_z_rotation">ROTASI Z</string>
     <string name="preview_full_blur">Blur\nPenuh</string>
     <string name="preview_fast_blur">Blur\nCepat</string>
+    <string name="preview_no_blur">Tanpa\nBlur</string>
     <string name="settings_auto_proxies">Buat proxy untuk video besar</string>
     <string name="settings_background_preview">Pra-render pratinjau saat diam</string>
     <string name="settings_lighter_preview">Pratinjau lebih ringan untuk komputer ini</string>

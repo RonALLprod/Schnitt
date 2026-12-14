@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">Z-ROTATIE</string>
     <string name="preview_full_blur">Volledige\nonscherpte</string>
     <string name="preview_fast_blur">Snelle\nonscherpte</string>
+    <string name="preview_no_blur">Geen\nonscherpte</string>
     <string name="settings_auto_proxies">Proxy’s maken van grote video’s</string>
     <string name="settings_background_preview">Voorbeeld vooraf renderen als de app inactief is</string>
     <string name="settings_lighter_preview">Lichtere voorvertoning voor deze computer</string>

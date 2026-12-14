@@ -9,6 +9,7 @@ data class PreviewView(
     val pixels: Boolean = false, val divisor: Int = 1, val sampleDivisor: Int = 1, val gridSpacing: Float = 0f,
     val solo: Int = 0, val soloIds: List<Long> = emptyList(), val camera: Boolean = true,
     val guides: List<SnapGuide> = emptyList(), val refPx: Float = 0f, val accurateBlur: Boolean = false, val surfaceWidth: Int = 0,
+    val shutterOff: Boolean = false,
 )
 
 internal fun previewScaleFix(surfaceWidth: Int, divisor: Int, targetWidth: Int): Float {

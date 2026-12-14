@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">Z DÖNÜŞÜ</string>
     <string name="preview_full_blur">Tam\nBulanıklık</string>
     <string name="preview_fast_blur">Hızlı\nBulanıklık</string>
+    <string name="preview_no_blur">Bulanık\nYok</string>
     <string name="settings_auto_proxies">Büyük videolar için proxy oluştur</string>
     <string name="settings_background_preview">Boştayken önizlemeyi önceden işle</string>
     <string name="settings_lighter_preview">Bu bilgisayar için daha hafif önizleme</string>

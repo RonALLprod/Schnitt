@@ -2352,6 +2352,7 @@
     <string name="tilt_z_rotation">Z 회전</string>
     <string name="preview_full_blur">전체\n블러</string>
     <string name="preview_fast_blur">빠른\n블러</string>
+    <string name="preview_no_blur">흐림\n없음</string>
     <string name="settings_auto_proxies">큰 동영상의 프록시 만들기</string>
     <string name="settings_background_preview">쉬는 동안 미리보기 사전 렌더링</string>
     <string name="settings_lighter_preview">이 컴퓨터용 가벼운 미리보기</string>

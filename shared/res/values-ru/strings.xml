@@ -2442,6 +2442,7 @@
     <string name="tilt_z_rotation">ПОВОРОТ Z</string>
     <string name="preview_full_blur">Полное\nразмытие</string>
     <string name="preview_fast_blur">Быстрое\nразмытие</string>
+    <string name="preview_no_blur">Без\nразмытия</string>
     <string name="settings_auto_proxies">Создавать прокси для больших видео</string>
     <string name="settings_background_preview">Предрендер предпросмотра в простое</string>
     <string name="settings_lighter_preview">Облегчённый предпросмотр для этого компьютера</string>

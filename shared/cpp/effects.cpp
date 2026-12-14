@@ -2906,9 +2906,20 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             if (isSort) {
                 const float scale = tPixel > 0 ? tPixel : 1.0f;
                 cell = 1.0f / scale;
+                // Samples coarsens the sort grid: readback, sort and upload all
+                // scale with cell^2, so this is the effect's dominant cost on a
+                // slow device. Only Samples takes part here - Preview Quality
+                // scales the output raster, never the effect maths.
+                const float div = (float)std::max(1, PreviewDivisor());
+                cell *= div;
                 const float maxSide = SmallMemory() ? 1024.0f : 2048.0f;
                 if (region.width() / cell > maxSide) cell = region.width() / maxSide;
                 if (region.height() / cell > maxSide) cell = region.height() / maxSide;
+                if (div > 1.0f) {
+                    const float coarse = 512.0f;
+                    if (region.width() / cell > coarse) cell = region.width() / coarse;
+                    if (region.height() / cell > coarse) cell = region.height() / coarse;
+                }
                 const int dir = std::clamp((int)std::lround(Value(e, defaults, "direction", 0, t, 0)), 0, 2);
                 sortDesc = Value(e, defaults, "order", 0, t, 0) > 0.5f;
                 if (dir == 1) {

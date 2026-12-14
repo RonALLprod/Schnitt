@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">چرخش Z</string>
     <string name="preview_full_blur">بلور\nکامل</string>
     <string name="preview_fast_blur">بلور\nسریع</string>
+    <string name="preview_no_blur">بدون\nمحو</string>
     <string name="settings_auto_proxies">ساخت پراکسی برای ویدیوهای بزرگ</string>
     <string name="settings_background_preview">پیش‌رندر پیش‌نمایش هنگام بیکاری</string>
     <string name="settings_lighter_preview">پیش‌نمایش سبک‌تر برای این رایانه</string>

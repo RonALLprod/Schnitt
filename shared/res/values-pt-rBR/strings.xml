@@ -2412,6 +2412,7 @@
     <string name="tilt_z_rotation">ROTAÇÃO Z</string>
     <string name="preview_full_blur">Desfoque\ncompleto</string>
     <string name="preview_fast_blur">Desfoque\nrápido</string>
+    <string name="preview_no_blur">Sem\ndesfoque</string>
     <string name="settings_auto_proxies">Criar proxies de vídeos grandes</string>
     <string name="settings_background_preview">Pré-renderizar a pré-visualização em repouso</string>
     <string name="settings_lighter_preview">Prévia mais leve para este computador</string>

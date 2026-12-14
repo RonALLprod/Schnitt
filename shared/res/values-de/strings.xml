@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">Z-DREHUNG</string>
     <string name="preview_full_blur">Volle\nUnschärfe</string>
     <string name="preview_fast_blur">Schnelle\nUnschärfe</string>
+    <string name="preview_no_blur">Kein\nWeichzeichnen</string>
     <string name="settings_auto_proxies">Proxys für große Videos erstellen</string>
     <string name="settings_background_preview">Vorschau im Leerlauf vorrendern</string>
     <string name="settings_lighter_preview">Leichtere Vorschau für diesen Computer</string>

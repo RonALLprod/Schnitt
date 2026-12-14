@@ -26,6 +26,7 @@ const char* const kMotionIds[] = {"absent.autoshake", "absent.randomdisplace", "
 
 thread_local bool gFastShutter = false;
 thread_local bool gShutterAnyTime = false;
+thread_local bool gShutterOff = false;
 thread_local int gPreviewDivisor = 1;
 thread_local int gShutterDivisor = 1;
 
@@ -776,6 +777,8 @@ bool EchoOf(const Layer& l, double timeMs, Echo* echo) {
 }
 
 bool ShutterBlurOf(const Layer& l, double timeMs, ShutterBlur* blur) {
+    // "No Blur": the layer draws once, with no shutter path at all.
+    if (gShutterOff) return false;
     for (const LayerEffect& e : l.effects) {
         if (e.hidden || (e.id != "absent.shutterblur" && e.id != "absent.motionblur")) continue;
         const float t = l.localTime(timeMs);
@@ -811,6 +814,10 @@ int ShutterDivisor() { return gShutterDivisor; }
 int PreviewDivisor() { return gPreviewDivisor; }
 
 void SetShutterAnyTime(bool on) { gShutterAnyTime = on; }
+
+void SetShutterOff(bool off) { gShutterOff = off; }
+
+bool ShutterOff() { return gShutterOff; }
 
 bool ShutterAnyTime() { return gShutterAnyTime; }
 

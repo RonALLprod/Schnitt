@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">Z রোটেশন</string>
     <string name="preview_full_blur">ফুল\nব্লার</string>
     <string name="preview_fast_blur">ফাস্ট\nব্লার</string>
+    <string name="preview_no_blur">ব্লার\nনেই</string>
     <string name="settings_auto_proxies">বড় ভিডিওর প্রক্সি বানান</string>
     <string name="settings_background_preview">থেমে থাকলে প্রিভিউ প্রি-রেন্ডার করুন</string>
     <string name="settings_lighter_preview">এই কম্পিউটারের জন্য হালকা প্রিভিউ</string>

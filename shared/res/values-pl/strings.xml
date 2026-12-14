@@ -2442,6 +2442,7 @@
     <string name="tilt_z_rotation">OBRÓT WOKÓŁ OSI Z</string>
     <string name="preview_full_blur">Pełne\nrozmycie</string>
     <string name="preview_fast_blur">Szybkie\nrozmycie</string>
+    <string name="preview_no_blur">Bez\nrozmycia</string>
     <string name="settings_auto_proxies">Twórz proxy dużych filmów</string>
     <string name="settings_background_preview">Renderuj wstępnie podgląd w czasie bezczynności</string>
     <string name="settings_lighter_preview">Lżejszy podgląd na tym komputerze</string>

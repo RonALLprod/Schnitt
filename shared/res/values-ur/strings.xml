@@ -2382,6 +2382,7 @@
     <string name="tilt_z_rotation">‏Z روٹیشن</string>
     <string name="preview_full_blur">مکمل\nبلر</string>
     <string name="preview_fast_blur">فاسٹ\nبلر</string>
+    <string name="preview_no_blur">دھندلاہٹ\nنہیں</string>
     <string name="settings_auto_proxies">بڑی ویڈیوز کی پروکسیز بنائیں</string>
     <string name="settings_background_preview">رکنے پر پری ویو پری رینڈر کریں</string>
     <string name="settings_lighter_preview">اس کمپیوٹر کے لیے ہلکا پری ویو</string>

@@ -2352,6 +2352,7 @@
     <string name="tilt_z_rotation">หมุนแกน Z</string>
     <string name="preview_full_blur">เบลอ\nเต็ม</string>
     <string name="preview_fast_blur">เบลอ\nเร็ว</string>
+    <string name="preview_no_blur">ไม่เบลอ</string>
     <string name="settings_auto_proxies">สร้างพร็อกซีของวิดีโอขนาดใหญ่</string>
     <string name="settings_background_preview">เรนเดอร์ตัวอย่างล่วงหน้าขณะไม่ได้ใช้งาน</string>
     <string name="settings_lighter_preview">พรีวิวแบบเบากว่าสำหรับคอมพิวเตอร์เครื่องนี้</string>

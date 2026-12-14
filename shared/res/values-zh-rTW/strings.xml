@@ -2352,6 +2352,7 @@
     <string name="tilt_z_rotation">Z軸旋轉</string>
     <string name="preview_full_blur">完整\n模糊</string>
     <string name="preview_fast_blur">快速\n模糊</string>
+    <string name="preview_no_blur">無\n模糊</string>
     <string name="settings_auto_proxies">為大型影片建立代理檔</string>
     <string name="settings_background_preview">閒置時預先算圖預覽</string>
     <string name="settings_lighter_preview">此電腦使用較輕量的預覽</string>
