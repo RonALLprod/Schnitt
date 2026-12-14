@@ -65,6 +65,16 @@
    "version": 2
   },
   {
+   "id": "nova.ae-card-dance",
+   "name": "Card Dance",
+   "version": 2
+  },
+  {
+   "id": "nova.ae-card-wipe",
+   "name": "Card Wipe",
+   "version": 2
+  },
+  {
    "id": "nova.ae-cc-threshold-rgb",
    "name": "CC Threshold RGB",
    "version": 2
@@ -132,6 +142,11 @@
   {
    "id": "nova.ae-corner-pin",
    "name": "Corner Pin",
+   "version": 2
+  },
+  {
+   "id": "nova.ae-element-3d",
+   "name": "Element 3D",
    "version": 2
   },
   {
@@ -285,6 +300,11 @@
    "version": 2
   },
   {
+   "id": "nova.ae-shatter",
+   "name": "Shatter",
+   "version": 2
+  },
+  {
    "id": "nova.ae-shift-channels",
    "name": "Shift Channels",
    "version": 2
@@ -350,8 +370,18 @@
    "version": 2
   },
   {
+   "id": "nova.am-blink-legacy",
+   "name": "Blink (legacy)",
+   "version": 2
+  },
+  {
    "id": "nova.am-color-temperature",
    "name": "Color Temperature (AM)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-flicker-legacy",
+   "name": "Flicker (legacy)",
    "version": 2
   },
   {
@@ -362,6 +392,51 @@
   {
    "id": "nova.am-invert",
    "name": "Invert (AM)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-move-along-path-legacy",
+   "name": "Move Along Path (legacy)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-move-along-path2-legacy",
+   "name": "Move Along Path (legacy 2)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-oscillate-legacy",
+   "name": "Oscillate (legacy)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-oscillate2-legacy",
+   "name": "Oscillate (legacy 2)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-pulse-opacity-legacy",
+   "name": "Pulse Opacity (legacy)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-pulse-size-legacy",
+   "name": "Pulse Size (legacy)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-repeat",
+   "name": "Repeat (AM)",
+   "version": 2
+  },
+  {
+   "id": "nova.am-shake-parts",
+   "name": "Shake Parts",
+   "version": 2
+  },
+  {
+   "id": "nova.am-swing-legacy",
+   "name": "Swing (legacy)",
    "version": 2
   },
   {
@@ -377,6 +452,11 @@
   {
    "id": "nova.bandfill",
    "name": "KO BandFill",
+   "version": 2
+  },
+  {
+   "id": "nova.bcc-3d-image-shatter",
+   "name": "BCC 3D Image Shatter",
    "version": 2
   },
   {
@@ -628,6 +708,11 @@
   {
    "id": "nova.camera-shake",
    "name": "Camera Shake",
+   "version": 2
+  },
+  {
+   "id": "nova.capa-ao-vento",
+   "name": "Cape in the Wind",
    "version": 2
   },
   {
@@ -1466,8 +1551,33 @@
    "version": 2
   },
   {
+   "id": "nova.cc-ball-action",
+   "name": "CC Ball Action",
+   "version": 2
+  },
+  {
+   "id": "nova.cc-force-motion-blur",
+   "name": "CC Force Motion Blur",
+   "version": 2
+  },
+  {
    "id": "nova.cc-jaws",
    "name": "CC Jaws",
+   "version": 2
+  },
+  {
+   "id": "nova.cc-particle-systems-ii",
+   "name": "CC Particle Systems II",
+   "version": 2
+  },
+  {
+   "id": "nova.cc-particle-world",
+   "name": "CC Particle World",
+   "version": 2
+  },
+  {
+   "id": "nova.cc-radial-fast-blur",
+   "name": "CC Radial Fast Blur",
    "version": 2
   },
   {
@@ -1478,6 +1588,11 @@
   {
    "id": "nova.cc-scale-wipe",
    "name": "CC Scale Wipe",
+   "version": 2
+  },
+  {
+   "id": "nova.cc-wide-time",
+   "name": "CC Wide Time",
    "version": 2
   },
   {
@@ -1561,6 +1676,11 @@
    "version": 2
   },
   {
+   "id": "nova.expandir-bordas",
+   "name": "Grow Bounds",
+   "version": 2
+  },
+  {
    "id": "nova.exposure",
    "name": "Exposure",
    "version": 2
@@ -1573,6 +1693,11 @@
   {
    "id": "nova.extrude",
    "name": "Extrude 2.5D",
+   "version": 2
+  },
+  {
+   "id": "nova.extrude3d",
+   "name": "Extrude 3D",
    "version": 2
   },
   {
@@ -1614,6 +1739,11 @@
   {
    "id": "nova.glitch",
    "name": "Digital Glitch",
+   "version": 2
+  },
+  {
+   "id": "nova.glitchify",
+   "name": "Glitchify",
    "version": 2
   },
   {
@@ -1992,8 +2122,208 @@
    "version": 2
   },
   {
+   "id": "nova.mask-png-scatter",
+   "name": "MaskPNGScatter",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-2-strip-process",
+   "name": "Looks: 2-Strip Process",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-4-way-color",
+   "name": "Looks: 4-Way Color",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-auto-shoulder",
+   "name": "Looks: Auto Shoulder",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-black-white",
+   "name": "Looks: Black &amp; White",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-channel-mixer",
+   "name": "Looks: Channel Mixer",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-chromatic-aberration",
+   "name": "Looks: Chromatic Aberration",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-color-blend",
+   "name": "Looks: Color Blend",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-colorista",
+   "name": "Looks: Colorista",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-contrast",
+   "name": "Looks: Contrast",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-curves",
+   "name": "Looks: Curves",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-diffusion",
+   "name": "Looks: Diffusion",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-duotone",
+   "name": "Looks: Duotone",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-edge-softness",
+   "name": "Looks: Edge Softness",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-exposure",
+   "name": "Looks: Exposure",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-film-negative",
+   "name": "Looks: Film Negative",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-film-print",
+   "name": "Looks: Film Print",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-grad-exposure",
+   "name": "Looks: Grad Exposure",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-gradient",
+   "name": "Looks: Gradient",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-haze-flare",
+   "name": "Looks: Haze/Flare",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-hsl-colors",
+   "name": "Looks: HSL Colors",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-hue-saturation",
+   "name": "Looks: Hue/Saturation",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-lens-distortion",
+   "name": "Looks: Lens Distortion",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-lens-vignette",
+   "name": "Looks: Lens Vignette",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-lift-gamma-gain",
+   "name": "Looks: Lift-Gamma-Gain",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-lightflex",
+   "name": "Looks: Lightflex",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-mojo-ii",
+   "name": "Looks: Mojo II",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-neg-bleach-bypass",
+   "name": "Looks: Neg Bleach Bypass",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-optical-diffusion",
+   "name": "Looks: Optical Diffusion",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-pop",
+   "name": "Looks: Pop",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-print-bleach-bypass",
+   "name": "Looks: Print Bleach Bypass",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-ranged-saturation",
+   "name": "Looks: Ranged Saturation",
+   "version": 2
+  },
+  {
    "id": "nova.mblooks-renoiser",
    "name": "Renoiser (Magic Bullet)",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-s-curve",
+   "name": "Looks: S Curve",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-saturation",
+   "name": "Looks: Saturation",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-shadows-highlights",
+   "name": "Looks: Shadows/Highlights",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-spot-exposure",
+   "name": "Looks: Spot Exposure",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-telecine-net",
+   "name": "Looks: Telecine Net",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-vignette",
+   "name": "Looks: Vignette",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks-warm-cool",
+   "name": "Looks: Warm/Cool",
+   "version": 2
+  },
+  {
+   "id": "nova.mblooks",
+   "name": "Magic Bullet Looks",
    "version": 2
   },
   {
@@ -2001,6 +2331,11 @@
    "name": "Mirror and Kaleidoscope",
    "version": 2,
    "thumbnail": "effects/nova/thumbs/mirror.webp"
+  },
+  {
+   "id": "nova.motion-tile",
+   "name": "Motion Tile",
+   "version": 2
   },
   {
    "id": "nova.neon-outline",
@@ -3268,6 +3603,17 @@
    "version": 2
   },
   {
+   "id": "nova.omino-diffusion",
+   "name": "omino diffusion",
+   "version": 2
+  },
+  {
+   "id": "nova.oscillate",
+   "name": "Oscillate (Nova, up to 0.560)",
+   "version": 2,
+   "thumbnail": "effects/nova/thumbs/oscillate.webp"
+  },
+  {
    "id": "nova.page-turn",
    "name": "Page Turn",
    "version": 2
@@ -3290,6 +3636,11 @@
   {
    "id": "nova.pointillism",
    "name": "Pointillism",
+   "version": 2
+  },
+  {
+   "id": "nova.posterize-time",
+   "name": "Posterize Time",
    "version": 2
   },
   {
@@ -3334,6 +3685,16 @@
    "thumbnail": "effects/nova/thumbs/replace-color.webp"
   },
   {
+   "id": "nova.rsmb-pro",
+   "name": "RSMB Pro",
+   "version": 2
+  },
+  {
+   "id": "nova.rsmb",
+   "name": "RSMB",
+   "version": 2
+  },
+  {
    "id": "nova.sapphire-blur-mo-curves",
    "name": "S_BlurMoCurves",
    "version": 2
@@ -3349,6 +3710,21 @@
    "version": 2
   },
   {
+   "id": "nova.sapphire-distort-blur",
+   "name": "S_DistortBlur",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-distort-rgb",
+   "name": "S_DistortRGB",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-distort",
+   "name": "S_Distort",
+   "version": 2
+  },
+  {
    "id": "nova.sapphire-grunge",
    "name": "S_Grunge",
    "version": 2
@@ -3356,6 +3732,11 @@
   {
    "id": "nova.sapphire-invert",
    "name": "S_Invert",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-jpeg-damage",
+   "name": "S_JpegDamage",
    "version": 2
   },
   {
@@ -3384,6 +3765,11 @@
    "version": 2
   },
   {
+   "id": "nova.sapphire-time-slice",
+   "name": "S_TimeSlice",
+   "version": 2
+  },
+  {
    "id": "nova.sapphire-tv-damage",
    "name": "S_TVDamage",
    "version": 2
@@ -3391,6 +3777,31 @@
   {
    "id": "nova.sapphire-vignette",
    "name": "S_Vignette",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-warp-bubble",
+   "name": "S_WarpBubble",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-warp-corner-pin",
+   "name": "S_WarpCornerPin",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-warp-puddle",
+   "name": "S_WarpPuddle",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-warp-transform",
+   "name": "S_WarpTransform",
+   "version": 2
+  },
+  {
+   "id": "nova.sapphire-warp-waves",
+   "name": "S_WarpWaves",
    "version": 2
   },
   {
@@ -3414,8 +3825,49 @@
    "version": 2
   },
   {
+   "id": "nova.shatter",
+   "name": "Shatter",
+   "version": 2,
+   "thumbnail": "effects/nova/thumbs/shatter.webp"
+  },
+  {
    "id": "nova.shock-wave",
    "name": "Shock Wave",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-bounce",
+   "name": "Bounce",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-orbit",
+   "name": "Orbit",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-pendulum",
+   "name": "Pendulum",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-pulse",
+   "name": "Pulse",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-signal",
+   "name": "Signal",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-spring",
+   "name": "Spring",
+   "version": 2
+  },
+  {
+   "id": "nova.sig-vibrate",
+   "name": "Vibrate",
    "version": 2
   },
   {
@@ -3963,6 +4415,11 @@
    "name": "texture",
    "version": 2,
    "thumbnail": "effects/nova/thumbs/toji-cosuv.webp"
+  },
+  {
+   "id": "nova.toji-counter",
+   "name": "@am:string/effect_counter_name",
+   "version": 2
   },
   {
    "id": "nova.toji-crossfade-noise-wipe",
@@ -4833,6 +5290,24 @@
    "version": 2
   },
   {
+   "id": "nova.toji-text-spacing",
+   "name": "@am:string/effect_textspacing_name",
+   "version": 2,
+   "thumbnail": "effects/nova/thumbs/toji-text-spacing.webp"
+  },
+  {
+   "id": "nova.toji-text-transform",
+   "name": "@am:string/effect_texttransform_name",
+   "version": 2,
+   "thumbnail": "effects/nova/thumbs/toji-text-transform.webp"
+  },
+  {
+   "id": "nova.toji-textprogress",
+   "name": "@am:string/effect_textprogress_name",
+   "version": 2,
+   "thumbnail": "effects/nova/thumbs/toji-textprogress.webp"
+  },
+  {
    "id": "nova.toji-threshold",
    "name": "@am:string/effect_threshold_name",
    "version": 2,
@@ -4963,8 +5438,28 @@
    "version": 2
   },
   {
+   "id": "nova.trapcode-particular",
+   "name": "Particular",
+   "version": 2
+  },
+  {
+   "id": "nova.trapcode-shine",
+   "name": "Shine (Trapcode)",
+   "version": 2
+  },
+  {
    "id": "nova.twirl",
    "name": "Twirl",
+   "version": 2
+  },
+  {
+   "id": "nova.twixtor-pro",
+   "name": "Twixtor Pro",
+   "version": 2
+  },
+  {
+   "id": "nova.twixtor",
+   "name": "Twixtor",
    "version": 2
   },
   {
@@ -5573,6 +6068,11 @@
    "version": 2
   },
   {
+   "id": "nova.uni-chromatic-aberration",
+   "name": "uni.Chromatic Aberration",
+   "version": 2
+  },
+  {
    "id": "nova.uni-chromatic-displacement",
    "name": "Chromatic Displacement (Universe)",
    "version": 2
@@ -5585,6 +6085,11 @@
   {
    "id": "nova.uni-stipple",
    "name": "Stipple (Universe)",
+   "version": 2
+  },
+  {
+   "id": "nova.uni-vhs",
+   "name": "uni.VHS",
    "version": 2
   },
   {
@@ -5664,5 +6169,6 @@
    "version": 2
   }
  ],
- "minVersion": 184
+ "minVersion": 186,
+ "cover": "nova.ae-4-color-gradient"
 }

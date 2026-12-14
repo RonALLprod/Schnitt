@@ -86,10 +86,16 @@ def parse_params(root):
         params.append(p)
     return params, textures
 
-def convert_shader(body, params, textures):
+def convert_shader(body, params, textures, pass_index=None, mrt=None):
     """Translate one Nova GLSL body to SkSL. Raises Skip with reason."""
     if 'fragColor1' in body:
-        raise Skip('mrt')
+        if mrt == 0:
+            body = re.sub(r'\bfragColor1(?:\.\w+)?\s*[-+*/]?=[^;]*;', '', body)
+        elif mrt == 1:
+            body = re.sub(r'\bfragColor(?![0-9])(?:\.\w+)?\s*[-+*/]?=[^;]*;', '', body)
+            body = re.sub(r'\bfragColor1\b', 'fragColor', body)
+        else:
+            body = re.sub(r'\bfragColor1(?:\.\w+)?\s*[-+*/]?=[^;]*;', '', body)
     if re.search(r'\bswitch\s*\(', body):
         raise Skip('switch-stmt')
     if re.search(r'\buvec[234]?\b|\buint\b', body):
@@ -176,7 +182,7 @@ def convert_shader(body, params, textures):
         (r'\bacRascunho\b', '0'),
         (r'\bacMapaDeOutraCamada\b', '1' if has_map_layer else '0'),
         (r'\bacTime\b', 'time'),
-        (r'\bacPass\b', '0'),
+        (r'\bacPass\b', str(pass_index if pass_index is not None else 0)),
         (r'\bacEscalaDePixel\b', '1.0'),
         (r'\bacEntradaDePe\b', '0'),
         (r'\bacIterationCount\b', '1'),
@@ -203,6 +209,10 @@ def convert_shader(body, params, textures):
     if 'bvec' in body:
         raise Skip('bvec')
     # main/fragColor
+    compact = re.sub(r'\s+', '', body)
+    if compact in ('voidmain(){fragColor=texture(inputImg,acScreenNorm);}',
+                   'voidmain(){gl_FragColor=texture(inputImg,acScreenNorm);}'):
+        raise Skip('passthrough')
     if 'fragColor' not in body and 'gl_FragColor' not in body:
         raise Skip('no-fragcolor')
     body = re.sub(r'\bgl_FragColor\s*=\s*', 'return ', body)
@@ -264,11 +274,13 @@ def convert_one(path):
         raise Skip(f'xml-parse:{type(e).__name__}')
     if root.tag != 'effect':
         raise Skip(f'root:{root.tag}')
-    if root.get('stage'):
-        raise Skip(f"stage:{root.get('stage')}")
-    passes = root.findall('pass')
+    stage = root.get('stage')
+    if stage and not root.findall('shader'):
+        raise Skip(f"stage:{stage}")
+    passes_el = root.find('passes')
+    pass_els = [c for c in passes_el if c.tag == 'pass'] if passes_el is not None else []
     shaders = root.findall('shader')
-    if len(passes) > 1 or len(shaders) > 1:
+    if len(shaders) > 1:
         raise Skip('multipass')
     eid = sanitize(path.stem)
     name = root.get('name-en') or root.get('name') or path.stem
@@ -278,7 +290,6 @@ def convert_one(path):
     if not shaders:
         raise Skip('noshader')
     body = shaders[0].text or ''
-    sksl = convert_shader(body, params, textures)
     out = {
         'id': eid,
         'name': name,
@@ -287,8 +298,30 @@ def convert_one(path):
         'author': 'Nova Editor (converted)',
         'licence': 'Nova Editor effect, GLSL converted to SkSL',
         'params': params,
-        'sksl': sksl,
     }
+    if pass_els:
+        spasses = []
+        main_sksl = None
+        for idx, pel in enumerate(pass_els):
+            target = pel.get('target')
+            entry_extra = {}
+            if pel.get('skipIfZero'): entry_extra['when'] = pel.get('skipIfZero')
+            if pel.get('downsample'): entry_extra['downsample'] = int(float(pel.get('downsample')))
+            if target and ',' in target:
+                t1, t2 = [x.strip() for x in target.split(',', 1)]
+                spasses.append({'target': t1, 'sksl': convert_shader(body, params, textures, idx, mrt=0), **entry_extra})
+                spasses.append({'target': t2, 'sksl': convert_shader(body, params, textures, idx, mrt=1), **entry_extra})
+            elif target:
+                spasses.append({'target': target, 'sksl': convert_shader(body, params, textures, idx), **entry_extra})
+            else:
+                main_sksl = convert_shader(body, params, textures, idx)
+        if main_sksl is None:
+            main_sksl = convert_shader(body, params, textures, len(pass_els))
+        out['sksl'] = main_sksl
+        if spasses:
+            out['passes'] = spasses
+    else:
+        out['sksl'] = convert_shader(body, params, textures)
     if desc:
         out['description'] = desc
     return out

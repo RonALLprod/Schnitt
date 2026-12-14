@@ -98,16 +98,25 @@ class NovaImporterTest {
         assertTrue(def.optString("sksl").contains("3"))
     }
 
-    @Test fun stageNativeAndMrtEffectsAreRefusedHonestly() {
-        val stage = """
+    @Test fun stageEffectsWithShadersConvertAndNakedStagesAreRefused() {
+        val withShader = """
             <?xml version="1.0" encoding="utf-8"?>
             <effect id="nova.effect.x" name="X" category="other" stage="screen">
               <params><texture id="inputImg" src="content" /></params>
-              <shader><![CDATA[void main() { fragColor = texture(inputImg, acScreenNorm); }]]></shader>
+              <shader><![CDATA[void main() { fragColor = texture(inputImg, acScreenNorm) * 1.1; }]]></shader>
             </effect>
         """.trimIndent()
-        val stageResult = NovaImporter.convert(stage.toByteArray())
-        assertTrue(stageResult.isFailure)
-        assertTrue(stageResult.exceptionOrNull()!!.message!!.contains("stage"))
+        // A stage attribute alone does not block conversion when the effect
+        // carries its own shader; only shader-less native stages refuse.
+        assertTrue(NovaImporter.convert(withShader.toByteArray()).isSuccess)
+        val naked = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <effect id="nova.effect.y" name="Y" category="other" stage="screen">
+              <params><texture id="inputImg" src="content" /></params>
+            </effect>
+        """.trimIndent()
+        val nakedResult = NovaImporter.convert(naked.toByteArray())
+        assertTrue(nakedResult.isFailure)
+        assertTrue(nakedResult.exceptionOrNull()!!.message!!.contains("stage"))
     }
 }

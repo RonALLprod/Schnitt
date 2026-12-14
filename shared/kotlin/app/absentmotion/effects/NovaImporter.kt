@@ -36,7 +36,7 @@ internal object NovaImporter {
     fun convert(bytes: ByteArray): Result<JSONObject> = runCatching {
         val root = XmlNode.parse(bytes.toString(Charsets.UTF_8))
         if (root.name != "effect") throw Skip("root:${root.name}")
-        root.get("stage")?.let { throw Skip("stage:$it") }
+        if (root["stage"] != null && root.children.none { it.name == "shader" }) throw Skip("stage:${root["stage"]}")
         val paramsEl = root.child("params")
         val (params, textures) = parseParams(paramsEl)
         val shaderEls = root.children.filter { it.name == "shader" }
@@ -89,6 +89,16 @@ internal object NovaImporter {
             if (target == null) {
                 mainIndex = index
                 out.put("sksl", sksl)
+            } else if (',' in target) {
+                val (first, second) = target.split(',', limit = 2).map { it.trim() }
+                val firstEntry = JSONObject().put("target", first).put("sksl", translate(body, params, textures, index, mrtOutput = 0))
+                pass["skipIfZero"]?.let { firstEntry.put("when", it) }
+                pass["downsample"]?.toIntOrNull()?.let { firstEntry.put("downsample", it) }
+                passes.put(firstEntry)
+                val secondEntry = JSONObject().put("target", second).put("sksl", translate(body, params, textures, index, mrtOutput = 1))
+                pass["skipIfZero"]?.let { secondEntry.put("when", it) }
+                pass["downsample"]?.toIntOrNull()?.let { secondEntry.put("downsample", it) }
+                passes.put(secondEntry)
             } else {
                 val entry = JSONObject().put("target", target).put("sksl", sksl)
                 pass["skipIfZero"]?.let { entry.put("when", it) }
@@ -167,9 +177,14 @@ internal object NovaImporter {
 
     // ------------------------------------------------------------------ shader translation
 
-    private fun translate(rawBody: String, params: List<JSONObject>, textures: List<Pair<String, String>>, passIndex: Int?): String {
+    private fun translate(rawBody: String, params: List<JSONObject>, textures: List<Pair<String, String>>, passIndex: Int?, mrtOutput: Int? = null): String {
         var body = rawBody
-        if (body.contains("fragColor1")) throw Skip("mrt")
+        if (body.contains("fragColor1")) {
+            body = when (mrtOutput) {
+                1 -> Regex("\\bfragColor(?![0-9])(?:\\.\\w+)?\\s*[-+*/]?=[^;]*;").replace(body, "").let { Regex("\\bfragColor1\\b").replace(it, "fragColor") }
+                else -> Regex("\\bfragColor1(?:\\.\\w+)?\\s*[-+*/]?=[^;]*;").replace(body, "")
+            }
+        }
         if (Regex("\\bswitch\\s*\\(").containsMatchIn(body)) throw Skip("switch-stmt")
         if (Regex("\\buvec[234]?\\b|\\buint\\b").containsMatchIn(body)) throw Skip("uint-types")
         if (listOf("uintBitsToFloat", "floatBitsToUint", "intBitsToFloat", "floatBitsToInt").any { it in body }) throw Skip("bitcast")
@@ -233,6 +248,8 @@ internal object NovaImporter {
         body = Regex("\\bvec([234])\\b").replace(body, "float$1")
         body = Regex("\\bivec([234])\\b").replace(body, "int$1")
         if (Regex("\\bbvec[234]?\\b").containsMatchIn(body)) throw Skip("bvec")
+        val compact = body.replace(Regex("\\s+"), "")
+        if (compact == "voidmain(){fragColor=texture(inputImg,acScreenNorm);}" || compact == "voidmain(){gl_FragColor=texture(inputImg,acScreenNorm);}") throw Skip("passthrough")
         if ("fragColor" !in body && "gl_FragColor" !in body) throw Skip("no-fragcolor")
         body = Regex("\\bvoid\\s+main\\s*\\(\\s*\\)\\s*\\{").replace(body, "half4 main(float2 coord) {")
         if ("half4 main(float2 coord)" !in body) throw Skip("main-signature")

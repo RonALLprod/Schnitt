@@ -767,6 +767,10 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             loadSceneEffects(native, prepared)
             native.setScene(prepared, gpuCache, keepHeld)
             installed = prepared
+            // Preload/warmup: one tiny render compiles every shader in the
+            // scene graph now, so the first preview frames and effect
+            // switches don't hitch on shader compilation.
+            if (!capturing) runCatching { native.previewStill(0.0, 16, 16, false) }
         } else if (!keepHeld) native.forgetHeld()
         rememberScene(document, timeMs)
     }
