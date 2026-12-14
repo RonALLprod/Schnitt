@@ -693,7 +693,7 @@ sk_sp<SkImageFilter> OutsideComposite(sk_sp<SkImageFilter> top, sk_sp<SkImageFil
 }
 
 float GlowExtent(const std::function<float(const char*, int, float)>& v) {
-    const float reach = std::max(v("radius", 0, 100), 0.0f) * kGlowReach;
+    const float reach = std::min(std::max(v("radius", 0, 100), 0.0f), 400.0f) * kGlowReach;
     const float hard = std::clamp(v("hardness", 0, 0.5f), 0.0f, 1.0f);
     const float edge = std::min(reach / 4, 1.0f), grow = hard * reach - 0.5f * edge, soft = (1 - hard) * reach + edge;
     const float step = std::max(1.0f, (grow + soft + 1) / kGlowCells);
@@ -859,7 +859,7 @@ sk_sp<SkImageFilter> OutlineFilter(const std::function<float(const char*, int, f
 
 sk_sp<SkImageFilter> GlowFilter(const std::function<float(const char*, int, float)>& v, sk_sp<SkImageFilter> input, bool behind) {
     static const sk_sp<SkRuntimeEffect> rows = Compiled(kGlowRows), columns = Compiled(kGlowColumns), mix = Compiled(kGlowMix);
-    const float reach = std::max(v("radius", 0, 100), 0.0f) * kGlowReach;
+    const float reach = std::min(std::max(v("radius", 0, 100), 0.0f), 400.0f) * kGlowReach;
     const float amount = std::clamp(v("alpha", 0, 0.75f), 0.0f, 1.0f);
     const float hard = std::clamp(v("hardness", 0, 0.5f), 0.0f, 1.0f);
     const float a = std::clamp(v("color", 0, 1), 0.0f, 1.0f);
@@ -1272,12 +1272,13 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
         }, std::move(input), screen);
     }
     if (id == "absent.blur") {
-        float sigma = std::max(v("strength", 0, 10), 0.0f) / 3;
+        const float strength = std::min(std::max(v("strength", 0, 10), 0.0f), 300.0f);
+        float sigma = strength / 3;
         const float shape = v("shape", 0, 0), iterations = std::clamp(v("iterations", 0, 3), 1.0f, 20.0f);
         const float div = (float)std::max(1, PreviewDivisor());
         sigma /= div;
         if (shape > 0.5f && shape < 1.5f && v("style", 0, 0) > 0.5f) {
-            const float n = std::clamp(std::floor(std::max(v("strength", 0, 10), 0.0f) / 3.75f + 0.001f), 1.0f, 500.0f);
+            const float n = std::clamp(std::floor(strength / 3.75f + 0.001f), 1.0f, 500.0f);
             const float taps = std::max(1.0f, std::floor(n / div));
             return TapPass(TapPass(input, 2 * taps, -0.84375f * n, 0.84375f * div, {1, 0}, screen), 2 * taps, 1.5f - 1.5f * n, 1.5f * div, {0, 1}, screen);
         }
@@ -1287,7 +1288,7 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
         }
         if (shape < 0.5f && v("style", 0, 0) > 0.5f) {
             const int passes = std::max(1, (int)std::lround(iterations) / std::max(1, PreviewDivisor()));
-            const float reach = std::min(std::max(v("strength", 0, 10), 0.0f) / passes, 128.0f);
+            const float reach = std::min(strength / passes, 128.0f);
             if (!(reach > 0)) return input;
             for (int i = 0; i < passes; i++) input = BoxPass(BoxPass(input, reach, {1, 0}, {-0.5f, 0}), reach, {0, 1}, {0, -0.5f});
             return input;
@@ -1302,7 +1303,7 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
     if (!(length > 0) || !std::isfinite(angle)) return input;
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     auto turned = SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(-angle), linear, input);
-    auto blurred = SkImageFilters::Blur(std::max(0.0f, length * 0.3f / std::max(1, PreviewDivisor())), 0, SkTileMode::kDecal, turned);
+    auto blurred = SkImageFilters::Blur(std::min(128.0f, std::max(0.0f, length * 0.3f / std::max(1, PreviewDivisor()))), 0, SkTileMode::kDecal, turned);
     return SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(angle), linear, blurred);
 }
 
@@ -1426,9 +1427,12 @@ std::shared_ptr<const Palette> MakePalette(std::vector<uint32_t> colors) {
     return p;
 }
 
+static std::mutex gPaletteLock;
+static std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>> gPalettes;
+
 std::shared_ptr<const Palette> PaletteFor(std::vector<uint32_t> colors) {
-    static std::mutex lock;
-    static std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>> made;
+    std::mutex& lock = gPaletteLock;
+    std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>>& made = gPalettes;
     if (colors.empty()) colors = {0x000000, 0xffffff};
     {
         std::lock_guard<std::mutex> hold(lock);
@@ -1449,13 +1453,21 @@ struct GlyphAtlas {
     float width = 1, height = 1;
 };
 
+static std::mutex gAtlasLock;
+static std::map<std::string, std::shared_ptr<const GlyphAtlas>> gAtlases;
+
+void ClearGlyphAtlases() {
+    std::lock_guard<std::mutex> hold(gAtlasLock);
+    gAtlases.clear();
+}
+
 std::shared_ptr<const GlyphAtlas> AtlasFor(const std::string& characters, float cell) {
+    std::mutex& lock = gAtlasLock;
+    std::map<std::string, std::shared_ptr<const GlyphAtlas>>& made = gAtlases;
     static const int ladder[] = {4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128};
     const int wanted = std::clamp((int)std::lround(std::isfinite(cell) ? cell : 12.0f), 4, 128);
     const int w = *std::lower_bound(std::begin(ladder), std::end(ladder), wanted), h = (int)std::lround(w * 1.6f);
     const std::string key = std::to_string(w) + "\n" + characters;
-    static std::mutex lock;
-    static std::map<std::string, std::shared_ptr<const GlyphAtlas>> made;
     {
         std::lock_guard<std::mutex> hold(lock);
         if (auto found = made.find(key); found != made.end()) return found->second;
@@ -1998,6 +2010,14 @@ void EffectRuntime::forgetHeld() {
     fHeld.clear();
 }
 
+void EffectRuntime::forgetStatics() {
+    {
+        std::lock_guard<std::mutex> hold(gPaletteLock);
+        gPalettes.clear();
+    }
+    ClearGlyphAtlases();
+}
+
 sk_sp<SkImage> EffectRuntime::held(SkCanvas* canvas, const Scene& scene, const Layer& layer, double timeMs, const SkRect& bounds, SkIRect* taken,
                                    SkIRect* subset, SkMatrix* fromDevice) const {
     const float rate = layer.stepRate(timeMs);
@@ -2463,7 +2483,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         for (int i = 0; i < passes; i++) source = BoxPass(BoxPass(source, reach, {1, 0}, {-0.5f, 0}), reach, {0, 1}, {0, -0.5f});
                         return source;
                     }
-                    return sigma > 0 ? SkImageFilters::Blur(std::max(0.0f, sigma / std::max(1, PreviewDivisor())), std::max(0.0f, sigma / std::max(1, PreviewDivisor())), SkTileMode::kDecal, source) : source;
+                    return sigma > 0 ? SkImageFilters::Blur(std::min(128.0f, std::max(0.0f, sigma / std::max(1, PreviewDivisor()))), std::min(128.0f, std::max(0.0f, sigma / std::max(1, PreviewDivisor()))), SkTileMode::kDecal, source) : source;
                 };
                 if (d->brightPass) {
                     const float cut = Value(e, defaults, "threshold", 0, t, 0);
@@ -2641,6 +2661,7 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
                 while ((int64_t)std::max(1, (int)std::ceil(at.width() / step)) * std::max(1, (int)std::ceil(at.height() / step)) * depth > 20000) step *= 1.05f;
             }
             const int width = std::max(1, (int)std::ceil(at.width() / step)), height = std::max(1, (int)std::ceil(at.height() / step));
+            if ((int64_t)width * height > 4096 * 4096) return false;
             sk_sp<SkImageFilter> before = chain(scene, layer, timeMs, at, bounds, local, placed, nullptr, nullptr, k, from);
             std::vector<uint8_t> pixels;
             const auto capture = [&](SkCanvas* c) {

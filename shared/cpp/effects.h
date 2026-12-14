@@ -39,6 +39,7 @@ public:
               const std::function<void(SkCanvas*)>& source, const std::function<void(SkCanvas*)>& below, const Grab& grab = nullptr,
               const Upload& upload = nullptr, float sourceInset = 0, const std::function<void(SkCanvas*)>& over = nullptr) const;
     void forgetHeld();
+    void forgetStatics();
 
 private:
     struct Held {

@@ -433,6 +433,10 @@ JNIEXPORT void JNICALL JNI_FN(nativeSetPreviewDivisor)(JNIEnv* env, jclass, jlon
     am::SetPreviewDivisor(divisor);
 }
 
+JNIEXPORT void JNICALL JNI_FN(nativeSetMemoryTight)(JNIEnv* env, jclass, jlong engine, jboolean tight) {
+    am::SetMemoryTight(tight == JNI_TRUE);
+}
+
 JNIEXPORT jbyteArray JNICALL JNI_FN(nativeShapeIcon)(JNIEnv* env, jclass, jlong engine, jbyteArray xml, jint size,
                                                      jint color) {
     std::string text((size_t)env->GetArrayLength(xml), '\0');

@@ -454,6 +454,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                 appContext?.getSystemService(android.app.ActivityManager::class.java)?.let { manager ->
                     val memory = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
                     it.setTrailBudget(app.absentmotion.model.trailBudgetMb(memory.totalMem shr 20, manager.isLowRamDevice, manager.memoryClass, app.absentmotion.Tier.compatible || it.openGl))
+                    it.setMemoryTight(manager.isLowRamDevice)
                 }
                 surviveLater()
             }
@@ -641,7 +642,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
 
     fun trimMemory() {
         videos?.trim()
-        handler.post { if (!closed && !capturing) runCatching { engine?.trim(); videos?.refresh() } }
+        handler.post { engine?.setMemoryTight(true); if (!closed && !capturing) runCatching { engine?.trim(); videos?.refresh() } }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { media?.invalidate() } }
     }
 

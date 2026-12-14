@@ -1441,7 +1441,7 @@ void EngineImpl::releaseBuffers() {
 void EngineImpl::flushPartial() {
     if (!fGraphite || fGpuFailed) return;
     thread_local int breaks = 0;
-    if (++breaks % 8 != 0) return;
+    if (++breaks % (MemoryTight() ? 1 : 8) != 0) return;
     std::unique_ptr<skgpu::graphite::Recording> recording = fRecorder->snap();
     if (!recording) return;
     if (!fGraphite->insertRecording({recording.get()}) || !fGraphite->submit(skgpu::graphite::SyncToCpu::kNo)) {
@@ -1464,8 +1464,8 @@ void EngineImpl::trim() {
     fMosh.clear();
     ClearModels();
     fEffects.forgetHeld();
+    fEffects.forgetStatics();
     fUploads.clear();
-    for (auto& [key, video] : fVideoFrames) video.flows.clear();
     while (!fImported.empty()) this->forgetImported(fImported.begin()->first);
     this->syncPipelines();
     if (fGanesh && !fGpuFailed) {

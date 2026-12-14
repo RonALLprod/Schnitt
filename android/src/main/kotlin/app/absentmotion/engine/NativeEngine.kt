@@ -107,6 +107,8 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
 
     fun setPreviewDivisor(divisor: Int) = nativeSetPreviewDivisor(handle, divisor)
 
+    fun setMemoryTight(tight: Boolean) = nativeSetMemoryTight(handle, tight)
+
     fun shapeIcon(xml: String, size: Int, color: Int): ByteArray? = nativeShapeIcon(handle, xml.toByteArray(), size, color)
 
     fun setModel(uri: String, mesh: app.absentmotion.media.Mesh?): Boolean =
@@ -202,6 +204,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeStill(engine: Long, timeMs: Double, width: Int, height: Int): ByteArray?
         @JvmStatic private external fun nativePreviewStill(engine: Long, timeMs: Double, width: Int, height: Int, accurateBlur: Boolean): ByteArray?
     @JvmStatic private external fun nativeSetPreviewDivisor(engine: Long, divisor: Int)
+        @JvmStatic private external fun nativeSetMemoryTight(engine: Long, tight: Boolean)
         @JvmStatic private external fun nativeShapeIcon(engine: Long, xml: ByteArray, size: Int, color: Int): ByteArray?
         @JvmStatic private external fun nativeSetModel(uri: ByteArray, positions: FloatArray?, normals: FloatArray?, uvs: FloatArray?,
                                                       colors: IntArray?, triangles: IntArray?, slots: IntArray?, twoSided: Boolean,
