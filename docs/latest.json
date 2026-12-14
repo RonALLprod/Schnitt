@@ -1,33 +1,33 @@
 {
-  "tag": "v5.34.1",
-  "name": "Schnitt 5.34.1",
-  "published": "2026-12-14T14:19:07Z",
-  "notes": "# What's new in 5.34.1\r\n\r\nEverything from 5.34.0, plus Nova effects, a better AE plug-in importer, an expressions fix, and device Calibration.\r\n\r\n## Updates\r\n\r\n- The updater now offers every APK variant of a release: both ABIs, x86_64, and the Universal build, in every flavour. Previously the Universal build never appeared for Compatible installs, so only the two ABI-specific builds were offered.\r\n\r\n## Nova Editor effects\r\n\r\n- The full Nova Editor effect library is now available as a downloadable pack (Imported effects → Nova Editor Effects): After Effects-style effects like Displacement Map, Optical Flares, Lumetri and CC effects, plus looks, distortions, transitions and hundreds more. Effects Schnitt already bundles are not duplicated. Original Nova effect files are kept as-is in the pack and translated by Schnitt's new Nova importer at install time — multi-pass effects keep their ping-pong buffer passes.\r\n\r\n## After Effects plug-ins (.aex)\r\n\r\n- The .aex importer now reads the plug-in's real PiPL properties (name, category and match name) instead of guessing from strings, and resolves the match name to the matching built-in or Nova effect when one exists.\r\n\r\n## Expressions\r\n\r\n- Applying an expression no longer moves the layer: the baked keyframes are now relative to the value at the moment you apply, so the layer stays exactly where it was — no position jump.\r\n\r\n## Calibration\r\n\r\n- New **Calibration** button in Settings. It checks your phone (memory, storage, processor, graphics, display, engine), shows progress with an ETA, then suggests the best Samples, Preview Quality, motion-blur and storage settings for your device. Adjust anything, apply, and restart — or just close without changing anything.\r\n\r\n## Performance\r\n\r\n- Volumetric Clouds now follows Samples like other heavy effects (in the preview it renders at reduced resolution; exports are unchanged).\r\n\r\n",
+  "tag": "v5.34.2",
+  "name": "Schnitt 5.34.2",
+  "published": "2026-12-14T23:16:09Z",
+  "notes": "# What's new in 5.34.2\n\nEverything from 5.34.1, plus pack fixes, a New Sharpen fix, and more performance work.\n\n## Effect packs\n\n- Fixed \"download was damaged\" errors for Toji Motion and Ultra Motion (their published checksums were stale).\n- The Nova Editor Effects pack now shows its button and icon in the Imported library like the other packs, and its effects carry Nova's own thumbnails where available.\n\n## Effects\n\n- Fixed **New Sharpen** (Toji Motion pack) not applying: its multi-pass shader was rewritten as a clean single-pass version with the same mathematics.\n- Fractal Warp now scales its noise octaves harder under Samples (exports unchanged).\n- Beat RGB Split skips its channel taps entirely when the beat offset is zero.\n\n## Settings\n\n- The **Calibration** button is also in the About/settings card now (it was only in the drawer before).\n\n## Stability\n\n- Crash logging no longer rewrites its state file every few seconds: periodic persistence is throttled, sustained lag is recorded (throttled) when the preview has to boost Samples, and a memory-pressure note is logged before the system can kill the app.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158170537,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.1/app-arm64-v8a.apk"
+      "size": 158173941,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153287810,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.1/app-armeabi-v7a.apk"
+      "size": 153291218,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141389369,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.1/app-compatible-arm64-v8a.apk"
+      "size": 141392993,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136472822,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.1/app-compatible-armeabi-v7a.apk"
+      "size": 136476446,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 162441119,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.1/app-universal.apk"
+      "size": 162444739,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-universal.apk"
     }
   ]
 }
