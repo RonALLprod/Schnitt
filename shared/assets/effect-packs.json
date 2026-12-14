@@ -18,8 +18,8 @@
    ],
    "added": "2026-11-28T12:22:06Z",
    "file": "effects/toji-motion/toji-motion.abmfx",
-   "bytes": 3036294,
-   "sha256": "d246bd345f5f23c227d2f67b9d08285225e3085a6f79c1c14e7b01cb64ee1507",
+   "bytes": 3035841,
+   "sha256": "c336263aee0b9dcb588843125f36193825a38d189792a48031ca3d4b762db4ee",
    "minVersion": 61,
    "credit": "Effects by Toji Motion and Tanryu, collected by anxyis (anxy-patches), GPL-3.0",
    "contents": [
@@ -2190,8 +2190,8 @@
    ],
    "added": "2026-12-03T14:18:16Z",
    "file": "effects/ultra-motion/ultra-motion.abmfx",
-   "bytes": 1046121,
-   "sha256": "50c0d93a779ffff8b956919020c1c11563a1ed5ed41f321e31c6ca7cf714b631",
+   "bytes": 1046290,
+   "sha256": "95c93cfe4d970c280700ebc776adb7f58adde098d90d70a03379c85e949ce1a6",
    "minVersion": 61,
    "credit": "Collected by Ultra Motion from many modders (github.com/Hibandd122/AlightMotionUltra); no licence given",
    "contents": [
@@ -7615,7 +7615,8 @@
     {
      "id": "nova.bcc-halftone",
      "name": "BCC Halftone",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/bcc-halftone.webp"
     },
     {
      "id": "nova.bcc-median",
@@ -8713,6 +8714,11 @@
      "version": 2
     },
     {
+     "id": "nova.cs-vignette",
+     "name": "CC Vignette",
+     "version": 2
+    },
+    {
      "id": "nova.depth-map",
      "name": "Depth Map",
      "version": 2
@@ -8760,7 +8766,8 @@
     {
      "id": "nova.fisheye",
      "name": "Fisheye",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/fisheye.webp"
     },
     {
      "id": "nova.flow-lines",
@@ -9170,7 +9177,8 @@
     {
      "id": "nova.mirror",
      "name": "Mirror and Kaleidoscope",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/mirror.webp"
     },
     {
      "id": "nova.neon-outline",
@@ -10500,7 +10508,8 @@
     {
      "id": "nova.replace-color",
      "name": "Change Color",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/replace-color.webp"
     },
     {
      "id": "nova.sapphire-blur-mo-curves",
@@ -10538,13 +10547,28 @@
      "version": 2
     },
     {
+     "id": "nova.sapphire-stretch-frame-edges",
+     "name": "S_StretchFrameEdges",
+     "version": 2
+    },
+    {
      "id": "nova.sapphire-texture-cells",
      "name": "S_TextureCells",
      "version": 2
     },
     {
+     "id": "nova.sapphire-texture-moire",
+     "name": "S_TextureMoire",
+     "version": 2
+    },
+    {
      "id": "nova.sapphire-tv-damage",
      "name": "S_TVDamage",
+     "version": 2
+    },
+    {
+     "id": "nova.sapphire-vignette",
+     "name": "S_Vignette",
      "version": 2
     },
     {
@@ -10645,32 +10669,38 @@
     {
      "id": "nova.toji-1ghost",
      "name": "Ghost",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-1ghost.webp"
     },
     {
      "id": "nova.toji-1mojo",
      "name": "Mojo",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-1mojo.webp"
     },
     {
      "id": "nova.toji-1saber",
      "name": "Saber",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-1saber.webp"
     },
     {
      "id": "nova.toji-1vhs",
      "name": "un.VHS",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-1vhs.webp"
     },
     {
      "id": "nova.toji-2bumpmap",
      "name": "Bump Map pro",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-2bumpmap.webp"
     },
     {
      "id": "nova.toji-2dreambloom",
      "name": "Dream Bloom",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-2dreambloom.webp"
     },
     {
      "id": "nova.toji-3aboutus",
@@ -10680,7 +10710,8 @@
     {
      "id": "nova.toji-3audiospactrum",
      "name": "Audio Spectrum (Transparent)",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3audiospactrum.webp"
     },
     {
      "id": "nova.toji-3d-point-cloud",
@@ -10700,27 +10731,32 @@
     {
      "id": "nova.toji-3polygontun",
      "name": "Polygon Tunnel Arrow",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3polygontun.webp"
     },
     {
      "id": "nova.toji-3wipechecker",
      "name": "Wipe Checker",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3wipechecker.webp"
     },
     {
      "id": "nova.toji-3wipeplasma",
      "name": "Wipe Plasma",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3wipeplasma.webp"
     },
     {
      "id": "nova.toji-3zozaur",
      "name": "Cosine Web (Zozuar)",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3zozaur.webp"
     },
     {
      "id": "nova.toji-3zozaur2",
      "name": "Cosine Web (Zozuar 2)",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-3zozaur2.webp"
     },
     {
      "id": "nova.toji--aflare",
@@ -10735,7 +10771,8 @@
     {
      "id": "nova.toji-adamagedots",
      "name": "Film Damage Dots",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-adamagedots.webp"
     },
     {
      "id": "nova.toji-adjustment-layer",
@@ -10745,17 +10782,20 @@
     {
      "id": "nova.toji-afractalzoom",
      "name": "Fractal Zoom Trails",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-afractalzoom.webp"
     },
     {
      "id": "nova.toji-anoiseline",
      "name": "Glitch Noise Lines",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-anoiseline.webp"
     },
     {
      "id": "nova.toji-atimeslice",
      "name": "Time Slice Wipe",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-atimeslice.webp"
     },
     {
      "id": "nova.toji-bcc-blur-h",
@@ -10905,27 +10945,32 @@
     {
      "id": "nova.toji-blocknoise",
      "name": "@am:string/effect_blocknoise_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-blocknoise.webp"
     },
     {
      "id": "nova.toji-blocknoise2",
      "name": "@am:string/effect_blocknoise_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-blocknoise2.webp"
     },
     {
      "id": "nova.toji-boxblur",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-boxblur.webp"
     },
     {
      "id": "nova.toji-boxblur2",
      "name": "@am:string/effect_preciseboxblur_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-boxblur2.webp"
     },
     {
      "id": "nova.toji-boxblur3",
      "name": "@am:string/effect_boxblur_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-boxblur3.webp"
     },
     {
      "id": "nova.toji-brightness-contrast-2",
@@ -10955,7 +11000,8 @@
     {
      "id": "nova.toji-cclens",
      "name": "CC Lens",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-cclens.webp"
     },
     {
      "id": "nova.toji-channelmap",
@@ -11005,52 +11051,62 @@
     {
      "id": "nova.toji-circlewipe",
      "name": "Wipe Circle",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-circlewipe.webp"
     },
     {
      "id": "nova.toji-circularripple",
      "name": "@am:string/effect_circularripple_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-circularripple.webp"
     },
     {
      "id": "nova.toji-circularripple2",
      "name": "@am:string/effect_circularripple_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-circularripple2.webp"
     },
     {
      "id": "nova.toji-clouds",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-clouds.webp"
     },
     {
      "id": "nova.toji-clouds2",
      "name": "@am:string/effect_clouds_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-clouds2.webp"
     },
     {
      "id": "nova.toji-clouds3",
      "name": "@am:string/effect_clouds_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-clouds3.webp"
     },
     {
      "id": "nova.toji-clouds3d",
      "name": "3D Volumetric Clouds",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-clouds3d.webp"
     },
     {
      "id": "nova.toji-coloradjust",
      "name": "Color Transfer",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-coloradjust.webp"
     },
     {
      "id": "nova.toji-colorbalance",
      "name": "@am:string/effect_color_balance_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-colorbalance.webp"
     },
     {
      "id": "nova.toji-colorgrade",
      "name": "Advanced Color Grading",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-colorgrade.webp"
     },
     {
      "id": "nova.toji-colortemperature",
@@ -11065,22 +11121,26 @@
     {
      "id": "nova.toji-contour",
      "name": "@am:string/effect_contourlines_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-contour.webp"
     },
     {
      "id": "nova.toji-cosmic-nebula",
      "name": "Cosmic Nebula",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-cosmic-nebula.webp"
     },
     {
      "id": "nova.toji-cosmicburn",
      "name": "Cosmic Burn(نار كونيه)",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-cosmicburn.webp"
     },
     {
      "id": "nova.toji-cosuv",
      "name": "texture",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-cosuv.webp"
     },
     {
      "id": "nova.toji-crossfade-noise-wipe",
@@ -11090,17 +11150,14 @@
     {
      "id": "nova.toji-darkglow",
      "name": "@am:string/effect_dark_glow_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-darkglow.webp"
     },
     {
      "id": "nova.toji-dblur",
      "name": "@am:string/effect_dblur_name",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-depth-displacement",
-     "name": "Depth Displacement",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-dblur.webp"
     },
     {
      "id": "nova.toji-difference-matte",
@@ -11135,7 +11192,8 @@
     {
      "id": "nova.toji-dissolve",
      "name": "@am:string/effect_dissolve_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-dissolve.webp"
     },
     {
      "id": "nova.toji-dots",
@@ -11150,12 +11208,14 @@
     {
      "id": "nova.toji-dualtexture",
      "name": "Texture Displace",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-dualtexture.webp"
     },
     {
      "id": "nova.toji-edgecolorize",
      "name": "Edge Colorize",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-edgecolorize.webp"
     },
     {
      "id": "nova.toji-edgeglow",
@@ -11180,7 +11240,8 @@
     {
      "id": "nova.toji-fastadjust",
      "name": "Fast Adjusting++",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-fastadjust.webp"
     },
     {
      "id": "nova.toji-fastboxblur",
@@ -11200,22 +11261,26 @@
     {
      "id": "nova.toji-fill",
      "name": "fill",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-fill.webp"
     },
     {
      "id": "nova.toji-filters",
      "name": "Filters",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-filters.webp"
     },
     {
      "id": "nova.toji-findedges-edgeglow",
      "name": "@am:string/effect_findedges_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-findedges-edgeglow.webp"
     },
     {
      "id": "nova.toji-findedges",
      "name": "@am:string/effect_findedges_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-findedges.webp"
     },
     {
      "id": "nova.toji-firey-border",
@@ -11225,12 +11290,14 @@
     {
      "id": "nova.toji-fisheye",
      "name": "Fisheye / Anti‑Fisheye",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-fisheye.webp"
     },
     {
      "id": "nova.toji-fourcolorgradient",
      "name": "@am:string/effect_fourcolorgradient_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-fourcolorgradient.webp"
     },
     {
      "id": "nova.toji-fractalwarp",
@@ -11245,21 +11312,18 @@
     {
      "id": "nova.toji-glass",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-glass.webp"
     },
     {
      "id": "nova.toji-glass2",
      "name": "@am:string/effect_glass_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-glass2.webp"
     },
     {
      "id": "nova.toji-glitch-pro",
      "name": "Precision Glitch",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-glow-inner",
-     "name": "@am:string/effect_glowinner_name",
      "version": 2
     },
     {
@@ -11270,7 +11334,8 @@
     {
      "id": "nova.toji-glowscan",
      "name": "@am:string/effect_glowscan_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-glowscan.webp"
     },
     {
      "id": "nova.toji-gradientdisplace",
@@ -11280,7 +11345,8 @@
     {
      "id": "nova.toji-gradientmap",
      "name": "@am:string/effect_gradientmap_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-gradientmap.webp"
     },
     {
      "id": "nova.toji-gradientoverlay",
@@ -11310,12 +11376,14 @@
     {
      "id": "nova.toji-halftonedots",
      "name": "@am:string/effect_halftonedots_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-halftonedots.webp"
     },
     {
      "id": "nova.toji-halftonelines",
      "name": "@am:string/effect_halftonelines_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-halftonelines.webp"
     },
     {
      "id": "nova.toji-hand-drawn",
@@ -11335,7 +11403,8 @@
     {
      "id": "nova.toji-hueshift",
      "name": "@am:string/effect_hueshift_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-hueshift.webp"
     },
     {
      "id": "nova.toji-ink-splash",
@@ -11395,12 +11464,14 @@
     {
      "id": "nova.toji-jpegquality",
      "name": "jpeg quality",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-jpegquality.webp"
     },
     {
      "id": "nova.toji-lensdistoration",
      "name": "Lens Distortion",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-lensdistoration.webp"
     },
     {
      "id": "nova.toji-lift",
@@ -11415,22 +11486,20 @@
     {
      "id": "nova.toji-lightglow",
      "name": "@am:string/effect_light_glow_name",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-lighting",
-     "name": "Lightning (Procedural)",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-lightglow.webp"
     },
     {
      "id": "nova.toji-longshadow",
      "name": "@am:string/effect_longshadow_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-longshadow.webp"
     },
     {
      "id": "nova.toji-longshadow2",
      "name": "@am:string/effect_longshadow_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-longshadow2.webp"
     },
     {
      "id": "nova.toji-luma-color",
@@ -11455,12 +11524,14 @@
     {
      "id": "nova.toji-lumastamper",
      "name": "@am:string/effect_luma_stamper_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-lumastamper.webp"
     },
     {
      "id": "nova.toji-maskblur",
      "name": "@am:string/effect_maskblur_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-maskblur.webp"
     },
     {
      "id": "nova.toji-mattechoke",
@@ -11475,12 +11546,14 @@
     {
      "id": "nova.toji-mattefringe",
      "name": "@am:string/effect_mattefringe_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-mattefringe.webp"
     },
     {
      "id": "nova.toji-metalballs",
      "name": "Metal Balls",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-metalballs.webp"
     },
     {
      "id": "nova.toji-monitor-on-table",
@@ -11490,7 +11563,8 @@
     {
      "id": "nova.toji-multiscalesharpen",
      "name": "Sharpen 2",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-multiscalesharpen.webp"
     },
     {
      "id": "nova.toji-mystery-book",
@@ -11505,22 +11579,26 @@
     {
      "id": "nova.toji-newhalf",
      "name": "T_Halftone",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-newhalf.webp"
     },
     {
      "id": "nova.toji-noise",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-noise.webp"
     },
     {
      "id": "nova.toji-noise2",
      "name": "@am:string/effect_noise_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-noise2.webp"
     },
     {
      "id": "nova.toji-noise3",
      "name": "@am:string/effect_noise_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-noise3.webp"
     },
     {
      "id": "nova.toji-noise-distortion-ca",
@@ -11530,17 +11608,20 @@
     {
      "id": "nova.toji-noisetunnelblue",
      "name": "Noise Tunnel Blue",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-noisetunnelblue.webp"
     },
     {
      "id": "nova.toji-omino-diffusion",
      "name": "@am:string/effect_omino_diffusion_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-omino-diffusion.webp"
     },
     {
      "id": "nova.toji-omino-glass",
      "name": "@am:string/effect_omino_glass_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-omino-glass.webp"
     },
     {
      "id": "nova.toji-organic-particles-up",
@@ -11595,37 +11676,44 @@
     {
      "id": "nova.toji-pixelate",
      "name": "@am:string/effect_pixelate_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-pixelate.webp"
     },
     {
      "id": "nova.toji-pixelate2",
      "name": "@am:string/effect_pixelate_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-pixelate2.webp"
     },
     {
      "id": "nova.toji-pixeledge",
      "name": "Pixelate Edge",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-pixeledge.webp"
     },
     {
      "id": "nova.toji-pixelwave",
      "name": "Pixel Wave",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-pixelwave.webp"
     },
     {
      "id": "nova.toji-plasmav2",
      "name": "Procedural Plasma Isolines",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-plasmav2.webp"
     },
     {
      "id": "nova.toji-polytrace",
      "name": "Polytrace Sampler",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-polytrace.webp"
     },
     {
      "id": "nova.toji-posterize",
      "name": "@am:string/effect_posterize_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-posterize.webp"
     },
     {
      "id": "nova.toji-pro-lens-flare",
@@ -11635,17 +11723,20 @@
     {
      "id": "nova.toji-psykostripes",
      "name": "Psykostripes",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-psykostripes.webp"
     },
     {
      "id": "nova.toji-radialshadow",
      "name": "@am:string/effect_radialshadow_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-radialshadow.webp"
     },
     {
      "id": "nova.toji-radialwipe",
      "name": "@am:string/effect_radialwipe_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-radialwipe.webp"
     },
     {
      "id": "nova.toji-rays-edge-detect",
@@ -11660,12 +11751,14 @@
     {
      "id": "nova.toji-rgb-gamma",
      "name": "@am:string/effect_rgb_gamma_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-rgb-gamma.webp"
     },
     {
      "id": "nova.toji-rgb-mixer",
      "name": "@am:string/effect_rgb_mixer_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-rgb-mixer.webp"
     },
     {
      "id": "nova.toji-rgb-curves-gamma",
@@ -11675,7 +11768,8 @@
     {
      "id": "nova.toji-ribbon",
      "name": "@am:string/effect_ribbon_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-ribbon.webp"
     },
     {
      "id": "nova.toji-ridges",
@@ -11690,7 +11784,8 @@
     {
      "id": "nova.toji-rippledisto",
      "name": "Ring Distortion Fade",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-rippledisto.webp"
     },
     {
      "id": "nova.toji-rotating-particles-3d",
@@ -11730,7 +11825,8 @@
     {
      "id": "nova.toji-scanlines",
      "name": "VHS Scanline",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-scanlines.webp"
     },
     {
      "id": "nova.toji-shadow",
@@ -11740,7 +11836,8 @@
     {
      "id": "nova.toji-sharpen",
      "name": "@am:string/effect_sharpen_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-sharpen.webp"
     },
     {
      "id": "nova.toji-skexnxxbbmaker",
@@ -11750,7 +11847,8 @@
     {
      "id": "nova.toji-skexnxxboxblurplus",
      "name": "Box Blur+",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-skexnxxboxblurplus.webp"
     },
     {
      "id": "nova.toji-skexnxxchromabbr",
@@ -11758,23 +11856,8 @@
      "version": 2
     },
     {
-     "id": "nova.toji-skexnxxedgeline",
-     "name": "Edge Line",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-skexnxxfourcolorgradientnew",
-     "name": "[X] 4 Color Gradient+",
-     "version": 2
-    },
-    {
      "id": "nova.toji-skexnxxgradientdisplace",
      "name": "Gradient Displace",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-skexnxxgradientoverlay2new",
-     "name": "[X] Gradient Overlay+",
      "version": 2
     },
     {
@@ -11788,33 +11871,13 @@
      "version": 2
     },
     {
-     "id": "nova.toji-skexnxxlumastampernew",
-     "name": "[X] Luma Stamper+",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-skexnxxoldfastadjusting",
-     "name": "AdjHidden+",
-     "version": 2
-    },
-    {
      "id": "nova.toji-skexnxxoldsharpen",
      "name": "New Sharpen",
      "version": 2
     },
     {
-     "id": "nova.toji-skexnxxsgradientmapnew",
-     "name": "[X] Gradient Map+",
-     "version": 2
-    },
-    {
      "id": "nova.toji-skexnxxsmoothbevelnew",
      "name": "[X] Smooth Bevel+",
-     "version": 2
-    },
-    {
-     "id": "nova.toji-skexnxxsolidcolornew",
-     "name": "[X] Solid Color+",
      "version": 2
     },
     {
@@ -11835,32 +11898,38 @@
     {
      "id": "nova.toji-softglow",
      "name": "@am:string/effect_soft_glow_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-softglow.webp"
     },
     {
      "id": "nova.toji-solidcolor",
      "name": "@am:string/effect_solidcolor_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-solidcolor.webp"
     },
     {
      "id": "nova.toji-solidmatte",
      "name": "@am:string/effect_solidmatte_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-solidmatte.webp"
     },
     {
      "id": "nova.toji-spectralmap",
      "name": "@am:string/effect_spectralmap_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-spectralmap.webp"
     },
     {
      "id": "nova.toji-spill-cleaner",
      "name": "@am:string/effect_key_spill_cleaner_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-spill-cleaner.webp"
     },
     {
      "id": "nova.toji-split-cubes-raymarch",
      "name": "Split Cubes Raymarch",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-split-cubes-raymarch.webp"
     },
     {
      "id": "nova.toji-spot-exposure",
@@ -11870,47 +11939,56 @@
     {
      "id": "nova.toji-starfield",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-starfield.webp"
     },
     {
      "id": "nova.toji-starpannel",
      "name": "Starry Planes",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-starpannel.webp"
     },
     {
      "id": "nova.toji-streaks-linear",
      "name": "@am:string/effect_linearstreaks_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-streaks-linear.webp"
     },
     {
      "id": "nova.toji-stripes",
      "name": "@am:string/effect_stripes_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-stripes.webp"
     },
     {
      "id": "nova.toji-sway",
      "name": "Sway",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-sway.webp"
     },
     {
      "id": "nova.toji-swirl",
      "name": "@string/name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-swirl.webp"
     },
     {
      "id": "nova.toji-swirl2",
      "name": "@am:string/effect_swirl_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-swirl2.webp"
     },
     {
      "id": "nova.toji-swirl3",
      "name": "@am:string/effect_swirl_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-swirl3.webp"
     },
     {
      "id": "nova.toji-swirl4",
      "name": "@am:string/effect_swirl_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-swirl4.webp"
     },
     {
      "id": "nova.toji-t-edge-blur",
@@ -11935,12 +12013,14 @@
     {
      "id": "nova.toji-threshold",
      "name": "@am:string/effect_threshold_name",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-threshold.webp"
     },
     {
      "id": "nova.toji-tiles-rot-glow",
      "name": "Rotating Tiled Boxes Glow",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-tiles-rot-glow.webp"
     },
     {
      "id": "nova.toji-time-slice-mask",
@@ -11955,7 +12035,8 @@
     {
      "id": "nova.toji-tritone",
      "name": "Tritone",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-tritone.webp"
     },
     {
      "id": "nova.toji-turbulence",
@@ -11975,7 +12056,8 @@
     {
      "id": "nova.toji-twitch",
      "name": "Twitch",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-twitch.webp"
     },
     {
      "id": "nova.toji-unsharp-gauss-h",
@@ -12030,7 +12112,8 @@
     {
      "id": "nova.toji-warpgeid",
      "name": "Warped Grid",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/toji-warpgeid.webp"
     },
     {
      "id": "nova.toji-water-droplets",
@@ -12715,7 +12798,8 @@
     {
      "id": "nova.unmult",
      "name": "Unmult",
-     "version": 2
+     "version": 2,
+     "thumbnail": "effects/nova/thumbs/unmult.webp"
     },
     {
      "id": "nova.vc-color-vibrance",
@@ -12758,8 +12842,8 @@
      "version": 2
     }
    ],
-   "minVersion": 185,
-   "cover": "nova.ae-4-color-gradient"
+   "minVersion": 184,
+   "cover": "nova.2d-tunnel"
   }
  ]
 }

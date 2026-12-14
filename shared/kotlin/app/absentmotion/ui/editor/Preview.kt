@@ -182,6 +182,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
                     if (slowStreak >= 3) {
                         slowStreak = 0
                         state.settings.autoPreviewBoost = state.settings.autoPreviewBoost * 2
+                        app.absentmotion.library.CrashLogs.lag(ms)
                     }
                 }
                 ms > 0f && ms < 9f -> {

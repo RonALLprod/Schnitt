@@ -178,6 +178,7 @@ internal object NovaImporter {
             if (m.groupValues[1] != "inputImg") throw Skip("texturesize:${m.groupValues[1]}")
         }
         body = Regex("textureSize\\(\\s*inputImg\\s*,\\s*0\\s*\\)").replace(body, "float2(size)")
+        body = Regex("\\binputImg\\.size\\b").replace(body, "size")
 
         val texmap = HashMap<String, String>()
         texmap["inputImg"] = "image"
@@ -201,6 +202,7 @@ internal object NovaImporter {
             "\\bacTamanhoDaCamada\\b" to "layer",
             "\\bacLayerNorm\\b" to "((coord - screen.xy) / max(screen.zw, float2(1e-4)))",
             "\\bacLayerSizeNorm\\b" to "(layer / size)",
+            "\\bacCamada\\b" to "(layer / size)",
             "\\bacLayerCenterNorm\\b" to "float2(0.5)",
             "\\bacLayerCenter\\b" to "(layer * 0.5)",
             "\\bacPreviewSize\\b" to "size",
@@ -277,7 +279,10 @@ internal object NovaImporter {
             }
             header.append("\nuniform $ut ${p.optString("id")};")
         }
-        return header.toString() + "\n" + body.trim()
+        val result = header.toString() + "\n" + body.trim()
+        if (Regex("\\binputImg\\b|\\btexture2DCv\\b|\\btexelFetch\\b|\\bfragColor\\b").containsMatchIn(result)) throw Skip("leftover-tokens")
+        if (result.count { it == '{' } != result.count { it == '}' }) throw Skip("brace-mismatch")
+        return result
     }
 
     /** Balanced-paren rewrite of texelFetch/texture/texture2DCv calls. */
