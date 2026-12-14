@@ -1208,7 +1208,7 @@ sk_sp<SkImageFilter> VolumetricCloudsFilter(const std::function<float(const char
     static const sk_sp<SkRuntimeEffect> mixEffect = Compiled(kVolumetricComposite);
     if (!cloudsEffect || !mixEffect) return input;
     const int res = std::clamp((int)std::lround(v("resolution", 0, 1)), 0, 2);
-    const float down = res == 2 ? 4.0f : res == 1 ? 2.0f : 1.0f;
+    const float down = (res == 2 ? 4.0f : res == 1 ? 2.0f : 1.0f) * std::max(1, PreviewDivisor());
     const float s = 1.0f / down;
     const float w = std::max(area.width(), 1.0f), h = std::max(area.height(), 1.0f);
     const float az = v("sunAngle", 0, 30) * 0.01745329252f;

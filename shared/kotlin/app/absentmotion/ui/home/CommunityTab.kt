@@ -416,7 +416,7 @@ fun CommunityTab(modifier: Modifier, engine: (() -> EngineThread)? = null, onThe
                 HorizontalPager(
                     state = pager,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    beyondViewportPageCount = 1,
+                    beyondViewportPageCount = 0,
                     verticalAlignment = Alignment.Top
                 ) { page ->
                     val category = CommunityCategory.entries[page]

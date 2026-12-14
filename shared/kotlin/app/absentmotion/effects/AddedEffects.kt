@@ -32,7 +32,7 @@ internal const val AddedEffectStoredBytes = AddedEffectMaxBytes + 16 * 1024
 internal const val AddedEffectCategory = "added"
 internal const val AddedEffectPrefix = "user."
 private const val MaxPackEffects = 20
-private const val OfficialPackEffects = 500
+private const val OfficialPackEffects = 4096
 private val effectKey = Regex("[a-z0-9-]{1,40}")
 internal val addedEffectKey = Regex("[a-z0-9](?:[a-z0-9]|-(?!-)){0,31}\\.[a-z0-9-]{1,40}")
 internal const val AddedEffectBundleLimit = 32 * 1024 * 1024
@@ -195,7 +195,7 @@ private fun readAddedEffectEntries(name: String, bytes: ByteArray, cacheDir: Fil
         temp.writeBytes(bytes)
         return ZipFile(temp).use { zip ->
             val entries = zip.entries().asSequence().filter {
-                !it.isDirectory && '/' !in it.name && '\\' !in it.name && it.name.endsWith(".json", ignoreCase = true)
+                !it.isDirectory && '/' !in it.name && '\\' !in it.name && (it.name.endsWith(".json", ignoreCase = true) || it.name.endsWith(".xml", ignoreCase = true))
             }.take(most + 1).toList()
             require(entries.size in 1..most)
             entries.map { entry -> zip.getInputStream(entry).use { effectEntry(entry.name, it.effectBytes()) } }.also { read ->
@@ -210,7 +210,9 @@ private fun readAddedEffectEntries(name: String, bytes: ByteArray, cacheDir: Fil
 
 private fun effectEntry(name: String, bytes: ByteArray, key: String? = null): Pair<String, Result<AddedEffect>> {
     val parsed = runCatching {
-        parseAddedEffect(bytes, keepSource = key != null).also { if (key != null) require(it.definition.key == key) }
+        // Nova Editor packs ship their original XML effects; translate at import.
+        val effective = if (name.endsWith(".xml", ignoreCase = true)) NovaImporter.convert(bytes).getOrThrow().toString().toByteArray(Charsets.UTF_8) else bytes
+        parseAddedEffect(effective, keepSource = key != null).also { if (key != null) require(it.definition.key == key) }
     }
     val label = parsed.getOrNull()?.definition?.name ?: (
         runCatching { JSONObject(bytes.toString(Charsets.UTF_8)).opt("name") as? String }.getOrNull()
