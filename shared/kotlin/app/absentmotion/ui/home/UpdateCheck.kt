@@ -194,16 +194,17 @@ internal fun apkCandidates(version: String, flavour: String, abi: String? = null
     val tags = when (flavour) {
         "compat32" -> listOf("armeabi-v7a")
         else -> when {
-            tag == "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a")
-            tag == "armeabi-v7a" -> listOf("armeabi-v7a")
-            tag == "x86_64" -> listOf("x86_64", "x86")
-            tag == "x86" -> listOf("x86")
-            else -> emptyList()
+            tag == "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            tag == "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+            tag == "x86_64" -> listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a")
+            tag == "x86" -> listOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a")
+            else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
     return buildList {
         add(legacy)
         for (each in tags) add("$prefix$each.apk")
+        add("app-universal.apk")
         add("${prefix}universal.apk")
     }.distinct()
 }
@@ -218,14 +219,14 @@ internal fun apkChoiceNames(version: String, flavour: String, abi: String? = nul
     val tags = when (flavour) {
         "compat32" -> listOf("armeabi-v7a")
         else -> when (tag) {
-            "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a")
-            "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a")
-            "x86_64" -> listOf("x86_64", "x86")
-            "x86" -> listOf("x86", "x86_64")
-            else -> listOf("arm64-v8a", "armeabi-v7a")
+            "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+            "x86_64" -> listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a")
+            "x86" -> listOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a")
+            else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
-    return (tags.map { "$prefix$it.apk" } + "${prefix}universal.apk" + legacy).distinct()
+    return (tags.map { "$prefix$it.apk" } + listOf("app-universal.apk", "${prefix}universal.apk", legacy)).distinct()
 }
 
 private fun apkAssetsOf(release: JSONObject, tag: String, version: String, flavour: String, source: UpdateSource, abi: String?): List<ApkAsset> {
