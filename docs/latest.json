@@ -1,33 +1,33 @@
 {
-  "tag": "v5.33.8",
-  "name": "Schnitt 5.33.8",
-  "published": "2026-12-13T23:34:27Z",
-  "notes": "# What's new in 5.33.8\n\nEverything from 5.33.7, plus major memory fixes for heavy projects.\n\n## Memory\n\n- Opening and editing large projects (100+ layers) now uses a fraction of the memory: picture decoding is bounded by your RAM and the number of images, the engine frees its GPU textures, video frames and 3D models under memory pressure instead of holding them until Android closes the app, and the preview cache trims harder when the system is low.\n- Exports always decode at full quality; the smaller preview decode limit never affects export output.\n\n## Performance\n\n- Every bundled effect now scales its sampling with Samples: distortion/warp, procedural, 3D raymarched shapes, blurs, glow, echo, repeats and more. The downloaded Toji Motion and Ultra Motion blur/glow packs scale too.\n\n## Crash logs\n\n- Crash logs now include a memory breakdown (app, peak, swap, Java heap), project media/effect counts, first-frame render time, preview-cache build stats (frames built/reused, duration) and export start/end timing, so freezes and low-memory closes are much easier to understand.\n",
+  "tag": "v5.33.9",
+  "name": "Schnitt 5.33.9",
+  "published": "2026-12-14T02:34:57Z",
+  "notes": "# What's new in 5.33.9\n\nEverything from 5.33.8, plus the Tiles fix and the AbsentMotion 5.6.2/5.6.3 feature drop.\n\n## Tiles\n\n- The Tiles effect repeats the layer across the screen again, as in 5.30.0. Its motion-blur (shutter) sampling now follows Preview Quality like before, instead of the Samples setting — Samples only scales effect maths, not temporal sampling.\n\n## New features from AbsentMotion 5.6.2/5.6.3\n\n- **Sprite Controller** — state-based sprite animation with direction/trigger states, frame slicing and a dedicated editor panel.\n- **2D Collider** effect, **Volumetric Clouds**, **Pixel Sort**, **Vaporize**, and the **Sprite/Code Disintegration**, **Bitwise Corruption** and **Sprite Corruption** effects.\n- **Transparent export** — ProRes 4444 (MOV) and VP9 alpha (WebM) with a real alpha channel, powered by the updated FFamp media engine.\n- **Move pad XYZ rotation** — rotate on X/Y/Z axes from the move panel, with axis guides and per-axis keyframe toggles.\n- **Community themes** — browse and download themes from the community feed.\n- **Bone spring dynamics** — live springy bone motion for 3D models (Lite).\n- Object Tracking now follows moving subjects like Face Tracking.\n\n## Fixes\n\n- A large batch of upstream 5.6.2/5.6.3 bugfixes: preview handle sizing on small layers, video proxy handling, export verification, rounded-rectangle resizing, bone dynamics, preset/text transforms, and more.\n- Help pages (all languages) and effect translations for the new effects.\n\nPreview Quality and Samples stay fully separate: Preview Quality only changes the output size, Samples only changes effect maths — Full stays the smooth default.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 157358515,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-arm64-v8a.apk"
+      "size": 158053261,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.9/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 152480732,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-armeabi-v7a.apk"
+      "size": 153170842,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.9/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 140579983,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-compatible-arm64-v8a.apk"
+      "size": 141278141,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.9/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 135667100,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-compatible-armeabi-v7a.apk"
+      "size": 136361698,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.9/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 178336937,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.8/app-universal.apk"
+      "size": 162329439,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.9/app-universal.apk"
     }
   ]
 }
