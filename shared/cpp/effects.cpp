@@ -2824,7 +2824,6 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
     }
     const SkRect visibleHere = tVisible;
     const bool nearHere = tNearFrame;
-    };
     const SkRect bounds = WorldView() ? canvas->getLocalClipBounds() : frame;
     const int lift = liftAt(layer);
     const float t = layer.localTime(timeMs);
