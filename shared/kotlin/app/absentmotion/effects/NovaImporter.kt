@@ -158,10 +158,20 @@ internal object NovaImporter {
                     val opts = el["options"]?.split('|')?.filter { it.isNotEmpty() }
                         ?: el.children.filter { it.name == "choice" }.map { it["label"] ?: "" }
                     if (opts.isEmpty() || opts.first().isEmpty()) throw Skip("selector-no-options")
-                    val p = JSONObject().put("id", pid).put("label", label).put("type", "choice")
-                        .put("options", JSONArray(opts))
-                    el["default"]?.toFloatOrNull()?.let { p.put("default", it.toInt()) }
-                    params += p
+                    val values = el["values"]?.split('|')?.mapNotNull { it.toFloatOrNull() }
+                    if (values != null && values.indices.any { values[it] != it.toFloat() }) {
+                        // Nova selectors can map indices to real values (e.g. warp styles 1..15):
+                        // carry the mapped value as a float so shader comparisons stay exact.
+                        val p = JSONObject().put("id", pid).put("label", label).put("type", "float")
+                            .put("min", values.min()).put("max", values.max()).put("step", 1)
+                        el["default"]?.toFloatOrNull()?.let { di -> p.put("default", values.getOrElse(di.toInt()) { values.first() }) }
+                        params += p
+                    } else {
+                        val p = JSONObject().put("id", pid).put("label", label).put("type", "choice")
+                            .put("options", JSONArray(opts))
+                        el["default"]?.toFloatOrNull()?.let { p.put("default", it.toInt()) }
+                        params += p
+                    }
                 }
                 else -> throw Skip("param-type:${el.name}")
             }
@@ -186,7 +196,12 @@ internal object NovaImporter {
             }
         }
         if (Regex("\\bswitch\\s*\\(").containsMatchIn(body)) throw Skip("switch-stmt")
-        if (Regex("\\buvec[234]?\\b|\\buint\\b").containsMatchIn(body)) throw Skip("uint-types")
+        if (Regex("\\buvec[234]?\\b|\\buint\\b").containsMatchIn(body)) {
+            body = Regex("\\buvec([234])\\b").replace(body, "int$1")
+            body = Regex("\\buint\\b").replace(body, "int")
+            body = Regex("(\\d)u\\b").replace(body, "$1")
+            body = Regex("(0[xX][0-9A-Fa-f]+)u\\b").replace(body, "$1")
+        }
         if (listOf("uintBitsToFloat", "floatBitsToUint", "intBitsToFloat", "floatBitsToInt").any { it in body }) throw Skip("bitcast")
         // textureSize on non-content inputs has no Schnitt equivalent size.
         for (m in Regex("textureSize\\((\\w+)").findAll(body)) {
@@ -203,6 +218,7 @@ internal object NovaImporter {
                 "layer" -> "below"
                 "backdrop" -> "backdrop"
                 "buffer" -> pid
+                "history", "state" -> "image"
                 else -> throw Skip("texture-src:$src")
             }
         }
@@ -232,8 +248,33 @@ internal object NovaImporter {
             "\\bacIterationCount\\b" to "1",
             "\\bacAspect\\b" to "(size.x / max(size.y, 1.0))",
             "\\bacTexelSize\\b" to "(1.0 / size)",
+            "\\bacEntradaAlemDaTela\\b" to "0",
+            "\\bacLayerToScreen\\b" to "_acLTS",
         )
         for ((pat, rep) in repl) body = Regex(pat).replace(body, rep)
+        // Nova engine-internal uniforms some bodies declare themselves (mesh warp).
+        for ((ename, expr) in listOf("mtCentro" to "(layer * 0.5)", "mtTam" to "layer", "mtSaida" to "layer", "mtAtivo" to "1", "mtEspelhar" to "0", "mtFase" to "0.0", "mtFaseH" to "0")) {
+            body = Regex("uniform\\s+\\w+\\s+$ename\\s*;\\s*\\n?").replace(body, "")
+            body = Regex("\\b$ename\\b").replace(body, expr)
+        }
+        // acPontoNoBuffer(p): layer-normalized point -> buffer-normalized point.
+        while (body.contains("acPontoNoBuffer(")) {
+            val s = body.indexOf("acPontoNoBuffer(")
+            val argStart = s + "acPontoNoBuffer(".length
+            var depth = 0
+            var k = argStart
+            while (k < body.length) {
+                val c = body[k]
+                if (c == '(') depth++
+                else if (c == ')') {
+                    if (depth == 0) break
+                    depth--
+                }
+                k++
+            }
+            val arg = body.substring(argStart, k)
+            body = body.substring(0, s) + "((screen.xy + (" + arg + ") * layer) / screen.zw)" + body.substring(k + 1)
+        }
         Regex("\\bac[A-Z]\\w*").find(body)?.let { throw Skip("ac-uniforms:${it.value}") }
         // switch params are float uniforms in Schnitt: fix bare conditions.
         for (p in params) {
@@ -264,6 +305,12 @@ internal object NovaImporter {
             body = Regex("\\bfragColor\\s*=\\s*").replace(body, "return ")
         }
         body = Regex("\\breturn\\s*;").replace(body, "return half4(0.0);")
+        if ("_acLTS" in body) {
+            val decl = "mat4 _acLTS = mat4(float4(layer.x / screen.z, 0.0, 0.0, 0.0), " +
+                "float4(0.0, layer.y / screen.w, 0.0, 0.0), float4(0.0, 0.0, 1.0, 0.0), " +
+                "float4(screen.x / screen.z, screen.y / screen.w, 0.0, 1.0));"
+            body = body.replace("half4 main(float2 coord) {", "half4 main(float2 coord) {\n    $decl", false)
+        }
         // Samples: shrink literal loop bounds (index-safe bodies only).
         var needsDivisor = false
         body = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
@@ -297,6 +344,11 @@ internal object NovaImporter {
             header.append("\nuniform $ut ${p.optString("id")};")
         }
         val result = header.toString() + "\n" + body.trim()
+        val declared = Regex("uniform\\s+\\w+\\s+(\\w+)\\s*;").findAll(result).map { it.groupValues[1] }.toSet() +
+            Regex("uniform\\s+shader\\s+(\\w+)").findAll(result).map { it.groupValues[1] }
+        val known = params.map { it.optString("id") }.toSet() + setOf("image", "size", "time", "screen", "amDivisor", "layer", "below", "backdrop") +
+            textures.map { it.first }
+        declared.firstOrNull { it !in known }?.let { throw Skip("unknown-uniforms:$it") }
         if (Regex("\\binputImg\\b|\\btexture2DCv\\b|\\btexelFetch\\b|\\bfragColor\\b").containsMatchIn(result)) throw Skip("leftover-tokens")
         if (result.count { it == '{' } != result.count { it == '}' }) throw Skip("brace-mismatch")
         return result

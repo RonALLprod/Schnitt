@@ -81,6 +81,16 @@ def parse_params(root):
         else:  # selector
             opts = (el.get('options') or '').split('|') if el.get('options') else [c.get('label', '') for c in el.findall('choice')]
             if not opts or not opts[0]: raise Skip('selector-no-options')
+            values = el.get('values')
+            if values:
+                nums = [float(v) for v in values.split('|')]
+                if nums != list(range(len(nums))):
+                    p = {'id': pid, 'label': label, 'type': 'float', 'min': min(nums), 'max': max(nums), 'step': 1}
+                    if dflt is not None:
+                        di = int(float(dflt))
+                        p['default'] = nums[di] if 0 <= di < len(nums) else nums[0]
+                    params.append(p)
+                    continue
             p = {'id': pid, 'label': label, 'type': 'choice', 'options': opts}
             if dflt is not None: p['default'] = int(float(dflt))
         params.append(p)
@@ -99,7 +109,10 @@ def convert_shader(body, params, textures, pass_index=None, mrt=None):
     if re.search(r'\bswitch\s*\(', body):
         raise Skip('switch-stmt')
     if re.search(r'\buvec[234]?\b|\buint\b', body):
-        raise Skip('uint-types')
+        body = re.sub(r'\buvec([234])\b', r'int\1', body)
+        body = re.sub(r'\buint\b', 'int', body)
+        body = re.sub(r'(\d)u\b', r'\1', body)
+        body = re.sub(r'(0[xX][0-9A-Fa-f]+)u\b', r'\1', body)
     if 'uintBitsToFloat' in body or 'floatBitsToUint' in body or 'intBitsToFloat' in body or 'floatBitsToInt' in body:
         raise Skip('bitcast')
     if 'textureSize(' in body:
@@ -117,6 +130,8 @@ def convert_shader(body, params, textures, pass_index=None, mrt=None):
         elif src == 'backdrop':
             texmap[pid] = 'backdrop'
         elif src == 'content':
+            texmap[pid] = 'image'
+        elif src in ('history', 'state'):
             texmap[pid] = 'image'
         else:
             raise Skip(f'texture-src:{src}')
@@ -188,9 +203,31 @@ def convert_shader(body, params, textures, pass_index=None, mrt=None):
         (r'\bacIterationCount\b', '1'),
         (r'\bacAspect\b', '(size.x / max(size.y, 1.0))'),
         (r'\bacTexelSize\b', '(1.0 / size)'),
+        (r'\bacEntradaAlemDaTela\b', '0'),
+        (r'\bacLayerToScreen\b', '_acLTS'),
     ]
     for pat, rep in repl:
         body = re.sub(pat, rep, body)
+    # Nova engine-internal uniforms some bodies declare themselves (mesh warp):
+    for ename, expr in [('mtCentro', '(layer * 0.5)'), ('mtTam', 'layer'), ('mtSaida', 'layer'),
+                        ('mtAtivo', '1'), ('mtEspelhar', '0'), ('mtFase', '0.0'), ('mtFaseH', '0')]:
+        body = re.sub(r'uniform\s+\w+\s+' + ename + r'\s*;\s*\n?', '', body)
+        body = re.sub(r'\b' + ename + r'\b', expr, body)
+    # acPontoNoBuffer(p): layer-normalized point -> buffer-normalized point
+    while 'acPontoNoBuffer(' in body:
+        s = body.index('acPontoNoBuffer(')
+        j = s + len('acPontoNoBuffer(')
+        depth = 0
+        k = j
+        while k < len(body):
+            c = body[k]
+            if c == '(': depth += 1
+            elif c == ')':
+                if depth == 0: break
+                depth -= 1
+            k += 1
+        arg = body[j:k]
+        body = body[:s] + f'((screen.xy + ({arg}) * layer) / screen.zw)' + body[k+1:]
     if re.search(r'\bac[A-Z]\w*', body):
         leftovers = sorted(set(re.findall(r'\bac[A-Z]\w*', body)))
         raise Skip('ac-uniforms:' + ','.join(leftovers[:4]))
@@ -231,6 +268,11 @@ def convert_shader(body, params, textures, pass_index=None, mrt=None):
         raise Skip('main-signature')
     # bare `return;` -> `return half4(0.0);`
     body = re.sub(r'\breturn\s*;', 'return half4(0.0);', body)
+    if '_acLTS' in body:
+        decl = ('mat4 _acLTS = mat4(float4(layer.x / screen.z, 0.0, 0.0, 0.0), '
+                'float4(0.0, layer.y / screen.w, 0.0, 0.0), float4(0.0, 0.0, 1.0, 0.0), '
+                'float4(screen.x / screen.z, screen.y / screen.w, 0.0, 1.0));')
+        body = body.replace('half4 main(float2 coord) {', 'half4 main(float2 coord) {\n    ' + decl, 1)
     # loop bound shrink (Samples): for (int i = 0; i < N; i++) with literal N,
     # only when the loop var is not used as an index into a local array.
     needs_divisor = False
@@ -260,6 +302,11 @@ def convert_shader(body, params, textures, pass_index=None, mrt=None):
         elif ut is None: raise Skip(f'param-uniform:{t}')
         header.append(f'uniform {ut} {p["id"]};')
     result = '\n'.join(header) + '\n' + body.strip()
+    declared = set(re.findall(r'uniform\s+\w+\s+(\w+)\s*;', result)) | set(re.findall(r'uniform\s+shader\s+(\w+)', result))
+    known = {pr['id'] for pr in params} | AUTOMATICS | {pid for pid, src in textures}
+    unknown = declared - known
+    if unknown:
+        raise Skip('unknown-uniforms:' + ','.join(sorted(unknown)[:4]))
     if re.search(r'\binputImg\b|\btexture2DCv\b|\btexelFetch\b|\bfragColor\b', result):
         raise Skip('leftover-tokens')
     if result.count('{') != result.count('}'):
