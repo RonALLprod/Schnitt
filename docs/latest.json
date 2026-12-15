@@ -1,33 +1,33 @@
 {
-  "tag": "v5.34.2",
-  "name": "Schnitt 5.34.2",
-  "published": "2026-12-14T23:16:09Z",
-  "notes": "# What's new in 5.34.2\n\nEverything from 5.34.1, plus pack fixes, a New Sharpen fix, and more performance work.\n\n## Effect packs\n\n- Fixed \"download was damaged\" errors for Toji Motion and Ultra Motion (their published checksums were stale).\n- The Nova Editor Effects pack now shows its button and icon in the Imported library like the other packs, and its effects carry Nova's own thumbnails where available.\n\n## Effects\n\n- Fixed **New Sharpen** (Toji Motion pack) not applying: its multi-pass shader was rewritten as a clean single-pass version with the same mathematics.\n- Fractal Warp now scales its noise octaves harder under Samples (exports unchanged).\n- Beat RGB Split skips its channel taps entirely when the beat offset is zero.\n\n## Settings\n\n- The **Calibration** button is also in the About/settings card now (it was only in the drawer before).\n\n## Stability\n\n- Crash logging no longer rewrites its state file every few seconds: periodic persistence is throttled, sustained lag is recorded (throttled) when the preview has to boost Samples, and a memory-pressure note is logged before the system can kill the app.\n",
+  "tag": "v5.35.0",
+  "name": "Schnitt 5.35.0",
+  "published": "2026-12-15T09:49:26Z",
+  "notes": "# What's new in 5.35.0\n\nEverything from 5.34.2, plus the full Nova effect library in the importer.\n\n## Nova Editor effects\n\n- The downloadable **Nova Editor Effects** pack now covers the full library: After Effects-style effects with real shaders (including multi-pass effects like Drop Shadow and the AE Displacement Map) now import alongside the single-pass effects from 5.34.1. Effects that are native Nova engine stages or integer-exact AE pipelines are still reported honestly at import instead of being silently approximated.\n\n## Performance\n\n- Opening a project now pre-compiles its effect shaders (one tiny warmup render), so the first frames and effect switches don't hitch.\n- The community categories preload their neighbouring page again for instant switching.\n- Fractal Warp scales its noise octaves harder under Samples (exports unchanged).\n- Beat RGB Split skips its channel work when the beat offset is zero.\n\n## Stability\n\n- Crash logging is cheaper: periodic persistence is throttled, sustained lag is recorded (throttled) when the preview has to boost Samples, and a memory-pressure note is written before the system can kill the app.\n\nAlso includes everything from 5.34.2 and 5.34.1 if you are updating across versions: the Nova pack button/thumbnails fix, Toji/Ultra download fixes, the New Sharpen fix, Calibration in Settings, the expression no-jump fix, and the updater variant fixes.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158173941,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-arm64-v8a.apk"
+      "size": 158176813,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153291218,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-armeabi-v7a.apk"
+      "size": 153294090,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141392993,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-compatible-arm64-v8a.apk"
+      "size": 141395421,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136476446,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-compatible-armeabi-v7a.apk"
+      "size": 136478874,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 162444739,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.34.2/app-universal.apk"
+      "size": 162447167,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-universal.apk"
     }
   ]
 }
