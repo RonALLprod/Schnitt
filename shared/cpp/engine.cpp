@@ -570,6 +570,7 @@ bool EngineImpl::initGl(std::string* error) {
     if (!PipelineDir().empty()) glOptions.fPersistentCache = &gDiskPipelines;
     fGanesh = GrDirectContexts::MakeGL(gl, glOptions);
     if (!fGanesh) { *error = "Ganesh OpenGL context creation failed"; return false; }
+    fGanesh->setResourceCacheLimit(size_t(192) << 20);
     fInfo = std::string("{\"backend\":\"gl\",\"device\":\"") + Printable((const char*)glGetString(GL_RENDERER)) +
             "\",\"vendor\":\"" + Printable((const char*)glGetString(GL_VENDOR)) + "\",\"api\":\"" +
             Printable((const char*)glGetString(GL_VERSION)) + "\",\"displayTiming\":" + (fPresentationTime && recordable ? "true" : "false") +
@@ -625,6 +626,7 @@ bool EngineImpl::init(std::string* error) {
         LOGE("%s at Vulkan %u.%u", error->c_str(), VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
     }
     if (!ready) return false;
+    if (fGanesh) fGanesh->setResourceCacheLimit(size_t(192) << 20);
 
     LOGI("engine ready: %s", fInfo.c_str());
     return true;
@@ -1443,7 +1445,7 @@ void EngineImpl::releaseBuffers() {
 void EngineImpl::flushPartial() {
     if (!fGraphite || fGpuFailed) return;
     thread_local int breaks = 0;
-    if (++breaks % (MemoryTight() ? 1 : 8) != 0) return;
+    if (++breaks % (MemoryTight() ? 1 : 4) != 0) return;
     std::unique_ptr<skgpu::graphite::Recording> recording = fRecorder->snap();
     if (!recording) return;
     if (!fGraphite->insertRecording({recording.get()}) || !fGraphite->submit(skgpu::graphite::SyncToCpu::kNo)) {
@@ -1459,6 +1461,7 @@ void EngineImpl::syncPipelines() {
 }
 
 void EngineImpl::trim() {
+    if (fGanesh) fGanesh->setResourceCacheLimit(MemoryTight() ? (size_t(64) << 20) : (size_t(192) << 20));
     fTrails.clear();
     fPictures.clear();
     fMasks.clear();

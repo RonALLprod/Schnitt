@@ -2183,7 +2183,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
     const float t = layer.localTime(timeMs), seconds = (float)((layer.steppedMs(timeMs) - layer.startTime) / 1000.0);
     const float reach = std::max({(float)scene.width, (float)scene.height, seen.width(), seen.height()});
     const SkRect copied = seen.makeOffset(-area.left(), -area.top());
-    const SkRect bounds = before >= 0 ? copied.makeOutset(reach, reach) : copied;
+    const SkRect bounds = before >= 0 ? copied.makeOutset(std::min(reach, 2048.0f), std::min(reach, 2048.0f)) : copied;
     const int lift = liftAt(layer);
     int lastWrap = -1;
     for (size_t k = 0; window && k < layer.effects.size(); k++) {
