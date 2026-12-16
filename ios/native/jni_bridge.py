@@ -7,7 +7,7 @@ ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().paren
 BRIDGES = [
     {
         "prefix": "Java_app_absentmotion_pc_engine_DesktopNative_",
-        "sources": ["pc/native/desktop_jni.cpp", "pc/native/priority.cpp", "pc/native/video_ffamp.cpp", "macos/native/faces.mm", "macos/native/subjects.mm"],
+        "sources": ["pc/native/desktop_jni.cpp", "pc/native/priority.cpp", "pc/native/video_ffamp.cpp"],
         "kotlin": "pc/src/main/kotlin/app/absentmotion/pc/engine/DesktopNative.kt",
         "object": "DesktopNative",
         "package": "app.absentmotion.pc.engine",
