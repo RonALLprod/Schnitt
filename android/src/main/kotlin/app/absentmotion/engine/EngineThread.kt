@@ -655,7 +655,14 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     fun trimMemory() {
         videos?.trim()
         handler.post { engine?.setMemoryTight(true); if (!closed && !capturing) runCatching { engine?.trim(); videos?.refresh() } }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { media?.invalidate() } }
+        // Native trim drops every uploaded picture; without a reload they
+        // stay missing until the scene node changes (black/banded preview
+        // during playback). Invalidate, then reload the current scene's
+        // media right away so pictures come back on their own.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { media?.invalidate() }
+            refreshMedia()
+        }
     }
 
     fun releaseVideo(): Job? = videos?.release()

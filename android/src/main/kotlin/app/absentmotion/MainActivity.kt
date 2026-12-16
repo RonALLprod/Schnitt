@@ -1141,7 +1141,10 @@ class MainActivity : ComponentActivity() {
         dropThumbnails()
         dropVideoThumbnails()
         dropShapeIcons()
-        engine.trimMemory()
+        // Native trim drops every uploaded picture (re-decoding them all is
+        // the expensive part), so only pay it at RUNNING_CRITICAL; at
+        // RUNNING_LOW the preview cache trim above is pressure relief enough.
+        if (level >= 15) engine.trimMemory()
         app.absentmotion.ai.BackgroundRemoval.release()
         runCatching { coil3.SingletonImageLoader.get(applicationContext).memoryCache?.clear() }
         if (level >= 15) { // TRIM_MEMORY_RUNNING_CRITICAL
