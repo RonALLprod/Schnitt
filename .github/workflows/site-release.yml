@@ -30,7 +30,8 @@ jobs:
           for attempt in range(24):
               with urllib.request.urlopen(req) as response:
                   release = json.load(response)
-              if any(a.get("name", "").endswith(".apk") for a in release.get("assets", [])):
+              apks = [a for a in release.get("assets", []) if a.get("name", "").endswith(".apk")]
+              if len(apks) >= 5:
                   break
               time.sleep(15)
           if not any(a.get("name", "").endswith(".apk") for a in release.get("assets", [])):
