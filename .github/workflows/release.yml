@@ -198,7 +198,7 @@ jobs:
             'skia_use_freetype = true',
             'skia_use_system_freetype2 = false',
             'skia_enable_fontmgr_custom_empty = true',
-            'extra_cflags = [ "/MD" ]'
+            'extra_cflags = [ "/MD", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" ]'
           )
           if (Test-Path 'C:\Program Files\LLVM') { $args += 'clang_win = "C:/Program Files/LLVM"' }
           New-Item -ItemType Directory -Force "$skia\out\win-ft-x64" | Out-Null

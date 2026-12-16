@@ -71,7 +71,7 @@ BRIDGES += [
 def c_functions(bridge):
     found = {}
     for source in bridge["sources"]:
-        text = (ROOT / source).read_text()
+        text = (ROOT / source).read_text(encoding="utf-8")
         pattern = r"JNIEXPORT\s+(\w+)\s+JNICALL\s+(?:JNI\((\w+)\)|" + bridge["prefix"] + r"(\w+))\s*\(([^)]*)\)"
         for m in re.finditer(pattern, text, re.S):
             ret, a, b, args = m.groups()
@@ -87,7 +87,7 @@ def c_functions(bridge):
 
 
 def kotlin_externs(bridge):
-    text = (ROOT / bridge["kotlin"]).read_text()
+    text = (ROOT / bridge["kotlin"]).read_text(encoding="utf-8")
     if bridge["object"] == "FfampNative":
         text = text[text.index("internal object FfampNative"):]
         text = text[: text.index("\n}\n") + 1]
@@ -152,6 +152,9 @@ def wrapper(bridge, name, params, ret, exists):
 
 def main():
     for bridge in BRIDGES:
+        if not (ROOT / bridge["kotlin"]).is_file():
+            print(f"{bridge['object']}: no Kotlin source, skipped")
+            continue
         functions = c_functions(bridge)
         header = ROOT / "ios/native" / ("am_" + bridge["object"].lower() + ".h")
         header.write_text("#pragma once\n\n#include <jni.h>\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n" + "\n".join(functions.values()) + "\n\n#ifdef __cplusplus\n}\n#endif\n")
