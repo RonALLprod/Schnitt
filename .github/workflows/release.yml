@@ -353,4 +353,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" stage/* --repo "$GITHUB_REPOSITORY" --title "Schnitt ${TAG#v}" --notes-file notes.md --verify-tag
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" stage/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" stage/* --repo "$GITHUB_REPOSITORY" --title "Schnitt ${TAG#v}" --notes-file notes.md --verify-tag
+          fi
