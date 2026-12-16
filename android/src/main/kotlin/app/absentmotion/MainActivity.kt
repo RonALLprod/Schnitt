@@ -2,6 +2,9 @@ package app.absentmotion
 
 import app.absentmotion.ui.editor.editorDrop
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -159,7 +162,7 @@ class MainActivity : ComponentActivity() {
     internal var editor by mutableStateOf<EditorState?>(null)
     private var crashSaver: RecoveryHandler? = null
         private set
-    private var closingEditor = false
+    private var closingEditor by mutableStateOf(false)
     private var cameFromEditor = false
     private var exportingFromList by mutableStateOf<Scene?>(null)
     private var imported by mutableStateOf<List<ImportReport>>(emptyList())
@@ -420,7 +423,12 @@ class MainActivity : ComponentActivity() {
                         LowMemoryNotice()
                     }
                 } else {
-                    Box(Modifier.fillMaxSize().enterZoom().editorDrop(open)) {
+                    // Fade/scale out the moment close starts, while the save
+                    // flush finishes in the background; if the save fails the
+                    // editor animates back in instead of vanishing and popping.
+                    val exitFade = androidx.compose.runtime.remember(open) { Animatable(1f) }
+                    LaunchedEffect(closingEditor) { exitFade.animateTo(if (closingEditor) 0f else 1f, tween(200, easing = app.absentmotion.ui.theme.Motion.EaseOut)) }
+                    Box(Modifier.fillMaxSize().enterZoom().graphicsLayer { alpha = exitFade.value; val s = 0.97f + 0.03f * exitFade.value; scaleX = s; scaleY = s }.editorDrop(open)) {
                         val embed = EmbedRequest.templateId
                         if (embed != null) CompositionLocalProvider(LocalDensity provides dense) { TemplateEditor(embed, engine, settings, onClose = { endEmbed(open) }) { scene -> embedTemplate(open, scene) } }
                         else {
@@ -792,7 +800,6 @@ class MainActivity : ComponentActivity() {
         val scene = try {
             val loaded = CrashLogs.during("opening a project") {
                 withContext(DiskThread.dispatcher) {
-                    runCatching { store.snapshot(id) }
                     store.load(id)
                 }
             }
@@ -859,6 +866,9 @@ class MainActivity : ComponentActivity() {
         val saver = ProjectSaver(id, store, recovery, failed = { runOnUiThread { Toast.makeText(this, getString(R.string.home_save_project_failed), Toast.LENGTH_LONG).show() } })
         val state = EditorState(id, scene, store, engine, settings, saver)
         editor = state
+        // The version-history snapshot used to copy the scene file before the
+        // editor could appear; take it now, off the open critical path.
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { store.snapshot(id) } }
         installFonts(state)
         CrashLogs.opened(scene)
         deferPostOpenChecks(scene, id, state)
