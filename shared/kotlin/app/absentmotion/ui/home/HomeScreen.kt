@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.graphicsLayer
@@ -290,26 +291,40 @@ fun HomeScreen(
                     onDelete = { deletingMany = picked },
                 ) else TopBar(onMenu = { scope.launch { drawer.open() } }, onSettings = { settingsOpen = true }, search, page, { search = it }, settings, onCustomizeTools = { customizingTools = true })
                 val fill = Modifier.weight(1f)
-                if (page == 3) SchnittCommunityHub(fill, engine, settings::importTheme) { onImportFile(it) }
-                else if (page == 2) ToolsTab(fill, store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
-                else if (page == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, fill, query, engine) else {
-                    val assets = tab == 1
-                    val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
-                        pills.receive(it, assets, onHomeImport)
+                androidx.compose.animation.AnimatedContent(
+                    targetState = page,
+                    modifier = fill,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170, easing = Motion.EaseOut)) +
+                            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220, easing = Motion.EaseOut)) { if (forward) it / 18 else -it / 18 }) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110, easing = Motion.EaseIn))
+                    },
+                    label = "home-page",
+                ) { shownPage ->
+                    Box(Modifier.fillMaxSize()) {
+                        if (shownPage == 3) SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { onImportFile(it) }
+                        else if (shownPage == 2) ToolsTab(Modifier.fillMaxSize(), store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
+                        else if (shownPage == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.fillMaxSize(), query, engine) else {
+                            val assets = tab == 1
+                            val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
+                                pills.receive(it, assets, onHomeImport)
+                            }
+                            ProjectsPane(
+                                Modifier.fillMaxSize().then(drop), shown, loaded, tab, { tab = it }, settings, version + changes, onOpen, onExport, query,
+                                onUpload = { pickerAssets = assets; picker.launch(HomeProjectFileTypes) },
+                                onImportLink = onImportLink,
+                                onDuplicate = { id -> duplicate(listOf(id)) },
+                                onDelete = { id -> delete(setOf(id)) },
+                                onHistory = onHistory,
+                                onCollect = onCollect,
+                                wide = wide,
+                                usedBy = store::linkedBy,
+                                chosen = chosen,
+                                onChosen = { chosen = it },
+                            )
+                        }
                     }
-                    ProjectsPane(
-                        fill.then(drop), shown, loaded, tab, { tab = it }, settings, version + changes, onOpen, onExport, query,
-                        onUpload = { pickerAssets = assets; picker.launch(HomeProjectFileTypes) },
-                        onImportLink = onImportLink,
-                        onDuplicate = { id -> duplicate(listOf(id)) },
-                        onDelete = { id -> delete(setOf(id)) },
-                        onHistory = onHistory,
-                        onCollect = onCollect,
-                        wide = wide,
-                        usedBy = store::linkedBy,
-                        chosen = chosen,
-                        onChosen = { chosen = it },
-                    )
                 }
                 Spacer(Modifier.height(BarHeight + navInset))
             }
@@ -918,7 +933,7 @@ private fun Thumbnail(info: ProjectInfo, version: Int, cache: MutableMap<String,
         }
         val stamp = withContext(Dispatchers.IO) { file.lastModified() }
         cache[info.id]?.takeIf { it.stamp == stamp }?.let { value = it.image; return@produceState }
-        val decoded = withContext(Dispatchers.IO) { decodeThumbnail(file) }
+        val decoded = withContext(Dispatchers.IO) { decodeThumbnail(file, 256) }
         if (decoded != null) {
             cache[info.id] = Thumb(stamp, decoded)
             value = decoded

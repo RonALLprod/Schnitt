@@ -246,22 +246,4 @@ class ScreenshotRenderTest {
         save("tiktok-tool")
     }
 
-    @Test
-    fun settingsDiscord() {
-        composeRule.setContent {
-            UiFontTheme(null) {
-                SettingsPage(settings = settings(), onRestored = {}, onClose = {})
-            }
-        }
-        Thread.sleep(600)
-        // Best effort: open the Editor section and scroll to the Discord rows
-        // so the preview card (and its launcher icon) is in frame.
-        runCatching { composeRule.onNodeWithText("Editor", substring = true).performClick() }
-        Thread.sleep(500)
-        runCatching {
-            composeRule.onRoot().performScrollToNode(hasText("Discord", substring = true))
-        }
-        Thread.sleep(500)
-        save("settings-discord")
-    }
 }

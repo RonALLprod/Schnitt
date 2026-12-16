@@ -98,7 +98,7 @@ private fun AboutBody(onLicences: () -> Unit, onWhatsNew: () -> Unit) {
         AboutText(stringResource(R.string.about_compatibility_note))
         compatibleNote()?.let { AboutText(it) }
         Spacer(Modifier.height(4.dp))
-        DiscordButton(Modifier.widthIn(max = 420.dp))
+        ChatButton(Modifier.widthIn(max = 420.dp))
         Row(
             Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp)).background(Am.HomePanel).deskPress(10.dp).clickable(onClick = onLicences).padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -223,8 +223,8 @@ private fun CrashDetails(log: CrashEntry, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun DiscordButton(modifier: Modifier = Modifier) {
+internal fun ChatButton(modifier: Modifier = Modifier) {
     val links = rememberReportLinks()
     val handler = androidx.compose.ui.platform.LocalUriHandler.current
-    DeskButton(stringResource(R.string.settings_discord_status), { runCatching { handler.openUri(links.chat) } }, modifier = modifier)
+    DeskButton(stringResource(R.string.join_telegram), { runCatching { handler.openUri(links.chat) } }, modifier = modifier)
 }

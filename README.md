@@ -126,7 +126,6 @@
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/tiktok-tool.png" width="260" alt="Schnitt TikTok tool search" /><br /><b>TikTok tool</b></td>
-    <td align="center"><img src="docs/screenshots/settings-discord.png" width="260" alt="Schnitt Settings with the Discord presence preview" /><br /><b>Settings · Discord</b></td>
   </tr>
 </table>
 
@@ -171,7 +170,6 @@ Schnitt runs its editing AI on the phone. A project, its media and its keyframes
 - **Cloud upscale (optional)** — GM Anime and GM Soul can run on your own GPU server instead of the phone (Local/Cloud choice with server URL and token). A ready-to-deploy server with tiled neural inference lives in [`server/upscale`](server/upscale); on-device upscale stays the default.
 - **Split into Parts** — one tap turns a photo layer into grouped Hair, Face, Neck, Hands, Accessories, Topwear and Body layers (original kept underneath), using the cutout matte plus real/anime face guides. Hair Flow and Eye Blink also auto-aim at the detected face.
 - **Realtime collab** — host a room over pinned-TLS LAN WebSocket or a free relay ([`server/collab-relay`](server/collab-relay)); media, effects, keyframes and easing sync as layer patches, files transfer by content hash, the host enforces Editor/Viewer roles, and every message is HMAC-signed with replay protection. Every host session mints a fresh unique room link — links are never reused, and relay room codes are replaced with a new unique code each time.
-- **Discord presence (optional)** — paste a free Discord Application ID in Settings to show "Editing in Schnitt" via Discord's local IPC on desktop; on phones, Sign in with Discord (official OAuth consent, no pasted account token) shows presence through Discord's gateway. No bot secret; tokens stay encrypted on-device.
 
     </td>
   </tr>
