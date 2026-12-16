@@ -1,33 +1,33 @@
 {
-  "tag": "v5.35.1",
-  "name": "Schnitt 5.35.1",
-  "published": "2026-12-16T00:56:15Z",
-  "notes": "# What's new in 5.35.1\r\n\r\nEverything from 5.35.0, plus AbsentMotion 5.6.4 and real handlers for Nova's native-stage effects.\r\n\r\n## From AbsentMotion 5.6.4\r\n\r\n- **DaFont** fonts inside the app: search DaFont from the font browser, see each font's author and licence, and add it with one tap.\r\n- **Time Remapping graph**: in Speed › Remap, drag points to speed up, slow down or reverse a clip, with Normal, Reverse and Scrub presets.\r\n- **Replace missing files**: when a project opens with missing pictures or videos, replace one file and every layer using that filename is fixed. One undo puts it back.\r\n- **Allow unsigned tools** (Settings › Advanced): add tools from a file, with no 2 MB size limit.\r\n- **Rotation dial** shows full turns and snaps to 45° (the old dial remains as Legacy rotation dial).\r\n- **Sharper zoom**: effects stay sharp when you zoom the preview in and when you export bigger than the project size.\r\n- Volume keyframes now follow the curve inside long spans, and exports detect a previously crashed direct-to-encoder run and copy through buffers instead.\r\n\r\n## Nova native stages\r\n\r\nNova runs some effects as native engine stages whose shader is only a copy of the input. The importer now generates real SkSL handlers for the ones whose maths is documented image work — 43 more effects:\r\n\r\n- **Magic Bullet Looks tools** (Exposure, 2-Strip, Auto Shoulder, Black & White, Channel Mixer, Colour Blend, Contrast, Lightflex, Warm/Cool, Neg/Print Bleach Bypass, Saturation, Hue/Saturation, Ranged Saturation, Grad Exposure, Gradient, Spot Exposure, Vignette, Lift-Gamma-Gain).\r\n- **Alight Motion legacy transform effects** (Blink, Flicker, Oscillate, Oscillate 2, Pulse Opacity, Pulse Size, Swing) and the Nova Signal presets (Bounce, Orbit, Pendulum, Pulse, Spring, Vibrate, Signal).\r\n- **Sapphire warps** (Warp Waves, Warp Puddle, Warp Bubble, Warp Corner Pin, Distort, Distort RGB, Distort Blur), **CC Radial Fast Blur**, **Trapcode Shine** and **uni. Chromatic Aberration**.\r\n\r\nStages that are really 3D geometry, particle/physics simulation, optical-flow time effects or LUT pipelines still report honestly at import instead of pretending — 55 placeholder copies were removed from the Nova pack rather than shipped as do-nothing effects.\r\n\r\n## Performance\r\n\r\n- Zoomed previews render only what the visible area plus each effect's reach needs, so big blurs and glows cost less when zoomed in.\r\n- The new Nova handlers scale their tap counts with the Samples setting, like every other effect.\r\n\r\n## Fixes\r\n\r\n- Tile seam fixes from upstream.\r\n- Audio volume curves inside a span are no longer flattened to a straight ramp.\r\n- A missing-media dialog import regression is fixed (missing-file replacement now opens correctly).\r\n",
+  "tag": "v5.36.0",
+  "name": "Schnitt 5.36.0",
+  "published": "2026-12-16T03:14:52Z",
+  "notes": "# What's new in 5.36.0\n\nEverything from 5.35.1, plus animated screen switches, a much faster community feed, and a leaner app.\n\n## Animations\n\n- Home page switches cross-fade with a small vertical drift instead of cutting straight between screens.\n- On desktop, the Projects / Templates / Tools / Community sections and the Templates / Presets split animate the same way, and desktop sheets and dialogs fade their card in (not only the background scrim).\n\n## Community\n\n- The feed now loads from a cached copy the server refreshes only when a post is created, edited, deleted, approved or pinned — opening the community is close to instant instead of rebuilding the whole feed every time. The catalogue is kept for a day per session and still paints immediately while it revalidates.\n- The feed keeps its last page per tab, so leaving and coming back shows your place at once and refreshes in the background.\n\n## Performance and memory\n\n- Effect pack artwork decodes near its on-screen size instead of full resolution, so browsing effects uses far less memory on long sessions.\n- Home thumbnails decode smaller, and the project list no longer walks every project's media folder on each refresh.\n\n## Removed\n\n- Discord rich presence (Android OAuth sign-in and gateway presence, PC local presence, and the Settings rows) — the feature is gone.\n- The Image-to-XML tool.\n- PC community chat links now label the Telegram community correctly.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158394932,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-arm64-v8a.apk"
+      "size": 158334212,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153511109,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-armeabi-v7a.apk"
+      "size": 153450389,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141618524,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-compatible-arm64-v8a.apk"
+      "size": 141549536,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136699989,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-compatible-armeabi-v7a.apk"
+      "size": 136631001,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 179430814,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-universal.apk"
+      "size": 179370090,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-universal.apk"
     }
   ]
 }
