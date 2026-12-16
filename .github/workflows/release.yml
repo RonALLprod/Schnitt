@@ -115,8 +115,15 @@ jobs:
         run: |
           if (!(Test-Path 'C:\Program Files\LLVM\bin\clang-cl.exe')) { choco install llvm -y --no-progress }
           choco install ninja nasm -y --no-progress
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          $gnOut = & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" tools/build_gn.sh" 2>&1 | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { throw "gn build failed: $gnOut" }
+          $gnWin = ($gnOut -split '/')[-1]
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\gn" | Out-Null
-          curl.exe -fsSL -o "$env:RUNNER_TEMP\gn\gn.exe" "https://chrome-infra-packages.appspot.com/dl/gn/gn/+/latest/windows-amd64/gn.exe"
+          Copy-Item "third_party\gn-src\out\gn.exe" "$env:RUNNER_TEMP\gn\gn.exe" -ErrorAction SilentlyContinue
+          if (!(Test-Path "$env:RUNNER_TEMP\gn\gn.exe")) { Copy-Item "third_party\gn-src\out\gn" "$env:RUNNER_TEMP\gn\gn.exe" }
           echo "$env:RUNNER_TEMP\gn" >> $env:GITHUB_PATH
       - name: Build Skia (Windows x64)
         shell: pwsh
@@ -221,8 +228,9 @@ jobs:
       - name: Tools (gn, ninja)
         run: |
           brew install ninja || true
+          GN_BIN=$(sh tools/build_gn.sh | tail -n 1)
           mkdir -p "$RUNNER_TEMP/gn"
-          curl -fsSL -o "$RUNNER_TEMP/gn/gn" "https://chrome-infra-packages.appspot.com/dl/gn/gn/+/latest/mac-arm64/gn"
+          cp "$GN_BIN" "$RUNNER_TEMP/gn/gn"
           chmod +x "$RUNNER_TEMP/gn/gn"
           echo "$RUNNER_TEMP/gn" >> "$GITHUB_PATH"
       - name: Build Skia (iOS arm64, Metal)
