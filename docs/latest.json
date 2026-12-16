@@ -1,33 +1,33 @@
 {
-  "tag": "v5.36.0",
-  "name": "Schnitt 5.36.0",
-  "published": "2026-12-16T03:14:52Z",
-  "notes": "# What's new in 5.36.0\n\nEverything from 5.35.1, plus animated screen switches, a much faster community feed, and a leaner app.\n\n## Animations\n\n- Home page switches cross-fade with a small vertical drift instead of cutting straight between screens.\n- On desktop, the Projects / Templates / Tools / Community sections and the Templates / Presets split animate the same way, and desktop sheets and dialogs fade their card in (not only the background scrim).\n\n## Community\n\n- The feed now loads from a cached copy the server refreshes only when a post is created, edited, deleted, approved or pinned — opening the community is close to instant instead of rebuilding the whole feed every time. The catalogue is kept for a day per session and still paints immediately while it revalidates.\n- The feed keeps its last page per tab, so leaving and coming back shows your place at once and refreshes in the background.\n\n## Performance and memory\n\n- Effect pack artwork decodes near its on-screen size instead of full resolution, so browsing effects uses far less memory on long sessions.\n- Home thumbnails decode smaller, and the project list no longer walks every project's media folder on each refresh.\n\n## Removed\n\n- Discord rich presence (Android OAuth sign-in and gateway presence, PC local presence, and the Settings rows) — the feature is gone.\n- The Image-to-XML tool.\n- PC community chat links now label the Telegram community correctly.\n",
+  "tag": "v5.36.1",
+  "name": "Schnitt 5.36.1",
+  "published": "2026-12-16T04:09:49Z",
+  "notes": "# What's new in 5.36.1\n\nEverything from 5.36.0, plus a fixed updater, animated drawers/settings/project transitions, and shader optimizations.\n\n## Updater\n\n- Removed the pre-install check that refused genuine updates with \"The downloaded file is not the right Schnitt version for this app\". Downloads now go straight to the Android installer, which is the final arbiter.\n\n## Animations and speed\n\n- The home hamburger drawer slides in smoothly — its rows now render lazily, so opening it no longer stutters while every setting composes in the first frame.\n- The full Settings page fades/rises in (matching its exit) instead of cutting in, and its staggered entrance is quicker.\n- Phone Templates/Presets switch cross-fades like the desktop one.\n- Editor sub-screens on phones (text, drawing, color pickers, ...) fade in instead of appearing instantly.\n- Closing a project now fades and scales the editor out right away while the save finishes in the background (and animates back if the save fails), instead of freezing and then vanishing.\n- Opening a project no longer copies the scene file for the version snapshot before the editor appears.\n\n## Shaders and effects performance\n\n- Imported GLSL effects (Alight Motion and Nova packs) now promote color-shaped vec3/vec4 math to half precision in the converter, halving register pressure on mobile GPUs. Coordinates, uniforms, and scalars keep full precision, so output quality is unchanged.\n- Solo preview no longer deep-copies the whole scene every frame.\n- Multi-pass effects reuse their pass buffers instead of allocating per frame.\n\nThe persistent disk shader pipeline cache, Skia's separable blur, and mipmap sampling for shrunken layers were already in place and remain unchanged; Preview Quality, Samples, and export quality are untouched.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158334212,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-arm64-v8a.apk"
+      "size": 158333004,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.1/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153450389,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-armeabi-v7a.apk"
+      "size": 153449289,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.1/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141549536,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-compatible-arm64-v8a.apk"
+      "size": 141551872,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.1/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136631001,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-compatible-armeabi-v7a.apk"
+      "size": 136632965,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.1/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 179370090,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.0/app-universal.apk"
+      "size": 179369310,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.1/app-universal.apk"
     }
   ]
 }
