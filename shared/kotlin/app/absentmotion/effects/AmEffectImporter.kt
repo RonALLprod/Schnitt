@@ -516,6 +516,7 @@ object AmEffectImporter {
         appendLine("uniform float acLayerSizeNorm;")
         appendLine("uniform float amTime;")
         appendLine("uniform float amDuration;")
+        appendLine("uniform float amDivisor;")
         appendLine("uniform float featureSize;")
         appendLine("half4 main(float2 coord) {")
         appendLine("float2 uv = (coord - screen.xy) / max(screen.zw, float2(1.0));")
@@ -679,6 +680,7 @@ object AmEffectImporter {
         appendLine("uniform float acLayerSizeNorm;")
         appendLine("uniform float amTime;")
         appendLine("uniform float amDuration;")
+        appendLine("uniform float amDivisor;")
         for (id in textures) if (id.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
             appendLine("uniform shader $id;")
             appendLine("uniform float2 ${id}Size;")
@@ -731,7 +733,31 @@ object AmEffectImporter {
         for (id in textures) {
             s = s.replace("getTexSize($id.size)", "${id}Size").replace("$id.size", "${id}Size")
         }
-        return promoteColorHalf(s)
+        return promoteColorHalf(scaleLoops(s))
+    }
+
+    /**
+     * Scales per-pixel loop bounds by the preview divisor (the automatic
+     * `amDivisor` uniform), so fractal/octave loops get cheaper exactly when
+     * the preview does. Literal and parameter-driven bounds both shrink;
+     * loops whose index is used as an array index are left alone (shrinking
+     * them would change which elements load). Export/divisor 1 is unchanged.
+     */
+    private fun scaleLoops(s: String): String {
+        var out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(s) { m ->
+                val varName = m.groupValues[1]
+                if (Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
+                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int(${m.groupValues[3]} / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+            }
+        out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(out) { m ->
+                val varName = m.groupValues[1]
+                val bound = m.groupValues[3]
+                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(out)) m.value
+                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+            }
+        return out
     }
 
     private val coordNameTokens = listOf(
@@ -1017,7 +1043,7 @@ object AmEffectImporter {
         "paletteSize", "paletteSpread", "swatches", "glyphCount", "glyphColumns", "glyphCell", "visible", "screen",
         "beat", "beatTime", "beatIndex", "extent", "backdrop", "below", "bright", "blurred", "thresholds", "palette", "glyphs",
         "acScreenSize", "acLayerSize", "acLayerCenter", "acLayerCenterNorm", "acLayerPivot", "acLayerToScreen", "acScreenToLayer",
-        "acPreviewSize", "acLayerSizeNorm", "acVelocity", "acScaleVelocity", "acAngularVelocity", "acProjectSize", "acShowGuides",
+        "acPreviewSize", "acLayerSizeNorm", "acVelocity", "acScaleVelocity", "acAngularVelocity", "acProjectSize", "acShowGuides", "amDivisor",
     )
 
     private fun mapCategory(category: String) = when (category) {

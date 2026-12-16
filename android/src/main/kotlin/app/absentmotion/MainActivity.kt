@@ -349,9 +349,14 @@ class MainActivity : ComponentActivity() {
         Updater.atLaunch(applicationContext, open = intent.action == UpdateService.OpenUpdate)
         lifecycleScope.launch { engineWorks() }
         firstRun = FirstRun.of(settings, TestHooks.onboarding(intent).takeIf { savedInstanceState == null })
-        whatsNew = app.absentmotion.ui.home.WhatsNewNotes.pending(this, settings)
+        // Asset probes, PackageManager calls and markdown parsing stay off
+        // the main thread so they cannot delay the first frame.
+        lifecycleScope.launch(Dispatchers.IO) {
+            whatsNew = app.absentmotion.ui.home.WhatsNewNotes.pending(this@MainActivity, settings)
+            app.absentmotion.ui.home.WhatsNewNotes.currentName(this@MainActivity)
+        }
         // Never launch with zero enabled launcher aliases (icon gone).
-        runCatching { app.absentmotion.ui.home.AppIconSwitcher.ensureOneEnabled(applicationContext, settings) }
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { app.absentmotion.ui.home.AppIconSwitcher.ensureOneEnabled(applicationContext, settings) } }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Am.HomeBg.toArgb()))
         importShared()
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receiveAlightLink(intent)

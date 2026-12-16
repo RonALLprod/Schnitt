@@ -333,6 +333,19 @@ internal object NovaImporter {
                     "for (int $varName = ${m.groupValues[2]}; $varName < int(${m.groupValues[3]} / max(amDivisor, 1.0)); ${m.groupValues[4]})"
                 }
             }
+        // Same scaling for parameter-driven bounds (octaves & friends): a
+        // fractal loop that ignores the preview divisor renders full cost
+        // no matter how coarse the preview gets.
+        body = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(body) { m ->
+                val varName = m.groupValues[1]
+                val bound = m.groupValues[3]
+                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(body)) m.value
+                else {
+                    needsDivisor = true
+                    "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+                }
+            }
         val header = StringBuilder("uniform shader image;")
         val usedBelow = textures.any { it.second == "layer" } && Regex("\\bbelow\\b").containsMatchIn(body)
         val usedBackdrop = textures.any { it.second == "backdrop" } && Regex("\\bbackdrop\\b").containsMatchIn(body)
