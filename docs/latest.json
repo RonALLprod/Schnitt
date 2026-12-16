@@ -1,33 +1,33 @@
 {
-  "tag": "v5.35.0",
-  "name": "Schnitt 5.35.0",
-  "published": "2026-12-15T12:05:24Z",
-  "notes": "# What's new in 5.35.0\n\nEverything from 5.34.2, plus the full Nova effect library in the importer.\n\n## Nova Editor effects\n\n- The downloadable **Nova Editor Effects** pack now covers the full library: After Effects-style effects with real shaders (including multi-pass effects like Drop Shadow and the AE Displacement Map) now import alongside the single-pass effects from 5.34.1. Effects that are native Nova engine stages or integer-exact AE pipelines are still reported honestly at import instead of being silently approximated.\n\n## Performance\n\n- Opening a project now pre-compiles its effect shaders (one tiny warmup render), so the first frames and effect switches don't hitch.\n- The community categories preload their neighbouring page again for instant switching.\n- Fractal Warp scales its noise octaves harder under Samples (exports unchanged).\n- Beat RGB Split skips its channel work when the beat offset is zero.\n- The render engine bounds its GPU resource cache (192 MB, dropping to 64 MB under memory pressure), caps effect-chain bounds, and flushes more often under pressure, so stacked heavy effects (displacement maps, warps, blurs) stay within memory instead of piling up intermediate textures.\n\n## Stability\n\n- Crash logging is cheaper: periodic persistence is throttled, sustained lag is recorded (throttled) when the preview has to boost Samples, and a memory-pressure note is written before the system can kill the app.\n\nAlso includes everything from 5.34.2 and 5.34.1 if you are updating across versions: the Nova pack button/thumbnails fix, Toji/Ultra download fixes, the New Sharpen fix, Calibration in Settings, the expression no-jump fix, and the updater variant fixes.\n",
+  "tag": "v5.35.1",
+  "name": "Schnitt 5.35.1",
+  "published": "2026-12-16T00:56:15Z",
+  "notes": "# What's new in 5.35.1\r\n\r\nEverything from 5.35.0, plus AbsentMotion 5.6.4 and real handlers for Nova's native-stage effects.\r\n\r\n## From AbsentMotion 5.6.4\r\n\r\n- **DaFont** fonts inside the app: search DaFont from the font browser, see each font's author and licence, and add it with one tap.\r\n- **Time Remapping graph**: in Speed › Remap, drag points to speed up, slow down or reverse a clip, with Normal, Reverse and Scrub presets.\r\n- **Replace missing files**: when a project opens with missing pictures or videos, replace one file and every layer using that filename is fixed. One undo puts it back.\r\n- **Allow unsigned tools** (Settings › Advanced): add tools from a file, with no 2 MB size limit.\r\n- **Rotation dial** shows full turns and snaps to 45° (the old dial remains as Legacy rotation dial).\r\n- **Sharper zoom**: effects stay sharp when you zoom the preview in and when you export bigger than the project size.\r\n- Volume keyframes now follow the curve inside long spans, and exports detect a previously crashed direct-to-encoder run and copy through buffers instead.\r\n\r\n## Nova native stages\r\n\r\nNova runs some effects as native engine stages whose shader is only a copy of the input. The importer now generates real SkSL handlers for the ones whose maths is documented image work — 43 more effects:\r\n\r\n- **Magic Bullet Looks tools** (Exposure, 2-Strip, Auto Shoulder, Black & White, Channel Mixer, Colour Blend, Contrast, Lightflex, Warm/Cool, Neg/Print Bleach Bypass, Saturation, Hue/Saturation, Ranged Saturation, Grad Exposure, Gradient, Spot Exposure, Vignette, Lift-Gamma-Gain).\r\n- **Alight Motion legacy transform effects** (Blink, Flicker, Oscillate, Oscillate 2, Pulse Opacity, Pulse Size, Swing) and the Nova Signal presets (Bounce, Orbit, Pendulum, Pulse, Spring, Vibrate, Signal).\r\n- **Sapphire warps** (Warp Waves, Warp Puddle, Warp Bubble, Warp Corner Pin, Distort, Distort RGB, Distort Blur), **CC Radial Fast Blur**, **Trapcode Shine** and **uni. Chromatic Aberration**.\r\n\r\nStages that are really 3D geometry, particle/physics simulation, optical-flow time effects or LUT pipelines still report honestly at import instead of pretending — 55 placeholder copies were removed from the Nova pack rather than shipped as do-nothing effects.\r\n\r\n## Performance\r\n\r\n- Zoomed previews render only what the visible area plus each effect's reach needs, so big blurs and glows cost less when zoomed in.\r\n- The new Nova handlers scale their tap counts with the Samples setting, like every other effect.\r\n\r\n## Fixes\r\n\r\n- Tile seam fixes from upstream.\r\n- Audio volume curves inside a span are no longer flattened to a straight ramp.\r\n- A missing-media dialog import regression is fixed (missing-file replacement now opens correctly).\r\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158179909,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-arm64-v8a.apk"
+      "size": 158394932,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153297162,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-armeabi-v7a.apk"
+      "size": 153511109,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141399077,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-compatible-arm64-v8a.apk"
+      "size": 141618524,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136482938,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-compatible-armeabi-v7a.apk"
+      "size": 136699989,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 162450979,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.0/app-universal.apk"
+      "size": 179430814,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.35.1/app-universal.apk"
     }
   ]
 }
