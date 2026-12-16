@@ -731,7 +731,38 @@ object AmEffectImporter {
         for (id in textures) {
             s = s.replace("getTexSize($id.size)", "${id}Size").replace("$id.size", "${id}Size")
         }
-        return s
+        return promoteColorHalf(s)
+    }
+
+    private val coordNameTokens = listOf(
+        "uv", "coord", "screen", "rect", "bound", "size", "resol", "frag", "pixel",
+        "texel", "offset", "pivot", "center", "centre", "tamanho", "caixa", "ponto",
+    )
+    private val coordExprTokens = listOf("fragcoord", "coord", "screen", "aclayer", "acscreen", "size", "resol", "uv")
+
+    /**
+     * Promotes color-shaped vec3/vec4 (or float3/float4) declarations to
+     * half3/half4, halving register pressure for color math on mobile GPUs.
+     * Deliberately narrow so it cannot degrade output: uniforms keep their
+     * declared type (the C++ fill binds floats), vec2/float scalars and
+     * screen coordinates stay full precision, and any declaration whose
+     * name or initializer is coordinate-derived is left alone. Constructors
+     * and return types are untouched; implicit half->float conversion on
+     * assignment/return keeps the surrounding math valid.
+     */
+    internal fun promoteColorHalf(s: String): String {
+        val decl = Regex("""\b(vec|float)([34])(\s+)(\w+)(\s*(?==|;|,|\)|\[))""")
+        return decl.replace(s) { m ->
+            val name = m.groupValues[4]
+            val start = m.range.first
+            val before = s.substring(maxOf(0, start - 9), start)
+            val lower = name.lowercase()
+            val initEnd = s.indexOf(';', m.range.last).let { if (it < 0) s.length else it }
+            val init = s.substring(m.range.last, minOf(initEnd, m.range.last + 96)).lowercase()
+            if (before.endsWith("uniform ") || coordNameTokens.any { lower.contains(it) } ||
+                coordExprTokens.any { init.contains(it) }
+            ) m.value else "half${m.groupValues[2]}${m.groupValues[3]}$name${m.groupValues[5]}"
+        }
     }
 
     /** Turns a helper that takes sampler2D into a concrete helper per source

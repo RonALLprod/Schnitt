@@ -297,6 +297,7 @@ internal object NovaImporter {
         }
         if (Regex("\\buniform\\s+bool\\b").containsMatchIn(body)) throw Skip("uniform-bool")
         body = Regex("\\bvec([234])\\b").replace(body, "float$1")
+        body = AmEffectImporter.promoteColorHalf(body)
         body = Regex("\\bivec([234])\\b").replace(body, "int$1")
         if (Regex("\\bbvec[234]?\\b").containsMatchIn(body)) throw Skip("bvec")
         val compact = body.replace(Regex("\\s+"), "")

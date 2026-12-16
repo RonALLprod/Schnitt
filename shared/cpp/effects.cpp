@@ -2222,8 +2222,13 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
         const auto shrink = [&](sk_sp<SkImageFilter> x) { return down > 1 ? SkImageFilters::MatrixTransform(SkMatrix::Scale(s, s), linear, std::move(x)) : x; };
         SkRuntimeShaderBuilder b(shader);
         fill(b, s);
-        std::vector<std::string_view> names;
-        std::vector<sk_sp<SkImageFilter>> inputs;
+        // Reused across calls on this thread (the pattern the uniform fill
+        // below already uses) instead of allocating a map/vector per pass
+        // per frame; contents are consumed synchronously by RuntimeShader.
+        thread_local std::vector<std::string_view> names;
+        thread_local std::vector<sk_sp<SkImageFilter>> inputs;
+        names.clear();
+        inputs.clear();
         for (const SkRuntimeEffect::Child& child : shader->children()) {
             const std::string name(child.name);
             const auto picture = d.images.find(name);
@@ -2243,7 +2248,8 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
     };
     const int rounds = d.repeat.empty() ? 1 : std::max(1, std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10) / std::max(1, PreviewDivisor()));
     for (int round = 0; round < rounds; round++) {
-        std::map<std::string, sk_sp<SkImageFilter>> buffers;
+        thread_local std::map<std::string, sk_sp<SkImageFilter>> buffers;
+        buffers.clear();
         for (const Pass& p : d.passes) {
             sk_sp<SkImageFilter> out = SkImageFilters::Empty();
             // Decal crop: samples outside the layer bounds stay transparent
