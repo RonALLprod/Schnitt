@@ -3,7 +3,9 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REV=b2afae122eeb6ce09c52d63f67dc53fc517dbdc8
 DIR="$ROOT/third_party/gn-src"
-if [ ! -x "$DIR/out/gn" ]; then
+BIN="$DIR/out/gn"
+if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
+if [ ! -x "$BIN" ]; then
     rm -rf "$DIR"
     mkdir -p "$DIR"
     git -C "$DIR" init -q
@@ -12,6 +14,11 @@ if [ ! -x "$DIR/out/gn" ]; then
     git -C "$DIR" checkout -q FETCH_HEAD
     (cd "$DIR" && python3 build/gen.py --no-last-commit-position)
     printf '#ifndef OUT_LAST_COMMIT_POSITION_H_\n#define OUT_LAST_COMMIT_POSITION_H_\n#define LAST_COMMIT_POSITION_NUM 0\n#define LAST_COMMIT_POSITION "0 (%s)"\n#endif\n' "$(printf '%s' "$REV" | cut -c1-12)" > "$DIR/out/last_commit_position.h"
-    ninja -C "$DIR/out" gn
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*) ninja -C "$DIR/out" gn.exe ;;
+        *) ninja -C "$DIR/out" gn ;;
+    esac
+    BIN="$DIR/out/gn"
+    if [ -f "$BIN.exe" ]; then BIN="$BIN.exe"; fi
 fi
-echo "$DIR/out/gn"
+echo "$BIN"

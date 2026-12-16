@@ -186,7 +186,9 @@ jobs:
           if (Test-Path 'C:\Program Files\LLVM') { $args += 'clang_win = "C:/Program Files/LLVM"' }
           New-Item -ItemType Directory -Force "$skia\out\win-ft-x64" | Out-Null
           [IO.File]::WriteAllLines("$PWD\$skia\out\win-ft-x64\args.gn", $args)
-          gn gen "$skia\out\win-ft-x64"
+          Push-Location $skia
+          gn gen out/win-ft-x64
+          Pop-Location
           ninja -C "$skia\out\win-ft-x64" skia
       - name: Build FFamp dependencies
         shell: pwsh
@@ -284,7 +286,7 @@ jobs:
           skia_use_system_freetype2 = false
           skia_enable_fontmgr_custom_empty = true
           EOF
-          gn gen "$SKIA/out/ios-arm64"
+          (cd "$SKIA" && gn gen out/ios-arm64)
           ninja -C "$SKIA/out/ios-arm64" skia
       - name: Build the unsigned IPA
         env:
