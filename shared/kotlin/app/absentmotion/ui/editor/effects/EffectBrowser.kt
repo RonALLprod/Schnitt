@@ -898,7 +898,11 @@ private fun EffectsCategoryTile(
     }
     Box(modifier.then(style).then(interaction), Alignment.Center) {
         when {
-            slug != null -> Thumbnail(catalog, creators[slug]?.let { creatorPicture(it, packCovers()) }, Modifier.fillMaxSize(), ContentScale.Crop)
+            slug != null -> {
+                val picture = creators[slug]?.let { creatorPicture(it, packCovers()) }
+                if (picture != null) Thumbnail(catalog, picture, Modifier.fillMaxSize(), ContentScale.Crop)
+                else PackAssetIcon(slug, Modifier.fillMaxSize())
+            }
             key == "ai" -> AiBackdrop(Modifier.fillMaxSize())
             key == "audio" -> AudioBackdrop(Modifier.fillMaxSize())
             else -> Thumbnail(catalog, catalog.listed(key).firstOrNull { (!it.isAdded || key == AddedEffectCategory) && key !in it.alsoIn }?.thumbnail, Modifier.fillMaxSize(), ContentScale.Crop)
@@ -1054,6 +1058,20 @@ private fun OfficialPackTile(group: OfficialPackGroup, width: Float, slugs: List
     }
 }
 
+/** A pack's app icon from the bundled assets, with the folder icon as fallback. */
+@Composable
+private fun PackAssetIcon(name: String, modifier: Modifier) {
+    val context = LocalContext.current
+    val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open("effect-packs/$name.png").use { it.readBytes() } }.getOrNull()
+                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+        }
+    }
+    if (logo != null) androidx.compose.foundation.Image(logo!!, null, modifier, contentScale = ContentScale.Crop)
+    else Box(modifier, Alignment.Center) { Icon(app.absentmotion.ui.home.HomeIcons.Folder, null, Modifier.size(30.dp), tint = Am.OnDark) }
+}
+
 @Composable
 private fun AureaPackTile(width: Float, onImport: () -> Unit) {
     val context = LocalContext.current
@@ -1099,7 +1117,14 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Aurea Editor", color = Am.Navy) },
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Aurea Editor", Modifier.weight(1f), color = Am.Navy)
+                Box(
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(Am.Accent).clickable(onClick = onImport).padding(horizontal = 10.dp, vertical = 5.dp),
+                ) { Text(stringResource(R.string.aurea_import_plugin), color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
+        },
         text = {
             Column {
                 Text(
