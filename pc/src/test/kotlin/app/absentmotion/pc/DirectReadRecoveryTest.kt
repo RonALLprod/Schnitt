@@ -30,13 +30,13 @@ class DirectReadRecoveryTest {
             val plain = ByteArray(w * h * 4)
             engine.exportSession(scene.toXml(), s.smoothing, s.fps) { assertTrue(stillInto(at, w, h, plain)) }
             val again = ByteArray(w * h * 4)
-            ExportDebug.lostStills.set(1)
+            ExportDebug.lostDraws.set(1)
             engine.exportSession(scene.toXml(), s.smoothing, s.fps) { assertTrue("frame 0 is drawn again", stillInto(at, w, h, again)) }
-            assertEquals(0, ExportDebug.lostStills.get())
+            assertEquals(0, ExportDebug.lostDraws.get())
             assertTrue(plain.contentEquals(again))
             assumeTrue(DesktopNative.gpuState() == 1)
             val processor = ByteArray(w * h * 4)
-            ExportDebug.lostStills.set(1)
+            ExportDebug.lostDraws.set(1)
             ExportDebug.lostDraws.set(1)
             engine.exportSession(scene.toXml(), s.smoothing, s.fps) {
                 assertTrue("the frame is drawn on the processor", stillInto(at, w, h, processor))
@@ -46,7 +46,7 @@ class DirectReadRecoveryTest {
             assertTrue("drawn on the processor $apart away", apart < 4)
         } finally {
             app.absentmotion.engine.GpuGuard.useProcessor(false)
-            ExportDebug.lostStills.set(0)
+            ExportDebug.lostDraws.set(0)
             ExportDebug.lostDraws.set(0)
             engine.close()
         }

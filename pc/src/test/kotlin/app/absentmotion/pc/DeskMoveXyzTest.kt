@@ -35,7 +35,7 @@ class DeskMoveXyzTest {
                 waitUntil(timeoutMillis = 30_000) { app.engine.frame != null }
                 mainClock.advanceTimeBy(1000)
                 val editor = app.editor!!
-                runOnIdle { editor.settings.moveXyzRotation = true; editor.selectedId = editor.scene.layers.last().id; editor.panel = EditorPanel.MoveTransform; editor.transformTab = 0 }
+                runOnIdle { editor.settings.moveXyzRotation = true; editor.selectedId = editor.scene.layers.last().id; editor.panel = EditorPanel.MoveTransform }
                 mainClock.advanceTimeBy(800)
                 ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", shots.resolve("move-xyz-${width}x$height.png"))
                 for (name in listOf("X", "Y", "Z", "ROT X", "ROT Y", "ROT Z", "Drag here to move the layer")) {

@@ -72,7 +72,7 @@ class DeskBeatEffectsTest {
             for (id in listOf("beatpulse", "beatzoom", "beatrotate")) for ((scale, dx, dy) in listOf(Triple(0.37f, 20f, 50f), Triple(0.6f, -105f, -170f))) {
                 engine.setScene(scene(engine, uri, id, true, 1080, 1920), null)
                 val pixels = bitmap.peekPixels()!!
-                assertTrue(DesktopNative.renderPreview(handle, 100.0, w, h, pixels.addr, pixels.rowBytes.toLong(), scale, dx, dy, 0xff000000.toInt(), 0L, 8, false, 1, 0f, 0, null, floatArrayOf(), 1f))
+                assertTrue(DesktopNative.renderPreview(handle, 100.0, w, h, pixels.addr, pixels.rowBytes.toLong(), scale, dx, dy, 0xff000000.toInt(), 0L, 8, false, 1, 1, 0f, 0, null, floatArrayOf(), 1f))
                 val bytes = bitmap.readPixels()!!
                 val box = drawn({ x, y -> val i = (y * w + x) * 4; ((bytes[i + 2].toInt() and 255) shl 16) or ((bytes[i + 1].toInt() and 255) shl 8) or (bytes[i].toInt() and 255) }, w, h)
                 check("$id preview scale $scale", box, dx + 540 * scale, dy + 960 * scale, 540 * scale, 720 * scale)

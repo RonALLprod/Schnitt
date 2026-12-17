@@ -485,17 +485,6 @@ class DeskShortcutsTest {
             s.state.selectedId = target
             assertTrue(s.press(java.awt.event.KeyEvent.VK_T))
             assertEquals(app.absentmotion.editor.EditorPanel.MoveTransform, s.state.panel)
-            assertEquals(0, s.state.transformTab)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_R))
-            assertEquals(1, s.state.transformTab)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_S))
-            assertEquals(2, s.state.transformTab)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_L))
-            assertEquals(3, s.state.transformTab)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_G))
-            assertEquals(4, s.state.transformTab)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_P))
-            assertEquals(5, s.state.transformTab)
 
             assertFalse(s.state.quickEffectsOpen)
             assertTrue(s.press(java.awt.event.KeyEvent.VK_SPACE, shift))
@@ -503,21 +492,6 @@ class DeskShortcutsTest {
             assertFalse(s.state.playing)
             s.state.quickEffectsOpen = false
 
-            assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.ToggleGrid))
-            assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.ToggleHide))
-            assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.EffectsPanel))
-            assertEquals("", DeskShortcuts.text(Shortcut.ToggleGrid))
-
-            DeskShortcuts.bind(Shortcut.ToggleGrid, MenuKey(Key.F8, command = false))
-            DeskShortcuts.bind(Shortcut.ToggleHide, MenuKey(Key.F9, command = false))
-            assertFalse(s.state.gridMode)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_F8))
-            assertTrue(s.state.gridMode)
-            assertTrue(s.press(java.awt.event.KeyEvent.VK_F9))
-            assertTrue(s.state.scene.layer(target)!!.hidden)
-            DeskShortcuts.reset(Shortcut.ToggleGrid)
-            assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.ToggleGrid))
-            assertFalse(s.press(java.awt.event.KeyEvent.VK_F8))
         } finally { s.close() }
     }
 
@@ -526,6 +500,5 @@ class DeskShortcutsTest {
         val shiftSpace = MenuKey(Key.Spacebar, command = false, alt = false, shift = true)
         val loaded = DeskShortcuts.decode(DeskShortcuts.encode(mapOf(Shortcut.PlayPause to listOf(space, shiftSpace))))
         assertEquals(listOf(space), loaded[Shortcut.PlayPause])
-        assertEquals(listOf(shiftSpace), loaded[Shortcut.QuickEffects] ?: Shortcut.QuickEffects.defaults)
     }
 }

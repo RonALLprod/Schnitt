@@ -128,7 +128,7 @@ class ZoomedEffectsSharpTest {
                 val dx = -250f
                 val dy = -180f
                 val px = bitmap.peekPixels()!!
-                assertTrue(DesktopNative.renderPreview(handle, 500.0, w, h, px.addr, px.rowBytes.toLong(), 4f, dx, dy, 0xff000000.toInt(), 0L, 0, false, 1, 0f, 0, null, floatArrayOf(), 1f))
+                assertTrue(DesktopNative.renderPreview(handle, 500.0, w, h, px.addr, px.rowBytes.toLong(), 4f, dx, dy, 0xff000000.toInt(), 0L, 0, false, 1, 1, 0f, 0, null, floatArrayOf(), 1f))
                 val bytes = bitmap.readPixels()!!
                 var diff = 0L
                 for (y in 0 until h) for (x in 0 until w) {
@@ -156,7 +156,7 @@ class ZoomedEffectsSharpTest {
             val zoom = 9f
             val bitmap = org.jetbrains.skia.Bitmap().apply { allocPixels(org.jetbrains.skia.ImageInfo(w, h, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.PREMUL, org.jetbrains.skia.ColorSpace.sRGB)) }
             val px = bitmap.peekPixels()!!
-            assertTrue(DesktopNative.renderPreview(handle, 500.0, w, h, px.addr, px.rowBytes.toLong(), zoom, w / 2f - edgeX * zoom, h / 2f - side / 2f * zoom, 0xff000000.toInt(), 0L, 0, false, 1, 0f, 0, null, floatArrayOf(), 1f))
+            assertTrue(DesktopNative.renderPreview(handle, 500.0, w, h, px.addr, px.rowBytes.toLong(), zoom, w / 2f - edgeX * zoom, h / 2f - side / 2f * zoom, 0xff000000.toInt(), 0L, 0, false, 1, 1, 0f, 0, null, floatArrayOf(), 1f))
             val bytes = bitmap.readPixels()!!
             val at = (0 until h).map { y -> (0 until w).firstOrNull { x -> (bytes[(y * w + x) * 4 + 1].toInt() and 255) > 127 } ?: -1 }
             val runs = mutableListOf(1)

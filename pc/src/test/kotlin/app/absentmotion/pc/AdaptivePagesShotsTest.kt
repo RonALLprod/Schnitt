@@ -237,6 +237,7 @@ class AdaptivePagesShotsTest {
     }
 
     @Test fun importSheets() {
+        val app = DeskAppState()
         val bytes = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(320, 180, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
         val community = CommunityInfo("Example item", "Example creator", "An example community item description.", listOf("Motion", "Design"), bytes)
         val section = listOf(reportText("Import details") to listOf(reportText("Example imported project")))
@@ -244,7 +245,7 @@ class AdaptivePagesShotsTest {
             val report = ImportReport("example", "Example project", false, section, community = community.takeIf { withCommunity })
             setContent {
                 Box(Modifier.fillMaxSize().background(Am.HomeBg))
-                ImportDialog(listOf(report), {}, {})
+                ImportDialog(listOf(report), app.store, {}, {})
             }
             onNodeWithText("Import details").assertExists()
             if (withCommunity) onNodeWithText("Example item").assertExists()

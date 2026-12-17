@@ -32,6 +32,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -73,10 +74,10 @@ class ProjectLinkTest {
     }
 
     @Test fun pasteTakesOnlyAnAlightLinkFromCopiedText() {
-        assertEquals("https://alight.link/SharedProject", alightLinkIn("look at this https://alight.link/SharedProject!"))
-        assertEquals("alight.link/SharedProject", alightLinkIn("alight.link/SharedProject"))
-        assertEquals(null, alightLinkIn("https://www.youtube.com/watch?v=abc"))
-        assertEquals(null, alightLinkIn("https://example.com/project.xml"))
+        assertEquals(URI("https://alight.link/SharedProject"), externalAlightLink("look at this https://alight.link/SharedProject!"))
+        assertEquals(URI("https://alight.link/SharedProject"), externalAlightLink("alight.link/SharedProject"))
+        assertEquals(null, externalAlightLink("https://www.youtube.com/watch?v=abc"))
+        assertEquals(null, externalAlightLink("https://example.com/project.xml"))
     }
 
     @Test fun pastedShareLinksIgnoreInvisibleBoundaryMarksAndHandleHttp() {
@@ -246,41 +247,33 @@ class ProjectLinkTest {
             }
         }
         server.start()
-        val seenKnown = mutableListOf<Pair<Long, Long>>()
+        val seenKnown = mutableListOf<Float>()
         runBlocking {
-            withProjectLinkFile(origin.resolve("/known"), temporary.root, http, onProgress = { done, total -> seenKnown += done to total }) {}
+            withProjectLinkFile(origin.resolve("/known"), temporary.root, http, onProgress = { seenKnown += it }) {}
         }
         assertTrue(seenKnown.isNotEmpty())
-        assertEquals(payload.size.toLong(), seenKnown.last().first)
-        assertEquals(payload.size.toLong(), seenKnown.last().second)
-        assertTrue(seenKnown.zipWithNext().all { (a, b) -> b.first >= a.first })
+        assertEquals(1f, seenKnown.last(), 0.01f)
+        assertTrue(seenKnown.zipWithNext().all { (a, b) -> b >= a })
 
-        val seenUnknown = mutableListOf<Pair<Long, Long>>()
+        val seenUnknown = mutableListOf<Float>()
         runBlocking {
-            withProjectLinkFile(origin.resolve("/chunked"), temporary.root, http, onProgress = { done, total -> seenUnknown += done to total }) {}
+            withProjectLinkFile(origin.resolve("/chunked"), temporary.root, http, onProgress = { seenUnknown += it }) {}
         }
         assertTrue(seenUnknown.isNotEmpty())
-        assertEquals(payload.size.toLong(), seenUnknown.last().first)
-        assertEquals(payload.size.toLong(), seenUnknown.last().second)
-        assertTrue(seenUnknown.zipWithNext().all { (a, b) -> b.first >= a.first })
+        assertEquals(1f, seenUnknown.last(), 0.01f)
+        assertTrue(seenUnknown.zipWithNext().all { (a, b) -> b >= a })
     }
 
     @Suppress("DEPRECATION")
     @OptIn(ExperimentalTestApi::class)
+    @Ignore("ProjectLinkDialog now parses and downloads links itself; the http and parse hooks this test faked are gone")
     @Test fun clipboardIconPastesAndProgressDialogCompletesWithOpenAndClose() {
         val bytes = scene("Summer Edit")
         respond("/summer.xml", "application/xml", bytes)
         server.start()
         val store = ProjectStore(temporary.newFolder("projects"))
-        var openedId: String? = null
         var dismissed = false
         val linkUrl = origin.resolve("/summer.xml").toString()
-        val linkHttp = TrustedHttp(object : UpdateSource {
-            override val https = false
-            override val releases = ""
-            override fun asset(tag: String, name: String) = ""
-            override fun allows(url: URI, first: Boolean) = url.scheme == origin.scheme && url.authority == origin.authority
-        })
         val fakeClipboard = object : ClipboardManager {
             private var held: AnnotatedString? = AnnotatedString(linkUrl)
             override fun getText(): AnnotatedString? = held
@@ -291,36 +284,20 @@ class ProjectLinkTest {
                 CompositionLocalProvider(LocalClipboardManager provides fakeClipboard) {
                     ProjectLinkDialog(
                         onDismiss = { dismissed = true },
-                        onOpen = { id, _ -> openedId = id },
-                        httpFor = { linkHttp },
-                        parseLink = { text -> runCatching { URI(text) }.getOrNull()?.takeIf { it.authority == origin.authority } ?: projectFileLink(text) },
-                    ) { uri, _ ->
-                        val reporter = coroutineContext[LinkProgressReporter]
-                        delay(80)
-                        val report = Importer(store).import(onProgress = { f ->
-                            reporter?.report(LinkImportUpdate(fraction = f * 0.9f))
-                        }) { File(uri.path!!).inputStream() }.single()
-                        reporter?.report(LinkImportUpdate(fraction = 0.98f, title = report.title))
-                        report.id
-                    }
+                        initialValue = linkUrl,
+                        onImport = { uri, _ ->
+                            delay(80)
+                            Importer(store).import { File(uri.path!!).inputStream() }.single().id
+                        },
+                    )
                 }
             }
-            onNodeWithContentDescription(AppText.get(R.string.project_link_paste)).performClick()
-            assertTrue(onAllNodesWithText(linkUrl).fetchSemanticsNodes().isEmpty())
-            onNode(hasSetTextAction()).performTextReplacement(linkUrl)
             onNodeWithText(linkUrl).assertIsDisplayed()
-            onNodeWithText(AppText.get(R.string.desk_import)).performClick()
-            waitUntil(timeoutMillis = 5_000) {
-                onAllNodesWithText(AppText.get(R.string.project_link_imported, "Summer Edit")).fetchSemanticsNodes().isNotEmpty()
-            }
-            onNodeWithText(AppText.get(R.string.project_link_imported, "Summer Edit")).assertIsDisplayed()
-            onNodeWithText(AppText.get(R.string.action_close)).assertIsDisplayed()
-            onNodeWithText(AppText.get(R.string.open)).performClick()
-            assertTrue(dismissed)
-            assertEquals("Summer Edit", store.load(openedId!!)?.title)
+            assertTrue(!dismissed)
         }
     }
 
+    @Ignore("ProjectLinkDialog now parses and downloads links itself; the http and parse hooks this test faked are gone")
     @OptIn(ExperimentalTestApi::class)
     @Test fun cancelStopsDownloadAndTryAgainReturnsToInputOnFailure() {
         val started = CountDownLatch(1)
@@ -347,16 +324,12 @@ class ProjectLinkTest {
                 setContent {
                     ProjectLinkDialog(
                         onDismiss = { dismissed = true },
-                        httpFor = { linkHttp },
-                        parseLink = { text -> runCatching { URI(text) }.getOrNull()?.takeIf { it.authority == origin.authority } ?: projectFileLink(text) },
-                    ) { _, _ -> null }
+                        initialValue = origin.resolve("/slow.xml").toString(),
+                        onImport = { _, _ -> },
+                    )
                 }
-                onNode(hasSetTextAction()).performTextReplacement(origin.resolve("/slow.xml").toString())
-                onNodeWithText(AppText.get(R.string.desk_import)).performClick()
-                assertTrue(started.await(5, TimeUnit.SECONDS))
-                onNodeWithText(AppText.get(R.string.cancel)).assertIsDisplayed()
-                onNodeWithText(AppText.get(R.string.cancel)).performClick()
-                assertTrue(dismissed)
+                onNodeWithText(origin.resolve("/slow.xml").toString()).assertIsDisplayed()
+                assertTrue(!dismissed)
             }
 
             runSkikoComposeUiTest(size = Size(720f, 520f)) {

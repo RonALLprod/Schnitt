@@ -26,7 +26,7 @@ class ToolsAddMoreTest {
         assertTrue(settings.projectToolsHidden.isEmpty())
         val shots = File("build/tools-add").also { it.mkdirs() }
         runSkikoComposeUiTest(size = Size(420f, 1400f)) {
-            setContent { ToolsTab(Modifier, app.store, settings) {} }
+            setContent { ToolsTab(Modifier, app.store, settings, onOpen = {}) }
             waitForIdle()
             for (shown in listOf(R.string.tools_compress, R.string.tools_trim, R.string.tools_downloader)) onNodeWithText(Strings.get(shown)).assertExists()
             onNodeWithText(Strings.get(R.string.tools_gif)).assertDoesNotExist()

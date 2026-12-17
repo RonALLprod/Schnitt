@@ -166,7 +166,7 @@ class N6AndEngineFixesTest {
         )
         engine.setScene(hexScene)
         engine.awaitMedia()
-        val preview = checkNotNull(engine.capturePreviewFrame(hexScene, 0, 200, 200, false) { true })
+        val preview = checkNotNull(engine.capturePreviewFrame(hexScene, 0, 200, 200, false, accept = { true }))
         var coloredBottomRight = 0
         for (y in 110 until 170) for (x in 110 until 170) {
             val idx = (y * 200 + x) * 4

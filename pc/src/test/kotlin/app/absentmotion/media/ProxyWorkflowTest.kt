@@ -155,7 +155,7 @@ class ProxyWorkflowTest {
         val engine = EngineThread(0xff000000.toInt(), context)
         try {
             engine.effects.first { it.definitions.isNotEmpty() }
-            engine.attachDesktop(this, 1, IntSize(320, 180))
+            engine.attachDesktop(this, 1, 1, IntSize(320, 180))
             engine.setScene(scene)
             engine.awaitMedia()
             engine.setPlaying(true)
@@ -190,7 +190,7 @@ class ProxyWorkflowTest {
         val engine = EngineThread(0xff000000.toInt(), context)
         try {
             engine.effects.first { it.definitions.isNotEmpty() }
-            engine.attachDesktop(this, 1, IntSize(320, 180))
+            engine.attachDesktop(this, 1, 1, IntSize(320, 180))
             engine.setScene(scene)
             engine.awaitMedia()
             fun pixel() = engine.pixelAt(0.5f, 0.5f) ?: 0
@@ -278,7 +278,7 @@ class ProxyWorkflowTest {
         val engine = EngineThread(0xff000000.toInt(), context)
         try {
             engine.effects.first { it.definitions.isNotEmpty() }
-            engine.attachDesktop(this, 1, IntSize(320, 180))
+            engine.attachDesktop(this, 1, 1, IntSize(320, 180))
             engine.setScene(scene)
             engine.awaitMedia()
             fun red(argb: Int) = (argb shr 16 and 0xff) > 150 && (argb and 0xff) < 100

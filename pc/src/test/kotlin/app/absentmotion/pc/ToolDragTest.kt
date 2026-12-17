@@ -14,7 +14,6 @@ import app.absentmotion.desk.DeskAppState
 import app.absentmotion.desk.Strings
 import app.absentmotion.ui.home.CustomizeToolsSheet
 import app.absentmotion.ui.home.DefaultToolOrder
-import app.absentmotion.ui.home.DefaultProjectToolOrder
 import app.absentmotion.ui.home.projectTools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +28,7 @@ class ToolDragTest {
         val settings = app.settings
         fun reset() {
             settings.toolOrder = DefaultToolOrder; settings.toolsHidden = emptySet()
-            settings.projectToolOrder = DefaultProjectToolOrder; settings.projectToolsHidden = emptySet()
+            settings.projectToolOrder = DefaultToolOrder; settings.projectToolsHidden = emptySet()
         }
         try {
             reset()
@@ -70,7 +69,7 @@ class ToolDragTest {
                 onNodeWithText(Strings.get(R.string.tools_save)).performClick()
                 waitForIdle()
                 assertEquals(setOf("gif"), settings.projectToolsHidden)
-                assertEquals(DefaultProjectToolOrder, settings.projectToolOrder)
+                assertEquals(DefaultToolOrder, settings.projectToolOrder)
                 assertFalse("gif" in projectTools(settings, importer = true))
                 assertFalse("importer" in projectTools(settings, importer = false))
                 assertEquals(setOf("trim"), settings.toolsHidden)

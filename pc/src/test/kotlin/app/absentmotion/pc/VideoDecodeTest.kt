@@ -100,7 +100,7 @@ $layers
             val engine = app.absentmotion.engine.EngineThread(0xff000000.toInt())
             try {
                 engine.setScene(app.absentmotion.model.Scene.parse(xml))
-                engine.attachDesktop(this, 1, androidx.compose.ui.unit.IntSize(640, 360))
+                engine.attachDesktop(this, 1, 1, androidx.compose.ui.unit.IntSize(640, 360))
                 kotlinx.coroutines.runBlocking { engine.awaitMedia() }
                 @Suppress("UNCHECKED_CAST")
                 val videos = app.absentmotion.engine.EngineThread::class.java.getDeclaredField("videos").apply { isAccessible = true }.get(engine) as HashMap<String, AutoCloseable>
@@ -140,7 +140,7 @@ ${layer(2, slow, 1000, 1099, 3850)}
         val engine = app.absentmotion.engine.EngineThread(0xff000000.toInt())
         try {
             engine.setScene(app.absentmotion.model.Scene.parse(xml))
-            engine.attachDesktop(this, 1, androidx.compose.ui.unit.IntSize(320, 180))
+            engine.attachDesktop(this, 1, 1, androidx.compose.ui.unit.IntSize(320, 180))
             kotlinx.coroutines.runBlocking { engine.awaitMedia() }
             @Suppress("UNCHECKED_CAST")
             val videos = app.absentmotion.engine.EngineThread::class.java.getDeclaredField("videos").apply { isAccessible = true }.get(engine) as HashMap<String, AutoCloseable>
@@ -196,7 +196,7 @@ ${layer(2, slow, 1000, 1099, 3850)}
         }
         fun render(timeMs: Double): Boolean {
             val px = bitmap.peekPixels()!!
-            return DesktopNative.renderPreview(handle, timeMs, w, h, px.addr, px.rowBytes.toLong(), w.toFloat() / sceneW, 0f, 0f, 0xff000000.toInt(), 0, 0, false, 1, 0f, 0, null, floatArrayOf(), 1f)
+            return DesktopNative.renderPreview(handle, timeMs, w, h, px.addr, px.rowBytes.toLong(), w.toFloat() / sceneW, 0f, 0f, 0xff000000.toInt(), 0, 0, false, 1, 1, 0f, 0, null, floatArrayOf(), 1f)
         }
     }
 
@@ -305,7 +305,7 @@ ${layer(2, slow, 1000, 1099, 3850)}
         val engine = app.absentmotion.engine.EngineThread(0xff000000.toInt())
         try {
             engine.setScene(app.absentmotion.model.Scene.parse(sceneXml(file, w, h)))
-            engine.attachDesktop(this, 1, androidx.compose.ui.unit.IntSize(1280, 1280 * h / w))
+            engine.attachDesktop(this, 1, 1, androidx.compose.ui.unit.IntSize(1280, 1280 * h / w))
             kotlinx.coroutines.runBlocking { engine.awaitMedia() }
             fun showAt(timeMs: Int): Double {
                 val s = System.nanoTime()

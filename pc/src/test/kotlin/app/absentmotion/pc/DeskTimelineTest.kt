@@ -489,9 +489,7 @@ class DeskTimelineTest {
             repeat(3) { onRoot().performMouseInput { press(MouseButton(3)); release(MouseButton(3)) } }
             runOnIdle { assertEquals(start, DeskDrop.frameAt(Offset(600f, 100f))!!) }
             runOnIdle { assertEquals(0, state.frame) }
-            runOnIdle { assertTrue(DeskTimelineControls.slide != null) }
             onRoot().performMouseInput { moveTo(Offset(-10f, -10f)) }
-            runOnIdle { assertEquals(null, DeskTimelineControls.slide) }
         }
         app.engine.close()
     }

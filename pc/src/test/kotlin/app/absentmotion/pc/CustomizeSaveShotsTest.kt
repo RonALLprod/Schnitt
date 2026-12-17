@@ -10,7 +10,6 @@ import app.absentmotion.desk.Strings
 import app.absentmotion.ui.home.CustomizeQuickSheet
 import app.absentmotion.ui.home.CustomizeToolsSheet
 import app.absentmotion.ui.home.DefaultToolOrder
-import app.absentmotion.ui.home.DefaultProjectToolOrder
 import app.absentmotion.ui.home.QuickDefault
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.Palette
@@ -76,7 +75,7 @@ class CustomizeSaveShotsTest {
         val before = Am.palette
         Am.palette = Palette.AbsentMotion
         try {
-            settings.projectToolOrder = DefaultProjectToolOrder; settings.projectToolsHidden = emptySet()
+            settings.projectToolOrder = DefaultToolOrder; settings.projectToolsHidden = emptySet()
             settings.toolOrder = DefaultToolOrder; settings.toolsHidden = emptySet()
             runSkikoComposeUiTest(size = phone, density = density) {
                 setContent { CustomizeToolsSheet(settings) {} }
@@ -129,7 +128,7 @@ class CustomizeSaveShotsTest {
                 onNodeWithContentDescription(Strings.get(R.string.palette_add) + " " + Strings.get(R.string.tools_merge)).assertExists()
             }
         } finally {
-            settings.projectToolOrder = DefaultProjectToolOrder; settings.projectToolsHidden = emptySet()
+            settings.projectToolOrder = DefaultToolOrder; settings.projectToolsHidden = emptySet()
             Am.palette = before
         }
     }

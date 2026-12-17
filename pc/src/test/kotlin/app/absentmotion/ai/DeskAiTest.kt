@@ -89,7 +89,7 @@ class DeskAiTest {
     @Test fun captionsRunModel() = runBlocking {
         val model = File("../build/ai-test/ggml-small-q8_0.bin")
         assumeTrue(model.isFile && model.length() == CaptionModel.BYTES)
-        val words = Whisper.transcribe(model, CaptionModel.heads(false), FloatArray(16_000), true) { }
+        val words = Whisper.transcribe(model, CaptionModel.heads(false), FloatArray(16_000), "en") { }
         assertTrue(words.all { it.text.isNotBlank() })
     }
 
