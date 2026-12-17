@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -1099,7 +1100,7 @@ private fun AureaPackTile(width: Float, onImport: () -> Unit) {
     if (open) AureaDialog(onClose = { open = false }, onImport = { open = false; onImport() })
 }
 
-/** Every Aurea effect, grouped like a pack. The built-in ones are listed, not yet ported. */
+/** Every Aurea effect, in the same sheet layout as a Community pack page. */
 @Composable
 private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
@@ -1115,40 +1116,66 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
             }.getOrDefault(emptyList())
         }
     }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onClose,
-        title = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Aurea Editor", Modifier.weight(1f), color = Am.Navy)
-                Box(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(Am.Accent).clickable(onClick = onImport).padding(horizontal = 10.dp, vertical = 5.dp),
-                ) { Text(stringResource(R.string.aurea_import_plugin), color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-            }
-        },
-        text = {
-            Column {
-                Text(
-                    stringResource(R.string.aurea_editor_effects, entries.size.toString()),
-                    color = Am.Navy, fontSize = 12.sp, lineHeight = 16.sp,
-                )
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
-                    var last = ""
-                    for ((category, name) in entries) {
-                        if (category != last) {
-                            last = category
-                            item(key = "head-$category") {
-                                Text(category.replaceFirstChar { it.uppercase() }, Modifier.padding(top = 6.dp), color = Am.HomeDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        item(key = "$category/$name") { Text(name, Modifier.padding(vertical = 2.dp), color = Am.Navy, fontSize = 13.sp) }
-                    }
+    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.first } }
+    val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
+                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+        }
+    }
+    app.absentmotion.ui.home.ToolSheet(
+        title = "Aurea Editor",
+        onBack = onClose,
+        bottom = {
+            Column(Modifier.fillMaxWidth().background(Am.Card).padding(16.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    app.absentmotion.ui.home.BigButton(stringResource(R.string.cancel), Modifier.weight(1f).fillMaxHeight(), primary = false) { onClose() }
+                    app.absentmotion.ui.home.BigButton(stringResource(R.string.aurea_import_plugin), Modifier.weight(1f).fillMaxHeight(), icon = app.absentmotion.ui.home.HomeIcons.Plus) { onImport() }
                 }
             }
         },
-        dismissButton = { app.absentmotion.ui.home.DialogPill(stringResource(R.string.cancel), primary = false) { onClose() } },
-        confirmButton = { app.absentmotion.ui.home.DialogPill(stringResource(R.string.aurea_import_plugin)) { onImport() } },
-        containerColor = Am.Card,
-    )
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(12.dp)).background(Am.Scrim), Alignment.Center) {
+            if (logo != null) androidx.compose.foundation.Image(logo!!, null, Modifier.fillMaxSize().padding(24.dp), contentScale = ContentScale.Fit)
+            else Icon(app.absentmotion.ui.home.HomeIcons.CommunityTab, null, Modifier.size(48.dp), tint = Am.OnScrim.copy(alpha = 0.7f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.community_by, "Aurea"), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
+        Text(stringResource(R.string.aurea_effect_count, entries.size.toString()), color = Am.HomeDim, fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.aurea_editor_effects, entries.size.toString()), color = Am.Navy, fontSize = 15.sp, lineHeight = 22.sp)
+        if (categories.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text(categories.joinToString("  \u00B7  "), color = Am.HomeDim, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.community_effects_included), color = Am.Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(380.dp)) {
+            itemsIndexed(entries, key = { index, _ -> "aurea-effect-$index" }) { _, entry ->
+                AureaEffectTile(entry.first, entry.second)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** A drawn thumbnail: the category picks a stable colour, so nothing is decoded. */
+@Composable
+private fun AureaEffectTile(category: String, name: String) {
+    val hue = (category.hashCode() and 0xFFFF) / 65535f * 360f
+    val top = Color.hsl(hue, 0.45f, 0.46f)
+    val bottom = Color.hsl((hue + 30f) % 360f, 0.5f, 0.28f)
+    Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp))
+            .background(Brush.linearGradient(listOf(top, bottom))), Alignment.Center) {
+            Text(category.take(1).uppercase(), color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(name, Modifier.fillMaxWidth().padding(top = 3.dp), color = Am.Navy, fontSize = 8.sp, lineHeight = 9.sp,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
