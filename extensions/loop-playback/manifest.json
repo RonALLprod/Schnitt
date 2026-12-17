@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "loop-playback",
+  "name": "Loop Playback",
+  "version": "1.0.0",
+  "author": "fleurdeur",
+  "description": "Loops the timeline at the end of the scene while it plays, so a short project keeps previewing without pressing play again.",
+  "category": "automation",
+  "capabilities": [
+    "automation.safe"
+  ],
+  "properties": [
+    {
+      "id": "loopPlayback",
+      "label": "Loop at the scene end",
+      "type": "toggle",
+      "default": true
+    }
+  ]
+}
