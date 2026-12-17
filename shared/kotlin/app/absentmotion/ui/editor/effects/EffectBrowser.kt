@@ -1055,8 +1055,9 @@ private fun OfficialPackTile(group: OfficialPackGroup, width: Float, slugs: List
 }
 
 @Composable
-private fun AureaPackTile(width: Float, onOpen: () -> Unit) {
+private fun AureaPackTile(width: Float, onImport: () -> Unit) {
     val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
     val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
@@ -1064,7 +1065,7 @@ private fun AureaPackTile(width: Float, onOpen: () -> Unit) {
         }
     }
     Column(
-        Modifier.width(width.dp).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor().clickable(onClick = onOpen).padding(5.dp),
+        Modifier.width(width.dp).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor().clickable { open = true }.padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)).background(RecommendedBg), Alignment.Center) {
@@ -1077,6 +1078,52 @@ private fun AureaPackTile(width: Float, onOpen: () -> Unit) {
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
+    if (open) AureaDialog(onClose = { open = false }, onImport = { open = false; onImport() })
+}
+
+/** Every Aurea effect, grouped like a pack. The built-in ones are listed, not yet ported. */
+@Composable
+private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
+    val context = LocalContext.current
+    val entries by androidx.compose.runtime.produceState<List<Pair<String, String>>>(emptyList()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                context.assets.open("aurea/effects.tsv").bufferedReader().readLines().asSequence()
+                    .filter { it.isNotBlank() && !it.startsWith("#") }
+                    .mapNotNull { line ->
+                        val path = line.substringBefore('\t')
+                        path.takeIf { it.contains('/') }?.let { it.substringBefore('/') to it.substringAfter('/') }
+                    }.toList()
+            }.getOrDefault(emptyList())
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Aurea Editor", color = Am.Navy) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.aurea_editor_effects, entries.size.toString()),
+                    color = Am.Navy, fontSize = 12.sp, lineHeight = 16.sp,
+                )
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
+                    var last = ""
+                    for ((category, name) in entries) {
+                        if (category != last) {
+                            last = category
+                            item(key = "head-$category") {
+                                Text(category.replaceFirstChar { it.uppercase() }, Modifier.padding(top = 6.dp), color = Am.HomeDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        item(key = "$category/$name") { Text(name, Modifier.padding(vertical = 2.dp), color = Am.Navy, fontSize = 13.sp) }
+                    }
+                }
+            }
+        },
+        dismissButton = { app.absentmotion.ui.home.DialogPill(stringResource(R.string.cancel), primary = false) { onClose() } },
+        confirmButton = { app.absentmotion.ui.home.DialogPill(stringResource(R.string.aurea_import_plugin)) { onImport() } },
+        containerColor = Am.Card,
+    )
 }
 
 @Composable
