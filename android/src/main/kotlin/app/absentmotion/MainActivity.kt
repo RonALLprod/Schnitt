@@ -1107,22 +1107,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun watchMemory() {
-        if (android.os.Build.VERSION.SDK_INT < 34) return
         val manager = getSystemService(android.app.ActivityManager::class.java) ?: return
         val info = android.app.ActivityManager.MemoryInfo()
         memoryLow = { manager.getMemoryInfo(info); info.lowMemory }
         lifecycleScope.launch {
-            var low = false
             var trimmed = -MEMORY_REST_MS
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while (true) {
-                    val now = memoryLow()
-                    if (now && !low && SystemClock.elapsedRealtime() - trimmed >= MEMORY_REST_MS) {
+                    manager.getMemoryInfo(info)
+                    val threshold = settings.autoPurgeThresholdMb.toLong() shl 20
+                    val tight = info.lowMemory || info.availMem < threshold
+                    if (settings.autoPurgeMemory && tight && SystemClock.elapsedRealtime() - trimmed >= MEMORY_REST_MS) {
                         trimmed = SystemClock.elapsedRealtime()
-                        Log.i("AMStart", "the phone is low on memory")
-                        freeMemory(TRIM_RUNNING_LOW)
+                        Log.i("AMStart", "purging caches with ${info.availMem shr 20} MB free")
+                        // Half the threshold left: also drop the native picture cache.
+                        freeMemory(if (info.availMem < threshold / 2) TRIM_RUNNING_CRITICAL else TRIM_RUNNING_LOW)
                     }
-                    low = now
                     kotlinx.coroutines.delay(MEMORY_CHECK_MS)
                 }
             }
@@ -1144,10 +1144,10 @@ class MainActivity : ComponentActivity() {
         // Native trim drops every uploaded picture (re-decoding them all is
         // the expensive part), so only pay it at RUNNING_CRITICAL; at
         // RUNNING_LOW the preview cache trim above is pressure relief enough.
-        if (level >= 15) engine.trimMemory()
+        if (level >= TRIM_RUNNING_CRITICAL) engine.trimMemory()
         app.absentmotion.ai.BackgroundRemoval.release()
         runCatching { coil3.SingletonImageLoader.get(applicationContext).memoryCache?.clear() }
-        if (level >= 15) { // TRIM_MEMORY_RUNNING_CRITICAL
+        if (level >= TRIM_RUNNING_CRITICAL) { // TRIM_MEMORY_RUNNING_CRITICAL
             app.absentmotion.editor.PreviewCache.clear()
         }
     }
@@ -1171,6 +1171,7 @@ class MainActivity : ComponentActivity() {
         const val UI_FONT_LIMIT = 2f
         const val EDITOR_FONT_LIMIT = 1.3f
         const val TRIM_RUNNING_LOW = 10
+        const val TRIM_RUNNING_CRITICAL = 15
         const val MEMORY_CHECK_MS = 5_000L
         const val MEMORY_REST_MS = 60_000L
     }

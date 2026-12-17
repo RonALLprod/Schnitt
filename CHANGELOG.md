@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.36.4] - 2026-12-17
+
+### New
+
+- Auto motion tracking: the tracker can now follow up to 24 points seeded from the strongest corners of the frame, and the group motion is fitted from every agreeing point instead of the first two. The Track tool has an Auto choice next to Position and Position, Rotation & Scale; a resizable box limits the tracked area, and the tracker itself handles up to 64 points.
+- Calibration now shows the detected chip family and has memory controls: automatic cache purge (on by default) with a configurable free-memory limit (1 GB by default), plus a "Purge caches now" button. Its results are laid out as a stat grid with wrapping chips.
+
+### Fixed
+
+- Camera tracking no longer writes shaky poses: a frame only moves the camera when at least 80% of the tracked points agree with the group motion, the scale stays within 0.5x to 2x, and the fit is actually planar. Unstable frames are bridged by their neighbours.
+- Puppet uses every pin at every preview quality, so the preview bends exactly like the export.
+- Dead frame remover no longer freezes or kills the app when you tap Remove dead frames: the whole decode/encode pass runs off the main thread, and errors that are not exceptions (such as a missing native library) show as a red "Failed" row instead of crashing. Its frame comparison now samples a 30 x 30 grid over the whole frame, and its progress no longer jumps back to the middle every frame.
+- What's New loads again, including notes that start with a bullet list, and a release check now fails if any version has no displayable notes.
+- The community presets shelf reads both the AbsentMotion community catalogue and the Schnitt archive, opens AbsentMotion's .absproj bundles as well as XML, and names with spaces or unicode download correctly.
+- Double-tapping the transform pad switches to the Pivot tab again (the toggle had stopped updating the shown tab), and the Pivot entry in the More menu works.
+- Fixed-size groups render their contents at the resolution the screen shows instead of full inner resolution, and fully off-screen groups are skipped, so previews of big groups are lighter. Exports are unchanged.
+- Long tool runs and motion tracking hold a CPU wake lock, so the screen turning off cannot kill the work halfway.
+- The app icon is the Schnitt cat now (with a Material You monochrome layer), and the in-app logo follows the accent colour.
+
+## [5.36.3] - 2026-12-16
+
+### New
+
+- Smoother preview for heavy videos. Clips with a high pixel rate (like 1080p60) are downscaled to the chosen proxy size for preview, and 20+ Mbps bitrate-heavy clips keep their resolution but are previewed at the capped proxy bitrate — the same treatment 4K clips already got. Exports always read the original file.
+
+### Fixed
+
+- What's New loads again: the 5.36.3 note had bullets before the first section heading, which the notes parser skipped, so the dialog opened empty. Notes without a section now render their bullets, and `tools/whatsnew_check.py` fails the release check when any note would show nothing.
+- Dead frame remover no longer freezes or kills the app when you tap Remove dead frames: the whole decode/encode pass runs off the main thread, and errors that are not exceptions (such as a missing native library) show as a red "Failed" row instead of crashing.
+- The dead frame remover passes its per-frame status (dead frames found, time left) to the tool bar, and its own progress no longer snaps the bar back to 50%.
+
 ## [5.32.2] - 2026-12-12
 
 ### New

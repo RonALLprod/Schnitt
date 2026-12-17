@@ -2212,6 +2212,8 @@
     <string name="track_motion_too_little_detail">此处细节太少，无法跟踪。请将点移到清晰的角点或纹理上，然后点击继续。</string>
     <string name="track_motion_lost_at_frame">在第 %1$s 帧丢失了跟踪。请将点移回同一特征位置，然后点击继续。</string>
     <string name="track_motion_done">已跟踪 %1$s 帧。关键帧位于 %2$s。</string>
+    <string name="track_motion_camera_skipped">已跳过 %1$s 个不稳定帧，让镜头保持平滑。</string>
+    <string name="track_motion_camera_unstable">这段素材里没有找到稳定的透视。请跟踪一个有纵深的平面（比如斜着拍的墙面），或者多加几个点。</string>
     <string name="track_motion_target_layer">目标图层</string>
     <string name="track_motion_cancelled">已取消跟踪。已跟踪的帧会保留关键帧。</string>
     <string name="track_motion_unavailable">此版本不支持运动跟踪。</string>
