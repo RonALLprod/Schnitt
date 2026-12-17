@@ -2583,7 +2583,9 @@
     <string name="a11y_pivot_bottom_left">Pivot: bottom left</string>
     <string name="a11y_pivot_bottom">Pivot: bottom</string>
     <string name="a11y_pivot_bottom_right">Pivot: bottom right</string>
-    <string name="puppet_add_pins">Add Pins</string>
+    <string name="puppet_add_pins">Add Pins</string>
+    <string name="puppet_mirror_pose">Mirror</string>
+    <string name="puppet_reset_pose">Reset pose</string>
     <string name="puppet_pin_name">Pin %1$s</string>
     <string name="puppet_pins_hint">Turn on Add Pins, then tap the layer where it should bend. Drag a pin to bend the layer; pins you do not move hold it in place.</string>
     <string name="puppet_reset_pin">Put this pin back where it was placed</string>

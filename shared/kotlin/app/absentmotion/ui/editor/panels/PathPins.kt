@@ -168,6 +168,24 @@ internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instanc
                 Text(stringResource(R.string.puppet_add_pins), color = if (adding) Am.Accent else Am.OnDark, fontSize = 13.sp, maxLines = 1)
             }
         }
+        if (pins.isNotEmpty()) {
+            // Alpha pose tools: mirror the whole pin layout, or put every pin
+            // back on its rest position, as one undoable edit each.
+            fun pose(change: (PuppetPin) -> Pt) = state.editSelected("puppet-pose") { current ->
+                current.withEffect(index) { effect ->
+                    pins.fold(effect) { acc, p ->
+                        val to = change(p)
+                        acc.withEffectProperty(p.name, "vec2", formatFloats(floatArrayOf(to.x, to.y)), current.t, current.snap)
+                    }
+                }
+            }
+            Box(Modifier.size(48.dp).clickable { pose { Pt(-it.at.x, it.at.y) }; onPin(null) }, contentAlignment = Alignment.Center) {
+                DeskTip(stringResource(R.string.puppet_mirror_pose)) { Text(stringResource(R.string.puppet_mirror_pose), color = Am.OnDark, fontSize = 10.sp, maxLines = 1) }
+            }
+            Box(Modifier.size(48.dp).clickable { pose { it.rest }; onPin(null) }, contentAlignment = Alignment.Center) {
+                DeskTip(stringResource(R.string.puppet_reset_pose)) { Icon(ChromeIcons.Undo, stringResource(R.string.puppet_reset_pose), Modifier.size(20.dp), tint = Am.OnDark) }
+            }
+        }
     }
     if (pins.isEmpty() || adding) Text(stringResource(R.string.puppet_pins_hint), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = Am.Caption, fontSize = 12.sp, lineHeight = 15.sp)
     if (all.size > MAX_PINS) Text(stringResource(R.string.puppet_pins_full, "$MAX_PINS"), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = Am.Caption, fontSize = 12.sp, lineHeight = 15.sp)
