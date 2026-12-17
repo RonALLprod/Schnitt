@@ -118,6 +118,12 @@ class WhatsNewTest {
         }
     }
 
+    @Test
+    fun theCurrentVersionHasNotes() {
+        val version = TestData.project.resolve("version.properties").readLines().first { it.startsWith("versionName=") }.substringAfter('=').trim()
+        assertTrue("shared/assets/whats-new/$version.md is missing", TestData.project.resolve("shared/assets/whats-new/$version.md").isFile)
+    }
+
     @Test fun aPatchVersionWithoutItsOwnNotesShowsTheReleaseNotesOnce() {
         val files = setOf("4.4.0", "5.0.0")
         assertEquals("5.0.0", WhatsNewNotes.notesFor("5.0.1", "4.4.1") { it in files })
