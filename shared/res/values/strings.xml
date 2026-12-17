@@ -3873,7 +3873,7 @@
     <string name="clipboard_failed">The clipboard image could not be read.</string>
     <string name="prerender_hold_title">Pre-render</string>
     <string name="preexport">Pre-export</string>
-    <string name="preexport_hint">Renders the whole timeline from frame zero at the current preview quality, so export starts instantly.</string>
+    <string name="preexport_hint">Renders the whole project from frame zero at the current preview quality, even while a group is open, so every frame is ready to play and scrub.</string>
     <string name="prerender_hold_full">Full quality</string>
     <string name="prerender_hold_half">Half</string>
     <string name="prerender_hold_quarter">Quarter</string>

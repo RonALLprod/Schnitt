@@ -73,6 +73,16 @@ fun main(args: Array<String>) {
     DeskInstance.serve { DeskOpen.offer(it); DeskOpen.raise() }
     Runtime.getRuntime().addShutdownHook(Thread { DeskOs.stopTools() })
     app.absentmotion.Tier.hashCode()
+    // The same purge hook the Android host installs, so Calibration works on the PC.
+    app.absentmotion.platform.MemoryPressure.purge = { level ->
+        val runtime = Runtime.getRuntime()
+        val before = runtime.totalMemory() - runtime.freeMemory()
+        app.absentmotion.editor.PreviewCache.trim(level)
+        if (level >= 15) app.absentmotion.editor.PreviewCache.clear()
+        if (level >= 15) runtime.gc()
+        val after = runtime.totalMemory() - runtime.freeMemory()
+        (before - after).coerceAtLeast(0)
+    }
     app.absentmotion.desk.DeskWrap.install()
     application {
         val prefs = remember { Preferences.userNodeForPackage(DesktopPlatform::class.java) }

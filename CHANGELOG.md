@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.36.5] - 2026-12-17
+
+### Fixed
+
+- Pre-rendered previews are used inside groups: the preview no longer ignores the cache while you edit a group, so the group pre-render actually plays back.
+- Pre-export always bakes the whole project from frame zero, even inside a group, instead of repeating the focused pre-render.
+- The Pivot tab opens again from a double tap and from the More menu.
+
+### Improved
+
+- Group previews render at the resolution the screen shows and off-screen groups are skipped entirely.
+- The engine thread runs at display priority.
+- "Purge caches now" performs a real purge (preview frames, thumbnails, picture cache, model copies, native trim, then a GC at critical pressure) and reports the freed megabytes; the automatic purge now runs on every Android version against the configured limit.
+
 ## [5.36.4] - 2026-12-17
 
 ### New

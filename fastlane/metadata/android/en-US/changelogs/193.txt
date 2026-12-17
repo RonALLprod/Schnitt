@@ -1,0 +1,1 @@
+5.36.5: pre-rendered previews work inside groups, pre-export bakes the whole project, group previews render at screen resolution, the engine thread runs at display priority, the memory purge really frees RAM and reports it, and the Pivot tab opens from a double tap again.

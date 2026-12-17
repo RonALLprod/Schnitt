@@ -57,6 +57,7 @@ import app.absentmotion.ui.adaptive.adaptiveWindowIsWide
 import app.absentmotion.ui.theme.Am
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 
@@ -322,9 +323,19 @@ private fun CalibrationResults(
         ChipRow(limits.map { "$it MB" }, limits.indexOf(purgeMb).takeIf { it >= 0 } ?: 2) { onPurgeMb(limits[it]) }
     }
     Spacer(Modifier.height(10.dp))
+    var purgedMb by remember { mutableStateOf<Long?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DialogPill(stringResource(R.string.calibration_purge_now), primary = false) { app.absentmotion.editor.PreviewCache.clear() }
+        DialogPill(stringResource(R.string.calibration_purge_now), primary = false) {
+            scope.launch {
+                val freed = withContext(Dispatchers.IO) { app.absentmotion.platform.MemoryPressure.purgeNow(15) }
+                purgedMb = freed shr 20
+            }
+        }
         DialogPill(stringResource(R.string.calibration_clear_proxies), primary = false) { onClearProxies() }
+    }
+    purgedMb?.let { freed ->
+        Text(stringResource(R.string.calibration_cleared, formatBytes(freed shl 20)), color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
     clearedMb?.let { freed ->
         Text(stringResource(R.string.calibration_cleared, formatBytes(freed shl 20)), color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))

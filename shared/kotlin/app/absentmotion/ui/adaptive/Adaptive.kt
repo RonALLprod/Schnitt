@@ -163,6 +163,7 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
         return
     }
     val accent = app.absentmotion.ui.theme.Am.Accent
+    val deep = app.absentmotion.ui.theme.Am.AccentDeep
     Canvas(modifier.size(size).clip(RoundedCornerShape(size * 0.22f))) {
         drawRect(LogoBack)
         // Same 108-unit geometry as the launcher icon, so the two never drift.
@@ -177,7 +178,7 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
         val dot = path("M52.4,80.4 A1.6,1.6 0 1 0 55.6,80.4 A1.6,1.6 0 1 0 52.4,80.4 Z")
         scale(u, scaleY = u, pivot = Offset.Zero) {
             drawPath(head, accent)
-            drawPath(inner, accent)
+            drawPath(inner, deep)
             drawPath(eyes, LogoBack)
             drawPath(nose, LogoBack)
             drawPath(mouth, LogoBack, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))

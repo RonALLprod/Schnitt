@@ -74,7 +74,7 @@ internal fun PlaybackControl(state: EditorState, modifier: Modifier = Modifier, 
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Am.Field) {
             PrerenderSection(state, context, close = { open = false }, renderAll = {
                 state.playing = false
-                PreviewCache.render(state, context, scope, allFrames = true)
+                PreviewCache.render(state, context, scope, allFrames = true, wholeProject = true)
                 open = false
             }) { grouped ->
                 state.playing = false

@@ -277,6 +277,16 @@ class MainActivity : ComponentActivity() {
         store = ProjectStore(this)
         app.absentmotion.ui.theme.Themes.device = app.absentmotion.ui.theme.Themes.deviceFor(false, resources.configuration.smallestScreenWidthDp)
         settings = AppSettings(this)
+        app.absentmotion.platform.MemoryPressure.purge = { level ->
+            val runtime = Runtime.getRuntime()
+            val heapBefore = runtime.totalMemory() - runtime.freeMemory()
+            val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
+            freeMemory(level)
+            if (level >= TRIM_RUNNING_CRITICAL) runtime.gc()
+            val heapAfter = runtime.totalMemory() - runtime.freeMemory()
+            val nativeAfter = android.os.Debug.getNativeHeapAllocatedSize()
+            (heapBefore - heapAfter).coerceAtLeast(0) + (nativeBefore - nativeAfter).coerceAtLeast(0)
+        }
         lifecycleScope.launch {
             app.absentmotion.recorder.ScreenRecorderState.recording.collect { setSystemBarsHidden(it) }
         }
@@ -1121,7 +1131,7 @@ class MainActivity : ComponentActivity() {
                         trimmed = SystemClock.elapsedRealtime()
                         Log.i("AMStart", "purging caches with ${info.availMem shr 20} MB free")
                         // Half the threshold left: also drop the native picture cache.
-                        freeMemory(if (info.availMem < threshold / 2) TRIM_RUNNING_CRITICAL else TRIM_RUNNING_LOW)
+                        app.absentmotion.platform.MemoryPressure.purgeNow(if (info.availMem < threshold / 2) TRIM_RUNNING_CRITICAL else TRIM_RUNNING_LOW)
                     }
                     kotlinx.coroutines.delay(MEMORY_CHECK_MS)
                 }

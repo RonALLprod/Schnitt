@@ -456,10 +456,12 @@ object PreviewCache {
     fun keyOf(state: EditorState, resources: Long = state.engine.mediaRevision.value) =
         CacheKey(state.projectId, state.scene, state.settings.effectivePreviewDivisor(), state.settings.emojiStyle, resources, state.settings.fullMotionBlur, state.groupPath, state.settings.useProxies, state.settings.samplesDivisor)
 
-    fun render(state: EditorState, context: Context, scope: CoroutineScope, allFrames: Boolean = false) {
+    fun render(state: EditorState, context: Context, scope: CoroutineScope, allFrames: Boolean = false, wholeProject: Boolean = false) {
         if (phase == Phase.Rendering) return
         val app = context.applicationContext
-        val scene = state.scene
+        // Pre-export always bakes the whole project, even while a group is open;
+        // plain pre-render follows the focused view and resumes near the playhead.
+        val scene = if (wholeProject) state.project else state.scene
         val divisor = state.settings.effectivePreviewDivisor()
         val (width, height) = cacheFrameSize(scene.width, scene.height, fit, divisor)
         val manager = app.getSystemService(ActivityManager::class.java)
@@ -472,7 +474,7 @@ object PreviewCache {
         // timeline is baked following the current preview quality; plain
         // pre-render resumes near the playhead within the memory budget.
         val range = (if (allFrames) 0 else expected.first)..maxOf(scene.lastFrame, 0)
-        val next = keyOf(state)
+        val next = if (wholeProject) keyOf(state).copy(scene = scene, group = emptyList()) else keyOf(state)
         val cell = checkerCell
         val kept = store?.takeIf {
             paused && !automatic && phase == Phase.Ready && key == next && storeSize == width to height &&
