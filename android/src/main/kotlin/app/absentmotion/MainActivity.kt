@@ -263,7 +263,6 @@ class MainActivity : ComponentActivity() {
         val started = SystemClock.elapsedRealtime()
         SystemBars.screen(this, !app.absentmotion.platform.systemDark(this))
         super.onCreate(savedInstanceState)
-        app.absentmotion.platform.SafeMode.start(this)
         if (android.os.Build.VERSION.SDK_INT < 28) window.setSoftInputMode(window.attributes.softInputMode or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         app.absentmotion.i18n.keepLegacyLanguage(this)
         app.absentmotion.i18n.AppText.install(this)
@@ -304,6 +303,9 @@ class MainActivity : ComponentActivity() {
         CrashLogs.install(this)
         app.absentmotion.library.StallWatch.start(this)
         crashSaver = RecoveryHandler.install(recovery) { editor?.let { it.projectId to it.project } }
+        // After the crash handlers are installed, so safe mode wraps them and
+        // still sees an uncaught exception; before anything reads SafeMode.active.
+        app.absentmotion.platform.SafeMode.start(this, settings.safeMode)
         val reopen = savedInstanceState?.getString(OPEN_PROJECT)
         lifecycleScope.launch {
             val (offer, crash) = withContext(DiskThread.dispatcher) { runCatching { recovery.pending(store) }.getOrNull() to runCatching { CrashLogs.collect(applicationContext) }.getOrNull() }
@@ -534,7 +536,7 @@ class MainActivity : ComponentActivity() {
                     canRollback = offer != null,
                     onRollback = { seenCrash(outdated != null); offer?.let { answerRecovery(it, true) }; app.absentmotion.platform.SafeMode.leave(applicationContext) },
                     onContinue = { app.absentmotion.platform.SafeMode.stay() },
-                    onExit = { app.absentmotion.platform.SafeMode.dismiss() },
+                    onExit = { app.absentmotion.platform.SafeMode.dismiss(applicationContext) },
                 ) else if (open == null && !opening && (offer != null || crashed != null)) ClosedDialog(
                     crashed, offer?.title, outdated,
                     onRestore = { seenCrash(outdated != null); offer?.let { answerRecovery(it, true) } },

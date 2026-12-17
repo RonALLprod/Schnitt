@@ -359,6 +359,8 @@ private fun Page(
                         SettingsSection.Advanced -> {
                             SwitchRow(stringResource(R.string.update_check_on_open), settings.autoUpdateCheck, enabled = true) { settings.chooseUpdates(it) }
                             Divider(16.dp)
+                            SwitchRow(stringResource(R.string.settings_safe_mode), settings.safeMode, enabled = true) { settings.safeMode = it }
+                            Divider(16.dp)
                             UnsignedToolsRow(settings)
                             ScreenRecorderRows(settings)
                             PlaybackAdvancedRows(settings)

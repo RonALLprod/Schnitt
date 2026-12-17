@@ -8272,8 +8272,10 @@
 
     <string name="admin_badge_partner">Partner</string>
     <string name="admin_badge_schnitt">Schnitt</string>
-    <string name="aurea_editor_effects">%1$s effects from Aurea. Many of the built-in ones are ported as alpha effects with generic controls; import an .aureaplugin for fully named parameters.</string>
+    <string name="aurea_editor_effects">%1$s effects from Aurea, the built-in converter. The ones listed here are alpha ports with generic controls: the original names and sliders are not stored in Aurea\'s app.</string>
+    <string name="aurea_effect_count">%1$s effects</string>
     <string name="aurea_import_plugin">Import .aureaplugin</string>
+    <string name="settings_safe_mode">Safe mode</string>
 
     <string name="admin_badge_custom">Custom badge (transparent PNG)</string>
 

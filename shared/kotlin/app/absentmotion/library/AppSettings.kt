@@ -479,6 +479,13 @@ class AppSettings(private val context: Context) {
         get() = backgroundPreviewState ?: !lighterPreview
         set(value) { backgroundPreviewState = value; prefs.edit().putBoolean("backgroundPreview", value).apply() }
 
+    private var safeModeState by mutableStateOf(prefs.getBoolean("safeMode", true))
+
+    /** Crash recovery dialog at startup. Off means safe mode never starts. */
+    var safeMode: Boolean
+        get() = safeModeState
+        set(value) { safeModeState = value; prefs.edit().putBoolean("safeMode", value).apply() }
+
     private var highDetailModelsState by mutableStateOf(prefs.getBoolean("highDetailModels", false).also(::useModelDetail))
 
     var highDetailModels: Boolean
