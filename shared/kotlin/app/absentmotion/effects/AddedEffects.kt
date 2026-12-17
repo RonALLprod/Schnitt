@@ -272,15 +272,24 @@ internal class AddedEffectStore(private val filesDir: File, private val preferen
     fun hero(key: String) = File(directory, "$key.hero.webp")
 
     fun definitions(): List<EffectDefinition> = synchronized(lock) {
-        directory.listFiles().orEmpty().filter {
+        val files = directory.listFiles().orEmpty().filter {
             it.extension == "json" && addedEffectKey.matches(it.nameWithoutExtension)
-        }.sortedBy { it.name }.mapNotNull { file ->
+        }.sortedBy { it.name }
+        // The catalog is rebuilt every time the effects library, plugin sheet or
+        // presets open; re-parsing every installed effect each time made big
+        // packs (Toji Motion and friends) feel like they hang. The stamp makes
+        // repeats free and still notices an install, update or removal.
+        val stamp = files.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" }
+        cached?.takeIf { it.first == stamp }?.let { return it.second }
+        val parsed = files.mapNotNull { file ->
             runCatching {
                 file.inputStream().use { parseAddedEffect(it.effectBytes(), keepSource = true).definition }
                     .takeIf { it.key == file.nameWithoutExtension }
                     ?.copy(addedModified = Files.getLastModifiedTime(file.toPath()).to(TimeUnit.NANOSECONDS))
             }.getOrNull()
         }
+        cached = stamp to parsed
+        parsed
     }
 
     fun bundleBytes(scene: Scene): Long = synchronized(lock) {
@@ -355,6 +364,7 @@ internal class AddedEffectStore(private val filesDir: File, private val preferen
 
     private companion object {
         val lock = Any()
+        var cached: Pair<String, List<EffectDefinition>>? = null
     }
 }
 

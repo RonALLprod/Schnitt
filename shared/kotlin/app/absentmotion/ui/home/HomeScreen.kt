@@ -621,6 +621,13 @@ internal fun ImportDialog(reports: List<ImportReport>, store: ProjectStore, onDi
     var remapping by remember { mutableStateOf<List<ImportReport>?>(null) }
     val missing = reports.filter { report -> report.gaps.any { it.missing } }
     val body: @Composable () -> Unit = {
+        if (reports.any { it.warnings }) {
+            Text(
+                stringResource(R.string.import_warning),
+                Modifier.padding(bottom = 8.dp),
+                color = Am.Accent, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
+            )
+        }
         ImportReports(reports)
         if (missing.isNotEmpty()) {
             Text(

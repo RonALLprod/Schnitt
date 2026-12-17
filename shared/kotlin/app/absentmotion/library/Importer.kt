@@ -8,6 +8,7 @@ import app.absentmotion.i18n.UiText
 import app.absentmotion.i18n.txt
 import app.absentmotion.platform.Context
 import app.absentmotion.platform.Uri
+import app.absentmotion.compat.AepImport
 import app.absentmotion.compat.EffectMigration
 import app.absentmotion.compat.FlaPart
 import app.absentmotion.compat.flaPicture
@@ -124,7 +125,9 @@ class Importer(
         CrashLogs.note("import")
         fun stream() = open() ?: throw ImportFailed(txt(R.string.library_err_no_data))
         val head = stream().use { it.readAtMost(4096) }
-        if (head.size >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) fromPackage(::stream)
+        val tag = head.toString(Charsets.ISO_8859_1)
+        if (head.size >= 12 && (tag.startsWith("RIFX") || tag.startsWith("RIFF")) && tag.regionMatches(8, "Egg!", 0, 4)) fromAep(::stream)
+        else if (head.size >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) fromPackage(::stream)
         else if (head.size >= 4 && head.copyOf(4).contentEquals(byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte()))) throw ImportFailed(txt(R.string.fla_err_old))
         else {
             if (isModel(head)) throw ImportFailed(txt(R.string.library_err_is_model))
@@ -134,11 +137,31 @@ class Importer(
             val text = stream().use { readText(it, if (own) OwnXml else MaxXml) }.removePrefix("\uFEFF")
             if (text.startsWith("PROXY-CS5")) throw ImportFailed(txt(R.string.fla_err_xfl_alone))
             if (!text.trimStart().startsWith("<")) throw ImportFailed(txt(R.string.library_err_unsupported_type))
-            listOf(add(store.newId(), check(text, own), emptyMap())).map { if (!own && asElement == null && !it.element) it.copy(template = true) else it }
+            val afterEffects = text.contains("<AfterEffectsProject") || (text.contains("<Compositions") && text.contains("Composition"))
+            if (afterEffects) fromAepX(text)
+            else listOf(add(store.newId(), check(text, own), emptyMap())).map { if (!own && asElement == null && !it.element) it.copy(template = true) else it }
         }
     } catch (e: OutOfMemoryError) {
         throw ImportFailed(txt(R.string.crash_reason_memory))
     }
+
+    /** After Effects projects: the reader ports comps, layers, transforms, keyframes, text, solids and precomps. */
+    private fun fromAep(open: () -> InputStream): List<ImportReport> {
+        val bytes = open().use { it.readAtMost(MaxAep) }
+        val comps = AepImport.read(bytes)
+        if (comps.isEmpty()) throw ImportFailed(txt(R.string.aep_unreadable))
+        return comps.map { comp -> add(store.newId(), comp, emptyMap(), aepSections()) }
+    }
+
+    private fun fromAepX(text: String): List<ImportReport> {
+        val comps = AepImport.readX(text)
+        if (comps.isEmpty()) throw ImportFailed(txt(R.string.aep_unreadable))
+        return comps.map { comp -> add(store.newId(), comp, emptyMap(), aepSections()) }
+    }
+
+    private fun aepSections(): List<Pair<UiText, List<UiText>>> = listOf(
+        txt(R.string.library_report_cannot_run) to listOf(txt(R.string.aep_report_effects)),
+    )
 
     private fun fromPackage(open: () -> InputStream): List<ImportReport> {
         val scenes = ArrayList<String>()
@@ -382,6 +405,7 @@ class Importer(
         const val OwnXml = 64 shl 20
         private const val OwnMark = " am=\"app.absentmotion\""
         private const val MaxFlaMedia = 256 shl 20
+        private const val MaxAep = 128 shl 20
         private const val MaxThumb = 2 shl 20
         private const val MaxSide = 16384
         private const val MaxFps = 240

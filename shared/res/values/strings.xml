@@ -129,7 +129,10 @@
     <string name="damaged_explain_versions">This project\'s file is damaged, so it cannot be opened. Restore one of the earlier versions below, or delete the project.</string>
     <string name="damaged_explain_no_versions">This project\'s file is damaged, so it cannot be opened, and there is no earlier version to restore. You can delete it.</string>
     <string name="open">Open</string>
-    <string name="import_complete">Import complete</string>
+    <string name="import_complete">Import complete</string>
+    <string name="import_warning">Some effects or settings are not supported and will be missing. Review the list before opening.</string>
+    <string name="aep_unreadable">This After Effects project could not be read.</string>
+    <string name="aep_report_effects">After Effects effects, masks, expressions and 3D layers are not imported. Layers, transforms, keyframes, text, solids and pre-compositions are.</string>
     <string name="choose_file">Choose file</string>
     <string name="import_a_project_file">Import a project file</string>
     <string name="project_link_import">Import project from link</string>
