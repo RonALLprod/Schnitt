@@ -123,7 +123,7 @@ internal fun List<AddedEffectPreview>.withPictures(pictures: Map<String, Pair<By
     preview.copy(picture = small ?: preview.picture, hero = large)
 }
 
-internal fun isAddedEffectFile(name: String): Boolean = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("json", "abmfx")
+internal fun isAddedEffectFile(name: String): Boolean = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("json", "abmfx", "aureaplugin")
 
 private fun InputStream.effectBytes(limit: Int = AddedEffectMaxBytes): ByteArray = ByteArrayOutputStream().use { out ->
     val buffer = ByteArray(8192)
@@ -194,6 +194,12 @@ private fun readAddedEffectEntries(name: String, bytes: ByteArray, cacheDir: Fil
     try {
         temp.writeBytes(bytes)
         return ZipFile(temp).use { zip ->
+            val isAurea = zip.getEntry("plugin.json") != null || zip.entries().asSequence().any { it.name.endsWith("plugin.json") }
+            if (isAurea) {
+                // An Aurea .aureaplugin: convert its GLSL passes to one Schnitt effect.
+                val converted = AureaImporter.convert(bytes.inputStream()).getOrThrow()
+                return listOf(effectEntry(name, converted.toString().toByteArray(Charsets.UTF_8)))
+            }
             val entries = zip.entries().asSequence().filter {
                 !it.isDirectory && '/' !in it.name && '\\' !in it.name && (it.name.endsWith(".json", ignoreCase = true) || it.name.endsWith(".xml", ignoreCase = true))
             }.take(most + 1).toList()
