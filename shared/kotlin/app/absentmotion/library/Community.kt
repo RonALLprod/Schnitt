@@ -46,6 +46,7 @@ val COMMUNITY_RAW = "https://raw.githubusercontent.com/$COMMUNITY_OWNER/Schnitt/
 private const val INDEX_MAX_BYTES = 4L shl 20
 private const val THUMB_MAX_BYTES = 4L shl 20
 internal const val EFFECT_PICTURE_MAX_BYTES = 150L shl 10
+private const val RENDER_LIMIT = 24
 private const val PICTURE_DOWNLOADS = 24
 
 internal fun <T> inParallel(count: Int, threads: Int, work: (Int) -> T): List<T> {
@@ -553,14 +554,20 @@ internal class CommunityClient(
     suspend fun renderedEffectPictures(item: CommunityItem, engine: EngineThread, context: Context): Map<String, ByteArray> {
         if (item.kind != CommunityKind.Effect || !isSha256(item.sha256)) return emptyMap()
         val dir = File(cacheDir, "community/thumbs/${item.sha256}")
-        if (dir.isDirectory) {
-            return dir.listFiles().orEmpty().filter { it.extension == "webp" && it.length() in 1L..THUMB_MAX_BYTES }
-                .mapNotNull { file -> runCatching { file.nameWithoutExtension to file.readBytes() }.getOrNull() }.toMap()
-        }
+        fun kept(): Map<String, ByteArray> = dir.listFiles().orEmpty().filter { it.extension == "webp" && it.length() in 1L..THUMB_MAX_BYTES }
+            .mapNotNull { file -> runCatching { file.nameWithoutExtension to file.readBytes() }.getOrNull() }.toMap()
+        // Render at most a few effects per visit and keep each one, so a pack
+        // with over a thousand effects (Nova) fills in over time instead of
+        // stalling the page for minutes and losing everything on the way out.
+        val have = kept()
+        val missing = item.contents.filter { it.thumbnail == null && it.id !in have }.map { it.id }.take(RENDER_LIMIT).toSet()
+        if (missing.isEmpty()) return have
         val file = download(item, preview = true)
-        val effects = file.inputStream().use { readAddedEffectEntries(file.name, it, cacheDir, item.official) }.mapNotNull { it.second.getOrNull() }
-        return engine.previewAddedEffects(context, effects).mapNotNull { preview -> preview.picture?.let { preview.effect.definition.key to it } }.toMap()
-            .onEach { (key, bytes) -> keepCached(File(dir, "$key.webp"), bytes) }
+        val effects = file.inputStream().use { readAddedEffectEntries(file.name, it, cacheDir, item.official) }
+            .mapNotNull { it.second.getOrNull() }.filter { it.definition.key in missing }
+        val made = engine.previewAddedEffects(context, effects).mapNotNull { preview -> preview.picture?.let { preview.effect.definition.key to it } }
+            .onEach { (key, bytes) -> keepCached(File(dir, "$key.webp"), bytes) }.toMap()
+        return have + made
     }
 
     fun download(item: CommunityItem): File = download(item, preview = false)

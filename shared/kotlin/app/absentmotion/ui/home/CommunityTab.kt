@@ -1158,7 +1158,7 @@ private fun CommunityEffectTiles(item: CommunityItem, client: CommunityClient, e
                         when {
                             effect.thumbnail != null -> CommunityEffectThumb(client, item, effect.thumbnail, shape)
                             still != null -> Image(still, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            rendered == null && engine != null -> Box(Modifier.fillMaxSize().shimmer(shape))
+                            engine != null -> Box(Modifier.fillMaxSize().shimmer(shape))
                         }
                     }
                     Text(label, Modifier.fillMaxWidth().padding(top = 4.dp), color = Am.Navy, fontSize = 12.sp, lineHeight = 15.sp,
