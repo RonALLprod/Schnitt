@@ -421,6 +421,38 @@ internal fun ClosedDialog(
 internal fun closedText(time: Long, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): UiText =
     versionMoment(time, now, R.string.crash_closed_today, R.string.crash_closed_yesterday, R.string.crash_closed_on_date, locale)
 
+/**
+ * Safe mode after repeated crashes: the optional and alpha subsystems stay
+ * off, and the person chooses to roll the last project back, continue in safe
+ * mode, or leave it.
+ */
+@Composable
+internal fun SafeModeDialog(canRollback: Boolean, onRollback: () -> Unit, onContinue: () -> Unit, onExit: () -> Unit) {
+    if (adaptiveWindowIsWide()) {
+        SafetyNotice(stringResource(R.string.safe_mode_title), onContinue, body = {
+            Text(stringResource(R.string.safe_mode_body), color = Am.Navy)
+        }, actions = {
+            if (canRollback) DialogPill(stringResource(R.string.safe_mode_rollback), primary = false, onClick = onRollback)
+            DialogPill(stringResource(R.string.safe_mode_continue), primary = false, onClick = onContinue)
+            DialogPill(stringResource(R.string.safe_mode_exit), onClick = onExit)
+        })
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onContinue,
+        title = { Text(stringResource(R.string.safe_mode_title), color = Am.Navy) },
+        text = { Text(stringResource(R.string.safe_mode_body), color = Am.Navy) },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canRollback) DialogPill(stringResource(R.string.safe_mode_rollback), primary = false, onClick = onRollback)
+                DialogPill(stringResource(R.string.safe_mode_continue), primary = false, onClick = onContinue)
+            }
+        },
+        confirmButton = { DialogPill(stringResource(R.string.safe_mode_exit), onClick = onExit) },
+        containerColor = Am.Card,
+    )
+}
+
 @Composable
 internal fun OpenFailedDialog(onHistory: (() -> Unit)?, outdated: Outdated?, onDismiss: () -> Unit) {
     var reporting by remember { mutableStateOf(false) }

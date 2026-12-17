@@ -1,0 +1,1 @@
+5.36.6: safe mode starts the app after a crash with risky features off and offers rollback, continue or exit; the puppet rig (alpha) adds bones, IK, auto-rig and poses; badges stack and the Schnitt badge glows in rainbows; After Effects .aep/.aepx and Aurea .aureaplugin import; big effect packs open much faster.

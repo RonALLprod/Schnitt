@@ -48,14 +48,17 @@ import app.absentmotion.model.valueAt
 import app.absentmotion.ui.editor.panels.EffectSettings
 import app.absentmotion.ui.editor.panels.PUPPET_ID
 import app.absentmotion.ui.editor.panels.PuppetSection
+import app.absentmotion.ui.editor.panels.RigSection
 import app.absentmotion.ui.editor.panels.puppetPoints
 import app.absentmotion.ui.editor.panels.rememberPinsFull
+import app.absentmotion.ui.editor.panels.rigPoints
 import app.absentmotion.ui.theme.Am
 
 private val PuppetTabs = listOf(
     Triple(0, R.string.puppet_pin_tab, PanelIcons.Pin),
     Triple(1, R.string.puppet_mesh_tab, PanelIcons.EditShape),
     Triple(2, R.string.puppet_sway_tab, PanelIcons.Animate),
+    Triple(3, R.string.puppet_rig_tab, PanelIcons.Animate),
 )
 
 @Composable
@@ -73,14 +76,18 @@ internal fun PuppetPanel(state: EditorState, modifier: Modifier = Modifier) {
     var field by remember(layer.id, index) { mutableStateOf("position") }
     var adding by remember(layer.id, index) { mutableStateOf(false) }
     var active by remember(layer.id, index, tab) { mutableStateOf<app.absentmotion.effects.EffectParam?>(null) }
+    var rigBone by remember(layer.id, index) { mutableStateOf<Int?>(null) }
+    var rigIk by remember(layer.id, index) { mutableStateOf(true) }
     val full = rememberPinsFull()
-    val points = puppetPoints(state, layer, index, instance, pin, adding, { pin = it; field = "position"; if (it != null) active = null }, full)
+    val points = if (tab == 3) rigPoints(state, layer, index, instance, rigBone, { rigBone = it }, rigIk)
+        else puppetPoints(state, layer, index, instance, pin, adding, { pin = it; field = "position"; if (it != null) active = null }, full)
     SideEffect { state.keyTarget = null; state.pointAdjust = null; state.layerPoints = points }
     DisposableEffect(Unit) { onDispose { state.layerPoints = null } }
     val filtered = definition?.let { def ->
         val ids = when (tab) {
             1 -> setOf("falloff", "density", "expansion")
             2 -> setOf("sway", "swayAmount", "swaySpeed", "swayDirection", "swayAngle", "swaySeed", "swayPins")
+            3 -> emptySet()
             else -> emptySet()
         }
         def.copy(params = def.params.filter { it.id in ids })
@@ -100,6 +107,9 @@ internal fun PuppetPanel(state: EditorState, modifier: Modifier = Modifier) {
                 when (tab) {
                     0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         PuppetSection(state, layer, index, instance, pin, field, { field = it }, adding, { pin = it; field = "position" }, { adding = it })
+                    }
+                    3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        RigSection(state, layer, index, instance, rigBone, { rigBone = it }, rigIk) { rigIk = it }
                     }
                     1 -> if (filtered != null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         EffectSettings(state, layer, instance, filtered, active, select = { active = it })

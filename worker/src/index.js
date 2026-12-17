@@ -183,7 +183,7 @@ async function api(request, env, url) {
 
 const UUID_RE = /^[a-f0-9-]{36}$/i;
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
-const BADGE_KEYS = new Set(["donator", "creator", "partner"]);
+const BADGE_KEYS = new Set(["donator", "creator", "partner", "schnitt"]);
 const CATEGORIES = new Set(["", "text", "showcase", "project", "preset", "announcement"]);
 const KV_BLOB_MAX = 20 * 1024 * 1024;
 

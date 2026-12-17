@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.36.6] - 2026-12-17
+
+### New
+
+- Safe mode after crashes: two unclean runs in a row start the app with the last project closed, background pre-rendering and the alpha rig off, and a dialog to roll back the recovered project, continue in safe mode, or exit it.
+- Puppet rig (alpha): parented bone skeleton, two-bone IK, auto-rig with pin binding, and a saved pose library per project and layer.
+- Stackable community badges, including a Schnitt badge that shows the app icon with an animated rainbow edge.
+- After Effects `.aep`/`.aepx` project import from Home, with a pre-open warning for unsupported features, and `.aureaplugin` effect import.
+
+### Fixed
+
+- Big effect packs (Toji Motion and others) no longer re-parse every installed effect each time the effects library opens, and thumbnail paths are stable so their cache hits.
+- Nova's pack page renders missing thumbnails in capped, progressively saved batches instead of stalling on all of them at once.
+- The memory purge cannot crash the app from a system trim callback, and the in-app logo tolerates an unparseable path.
+
 ## [5.36.5] - 2026-12-17
 
 ### Fixed

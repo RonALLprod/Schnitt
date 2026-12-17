@@ -512,6 +512,7 @@ private fun AdminBadges(onChanged: () -> Unit) {
         "donator" to R.string.admin_badge_donator,
         "creator" to R.string.admin_badge_creator,
         "partner" to R.string.admin_badge_partner,
+        "schnitt" to R.string.admin_badge_schnitt,
     )
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult

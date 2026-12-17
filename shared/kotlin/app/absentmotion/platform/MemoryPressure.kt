@@ -9,5 +9,5 @@ internal object MemoryPressure {
     var purge: ((level: Int) -> Long)? = null
 
     /** Drops rebuildable caches and returns the bytes that were actually freed. */
-    fun purgeNow(level: Int = 10): Long = purge?.invoke(level) ?: 0L
+    fun purgeNow(level: Int = 10): Long = runCatching { purge?.invoke(level) }.getOrNull() ?: 0L
 }

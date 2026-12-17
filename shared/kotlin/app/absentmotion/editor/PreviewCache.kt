@@ -366,7 +366,7 @@ object PreviewCache {
     }
 
     suspend fun prepare(state: EditorState, context: Context, accept: () -> Boolean) {
-        if (!accept() || phase == Phase.Rendering || fit <= 0f || !state.settings.backgroundPreview) return
+        if (!accept() || phase == Phase.Rendering || fit <= 0f || !state.settings.backgroundPreview || app.absentmotion.platform.SafeMode.active) return
         val next = keyOf(state)
         val at = state.frame
         playheadFrame = at

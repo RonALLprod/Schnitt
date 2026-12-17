@@ -235,33 +235,55 @@ private fun VerificationBadge(verification: String) {
     }
 }
 
-/** Staff checkmark plus award icon badges shown at the end of a name. */
+/** Staff checkmark plus award icon badges shown at the end of a name, stacked so several fit. */
 @Composable
 private fun ProfileBadges(profile: SchnittProfile) {
     if (!profile.staff && profile.badges.isEmpty() && profile.customBadge == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (profile.staff) {
-            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF116149)), Alignment.Center) {
-                Icon(Icons.Filled.Check, null, Modifier.size(11.dp), tint = Color.White)
+    val rainbow = profile.badges.any { it == "schnitt" }
+    val marks = buildList {
+        if (profile.staff) add(Icons.Filled.Check to Color(0xFF116149))
+        profile.badges.forEach { key ->
+            when (key) {
+                "donator" -> add(HomeIcons.Heart to Color(0xFFE5484D))
+                "creator" -> add(HomeIcons.Video to Color(0xFFFF9500))
+                "partner" -> add(Icons.Filled.Person to Color(0xFF2196F3))
             }
         }
-        profile.badges.forEach { key ->
-            val pair = when (key) {
-                "donator" -> HomeIcons.Heart to Color(0xFFE5484D)
-                "creator" -> HomeIcons.Video to Color(0xFFFF9500)
-                "partner" -> Icons.Filled.Person to Color(0xFF2196F3)
-                else -> null
-            }
-            if (pair != null) {
-                val (icon, tint) = pair
-                Box(Modifier.size(18.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), Alignment.Center) {
-                    Icon(icon, null, Modifier.size(12.dp), tint = tint)
-                }
-            }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (rainbow) RainbowCatBadge()
+        if (marks.isNotEmpty()) BadgeStack(marks.take(BadgeStackMax), overlap = 5.dp)
+        if (marks.size > BadgeStackMax) {
+            Text("+${marks.size - BadgeStackMax}", color = Am.HomeMid, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         profile.customBadge?.let { badge ->
             val bitmap = rememberSocialBitmap(badge, maxSide = 96)
             if (bitmap != null) Image(bitmap, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+private const val BadgeStackMax = 5
+
+/** Overlapping badge circles: each one starts [overlap] before the last ends. */
+@Composable
+private fun BadgeStack(items: List<Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>>, overlap: androidx.compose.ui.unit.Dp) {
+    androidx.compose.ui.layout.Layout(
+        content = {
+            items.forEach { (icon, tint) ->
+                Box(Modifier.size(16.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), Alignment.Center) {
+                    Icon(icon, null, Modifier.size(11.dp), tint = tint)
+                }
+            }
+        },
+        modifier = Modifier,
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints) }
+        val step = ((placeables.firstOrNull()?.width ?: 0) - overlap.roundToPx()).coerceAtLeast(1)
+        val width = if (placeables.isEmpty()) 0 else step * (placeables.size - 1) + placeables.last().width
+        layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
+            var x = 0
+            placeables.forEach { it.place(x, 0); x += step }
         }
     }
 }

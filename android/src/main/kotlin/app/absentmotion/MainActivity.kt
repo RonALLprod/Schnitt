@@ -106,6 +106,7 @@ import app.absentmotion.ui.onboarding.FirstRun
 import app.absentmotion.ui.onboarding.Onboarding
 import app.absentmotion.ui.home.OpenFailedDialog
 import app.absentmotion.ui.home.OpeningOverlay
+import app.absentmotion.ui.home.SafeModeDialog
 import app.absentmotion.ui.home.ClosedDialog
 import app.absentmotion.ui.home.OutdatedHint
 import app.absentmotion.ui.home.outdatedNow
@@ -262,6 +263,7 @@ class MainActivity : ComponentActivity() {
         val started = SystemClock.elapsedRealtime()
         SystemBars.screen(this, !app.absentmotion.platform.systemDark(this))
         super.onCreate(savedInstanceState)
+        app.absentmotion.platform.SafeMode.start(this)
         if (android.os.Build.VERSION.SDK_INT < 28) window.setSoftInputMode(window.attributes.softInputMode or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         app.absentmotion.i18n.keepLegacyLanguage(this)
         app.absentmotion.i18n.AppText.install(this)
@@ -307,7 +309,7 @@ class MainActivity : ComponentActivity() {
             val (offer, crash) = withContext(DiskThread.dispatcher) { runCatching { recovery.pending(store) }.getOrNull() to runCatching { CrashLogs.collect(applicationContext) }.getOrNull() }
             crashed = crash
             recovered = offer
-            if (reopen != null && offer?.id != reopen && editor == null && !opening && !openingProject) {
+            if (reopen != null && offer?.id != reopen && editor == null && !opening && !openingProject && !app.absentmotion.platform.SafeMode.active) {
                 openingProject = true
                 openJob = lifecycleScope.launch {
                     try {
@@ -528,7 +530,12 @@ class MainActivity : ComponentActivity() {
                 val homeFree = open == null && first == null && !opening && editingTemplate == null && exportingFromList == null && app.absentmotion.ui.export.PresetSharing.preset == null && offer == null && crashed == null && !problemShown && imported.isEmpty() && whatsNew == null
                 if (Updater.fromNotification && !Updater.hidden && Updater.busy) UpdateDialog()
                 else if (problemShown) Unit
-                else if (open == null && !opening && (offer != null || crashed != null)) ClosedDialog(
+                else if (open == null && !opening && app.absentmotion.platform.SafeMode.offered) SafeModeDialog(
+                    canRollback = offer != null,
+                    onRollback = { seenCrash(outdated != null); offer?.let { answerRecovery(it, true) }; app.absentmotion.platform.SafeMode.leave(applicationContext) },
+                    onContinue = { app.absentmotion.platform.SafeMode.stay() },
+                    onExit = { app.absentmotion.platform.SafeMode.dismiss() },
+                ) else if (open == null && !opening && (offer != null || crashed != null)) ClosedDialog(
                     crashed, offer?.title, outdated,
                     onRestore = { seenCrash(outdated != null); offer?.let { answerRecovery(it, true) } },
                     onDiscard = { seenCrash(outdated != null); offer?.let { answerRecovery(it, false) } },
@@ -1106,6 +1113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (isFinishing) app.absentmotion.platform.SafeMode.cleanExit(this)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(devices)
         if (app.absentmotion.editor.ElementNav.open === elementNav) app.absentmotion.editor.ElementNav.open = null
         elementNav = null
@@ -1145,6 +1153,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun freeMemory(level: Int) {
+        // A trim callback that throws would crash the app, so nothing here may escape.
+        runCatching { purgeMemory(level) }
+    }
+
+    private fun purgeMemory(level: Int) {
         CrashLogs.memoryWarning(level)
         app.absentmotion.editor.PreviewCache.trim(level)
         if (level < TRIM_RUNNING_LOW) return
