@@ -608,6 +608,23 @@ double DrawnTime(const Layer& group, double timeMs) {
     return NestedTime(group, std::max((double)group.startTime, std::min(timeMs, (double)group.endTime)));
 }
 
+// One reusable offscreen per size, so previewing a group stops allocating and
+// freeing a surface every frame. Raster only: on GPU a snapshot may still alias
+// the surface texture, so a reused surface could race the previous frame's draw.
+// shortcut: raster-only reuse; extend to GPU once reuse is provably ordered.
+sk_sp<SkSurface> GroupSurface(SkCanvas* canvas, SkISize size) {
+    if (canvas->recordingContext() || canvas->recorder()) {
+        return canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()));
+    }
+    static thread_local sk_sp<SkSurface> cached;
+    static thread_local SkISize cachedSize = {0, 0};
+    if (!cached || cachedSize != size) {
+        cached = canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()));
+        cachedSize = size;
+    }
+    return cached;
+}
+
 void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictures& pictures) {
     canvas->translate(-l.innerWidth / 2.0f, -l.innerHeight / 2.0f);
     const double inner = DrawnTime(l, timeMs);
@@ -646,11 +663,13 @@ void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictu
         const SkISize size = {std::max(1, (int)std::lround(l.innerWidth * raster)), std::max(1, (int)std::lround(l.innerHeight * raster))};
         const auto paint = [&](SkCanvas* c) {
             if (raster < 1) c->scale((float)size.width() / l.innerWidth, (float)size.height() / l.innerHeight);
-            c->drawColor((SkColor)l.innerBackground);
+            // clear() rather than drawColor(): a reused surface must not keep
+            // the previous frame under transparent pixels.
+            c->clear((SkColor)l.innerBackground);
             DrawList(c, l.inner(), l.innerWidth, l.innerHeight, false, inner, pictures);
         };
         sk_sp<SkImage> image;
-        if (auto surface = canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()))) {
+        if (auto surface = GroupSurface(canvas, size)) {
             paint(surface->getCanvas());
             image = surface->makeImageSnapshot();
         } else if (!canvas->recordingContext() && !canvas->recorder()) {
