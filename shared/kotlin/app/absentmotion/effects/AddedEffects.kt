@@ -278,6 +278,9 @@ internal class AddedEffectStore(private val filesDir: File, private val preferen
     fun hero(key: String) = File(directory, "$key.hero.webp")
 
     fun definitions(): List<EffectDefinition> = synchronized(lock) {
+        // Safe mode starts without the imported effects: a bad third-party
+        // shader is one of the most common reasons the app dies on open.
+        if (app.absentmotion.platform.SafeMode.active) return emptyList()
         val files = directory.listFiles().orEmpty().filter {
             it.extension == "json" && addedEffectKey.matches(it.nameWithoutExtension)
         }.sortedBy { it.name }

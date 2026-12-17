@@ -622,6 +622,7 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
                         val download = { if (app.absentmotion.ui.home.sessionAllowed) openPack = group else askPack = group }
                         OfficialPackTile(group, 100f, slugs, shown, download) { if (folder != null) creator = folder else download() }
                     }
+                    item(key = "aurea-pack") { AureaPackTile(100f, pickFile) }
                     val handledFolders = groupFolders.values.mapNotNullTo(HashSet()) { it.first }
                     items(creatorTiles.filter { it.key !in handledFolders }, key = { "creator-${it.key}" }) { (slug, effects) ->
                         AddedCreatorTile(catalog, slug, creatorName(slug, effects), creatorPicture(effects, packCovers()), 100f) { creator = slug }
@@ -1050,6 +1051,31 @@ private fun OfficialPackTile(group: OfficialPackGroup, width: Float, slugs: List
         }
         Text(group.title, Modifier.fillMaxWidth().padding(top = 4.dp), color = Am.OnDark, fontSize = if (deskLayout) 12.sp else 8.sp,
             lineHeight = if (deskLayout) 14.sp else 9.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AureaPackTile(width: Float, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
+                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+        }
+    }
+    Column(
+        Modifier.width(width.dp).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor().clickable(onClick = onOpen).padding(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)).background(RecommendedBg), Alignment.Center) {
+            logo?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                ?: Icon(app.absentmotion.ui.home.HomeIcons.Folder, null, Modifier.size(30.dp), tint = Am.OnDark)
+        }
+        Text(
+            "Aurea Editor", Modifier.fillMaxWidth().padding(top = 4.dp), color = Am.OnDark,
+            fontSize = if (deskLayout) 12.sp else 8.sp, lineHeight = if (deskLayout) 14.sp else 9.sp,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

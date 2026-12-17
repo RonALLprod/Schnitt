@@ -1707,7 +1707,7 @@
 
     <string name="safety_recovery_body">Restore your last edits to "%1$s"? If you discard them, they are kept in the project\'s Version history.</string>
     <string name="safe_mode_title">Schnitt crashed while opening</string>
-    <string name="safe_mode_body">Safe mode is on: background pre-rendering and the alpha puppet rig stay off, and the last project is not reopened, so you can get back in. Roll back restores the recovered project.</string>
+    <string name="safe_mode_body">Safe mode is on: background pre-rendering, imported effects and the alpha puppet rig stay off, and the last project is not reopened, so you can get back in. Roll back restores the recovered project.</string>
     <string name="safe_mode_rollback">Roll back</string>
     <string name="safe_mode_continue">Continue in safe mode</string>
     <string name="safe_mode_exit">Exit safe mode</string>
