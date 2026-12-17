@@ -1,0 +1,35 @@
+{
+ "id": "aurea-1c088df010",
+ "name": "Aurea 1c088df010",
+ "category": "other",
+ "author": "Aurea",
+ "licence": "Ported from Aurea (com.aurea.editor) by automatic shader conversion. Original shaders: Aurea, all rights reserved. Converted for Schnitt, alpha.",
+ "description": "Automatically converted from Aurea. Controls are the raw shader slots, labelled by position.",
+ "params": [
+  {
+   "id": "aurea_border_fs0_f",
+   "label": "aurea border fs0 f",
+   "type": "float",
+   "default": 0.5
+  },
+  {
+   "id": "aurea_ubo_fs0_m0",
+   "label": "aurea ubo fs0 m0",
+   "type": "color",
+   "default": "#80808080"
+  },
+  {
+   "id": "aurea_ubo_fs0_m2",
+   "label": "aurea ubo fs0 m2",
+   "type": "color",
+   "default": "#80808080"
+  },
+  {
+   "id": "aurea_ubo_fs0_m6",
+   "label": "aurea ubo fs0 m6",
+   "type": "color",
+   "default": "#80808080"
+  }
+ ],
+ "sksl": "#version 300\nuniform shader image;\nuniform float2 size;\nuniform float2 aurea_border_fs0_f;\nuniform float4 aurea_ubo_fs0_m0;\nuniform float4 aurea_ubo_fs0_m2;\nuniform float4 aurea_ubo_fs0_m6;\nuniform float4 aurea_ubo_fs0_m1;\nuniform float4 aurea_ubo_fs0_m3;\nuniform float4 aurea_ubo_fs0_m4;\nuniform float4 aurea_ubo_fs0_m5;\nfloat4 aurea_sample_fs0(float2 uv) {\nint2 aurea_border_fs0 = int2(aurea_border_fs0_f);\n     float4 value = image.eval((uv) * size);\n    if (aurea_border_fs0.x == 0)\n    {\n        return value;\n    }\n     float2 weight;\n    if (aurea_border_fs0.y != 0)\n    {\n        bool _50 = uv.x >= 0.0;\n        bool _57;\n        if (_50)\n        {\n            _57 = uv.x < 1.0;\n        }\n        else\n        {\n            _57 = _50;\n        }\n        bool _61 = uv.y >= 0.0;\n        bool _67;\n        if (_61)\n        {\n            _67 = uv.y < 1.0;\n        }\n        else\n        {\n            _67 = _61;\n        }\n        weight = float2(float(_57), float(_67));\n    }\n    else\n    {\n         float2 _size = float2(int2(size));\n        weight = clamp((uv * _size) + float2(0.5), float2(0.0), float2(1.0)) * clamp(((float2(1.0) - uv) * _size) + float2(0.5), float2(0.0), float2(1.0));\n    }\n     float _102;\n    if ((aurea_border_fs0.x & 1) != 0)\n    {\n        _102 = weight.x;\n    }\n    else\n    {\n        _102 = 1.0;\n    }\n     float _115;\n    if ((aurea_border_fs0.x & 2) != 0)\n    {\n        _115 = weight.y;\n    }\n    else\n    {\n        _115 = 1.0;\n    }\n    return (value * _102) * _115;\n}\nvoid aurea_body(float2 aurea_varying_0, out float4 _RESERVED_IDENTIFIER_FIXUP_174) {\n     float2 param = (aurea_varying_0 * aurea_ubo_fs0_m0.xy) + aurea_ubo_fs0_m0.zw;\n     float4 _RESERVED_IDENTIFIER_FIXUP_81 = aurea_sample_fs0(param);\n     float _RESERVED_IDENTIFIER_FIXUP_86 = _RESERVED_IDENTIFIER_FIXUP_81.w;\n     float3 _RESERVED_IDENTIFIER_FIXUP_210;\n    if (_RESERVED_IDENTIFIER_FIXUP_86 > 9.9999997473787516355514526367188e-05)\n    {\n        _RESERVED_IDENTIFIER_FIXUP_210 = _RESERVED_IDENTIFIER_FIXUP_81.xyz / float3(_RESERVED_IDENTIFIER_FIXUP_86);\n    }\n    else\n    {\n        _RESERVED_IDENTIFIER_FIXUP_210 = float3(0.0);\n    }\n     float _RESERVED_IDENTIFIER_FIXUP_193 = clamp(clamp(dot(_RESERVED_IDENTIFIER_FIXUP_210, float3(0.2125999927520751953125, 0.715200006961822509765625, 0.072200000286102294921875)), 0.0, 1.0), 0.0, 1.0);\n     float _RESERVED_IDENTIFIER_FIXUP_211;\n    if (_RESERVED_IDENTIFIER_FIXUP_193 <= 0.003130800090730190277099609375)\n    {\n        _RESERVED_IDENTIFIER_FIXUP_211 = _RESERVED_IDENTIFIER_FIXUP_193 * 12.9200000762939453125;\n    }\n    else\n    {\n        _RESERVED_IDENTIFIER_FIXUP_211 = (1.05499994754791259765625 * pow(_RESERVED_IDENTIFIER_FIXUP_193, 0.4166666567325592041015625)) + (-0.054999999701976776123046875);\n    }\n     float _RESERVED_IDENTIFIER_FIXUP_120 = (_RESERVED_IDENTIFIER_FIXUP_211 * max(aurea_ubo_fs0_m2.x, 1.0)) + aurea_ubo_fs0_m2.z;\n     float _RESERVED_IDENTIFIER_FIXUP_148 = (1.0 - smoothstep(aurea_ubo_fs0_m2.y * 0.5, (aurea_ubo_fs0_m2.y * 0.5) + 1.0, abs(fract(_RESERVED_IDENTIFIER_FIXUP_120 - 0.5) - 0.5) / max(fwidth(_RESERVED_IDENTIFIER_FIXUP_120), 9.9999997473787516355514526367188e-05))) * _RESERVED_IDENTIFIER_FIXUP_86;\n     float _RESERVED_IDENTIFIER_FIXUP_152 = _RESERVED_IDENTIFIER_FIXUP_148 * aurea_ubo_fs0_m6.w;\n    bvec4 _241 = bvec4(aurea_ubo_fs0_m2.w > 0.5);\n    _RESERVED_IDENTIFIER_FIXUP_174 = float4(aurea_ubo_fs0_m6.xyz * _RESERVED_IDENTIFIER_FIXUP_152, _RESERVED_IDENTIFIER_FIXUP_152) + (float4(_241.x ? float4(0.0).x : _RESERVED_IDENTIFIER_FIXUP_81.x, _241.y ? float4(0.0).y : _RESERVED_IDENTIFIER_FIXUP_81.y, _241.z ? float4(0.0).z : _RESERVED_IDENTIFIER_FIXUP_81.z, _241.w ? float4(0.0).w : _RESERVED_IDENTIFIER_FIXUP_81.w) * (((-_RESERVED_IDENTIFIER_FIXUP_148) * aurea_ubo_fs0_m6.w) + 1.0));\n}\nhalf4 main(float2 coord) {\n    float2 aurea_varying_0 = coord / size;\n    float4 _RESERVED_IDENTIFIER_FIXUP_174;\n    aurea_body(aurea_varying_0, _RESERVED_IDENTIFIER_FIXUP_174);\n    return half4(_RESERVED_IDENTIFIER_FIXUP_174);\n}\n"
+}

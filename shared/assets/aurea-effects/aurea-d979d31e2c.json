@@ -1,0 +1,17 @@
+{
+ "id": "aurea-d979d31e2c",
+ "name": "Aurea d979d31e2c",
+ "category": "other",
+ "author": "Aurea",
+ "licence": "Ported from Aurea (com.aurea.editor) by automatic shader conversion. Original shaders: Aurea, all rights reserved. Converted for Schnitt, alpha.",
+ "description": "Automatically converted from Aurea. Controls are the raw shader slots, labelled by position.",
+ "params": [
+  {
+   "id": "aurea_border_fs0_f",
+   "label": "aurea border fs0 f",
+   "type": "float",
+   "default": 0.5
+  }
+ ],
+ "sksl": "#version 300\nuniform shader image;\nuniform float2 size;\nuniform float2 aurea_border_fs0_f;\nfloat4 aurea_sample_fs0(float2 uv) {\nint2 aurea_border_fs0 = int2(aurea_border_fs0_f);\n     float4 value = image.eval((uv) * size);\n    if (aurea_border_fs0.x == 0)\n    {\n        return value;\n    }\n     float2 weight;\n    if (aurea_border_fs0.y != 0)\n    {\n        bool _50 = uv.x >= 0.0;\n        bool _57;\n        if (_50)\n        {\n            _57 = uv.x < 1.0;\n        }\n        else\n        {\n            _57 = _50;\n        }\n        bool _61 = uv.y >= 0.0;\n        bool _67;\n        if (_61)\n        {\n            _67 = uv.y < 1.0;\n        }\n        else\n        {\n            _67 = _61;\n        }\n        weight = float2(float(_57), float(_67));\n    }\n    else\n    {\n         float2 _size = float2(int2(size));\n        weight = clamp((uv * _size) + float2(0.5), float2(0.0), float2(1.0)) * clamp(((float2(1.0) - uv) * _size) + float2(0.5), float2(0.0), float2(1.0));\n    }\n     float _102;\n    if ((aurea_border_fs0.x & 1) != 0)\n    {\n        _102 = weight.x;\n    }\n    else\n    {\n        _102 = 1.0;\n    }\n     float _115;\n    if ((aurea_border_fs0.x & 2) != 0)\n    {\n        _115 = weight.y;\n    }\n    else\n    {\n        _115 = 1.0;\n    }\n    return (value * _102) * _115;\n}\nvoid aurea_body(float2 aurea_varying_0, out float4 _RESERVED_IDENTIFIER_FIXUP_9) {\n     float2 param = aurea_varying_0;\n    _RESERVED_IDENTIFIER_FIXUP_9 = aurea_sample_fs0(param);\n}\nhalf4 main(float2 coord) {\n    float2 aurea_varying_0 = coord / size;\n    float4 _RESERVED_IDENTIFIER_FIXUP_9;\n    aurea_body(aurea_varying_0, _RESERVED_IDENTIFIER_FIXUP_9);\n    return half4(_RESERVED_IDENTIFIER_FIXUP_9);\n}\n"
+}

@@ -280,7 +280,7 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
                     val cached = (EffectCache.read(cacheFile) as? CachedCatalog)?.let { c ->
                         EffectCatalog(c.definitions, open = openAssets, newest = c.newest, categoryNames = c.categoryNames)
                     }
-                    (cached ?: TrueEffectLibrary.append(application, parse(tag, openAssets)).also { parsed ->
+                    (cached ?: AureaEffectLibrary.append(application, TrueEffectLibrary.append(application, parse(tag, openAssets))).also { parsed ->
                         if (parsed.message == null) {
                             EffectCache.writeAsync(cacheFile, CachedCatalog(ArrayList(parsed.definitions), HashSet(parsed.newest), HashMap(parsed.categoryNames)))
                         }

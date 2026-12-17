@@ -8272,7 +8272,7 @@
 
     <string name="admin_badge_partner">Partner</string>
     <string name="admin_badge_schnitt">Schnitt</string>
-    <string name="aurea_editor_effects">%1$s effects from Aurea. The built-in ones are listed but not ported yet; import an .aureaplugin to add working effects.</string>
+    <string name="aurea_editor_effects">%1$s effects from Aurea. Many of the built-in ones are ported as alpha effects with generic controls; import an .aureaplugin for fully named parameters.</string>
     <string name="aurea_import_plugin">Import .aureaplugin</string>
 
     <string name="admin_badge_custom">Custom badge (transparent PNG)</string>

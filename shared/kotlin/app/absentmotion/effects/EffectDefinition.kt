@@ -276,8 +276,13 @@ data class EffectDefinition(
                 })
         }
 
-        /** Skia SkSL has no #version line; packs from other editors carry a GLSL one. */
-        private fun withoutVersion(shader: String): String = shader.replaceFirst(Regex("^\\s*#version[^\\n]*\\n"), "")
+        /** Skia SkSL has no #version line; packs from other editors carry a GLSL one.
+         *  #version 300 is kept: it lifts Skia's strict ES2 restrictions. */
+        private fun withoutVersion(shader: String): String {
+            val match = Regex("^\\s*#version([^\\n]*)\\n").find(shader) ?: return shader
+            if (match.groupValues[1].trim() == "300") return shader
+            return shader.removeRange(match.range)
+        }
 
         /** Some packs store helper effect ids as ASCII hex instead of text. */
         private fun decodeForeignId(raw: String): String {

@@ -1,0 +1,17 @@
+{
+ "id": "aurea-9f93d67a4e",
+ "name": "Aurea 9f93d67a4e",
+ "category": "other",
+ "author": "Aurea",
+ "licence": "Ported from Aurea (com.aurea.editor) by automatic shader conversion. Original shaders: Aurea, all rights reserved. Converted for Schnitt, alpha.",
+ "description": "Automatically converted from Aurea. Controls are the raw shader slots, labelled by position.",
+ "params": [
+  {
+   "id": "aurea_push_fs_m1",
+   "label": "aurea push fs m1",
+   "type": "color",
+   "default": "#80808080"
+  }
+ ],
+ "sksl": "#version 300\nuniform shader image;\nuniform float2 size;\nuniform float4 aurea_push_fs_m1;\nuniform float4 aurea_push_fs_m0_col0;\nuniform float4 aurea_push_fs_m0_col1;\nuniform float4 aurea_push_fs_m0_col2;\nuniform float4 aurea_push_fs_m0_col3;\nvoid aurea_body(out float4 _RESERVED_IDENTIFIER_FIXUP_9) {\n    _RESERVED_IDENTIFIER_FIXUP_9 = float4(clamp(aurea_push_fs_m1.z, 0.0, 1.0), clamp(aurea_push_fs_m1.w, 0.0, 1.0), 0.0, 1.0);\n}\nhalf4 main(float2 coord) {\n    float4 _RESERVED_IDENTIFIER_FIXUP_9;\n    aurea_body(_RESERVED_IDENTIFIER_FIXUP_9);\n    return half4(_RESERVED_IDENTIFIER_FIXUP_9);\n}\n"
+}

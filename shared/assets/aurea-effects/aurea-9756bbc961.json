@@ -1,0 +1,23 @@
+{
+ "id": "aurea-9756bbc961",
+ "name": "Aurea 9756bbc961",
+ "category": "other",
+ "author": "Aurea",
+ "licence": "Ported from Aurea (com.aurea.editor) by automatic shader conversion. Original shaders: Aurea, all rights reserved. Converted for Schnitt, alpha.",
+ "description": "Automatically converted from Aurea. Controls are the raw shader slots, labelled by position.",
+ "params": [
+  {
+   "id": "aurea_ubo_fs0_m0",
+   "label": "aurea ubo fs0 m0",
+   "type": "color",
+   "default": "#80808080"
+  },
+  {
+   "id": "aurea_ubo_fs0_m1",
+   "label": "aurea ubo fs0 m1",
+   "type": "color",
+   "default": "#80808080"
+  }
+ ],
+ "sksl": "#version 300\nuniform shader image;\nuniform float2 size;\nuniform float4 aurea_ubo_fs0_m0;\nuniform float4 aurea_ubo_fs0_m1;\nuniform shader backdrop;\nuniform float2 aurea_border_fs0_f;\nuniform float2 aurea_border_fs1_f;\nvoid aurea_body(float2 aurea_varying_0, out float4 _RESERVED_IDENTIFIER_FIXUP_81) {\n     float2 _RESERVED_IDENTIFIER_FIXUP_148;\n    for (;;)\n    {\n        if (aurea_ubo_fs0_m0.w > 0.5)\n        {\n             float4 _RESERVED_IDENTIFIER_FIXUP_35 = image.eval((aurea_varying_0) * size);\n             float2 _RESERVED_IDENTIFIER_FIXUP_37 = -_RESERVED_IDENTIFIER_FIXUP_35.zw;\n            if (aurea_ubo_fs0_m0.x > 0.5)\n            {\n                 float2 _RESERVED_IDENTIFIER_FIXUP_146 = _RESERVED_IDENTIFIER_FIXUP_37;\n                int _RESERVED_IDENTIFIER_FIXUP_145 = 0;\n                for (int _w0 = 0; _w0 < 256; _w0++) { if (!(_RESERVED_IDENTIFIER_FIXUP_145 < 3)) break; \n                    _RESERVED_IDENTIFIER_FIXUP_146 = -image.eval((((-_RESERVED_IDENTIFIER_FIXUP_146) * aurea_ubo_fs0_m1.xy) + aurea_varying_0) * size).zw;\n                    _RESERVED_IDENTIFIER_FIXUP_145++;\n                 }\n                _RESERVED_IDENTIFIER_FIXUP_148 = -_RESERVED_IDENTIFIER_FIXUP_146;\n            }\n            else\n            {\n                _RESERVED_IDENTIFIER_FIXUP_148 = _RESERVED_IDENTIFIER_FIXUP_37;\n            }\n            bvec2 _93 = bvec2(_RESERVED_IDENTIFIER_FIXUP_35.x > 5000.0);\n            _RESERVED_IDENTIFIER_FIXUP_81 = float4(float2(_93.x ? float2(0.0).x : _RESERVED_IDENTIFIER_FIXUP_148.x, _93.y ? float2(0.0).y : _RESERVED_IDENTIFIER_FIXUP_148.y), 0.0, 1.0);\n            break;\n        }\n         float4 _RESERVED_IDENTIFIER_FIXUP_92 = image.eval((aurea_varying_0) * size);\n         float2 _RESERVED_IDENTIFIER_FIXUP_98 = backdrop.eval((aurea_varying_0) * size).xy;\n         float2 _RESERVED_IDENTIFIER_FIXUP_101 = _RESERVED_IDENTIFIER_FIXUP_92.xy;\n         float2 _RESERVED_IDENTIFIER_FIXUP_103 = _RESERVED_IDENTIFIER_FIXUP_101 - _RESERVED_IDENTIFIER_FIXUP_98;\n         float _RESERVED_IDENTIFIER_FIXUP_110 = max(aurea_ubo_fs0_m0.z, 0.001000000047497451305389404296875);\n        _RESERVED_IDENTIFIER_FIXUP_81 = float4(mix(_RESERVED_IDENTIFIER_FIXUP_101, _RESERVED_IDENTIFIER_FIXUP_98, float2(aurea_ubo_fs0_m0.y * exp((-dot(_RESERVED_IDENTIFIER_FIXUP_103, _RESERVED_IDENTIFIER_FIXUP_103)) / ((2.0 * _RESERVED_IDENTIFIER_FIXUP_110) * _RESERVED_IDENTIFIER_FIXUP_110)))), _RESERVED_IDENTIFIER_FIXUP_92.z, 1.0);\n        break;\n    }\n}\nhalf4 main(float2 coord) {\n    float2 aurea_varying_0 = coord / size;\n    float4 _RESERVED_IDENTIFIER_FIXUP_81;\n    aurea_body(aurea_varying_0, _RESERVED_IDENTIFIER_FIXUP_81);\n    return half4(_RESERVED_IDENTIFIER_FIXUP_81);\n}\n"
+}
