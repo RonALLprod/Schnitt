@@ -1,33 +1,33 @@
 {
-  "tag": "v5.36.3",
-  "name": "Schnitt 5.36.3",
-  "published": "2026-12-16T10:54:34Z",
-  "notes": "# What's new in 5.36.3\n\n- Heavy videos preview much more smoothly. Clips with a high frame rate (like 1080p60) or a very high bitrate now get a lighter preview copy, the same way 4K clips already did, instead of being decoded at full size on every frame. Exports and the original files are untouched.\n\n## Downloads\n\n- **Android**: `app-arm64-v8a.apk` for most phones, `app-armeabi-v7a.apk` for older 32-bit phones, `app-universal.apk` for anything, and `app-compatible-*.apk` if the regular build does not install.\n- **Windows**: `Schnitt-5.36.3-windows-x64-setup.exe` to install, or the portable `Schnitt-5.36.3-windows-x64.ampack`.\n- `SHA256SUMS` has the checksum of every file.\n\nThe iOS IPA is not part of this release; the iOS port is still being completed.\n",
+  "tag": "v5.36.4",
+  "name": "Schnitt 5.36.4",
+  "published": "2026-12-17T07:02:10Z",
+  "notes": "# Schnitt 5.36.4\n\n- **Auto motion tracking**: follow up to 24 corners inside a resizable box, with the motion fitted from every agreeing point.\n- **Groups**: fixed-size groups render at the resolution the screen shows and off-screen groups are skipped, so heavy group previews are lighter. Exports unchanged.\n- **Memory**: automatic cache purge when free RAM drops below a configurable limit (1 GB default), with controls in Calibration.\n- **Tools**: long tool runs and motion tracking hold a CPU wake lock.\n- **Pivot**: double-tapping the transform pad opens the Pivot tab again.\n- **Presets**: the community shelf reads the AbsentMotion catalogue and opens its `.absproj` bundles.\n- **Icon**: the new Schnitt cat, with a Material You monochrome layer; the in-app logo follows the accent colour.\n\nArtifacts: five signed Android APKs (FOSS arm64/v7a/universal, compat arm64/v7a) and the Windows x64 setup + ampack.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 158235680,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.3/app-arm64-v8a.apk"
+      "size": 158261012,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.4/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 153458697,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.3/app-armeabi-v7a.apk"
+      "size": 153484617,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.4/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 141561316,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.3/app-compatible-arm64-v8a.apk"
+      "size": 141494520,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.4/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136642877,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.3/app-compatible-armeabi-v7a.apk"
+      "size": 136674361,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.4/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 179379750,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.3/app-universal.apk"
+      "size": 179301610,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.36.4/app-universal.apk"
     }
   ]
 }
