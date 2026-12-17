@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.36.7] - 2026-12-17
+
+### Fixed
+
+- Launch crash in 5.36.5 and 5.36.6 (`IllegalArgumentException: Given thread -1 does not exist`): the engine thread's display priority was set right after `start()`, before the thread existed. It is now passed to the `HandlerThread` constructor.
+
 ## [5.36.6] - 2026-12-17
 
 ### New

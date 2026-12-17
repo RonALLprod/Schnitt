@@ -1,0 +1,1 @@
+5.36.7: fixes the launch crash from 5.36.5/5.36.6 (the engine thread priority was set before the thread existed). Everything from 5.36.6 is included: safe mode, the alpha puppet rig, stackable badges, After Effects and Aurea plugin import, and faster effect packs.
