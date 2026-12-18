@@ -1126,11 +1126,18 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     app.absentmotion.ui.home.ToolSheet(
         title = "Aurea Editor",
         onBack = onClose,
+        action = app.absentmotion.ui.home.HomeIcons.ImportFile,
+        actionDescription = stringResource(R.string.aurea_import_plugin),
+        onAction = onImport,
         bottom = {
             Column(Modifier.fillMaxWidth().background(Am.Card).padding(16.dp)) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     app.absentmotion.ui.home.BigButton(stringResource(R.string.cancel), Modifier.weight(1f).fillMaxHeight(), primary = false) { onClose() }
-                    app.absentmotion.ui.home.BigButton(stringResource(R.string.aurea_import_plugin), Modifier.weight(1f).fillMaxHeight(), icon = app.absentmotion.ui.home.HomeIcons.Plus) { onImport() }
+                    app.absentmotion.ui.home.BigButton(stringResource(R.string.community_add), Modifier.weight(1f).fillMaxHeight(), icon = app.absentmotion.ui.home.HomeIcons.Plus) {
+                        // The ported pack is bundled, so there is nothing to download.
+                        android.widget.Toast.makeText(context, context.getString(R.string.aurea_already_added), android.widget.Toast.LENGTH_SHORT).show()
+                        onClose()
+                    }
                 }
             }
         },
@@ -1174,7 +1181,7 @@ private fun AureaEffectTile(category: String, name: String) {
             Text(category.take(1).uppercase(), color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Text(name, Modifier.fillMaxWidth().padding(top = 3.dp), color = Am.Navy, fontSize = 8.sp, lineHeight = 9.sp,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -1201,6 +1208,7 @@ private fun AddedCreatorTile(catalog: EffectCatalog, slug: String, name: String,
         .rightClick(hold).combinedClickable(onClick = onClick, onLongClick = hold).padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)).background(RecommendedBg), Alignment.Center) {
             if (picture != null) Thumbnail(catalog, picture, Modifier.fillMaxSize())
+            else PackAssetIcon(slug, Modifier.fillMaxSize())
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(4.dp).size(24.dp).clip(RoundedCornerShape(4.dp)).background(RecommendedBg),
                 Alignment.Center,

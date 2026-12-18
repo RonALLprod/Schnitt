@@ -463,6 +463,7 @@ private fun ToolsFooter() {
 @Composable
 internal fun ToolSheet(
     title: String, onBack: () -> Unit, bounded: Boolean = false, closeButton: Boolean = false, bottom: @Composable ColumnScope.() -> Unit = {},
+    action: ImageVector? = null, actionDescription: String = "", onAction: () -> Unit = {},
     side: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onBack, sheetDialogProperties()) {
@@ -470,7 +471,7 @@ internal fun ToolSheet(
         val body: @Composable (Boolean) -> Unit = { twoColumns ->
             DialogStatusBarIcons(darkIcons = Am.Card.luminance() > 0.5f)
             Column(Modifier.fillMaxSize().background(Am.SheetBg).navigationBarsPadding()) {
-                TitleBar(title, if (closeButton) HomeIcons.Close else ExportIcons.Back, stringResource(if (closeButton) R.string.action_close else R.string.home_back), onBack)
+                TitleBar(title, if (closeButton) HomeIcons.Close else ExportIcons.Back, stringResource(if (closeButton) R.string.action_close else R.string.home_back), onBack, action, actionDescription, onAction)
                 if (twoColumns && side != null) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp), content = content)
                     Column(Modifier.weight(1f).fillMaxHeight()) {

@@ -1021,7 +1021,15 @@ internal fun CommunityItemSheet(
         Spacer(Modifier.height(16.dp))
         val hero by produceState<ImageBitmap?>(null, item) {
             val rel = item.coverContent()?.hero
-            if (item.thumbnail == null && rel == null) return@produceState
+            if (item.thumbnail == null && rel == null) {
+                // No community cover: use the pack's bundled app icon.
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.assets.open("effect-packs/${item.name}.png").use { it.readBytes() }
+                    }.getOrNull()?.let { runCatching { decodeCommunityThumb(it) }.getOrNull() }
+                }
+                return@produceState
+            }
             value = withContext(Dispatchers.IO) {
                 runCatching {
                     decodeCommunityThumb(if (item.thumbnail != null) client.thumbnail(item) else client.effectPicture(item, checkNotNull(rel), hero = true)?.readBytes(), 1600)

@@ -8275,6 +8275,7 @@
     <string name="aurea_editor_effects">%1$s effects from Aurea, the built-in converter. The ones listed here are alpha ports with generic controls: the original names and sliders are not stored in Aurea\'s app.</string>
     <string name="aurea_effect_count">%1$s effects</string>
     <string name="aurea_import_plugin">Import .aureaplugin</string>
+    <string name="aurea_already_added">Aurea effects are already in your library</string>
     <string name="settings_safe_mode">Safe mode</string>
 
     <string name="admin_badge_custom">Custom badge (transparent PNG)</string>
