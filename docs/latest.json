@@ -1,43 +1,33 @@
 {
-  "tag": "v5.37.3",
-  "name": "Schnitt 5.37.3",
-  "published": "2026-12-18T04:52:46Z",
-  "notes": "# 5.37.3\n\nThe video library arrives in the editor, and extensions can now run a script.\n\n## Video library\n\n- **A Video library tile in the media section** of the add-layer sheet (`MediaTab.kt`) opens a full-screen sheet (`VideoLibrarySheet.kt`) with Videos, Scene packs and Overlays tabs, a search field, order chips and a lazy thumbnail grid.\n- **Sources** (`VideoLibrary.kt`): YouTube through the yt-dlp bridge (relevance or `ytsearchdate`), Sakugabooru through its JSON API, Pinterest through both search pages (video entries only), Mixkit through the JSON-LD on its overlay page, and pasted links through yt-dlp. Mega file and folder links are resolved by `Mega.kt` (AES-CTR file data, AES-CBC names, folder tree walk) and decrypted on import.\n- **Import** is one tap: YouTube downloads the best stream through the existing downloader and adds it; direct and Mega files are fetched into the cache and added with a project copy.\n- **Paging**: results accumulate across pages with a Load more footer, deduplicated and capped, and the thumbnail cache is bounded.\n\n## Extensions\n\n- **script.js**: bundles declaring the new `script.js` capability may ship a script at the archive root. It runs once on the startup background thread through the QuickJS sandbox (`ToolJs`, no host calls, Event limits), receives only its id, version and property values, and returns JSON checked by `parseExtensionScript` against an allow-list: theme colours (at most 32, validated again by `ExtensionCss`), timeline accent, tools columns and the safe playback loop.\n- **Wiring**: the timeline accent now styles the timeline's own drawing (playhead guides, snap, rubber band, keyframes, proxy badges, selected rows); the loop runs in the real playback path, never while recording, in a group or exporting; tools columns reach the tools grid.\n- **Theme**: `AppSettings.look()` applies the extension theme over the palette, and the runtime reapplies the look on the main thread when the startup scripts finish.\n- Dropped honestly: timeline rows and density have no real consumer, and the settings override surface is not exposed.\n\n## Verification\n\n- Full Android unit suite, including `ExtensionScriptTest`, and the desktop compile both pass.\n",
+  "tag": "v5.38.0",
+  "name": "Schnitt 5.38.0",
+  "published": "2026-12-18T09:45:24Z",
+  "notes": "# 5.38.0\n\nStem separation with a real model, a redesigned video library, and lighter previews on small phones.\n\n## Stem separation\n\n- **BS-RoFormer stem model**: the split-audio sheet can download the BS-RoFormer model (Q8, about 53 MB) once and runs it natively through the app's GGML engine (`third_party/bsroformer`, `stems_jni.cpp`, `StemsNative.kt`). It separates vocals from the rest; the accompaniment is the mix minus the vocals.\n- **Fast split stays**: without the model (or while it downloads) the stereo-centre split still produces vocals and instrumental, and mono files ask for the model instead of returning a silent stem.\n- **Long audio is safe**: the model runs on overlapping 24-second segments with a crossfade, so a song never holds more than one segment in memory; progress and cancel are wired through the sheet.\n- **Honest limits**: drums, bass, guitar and other stems stay unavailable - this model does not separate them, and they are not faked.\n\n## Video library\n\n- **Search button**: the search field has a send button (and the keyboard's search action), instead of firing a request on every keystroke; network work runs off the main thread and searches are cancelled by the composition when the sheet closes.\n- **Real filters**: relevance/upload-date order and today/this week/this year windows are encoded as YouTube's own `sp` filter; the filter row is a compact segmented control instead of stretched chips.\n- **Scene packs in the app**: ScenePacks, EditPacks and Veels results are parsed and shown in the same grid (series posters, pack rows with quality/size/uploaded, pack previews), with an All-sites search that merges every source in parallel and never lets one failing site hide the others.\n- **Same shape as the image library**: underlined tabs, a search row, a thumbnail grid and a preview sheet.\n\n## Preview memory\n\n- **Heavy scenes preview at a lower resolution**: the editor preview now uses the complexity divisor that was already computed for template previews, so a 46-layer, 131-effect project stops rendering every group and effect layer at full device resolution.\n- **Low-memory trims reach the native side**: at Android's running-low warning the engine now releases pictures, uploads, held images, trails and GPU resources (throttled), instead of waiting for a critical warning that arrived too late.\n- **Picture cache budget** is based on free memory, not just total RAM, and group precompose surfaces are reused per nesting depth and released on trim.\n\n## Look\n\n- **README banner** redesigned around the current cat app icon, with the brand palette and a generator script (`tools/banner.py`).\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 159460466,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-arm64-v8a.apk"
+      "size": 160041529,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 154683703,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-armeabi-v7a.apk"
+      "size": 155192896,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 142686506,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-compatible-arm64-v8a.apk"
+      "size": 143275505,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 137866451,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-compatible-armeabi-v7a.apk"
+      "size": 138382264,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 180501164,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-universal.apk"
-    },
-    {
-      "name": "Schnitt-5.37.3-windows-x64-setup.exe",
-      "size": 399407594,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/Schnitt-5.37.3-windows-x64-setup.exe"
-    },
-    {
-      "name": "Schnitt-5.37.3-windows-x64.ampack",
-      "size": 398587882,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/Schnitt-5.37.3-windows-x64.ampack"
+      "size": 181561928,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-universal.apk"
     }
   ]
 }
