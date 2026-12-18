@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">無法從此檔案載入預設集</string>
     
+    <string name="settings_keep_alive">自啟動與電池（%1$s）</string>
+    <string name="settings_keep_alive_note">%1$s 手機會更早停止背景應用程式。請允許 Schnitt 自啟動並在背景執行，讓匯出與預覽能完成。</string>
 </resources>
 

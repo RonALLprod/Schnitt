@@ -8114,5 +8114,7 @@
     
     <string name="presets_load_failed">Não foi possível carregar as predefinições deste arquivo</string>
     
+    <string name="settings_keep_alive">Início automático e bateria (%1$s)</string>
+    <string name="settings_keep_alive_note">Celulares %1$s param apps em segundo plano mais cedo. Permita que o Schnitt inicie automaticamente e rode em segundo plano para exports e prévias terminarem.</string>
 </resources>
 

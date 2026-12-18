@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">بارگذاری پریست‌ها از این فایل ممکن نشد</string>
     
+    <string name="settings_keep_alive">شروع خودکار و باتری (%1$s)</string>
+    <string name="settings_keep_alive_note">گوشی‌های %1$s برنامه‌های پس‌زمینه را زودتر می‌بندند. اجازه دهید Schnitt خودکار شروع شود و در پس‌زمینه بماند تا خروجی‌ها و پیش‌نمایش‌ها کامل شوند.</string>
 </resources>
 

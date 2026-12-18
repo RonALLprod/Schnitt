@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">Hindi ma-load ang mga preset mula sa file na ito</string>
     
+    <string name="settings_keep_alive">Autostart at baterya (%1$s)</string>
+    <string name="settings_keep_alive_note">Mas mabilis patayin ng %1$s ang mga app sa background. Payagan ang Schnitt na mag-autostart at tumakbo sa background para matapos ang mga export at preview.</string>
 </resources>
 

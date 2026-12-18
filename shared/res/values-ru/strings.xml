@@ -8204,5 +8204,7 @@
     
     <string name="presets_load_failed">Не удалось загрузить пресеты из этого файла</string>
     
+    <string name="settings_keep_alive">Автозапуск и батарея (%1$s)</string>
+    <string name="settings_keep_alive_note">Телефоны %1$s раньше останавливают фоновые приложения. Разрешите Schnitt автозапуск и работу в фоне, чтобы экспорт и предпросмотр завершились.</string>
 </resources>
 

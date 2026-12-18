@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">โหลดพรีเซ็ตจากไฟล์นี้ไม่ได้</string>
     
+    <string name="settings_keep_alive">เริ่มอัตโนมัติและแบตเตอรี่ (%1$s)</string>
+    <string name="settings_keep_alive_note">โทรศัพท์ %1$s หยุดแอปเบื้องหลังเร็วกว่า อนุญาตให้ Schnitt เริ่มอัตโนมัติและทำงานเบื้องหลังเพื่อให้การส่งออกและตัวอย่างเสร็จ</string>
 </resources>
 

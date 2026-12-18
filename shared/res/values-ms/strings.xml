@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">Pratetap tidak dapat dimuatkan daripada fail ini</string>
     
+    <string name="settings_keep_alive">Mula automatik dan bateri (%1$s)</string>
+    <string name="settings_keep_alive_note">Telefon %1$s menghentikan aplikasi latar belakang lebih awal. Benarkan Schnitt bermula automatik dan berjalan di latar belakang supaya eksport dan pratonton selesai.</string>
 </resources>
 

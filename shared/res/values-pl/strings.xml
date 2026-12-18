@@ -8204,5 +8204,7 @@
     
     <string name="presets_load_failed">Nie udało się wczytać presetów z tego pliku</string>
     
+    <string name="settings_keep_alive">Autostart i bateria (%1$s)</string>
+    <string name="settings_keep_alive_note">Telefony %1$s wcześniej zatrzymują aplikacje w tle. Zezwól Schnitt na autostart i działanie w tle, aby eksporty i podglądy się dokończyły.</string>
 </resources>
 

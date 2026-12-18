@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">Die Voreinstellungen konnten aus dieser Datei nicht geladen werden</string>
     
+    <string name="settings_keep_alive">Autostart und Akku (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s-Geräte beenden Hintergrund-Apps früher. Erlaube Schnitt den Autostart und das Arbeiten im Hintergrund, damit Exporte und Vorschauen fertig werden.</string>
 </resources>
 

@@ -7938,5 +7938,7 @@
     
     <string name="presets_load_failed">无法从此文件加载预设</string>
     
+    <string name="settings_keep_alive">自启动与电池（%1$s）</string>
+    <string name="settings_keep_alive_note">%1$s 手机更早停止后台应用。请允许 Schnitt 自启动并在后台运行，让导出和预览能够完成。</string>
 </resources>
 

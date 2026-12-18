@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">このファイルからプリセットを読み込めませんでした</string>
     
+    <string name="settings_keep_alive">自動起動とバッテリー (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s の端末はバックグラウンドのアプリを早く停止します。Schnitt の自動起動とバックグラウンド実行を許可すると、書き出しとプレビューが完了します。</string>
 </resources>
 

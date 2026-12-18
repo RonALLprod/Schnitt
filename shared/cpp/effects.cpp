@@ -2665,6 +2665,17 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                 names.push_back("extent");
                 inputs.push_back(reach ? reach : SkImageFilters::Empty());
             }
+            // Effects converted from AE may declare extra shader inputs
+            // (amzt_d1...) that the engine has no source for. Bind anything
+            // unbound to the source, so the effect draws instead of vanishing
+            // because Skia refuses a shader with a null child.
+            for (const auto& child : d->shader->children()) {
+                if (child.type != SkRuntimeEffect::ChildType::kShader) continue;
+                const std::string name(child.name);
+                if (std::find(names.begin(), names.end(), name) != names.end()) continue;
+                names.push_back(name);
+                inputs.push_back(f);
+            }
             const float radius = d->pointwise ? 0.0f : (int)k <= lastWrap ? wrapReach : reach;
             f = inputs.size() == 1 ? SkImageFilters::RuntimeShader(b, radius, "image", inputs[0])
                                    : SkImageFilters::RuntimeShader(b, radius, names.data(), inputs.data(), (int)inputs.size());

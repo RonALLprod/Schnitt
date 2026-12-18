@@ -129,7 +129,7 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
             Swap(tab, Modifier.fillMaxWidth().weight(1f), rise = 0.dp) {
                 when (tab) {
                     1 -> CurvePresets(state, layer, Modifier.fillMaxSize()) { editing = it }
-                    2 -> RemapTime(state, layer, Modifier.fillMaxSize())
+                    2 -> RemapTime(state, layer, ai, Modifier.fillMaxSize())
                     else -> NormalSpeed(state, layer, ai, Modifier.fillMaxSize())
                 }
             }
@@ -147,7 +147,7 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
             Swap(tab, Modifier.fillMaxWidth().weight(1f), rise = 0.dp) {
                 when (tab) {
                     1 -> CurvePresets(state, layer, Modifier.fillMaxSize()) { editing = it }
-                    2 -> RemapTime(state, layer, Modifier.fillMaxSize())
+                    2 -> RemapTime(state, layer, ai, Modifier.fillMaxSize())
                     else -> NormalSpeed(state, layer, ai, Modifier.fillMaxSize())
                 }
             }
@@ -178,7 +178,7 @@ private fun SpeedTabs(current: Int, count: Int, modifier: Modifier, locked: Bool
 private val SpeedTabNames = listOf(R.string.speed_normal, R.string.speed_curve, R.string.speed_remap)
 
 @Composable
-private fun RemapTime(state: EditorState, layer: Layer, modifier: Modifier) {
+private fun RemapTime(state: EditorState, layer: Layer, ai: AiTools, modifier: Modifier) {
     if (!layer.remapped) {
         Column(modifier.padding(horizontal = 24.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             Text(stringResource(R.string.remap_about), Modifier.weight(1f, fill = false), color = Am.OnDarkDim, textAlign = TextAlign.Center, autoSize = TextAutoSize.StepBased(9.sp, 13.sp, 0.5.sp))
@@ -229,6 +229,12 @@ private fun RemapTime(state: EditorState, layer: Layer, modifier: Modifier) {
             for (preset in RemapPreset.entries) RemapPresetButton(preset) { picked = -1; state.setRemapKeys(preset.keys(clip.takeIf { it > 0f } ?: top)) }
             RampChip(stringResource(R.string.remap_reverse), true, modifier = Modifier.weight(1f)) { state.reverseRemap() }
             RampChip(stringResource(R.string.remap_turn_off), true, modifier = Modifier.weight(1f)) { state.turnOffRemap() }
+            // A remapped video is locked to this tab, so Smooth must be here
+            // too, not only in the Normal tab.
+            RampChip(stringResource(R.string.smooth_clip), layer.mediaFill?.video == true, layer.aiMarks.any { it.kind == AiKind.Smooth }, modifier = Modifier.weight(1f)) {
+                state.playing = false
+                ai.apply(AiAction.Smooth)
+            }
         }
     }
 }

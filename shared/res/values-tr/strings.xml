@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">Ön ayarlar bu dosyadan yüklenemedi</string>
     
+    <string name="settings_keep_alive">Otomatik başlatma ve pil (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s telefonlar arka plan uygulamalarını daha erken durdurur. Schnitt\'in otomatik başlamasına ve arka planda çalışmasına izin verin; dışa aktarmalar ve önizlemeler tamamlansın.</string>
 </resources>
 

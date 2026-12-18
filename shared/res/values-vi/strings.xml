@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">Không thể tải preset từ tệp này</string>
     
+    <string name="settings_keep_alive">Tự khởi động và pin (%1$s)</string>
+    <string name="settings_keep_alive_note">Điện thoại %1$s dừng ứng dụng chạy nền sớm hơn. Cho phép Schnitt tự khởi động và chạy nền để xuất và xem trước hoàn tất.</string>
 </resources>
 

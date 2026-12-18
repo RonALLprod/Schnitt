@@ -8114,5 +8114,7 @@
     
     <string name="presets_load_failed">Impossibile caricare i preset da questo file</string>
     
+    <string name="settings_keep_alive">Avvio automatico e batteria (%1$s)</string>
+    <string name="settings_keep_alive_note">I telefoni %1$s chiudono prima le app in background. Consenti a Schnitt l\'avvio automatico e l\'esecuzione in background così esportazioni e anteprime finiscono.</string>
 </resources>
 

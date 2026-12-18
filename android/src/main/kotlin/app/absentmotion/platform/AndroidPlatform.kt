@@ -597,6 +597,11 @@ internal fun loadNoiseLibrary() { System.loadLibrary("amengine") }
 
 internal fun loadStemsLibrary() { System.loadLibrary("stems_jni") }
 
+/** The phone maker's family when its ROM stops background apps early, else null. */
+internal fun oemName(): String? = ChinesePhones.current()
+
+internal fun openBackgroundSettings(context: android.content.Context): Boolean = ChinesePhones.openBackgroundSettings(context)
+
 internal suspend fun desktopReverse(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.ReversedClip = error("Desktop only")
 
 internal suspend fun desktopVideoMatte(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, side: Int, keep: List<app.absentmotion.ai.Tap>, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.VideoMatte = error("Desktop only")

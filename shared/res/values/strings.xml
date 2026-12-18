@@ -8565,5 +8565,7 @@
     
     <string name="presets_load_failed">Could not load presets from this file</string>
     
+    <string name="settings_keep_alive">Autostart and battery (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s phones stop background apps sooner. Allow Schnitt to autostart and run in the background so exports and previews finish.</string>
 </resources>
 

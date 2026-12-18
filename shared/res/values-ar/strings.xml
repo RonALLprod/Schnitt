@@ -8384,5 +8384,7 @@
     
     <string name="presets_load_failed">تعذّر تحميل الإعدادات المسبقة من هذا الملف</string>
     
+    <string name="settings_keep_alive">التشغيل التلقائي والبطارية (%1$s)</string>
+    <string name="settings_keep_alive_note">هواتف %1$s توقف تطبيقات الخلفية أسرع. اسمح لـ Schnitt بالتشغيل التلقائي والعمل في الخلفية حتى تكتمل التصديرات والمعاينات.</string>
 </resources>
 

@@ -61,7 +61,9 @@ import kotlin.math.roundToLong
 import app.absentmotion.library.openableUri
 
 internal const val MAX_SMOOTH_FRAMES = 20_000
-private const val MAX_SMOOTH_STEPS = 8
+// Extreme slow motion needs more interpolated frames between source frames;
+// the frame budget below still caps the total work.
+private const val MAX_SMOOTH_STEPS = 16
 private const val MAX_SMOOTH_SIDE = 1080
 
 internal data class SmoothPlan(val fps: Int, val frames: Int, val width: Int, val height: Int, val seconds: Double, val blurScale: Float, val fromMs: Int) {

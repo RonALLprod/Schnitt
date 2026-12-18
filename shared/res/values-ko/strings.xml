@@ -7934,5 +7934,7 @@
     
     <string name="presets_load_failed">이 파일에서 프리셋을 불러오지 못했습니다</string>
     
+    <string name="settings_keep_alive">자동 실행 및 배터리 (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s 기기는 백그라운드 앱을 더 빨리 종료합니다. Schnitt의 자동 실행과 백그라운드 실행을 허용하면 내보내기와 미리보기가 완료됩니다.</string>
 </resources>
 

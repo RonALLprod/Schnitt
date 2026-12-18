@@ -934,6 +934,16 @@ internal fun UpdateSettings(settings: AppSettings) {
     SwitchRow(stringResource(R.string.update_check_on_open), settings.autoUpdateCheck, enabled = true) { settings.chooseUpdates(it) }
     Divider(10.dp)
     ActionRow(stringResource(R.string.update_check_now), busy = Updates.checking) { Updates.check(context, settings, manual = true) }
+    // Chinese ROMs stop background apps sooner; offer their own autostart page.
+    app.absentmotion.platform.oemName()?.let { maker ->
+        Divider(10.dp)
+        ActionRow(stringResource(R.string.settings_keep_alive, maker)) { app.absentmotion.platform.openBackgroundSettings(context) }
+        Text(
+            stringResource(R.string.settings_keep_alive_note, maker),
+            Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 8.dp),
+            color = Am.HomeMid, fontSize = if (DESK) 13.sp else 12.sp, lineHeight = 17.sp,
+        )
+    }
     val version = app.absentmotion.platform.appVersion().trim()
     if (version.isNotEmpty()) {
         val spoken = stringResource(R.string.about_version, version)

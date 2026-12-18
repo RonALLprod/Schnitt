@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">اس فائل سے پریسیٹس لوڈ نہیں ہو سکے</string>
     
+    <string name="settings_keep_alive">خودکار آغاز اور بیٹری (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s فون پس منظر کی ایپس جلد بند کر دیتے ہیں۔ Schnitt کو خودکار آغاز اور پس منظر میں چلنے دیں تاکہ ایکسپورٹ اور پیش منظر مکمل ہوں۔</string>
 </resources>
 

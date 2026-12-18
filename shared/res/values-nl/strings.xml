@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">De voorinstellingen konden niet uit dit bestand worden geladen</string>
     
+    <string name="settings_keep_alive">Autostart en batterij (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s-telefoons stoppen achtergrondapps sneller. Sta Schnitt toe automatisch te starten en op de achtergrond te draaien, zodat exports en previews afronden.</string>
 </resources>
 

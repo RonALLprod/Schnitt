@@ -85,7 +85,6 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     var tick by remember { mutableIntStateOf(0) }
-    var order by remember { mutableStateOf(VideoLibrary.Order.Relevance) }
     var window by remember { mutableStateOf(VideoLibrary.Window.Any) }
     var site by remember { mutableStateOf<VideoLibrary.Site?>(null) }
     var trail by remember { mutableStateOf<List<VideoLibrary.Hit>>(emptyList()) }
@@ -125,22 +124,22 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
 
     suspend fun load(at: Int): List<VideoLibrary.Hit> = when {
         trail.isNotEmpty() -> descend(trail.last(), at)
-        tab == 0 -> if (submitted.length < 2) emptyList() else VideoLibrary.youtube(context, submitted, order, window, at)
+        tab == 0 -> if (submitted.length < 2) emptyList() else VideoLibrary.youtube(context, submitted, VideoLibrary.Order.Relevance, window, at)
         tab == 1 -> when {
             submitted.isNotBlank() && looksLikeLink(submitted) -> if (at == 0) VideoLibrary.resolve(context, submitted) else emptyList()
             submitted.isBlank() -> emptyList()
             site?.host == "pinterest.com" -> if (at == 0) VideoLibrary.pinterest(submitted) else emptyList()
-            site?.host == "scenepacks.com" -> VideoLibrary.scenepacks(submitted, order, at)
-            site?.host == "editpacks.org" -> VideoLibrary.editpacks(submitted, order, at)
+            site?.host == "scenepacks.com" -> VideoLibrary.scenepacks(submitted, VideoLibrary.Order.Relevance, at)
+            site?.host == "editpacks.org" -> VideoLibrary.editpacks(submitted, VideoLibrary.Order.Relevance, at)
             site?.host == "veelscp.com" -> VideoLibrary.veels(submitted, at)
-            site == null -> VideoLibrary.allSites(submitted, order, at)
-            site?.host == "sakugabooru.com" -> VideoLibrary.sakugabooru(submitted, order, at)
+            site == null -> VideoLibrary.allSites(submitted, VideoLibrary.Order.Relevance, at)
+            site?.host == "sakugabooru.com" -> VideoLibrary.sakugabooru(submitted, VideoLibrary.Order.Relevance, at)
             else -> emptyList()
         }
         else -> if (at == 0) VideoLibrary.mixkit(submitted) else emptyList()
     }
 
-    val request = "$submitted|$tab|${order.name}|${window.name}|${site?.host}|${trail.joinToString { it.page }}|$tick"
+    val request = "$submitted|$tab|${window.name}|${site?.host}|${trail.joinToString { it.page }}|$tick"
     LaunchedEffect(request) {
         if (trail.isEmpty() && submitted.isBlank()) {
             results = emptyList(); problem = null; canMore = false; loading = false
@@ -251,10 +250,7 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Segmented(
-                    listOf(VideoLibrary.Order.Relevance, VideoLibrary.Order.Date), order,
-                    { stringResource(if (it == VideoLibrary.Order.Relevance) R.string.video_library_relevance else R.string.video_library_newest) },
-                ) { order = it }
+
                 if (tab == 0) Segmented(
                     VideoLibrary.Window.entries, window,
                     { stringResource(when (it) {
@@ -465,7 +461,7 @@ private fun PinterestCard(hit: VideoLibrary.Hit, onClick: () -> Unit) {
 private fun NetworkThumb(url: String?, modifier: Modifier) {
     val image by produceState(if (url != null) Thumbnails[url] else null, url) {
         if (value != null || url == null) return@produceState
-        value = withContext(Dispatchers.IO) {
+        val decoded = withContext(Dispatchers.IO) {
             runCatching {
                 val connection = URL(url).openConnection() as HttpURLConnection
                 try {
@@ -488,7 +484,10 @@ private fun NetworkThumb(url: String?, modifier: Modifier) {
                     connection.disconnect()
                 }
             }.getOrNull()
-        }.also { if (Thumbnails.size < 300) Thumbnails[url] = it }
+        }
+        // ConcurrentHashMap has no null values: a failed decode is not cached.
+        if (decoded != null && Thumbnails.size < 300) Thumbnails[url] = decoded
+        value = decoded
     }
     if (image != null) androidx.compose.foundation.Image(image!!, null, modifier, contentScale = ContentScale.Crop)
     else Box(modifier.background(Am.Well))

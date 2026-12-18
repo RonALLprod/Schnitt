@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">इस फ़ाइल से प्रीसेट लोड नहीं हो सके</string>
     
+    <string name="settings_keep_alive">ऑटोस्टार्ट और बैटरी (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s फ़ोन बैकग्राउंड ऐप्स को जल्दी बंद कर देते हैं। Schnitt को ऑटोस्टार्ट और बैकग्राउंड में चलने दें ताकि एक्सपोर्ट और प्रीव्यू पूरे हों।</string>
 </resources>
 

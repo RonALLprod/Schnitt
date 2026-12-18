@@ -15,6 +15,7 @@ import app.absentmotion.model.Scene
 import app.absentmotion.model.XmlNode
 import app.absentmotion.model.exportFrame
 import app.absentmotion.model.exportFrameMs
+import app.absentmotion.model.needsFrameInterpolation
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -30,6 +31,21 @@ class SmoothingTest {
         "fillVideo" to "content://clip", "inTime" to "0", "outTime" to "10000", "s" to ".rect", "speed" to speed)))
 
     private fun Scene.at(frame: Int, fps: Int) = exportFrameMs(frameTimeMs(this, fps, frame), fps)
+
+    private fun remap(vararg seconds: String) = XmlNode("timeRemap", children = seconds.mapIndexed { i, v ->
+        XmlNode("kf", linkedMapOf("t" to "${i.toFloat() / (seconds.size - 1)}", "v" to v))
+    })
+
+    @Test fun aRemapAsksForFrameInterpolationExactlyWhenItPlaysSlowerThanTheSource() {
+        val scene = Scene.create("t", 1920, 1080, 30, 0)
+        // Eight seconds of clip mapped onto four seconds of source: half speed.
+        val slow = clip().let { it.copy(node = it.node.with("endTime", "8000").withChild("timeRemap", remap("0", "4"))) }
+        assertTrue(slow.needsFrameInterpolation(scene.at(120, 60), scene, thirty, 60))
+        assertTrue(slow.needsFrameInterpolation(scene.at(120, 30), scene, thirty, 30))
+        // Four seconds of clip mapped onto eight seconds of source: double speed.
+        val fast = clip().let { it.copy(node = it.node.with("endTime", "4000").withChild("timeRemap", remap("0", "8"))) }
+        assertFalse(fast.needsFrameInterpolation(scene.at(60, 30), scene, thirty, 30))
+    }
 
     private fun frame(smoothing: Smoothing, k: Int, fps: Int, project: Int = 30, shown: Long = -1L) =
         Scene.create("t", 1920, 1080, project, 0).let { scene -> clip().smoothFrame(scene.at(k, fps), scene, thirty, fps, 1.0, smoothing) { shown } }

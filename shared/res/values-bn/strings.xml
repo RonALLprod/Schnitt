@@ -8024,5 +8024,7 @@
     
     <string name="presets_load_failed">এই ফাইল থেকে প্রিসেট লোড করা যায়নি</string>
     
+    <string name="settings_keep_alive">অটোস্টার্ট ও ব্যাটারি (%1$s)</string>
+    <string name="settings_keep_alive_note">%1$s ফোন ব্যাকগ্রাউন্ড অ্যাপ দ্রুত বন্ধ করে। এক্সপোর্ট ও প্রিভিউ শেষ হওয়ার জন্য Schnitt-কে অটোস্টার্ট ও ব্যাকগ্রাউন্ডে চলতে দিন।</string>
 </resources>
 

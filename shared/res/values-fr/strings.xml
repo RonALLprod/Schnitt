@@ -8114,5 +8114,7 @@
     
     <string name="presets_load_failed">Impossible de charger les préréglages depuis ce fichier</string>
     
+    <string name="settings_keep_alive">Démarrage auto et batterie (%1$s)</string>
+    <string name="settings_keep_alive_note">Les téléphones %1$s arrêtent plus vite les applis en arrière-plan. Autorisez Schnitt à démarrer automatiquement et à rester en arrière-plan pour que les exports et aperçus se terminent.</string>
 </resources>
 
