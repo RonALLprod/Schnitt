@@ -30,6 +30,7 @@
 #include "src/core/SkDevice.h"
 #include "src/core/SkSpecialImage.h"
 
+#include <regex>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -1894,6 +1895,12 @@ std::string EffectRuntime::load(const std::string& xml) {
     } else {
         const auto compile = [](const char* text, sk_sp<SkRuntimeEffect>* out) {
             auto result = SkRuntimeEffect::MakeForShader(SkString(text));
+            // Effects from older versions call sample(name, ...): the modern call is name.eval(...).
+            if (!result.effect && std::strstr(text, "sample")) {
+                static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
+                auto modern = SkRuntimeEffect::MakeForShader(SkString(std::regex_replace(std::string(text), oldSample, "$1.eval(").c_str()));
+                if (modern.effect) result = std::move(modern);
+            }
             *out = result.effect;
             const std::string error = result.errorText.c_str();
             return result.effect ? std::string() : "shader error: " + error.substr(0, error.find('\n')) + "\n" + error;
