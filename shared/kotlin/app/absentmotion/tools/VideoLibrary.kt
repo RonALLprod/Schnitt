@@ -8,21 +8,31 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Searches the video sites shown in the video library and resolves pasted
  * links. Each source is independent: one failing site never hides the others.
  */
 object VideoLibrary {
+    enum class Kind { Video, Title, Pack }
+
     data class Hit(
         val site: String, val id: String, val title: String, val author: String = "",
         val durationMs: Long = 0L, val thumbnail: String? = null, val page: String,
         val stream: String? = null, val bytes: Long = 0L, val mega: Mega.Entry? = null,
+        val kind: Kind = Kind.Video, val quality: String = "", val uploaded: String = "", val meta: String = "",
+        val preview: Boolean = false,
     )
 
     data class Site(val label: String, val host: String, val open: String)
 
     enum class Order { Relevance, Date }
+
+    /** Upload window for YouTube: its search page takes these as the sp filter. */
+    enum class Window(val code: Int) { Any(0), Today(2), Week(3), Year(5) }
 
     val SceneSites = listOf(
         Site("Sakugabooru", "sakugabooru.com", "https://www.sakugabooru.com/post?tags=animated"),
@@ -35,6 +45,9 @@ object VideoLibrary {
     val OverlaySites = listOf(Site("Mixkit", "mixkit.co", "https://mixkit.co/free-stock-video/overlay/"))
 
     private const val UserAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+    private const val EditPacks = "https://editpacks.org"
+    private const val ScenePacks = "https://scenepacks.com"
+    private const val Veels = "https://veelscp.com"
 
     private fun read(url: String): String {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -50,12 +63,46 @@ object VideoLibrary {
     }
 
     private fun url(text: String): String = text.replace(" ", "%20")
+    private fun encoded(text: String): String = URLEncoder.encode(text, "UTF-8")
+    private fun absolute(host: String, path: String): String = when {
+        path.isBlank() -> host
+        path.startsWith("http://") || path.startsWith("https://") -> path
+        path.startsWith("//") -> "https:$path"
+        path.startsWith("/") -> host + path
+        else -> "$host/$path"
+    }
+
+    private fun unescape(text: String): String = text
+        .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&#x2F;", "/")
+
+    private fun text(html: String): String = unescape(html.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
+
+    private fun duration(text: String): Long {
+        val parts = text.split(':').mapNotNull { it.trim().toLongOrNull() }
+        if (parts.isEmpty()) return 0
+        var ms = 0L
+        for (part in parts) ms = ms * 60 + part
+        return ms * 1000
+    }
 
     // ------------------------------------------------------------------ YouTube
 
-    suspend fun youtube(context: Context, query: String, order: Order, page: Int): List<Hit> {
+    /** YouTube's sp filter: field 1 is the sort, field 2 the upload window. */
+    private fun searchUrl(query: String, order: Order, window: Window): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        if (order == Order.Date) bytes.write(byteArrayOf(0x08, 0x02))
+        if (window != Window.Any) bytes.write(byteArrayOf(0x12, 0x02, 0x08, window.code.toByte()))
+        val sp = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray())
+        return "https://www.youtube.com/results?search_query=${encoded(query)}&sp=${encoded(sp)}"
+    }
+
+    suspend fun youtube(context: Context, query: String, order: Order, window: Window, page: Int): List<Hit> {
         val limit = 20
-        return VideoDownloader.searchVideos(context, query, order == Order.Date, page * limit, limit).map {
+        val text = query.trim()
+        val link = text.startsWith("http://") || text.startsWith("https://")
+        val target = if (link || (order == Order.Relevance && window == Window.Any)) text else searchUrl(text, order, window)
+        return VideoDownloader.searchVideos(context, target, byDate = false, offset = page * limit, limit = limit).map {
             Hit("YouTube", it.id, it.title, it.author, (it.durationSeconds * 1000).toLong(), it.thumbnail, it.page)
         }
     }
@@ -65,8 +112,8 @@ object VideoLibrary {
     /** Sakugabooru's JSON API: animated posts, videos only, one page at a time. */
     suspend fun sakugabooru(query: String, order: Order, page: Int): List<Hit> {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() && it.length < 64 }
-        val tags = (words + "animated" + if (order == Order.Relevance) "order:score" else "").joinToString(" ").trim()
-        val body = read("https://www.sakugabooru.com/post.json?tags=${URLEncoder.encode(tags, "UTF-8")}&limit=40&page=${page + 1}")
+        val tags = (words + "animated" + if (order == Order.Relevance) "order:score" else "order:date").joinToString(" ").trim()
+        val body = read("https://www.sakugabooru.com/post.json?tags=${encoded(tags)}&limit=40&page=${page + 1}")
         val posts = JSONArray(body)
         val hits = ArrayList<Hit>()
         for (i in 0 until posts.length()) {
@@ -85,12 +132,134 @@ object VideoLibrary {
         return hits
     }
 
-    // -------------------------------------------------------------------- Mixkit
+    // ---------------------------------------------------------------- All sites
+
+    /** Every scene pack site at once: one failing site never hides the others. */
+    suspend fun allSites(query: String, order: Order, page: Int): List<Hit> = coroutineScope {
+        val sources = listOf(
+            async { runCatching { sakugabooru(query, order, page) }.getOrDefault(emptyList()) },
+            async { runCatching { scenepacks(query, order, page) }.getOrDefault(emptyList()) },
+            async { runCatching { editpacks(query, order, page) }.getOrDefault(emptyList()) },
+            async { runCatching { veels(query, page) }.getOrDefault(emptyList()) },
+        )
+        sources.awaitAll().flatten().distinctBy { it.site + it.id }
+    }
+
+    // ----------------------------------------------------------------- EditPacks
+
+    private fun editpacksItems(html: String): List<Hit> {
+        val pattern = Regex("<a class=\"item-row-cover\"[^>]*href=\"([^\"]+)\"[^>]*data-item=\"([^\"]*)\"", RegexOption.DOT_MATCHES_ALL)
+        val hits = ArrayList<Hit>()
+        for (match in pattern.findAll(html)) {
+            val item = runCatching { JSONObject(unescape(match.groupValues[2])) }.getOrNull() ?: continue
+            val page = absolute(EditPacks, item.optString("page").ifBlank { match.groupValues[1] })
+            val play = absolute(EditPacks, item.optString("play"))
+            val meta = listOf(
+                item.optString("typeLabel"), item.optString("dur"), item.optString("size"),
+                item.optInt("downloads").takeIf { it > 0 }?.let { "$it downloads" }.orEmpty(),
+            ).filter { it.isNotBlank() }.joinToString(" · ")
+            hits += Hit(
+                "EditPacks", item.optString("id"), item.optString("label").ifBlank { item.optString("title") },
+                item.optString("credit"), duration(item.optString("dur")),
+                absolute(EditPacks, item.optString("thumb")).takeIf { item.optString("thumb").isNotBlank() },
+                page, stream = play.takeIf { item.optBoolean("pv") && it != page }, kind = Kind.Pack,
+                quality = item.optString("quality"), uploaded = item.optString("uploaded"), meta = meta,
+                preview = item.optBoolean("pv"),
+            )
+        }
+        return hits
+    }
+
+    /** EditPacks search: title posters plus the pack rows of the first page. */
+    suspend fun editpacks(query: String, order: Order, page: Int): List<Hit> {
+        val html = read("$EditPacks/search?q=${encoded(query)}&type=scenepack" + if (page > 0) "&page=${page + 1}" else "")
+        val hits = ArrayList<Hit>()
+        val poster = Regex("<a class=\"poster\"[^>]*href=\"([^\"]+)\"[^>]*>.*?<img src=\"([^\"]+)\".*?<div class=\"poster-name\">([^<]*)</div><div class=\"poster-sub\">([^<]*)</div>", RegexOption.DOT_MATCHES_ALL)
+        for (match in poster.findAll(html)) {
+            hits += Hit("EditPacks", match.groupValues[1], unescape(match.groupValues[3]).trim(), "",
+                0L, absolute(EditPacks, match.groupValues[2]), absolute(EditPacks, match.groupValues[1]),
+                kind = Kind.Title, meta = text(match.groupValues[4]))
+        }
+        hits += editpacksItems(html)
+        return hits
+    }
+
+    /** The packs inside one EditPacks title page. */
+    suspend fun editpacksTitle(path: String): List<Hit> = editpacksItems(read(absolute(EditPacks, path)))
+
+    // ---------------------------------------------------------------- ScenePacks
+
+    /** ScenePacks search returns series cards; the packs live on their title page. */
+    suspend fun scenepacks(query: String, order: Order, page: Int): List<Hit> {
+        val html = read("$ScenePacks/search?q=${encoded(query)}" + if (page > 0) "&page=${page + 1}" else "")
+        val pattern = Regex("<a class=\"media-card\" href=\"([^\"]+)\"[^>]*aria-label=\"([^\"]*)\"[^>]*>.*?<img src=\"([^\"]+)\"", RegexOption.DOT_MATCHES_ALL)
+        return pattern.findAll(html).map { match ->
+            val label = unescape(match.groupValues[2])
+            Hit("ScenePacks", match.groupValues[1], label.substringBefore(':').trim().ifBlank { label }, "",
+                0L, match.groupValues[3], absolute(ScenePacks, match.groupValues[1]), kind = Kind.Title,
+                meta = label.substringAfter(':', "").trim())
+        }.toList()
+    }
+
+    /** One pack row: title, quality chips, voice actor and character. */
+    suspend fun scenepacksTitle(path: String): List<Hit> {
+        val html = read(absolute(ScenePacks, path))
+        // The attributes are on their own lines in the page, so allow any gap.
+        val pattern = Regex("<a\\s+href=\"(/download/\\d+)\"\\s+class=\"combined-scenepack-title[^\"]*\"[^>]*>\\s*([^<]+?)\\s*</a>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL)
+        return pattern.findAll(html).map { match ->
+            val meta = Regex("<a class=\"combined-meta-item[^\"]*\"[^>]*>.*?</svg>\\s*([^<]+?)\\s*</a>", RegexOption.DOT_MATCHES_ALL)
+                .findAll(match.groupValues[3]).map { unescape(it.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList()
+            Hit(
+                "ScenePacks", match.groupValues[1], unescape(match.groupValues[2]).trim(),
+                meta.firstOrNull { it.any { c -> c.isLowerCase() } && it.none { c -> c.isDigit() } }.orEmpty(),
+                0L, null, absolute(ScenePacks, match.groupValues[1]), kind = Kind.Pack,
+                quality = meta.take(3).joinToString(" · "), meta = meta.drop(3).joinToString(" · "),
+            )
+        }.toList()
+    }
+
+    // -------------------------------------------------------------------- Veels
+
+    private data class VeelsPack(val id: String, val title: String, val category: String, val thumbnail: String?, val quality: String, val tags: String, val created: String)
+
+    @Volatile private var veelsCatalogue: List<VeelsPack>? = null
+
+    private fun veels(): List<VeelsPack> {
+        veelsCatalogue?.let { return it }
+        val packs = ArrayList<VeelsPack>()
+        val body = JSONObject(read("$Veels/api/scenepacks?action=get-all"))
+        val list = body.optJSONArray("scenepacks") ?: JSONArray()
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val tags = item.optJSONArray("tags")?.let { array -> (0 until array.length()).joinToString(" ") { array.optString(it) } }.orEmpty()
+            packs += VeelsPack(item.optString("id"), item.optString("title"), item.optString("category"),
+                item.optString("thumbnail").ifBlank { item.optString("overrideCover") }.ifBlank { null },
+                item.optString("quality"), "$tags ${item.optString("genre")}".trim(), item.optString("createdAt"))
+        }
+        val sorted = packs.sortedByDescending { it.created }
+        veelsCatalogue = sorted
+        return sorted
+    }
+
+    /** Veels has the whole catalogue as one JSON list, so the search is local. */
+    suspend fun veels(query: String, page: Int): List<Hit> {
+        val words = query.lowercase().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val matching = veels().filter { pack ->
+            val hay = "${pack.title} ${pack.category} ${pack.tags}".lowercase()
+            words.all { hay.contains(it) }
+        }
+        return matching.drop(page * 30).take(30).map {
+            Hit("Veels", it.id, it.title, it.category, 0L, it.thumbnail, Veels, kind = Kind.Pack,
+                quality = it.quality, uploaded = it.created.take(10))
+        }
+    }
+
+    // ------------------------------------------------------------------- Mixkit
 
     /** Mixkit has no API; its page carries JSON-LD VideoObjects. */
     suspend fun mixkit(query: String): List<Hit> {
         val html = read("https://mixkit.co/free-stock-video/overlay/")
-        val text = query.trim().lowercase()
+        val filter = query.trim().lowercase()
         val hits = ArrayList<Hit>()
         var at = html.indexOf("\"@type\":\"VideoObject\"")
         while (at >= 0) {
@@ -104,7 +273,7 @@ object VideoLibrary {
             if (object_ != null) {
                 val name = object_.optString("name").ifEmpty { "Mixkit overlay" }
                 val stream = object_.optString("contentUrl").ifEmpty { object_.optString("embedUrl") }
-                if (stream.isNotEmpty() && (text.isEmpty() || name.lowercase().contains(text))) {
+                if (stream.isNotEmpty() && (filter.isEmpty() || name.lowercase().contains(filter))) {
                     hits += Hit("Mixkit", object_.optString("@id"), name, "Mixkit", 0L, object_.optString("thumbnailUrl").ifEmpty { null },
                         object_.optString("@id").ifEmpty { stream }, stream)
                 }
@@ -121,10 +290,9 @@ object VideoLibrary {
      *  of both the video and the pin search, videos only. */
     suspend fun pinterest(query: String): List<Hit> {
         if (query.isBlank()) return emptyList()
-        val encoded = URLEncoder.encode(query, "UTF-8")
         val hits = LinkedHashMap<String, Hit>()
         for (page in listOf("https://www.pinterest.com/search/videos/?q=", "https://www.pinterest.com/search/pins/?q=")) {
-            val html = runCatching { read(page + encoded) }.getOrDefault("")
+            val html = runCatching { read(page + encoded(query)) }.getOrDefault("")
             var at = html.indexOf("\"videos\":")
             while (at >= 0) {
                 val open = html.indexOf('{', at + 9)
