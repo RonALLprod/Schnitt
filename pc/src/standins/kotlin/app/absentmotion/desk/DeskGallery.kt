@@ -18,6 +18,20 @@ object DeskGallery {
 
     private fun scan(video: Boolean): List<File> = DeskLibrary.files(if (video) videos else images)
 
+    /** The gallery as the shared media browser expects it: real files, real URIs. */
+    fun entries(video: Boolean): List<app.absentmotion.media.DeviceMedia> {
+        val known = durations.size
+        val entries = scan(video).map { file ->
+            app.absentmotion.media.DeviceMedia(
+                Uri.fromFile(file), file.name, file.parentFile?.absolutePath.orEmpty(), file.parentFile?.name.orEmpty(), video,
+                if (video) duration(file) else 0L, file.lastModified(), file.lastModified(),
+                svg = !video && file.extension.equals("svg", ignoreCase = true),
+            )
+        }
+        if (video && durations.size != known) saveDurations()
+        return entries
+    }
+
     private val byPath = ConcurrentHashMap<String, Long>()
 
     fun idOf(file: File): Long = byPath.computeIfAbsent(file.absolutePath) { path ->

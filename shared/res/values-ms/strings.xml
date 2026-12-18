@@ -7914,5 +7914,7 @@
     <string name="video_library_today">Hari ini</string>
     <string name="video_library_week">Minggu ini</string>
     <string name="video_library_year">Tahun ini</string>
+    <string name="desk_uninstall">Nyahpasang Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt akan ditutup, kemudian Windows akan menyahpasangnya. Ini tidak boleh dibatalkan.</string>
 </resources>
 

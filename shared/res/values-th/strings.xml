@@ -7914,5 +7914,7 @@
     <string name="video_library_today">วันนี้</string>
     <string name="video_library_week">สัปดาห์นี้</string>
     <string name="video_library_year">ปีนี้</string>
+    <string name="desk_uninstall">ถอนการติดตั้ง Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt จะปิดลง แล้ว Windows จะถอนการติดตั้ง ไม่สามารถย้อนกลับได้</string>
 </resources>
 

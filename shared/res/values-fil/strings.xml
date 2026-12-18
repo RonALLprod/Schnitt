@@ -8004,5 +8004,7 @@
     <string name="video_library_today">Ngayon</string>
     <string name="video_library_week">Ngayong linggo</string>
     <string name="video_library_year">Ngayong taon</string>
+    <string name="desk_uninstall">I-uninstall ang Schnitt</string>
+    <string name="desk_uninstall_ask">Magsasara ang Schnitt, at iu-uninstall ito ng Windows. Hindi na ito maibabalik.</string>
 </resources>
 

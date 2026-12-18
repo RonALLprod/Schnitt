@@ -7914,5 +7914,7 @@
     <string name="video_library_today">Hôm nay</string>
     <string name="video_library_week">Tuần này</string>
     <string name="video_library_year">Năm nay</string>
+    <string name="desk_uninstall">Gỡ cài đặt Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt sẽ đóng, sau đó Windows sẽ gỡ cài đặt. Không thể hoàn tác.</string>
 </resources>
 

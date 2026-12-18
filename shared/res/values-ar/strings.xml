@@ -8364,5 +8364,7 @@
     <string name="video_library_today">اليوم</string>
     <string name="video_library_week">هذا الأسبوع</string>
     <string name="video_library_year">هذا العام</string>
+    <string name="desk_uninstall">إلغاء تثبيت Schnitt</string>
+    <string name="desk_uninstall_ask">سيُغلق Schnitt ثم يزيله Windows. لا يمكن التراجع عن ذلك.</string>
 </resources>
 

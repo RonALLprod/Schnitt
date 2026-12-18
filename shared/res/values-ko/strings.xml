@@ -7914,5 +7914,7 @@
     <string name="video_library_today">오늘</string>
     <string name="video_library_week">이번 주</string>
     <string name="video_library_year">올해</string>
+    <string name="desk_uninstall">Schnitt 제거</string>
+    <string name="desk_uninstall_ask">Schnitt가 종료되면 Windows가 제거합니다. 이 작업은 되돌릴 수 없습니다.</string>
 </resources>
 

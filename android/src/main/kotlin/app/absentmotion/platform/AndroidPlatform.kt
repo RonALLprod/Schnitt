@@ -574,6 +574,25 @@ internal fun readSoundCover(context: Context, source: SoundCoverSource, size: In
 
 fun revealDeskFile(uri: android.net.Uri) {}
 
+/** The phone's gallery: MediaStore images and videos. */
+internal fun deviceMediaEntries(context: android.content.Context, video: Boolean): List<app.absentmotion.media.DeviceMedia> {
+    val resolver = context.contentResolver
+    val found = mutableListOf<app.absentmotion.media.DeviceMedia>()
+    val collection = if (video) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val columns = arrayOf("_id", "_display_name", "bucket_id", "bucket_display_name", "date_added", "date_modified", "mime_type") + if (video) arrayOf("duration") else emptyArray()
+    try {
+        resolver.query(collection, columns, null, null, "date_added DESC, _id DESC")?.use { c ->
+            while (c.moveToNext()) found += app.absentmotion.media.DeviceMedia(
+                android.content.ContentUris.withAppendedId(collection, c.getLong(0)),
+                c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", video,
+                if (video) c.getLong(7) else 0, c.getLong(4), c.getLong(5),
+                svg = !video && (c.getString(6) == "image/svg+xml" || c.getString(1).orEmpty().endsWith(".svg", ignoreCase = true)),
+            )
+        }
+    } catch (_: Exception) { }
+    return found
+}
+
 internal fun loadNoiseLibrary() { System.loadLibrary("amengine") }
 
 internal fun loadStemsLibrary() { System.loadLibrary("stems_jni") }

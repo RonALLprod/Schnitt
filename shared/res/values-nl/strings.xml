@@ -8004,5 +8004,7 @@
     <string name="video_library_today">Vandaag</string>
     <string name="video_library_week">Deze week</string>
     <string name="video_library_year">Dit jaar</string>
+    <string name="desk_uninstall">Schnitt verwijderen</string>
+    <string name="desk_uninstall_ask">Schnitt wordt gesloten, daarna verwijdert Windows het. Dit kan niet ongedaan worden gemaakt.</string>
 </resources>
 

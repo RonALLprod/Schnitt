@@ -7914,5 +7914,7 @@
     <string name="video_library_today">今天</string>
     <string name="video_library_week">本週</string>
     <string name="video_library_year">今年</string>
+    <string name="desk_uninstall">解除安裝 Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt 將關閉，然後由 Windows 解除安裝。此操作無法復原。</string>
 </resources>
 

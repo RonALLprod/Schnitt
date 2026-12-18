@@ -468,6 +468,9 @@ internal fun readSoundCover(context: Context, source: app.absentmotion.audio.Sou
 
 fun revealDeskFile(uri: android.net.Uri) {}
 
+/** The iOS photo library is not wired yet; the file picker is the way in. */
+internal fun deviceMediaEntries(context: Context, video: Boolean): List<app.absentmotion.media.DeviceMedia> = emptyList()
+
 internal fun loadNoiseLibrary() {}
 
 internal fun loadStemsLibrary() {}

@@ -8004,5 +8004,7 @@
     <string name="video_library_today">Bugün</string>
     <string name="video_library_week">Bu hafta</string>
     <string name="video_library_year">Bu yıl</string>
+    <string name="desk_uninstall">Schnitt\'i kaldır</string>
+    <string name="desk_uninstall_ask">Schnitt kapanacak, ardından Windows onu kaldıracak. Bu işlem geri alınamaz.</string>
 </resources>
 

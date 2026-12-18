@@ -8004,5 +8004,7 @@
     <string name="video_library_today">آج</string>
     <string name="video_library_week">اس ہفتے</string>
     <string name="video_library_year">اس سال</string>
+    <string name="desk_uninstall">Schnitt انسٹال ہٹائیں</string>
+    <string name="desk_uninstall_ask">Schnitt بند ہو جائے گا، پھر Windows اسے انسٹال سے ہٹا دے گا۔ اسے واپس نہیں کیا جا سکتا۔</string>
 </resources>
 

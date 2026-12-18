@@ -442,6 +442,10 @@ internal fun readSoundCover(context: Context, source: app.absentmotion.audio.Sou
 
 fun revealDeskFile(uri: android.net.Uri) { app.absentmotion.desk.DeskFiles.reveal(listOf(uri)) }
 
+/** Windows' gallery: the media files the desk library has actually scanned. */
+internal fun deviceMediaEntries(context: Context, video: Boolean): List<app.absentmotion.media.DeviceMedia> =
+    app.absentmotion.desk.DeskGallery.entries(video)
+
 internal fun loadNoiseLibrary() { app.absentmotion.pc.engine.DesktopNative.hashCode() }
 
 internal fun loadStemsLibrary() { app.absentmotion.pc.engine.DesktopNative.hashCode() }

@@ -8184,5 +8184,7 @@
     <string name="video_library_today">Сегодня</string>
     <string name="video_library_week">На этой неделе</string>
     <string name="video_library_year">В этом году</string>
+    <string name="desk_uninstall">Удалить Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt закроется, после чего Windows удалит его. Это действие нельзя отменить.</string>
 </resources>
 

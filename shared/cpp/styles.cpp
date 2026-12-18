@@ -595,6 +595,7 @@ struct Override {
     bool echoed = false;
     bool feedback = false;
     bool shuttered = false;
+    bool sliced = false;
     float alpha = 1;
 };
 
@@ -1861,6 +1862,54 @@ void DrawOne(SkCanvas* canvas, const std::vector<Layer>& siblings, const Layer& 
              const MediaPictures& pictures, const Override& ov) {
     if ((!l.activeAt(timeMs) && !(ov.shuttered && ShutterAnyTime())) || l.kind == "nullobj" || l.kind == "camera" || l.kind == "light") return;
     if (!HasMediaPicture(siblings, l, timeMs, pictures)) return;
+    // Time Slice: draw the layer once per strip, each at its own moment.
+    TimeSlice slice;
+    if (!ov.sliced && TimeSliceOf(l, timeMs, &slice)) {
+        Override plain = ov;
+        plain.sliced = true;
+        const bool grouped = !ov.blend && !IsNormal(l.blending) && !SeesPrevious(siblings, l);
+        if (grouped) {
+            SkPaint composite;
+            SetBlend(&composite, l.blending, PremulOpacity(l, timeMs));
+            canvas->saveLayer(nullptr, &composite);
+            plain.blend = true;
+            plain.mode = SkBlendMode::kSrcOver;
+        }
+        const float t = l.localTime(timeMs);
+        const bool trailed = l.fillType == "media" && l.video && gEffects && gEffects->slice &&
+            std::none_of(l.effects.begin(), l.effects.end(), [&](const LayerEffect& e) {
+                return !e.hidden && e.id == "absent.videofeedback" && Setting(e, "trails", t, 0) >= 0.5f;
+            });
+        const float w = gScene ? (float)gScene->width : 0, h = gScene ? (float)gScene->height : 0;
+        const int n = slice.count;
+        const float far = 1e6f, radius = std::hypot(w, h) / 2;
+        const auto edge = [&](int i, float size) { return i <= 0 ? -far : i >= n ? far : size * i / n; };
+        for (int k = 0; k < n; k++) {
+            const int i = slice.direction % 2 ? n - 1 - k : k;
+            canvas->save();
+            if (slice.direction < 2) {
+                canvas->clipRect(SkRect::MakeLTRB(edge(i, w), -far, edge(i + 1, w), far));
+            } else if (slice.direction < 4) {
+                canvas->clipRect(SkRect::MakeLTRB(-far, edge(i, h), far, edge(i + 1, h)));
+            } else {
+                if (i > 0) canvas->clipPath(SkPath::Circle(w / 2, h / 2, radius * i / n), SkClipOp::kDifference);
+                if (i < n - 1) canvas->clipPath(SkPath::Circle(w / 2, h / 2, radius * (i + 1) / n));
+            }
+            const double at = k == 0 ? timeMs : std::clamp(timeMs + 1000.0 * slice.frames * k / Fps(), (double)l.startTime, (double)l.endTime);
+            if (k > 0 && trailed) {
+                const MediaPictures earlier = [&](const std::string& uri, int64_t id) {
+                    sk_sp<SkImage> image = id == l.id && uri == l.mediaUri ? gEffects->slice(uri, id, k, n - 1) : nullptr;
+                    return image ? image : pictures(uri, id);
+                };
+                DrawOne(canvas, siblings, l, at, earlier, plain);
+            } else {
+                DrawOne(canvas, siblings, l, at, pictures, plain);
+            }
+            canvas->restore();
+        }
+        if (grouped) canvas->restore();
+        return;
+    }
     if (!ov.feedback) for (const LayerEffect& e : l.effects) {
         if (e.hidden || e.id != "absent.videofeedback") continue;
         const float t = l.localTime(timeMs);
@@ -2493,7 +2542,8 @@ bool Mixable(const std::vector<Layer>& layers, const Layer& l, double timeMs) {
     if (std::any_of(l.borders.begin(), l.borders.end(), [](const Edge& e) { return e.enabled; })) return false;
     Echo echo;
     ShutterBlur shutter;
-    if (EchoOf(l, timeMs, &echo) || ShutterBlurOf(l, timeMs, &shutter)) return false;
+    TimeSlice slice;
+    if (EchoOf(l, timeMs, &echo) || ShutterBlurOf(l, timeMs, &shutter) || TimeSliceOf(l, timeMs, &slice)) return false;
     const bool effects = EffectsApply(layers, l);
     if (effects && (gEffects->lifted(l) || gEffects->behind(l) || (gEffects->spills && gEffects->spills(l, timeMs)))) return false;
     const float t = l.localTime(timeMs);
@@ -2564,7 +2614,8 @@ void DrawList(SkCanvas* canvas, const std::vector<Layer>& listed, int width, int
         stack.setAlphaf(std::clamp(base.opacity.get(0, t, 1) * MotionOpacity(base, timeMs), 0.0f, 1.0f));
         SetBlend(&stack, base.blending, PremulOpacity(base, timeMs));
         Echo echo;
-        const bool seeded = SeesPrevious(layers, base) && !EchoOf(base, timeMs, &echo) && !base.effect("absent.videofeedback") &&
+        TimeSlice slice;
+        const bool seeded = SeesPrevious(layers, base) && !EchoOf(base, timeMs, &echo) && !TimeSliceOf(base, timeMs, &slice) && !base.effect("absent.videofeedback") &&
                             HasMediaPicture(layers, base, timeMs, pictures);
         canvas->saveLayer(SkCanvas::SaveLayerRec(nullptr, &stack, seeded ? SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
         Override plain;

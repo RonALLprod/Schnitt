@@ -161,8 +161,11 @@ internal fun DeskSettings(settings: AppSettings, initial: SettingsPage, onClose:
                                     SettingsPage.Backup -> BackupRows(settings, onRestored)
                                     else -> {
                                         UpdateSettings(settings)
+                                        UpdateDownloadRow(settings)
                                         Divider(10.dp)
                                         UnsignedToolsRow(settings)
+                                        Divider(10.dp)
+                                        UninstallRow()
                                     }
                                 }
                             }
@@ -322,6 +325,41 @@ private fun ShortcutRow(action: Shortcut, capturing: Boolean, changed: Boolean, 
             Text(stringResource(R.string.desk_shortcuts_conflict, other), Modifier.weight(1f), color = Am.HomeAccent, fontSize = 13.sp)
             DeskButton(stringResource(R.string.cancel), onCancel)
             DeskButton(stringResource(R.string.template_replace), onReplace, primary = true)
+        }
+    }
+}
+
+/** A known update downloads and installs inside the app, never in a browser. */
+@Composable
+private fun UpdateDownloadRow(settings: AppSettings) {
+    val context = LocalContext.current
+    val outdated = outdatedNow(settings) ?: return
+    ActionRow(stringResource(R.string.update_download_update), value = outdated.newest, chevron = true) {
+        Updates.check(context, settings, manual = true)
+    }
+}
+
+@Composable
+private fun UninstallRow() {
+    if (!DeskUninstall.supported()) return
+    var ask by remember { mutableStateOf(false) }
+    ActionRow(stringResource(R.string.desk_uninstall), chevron = false) { ask = true }
+    if (!ask) return
+    DeskModal({ ask = false }, 460.dp) {
+        DeskDialogHeader(stringResource(R.string.desk_uninstall), { ask = false })
+        Text(
+            stringResource(R.string.desk_uninstall_ask),
+            Modifier.fillMaxWidth().padding(24.dp), color = Am.HomeInk, fontSize = 14.sp, lineHeight = 20.sp,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        ) {
+            DeskButton(stringResource(R.string.cancel), { ask = false })
+            DeskButton(stringResource(R.string.desk_uninstall), {
+                ask = false
+                DeskUninstall.start(ProcessHandle.current().pid()) { kotlin.system.exitProcess(0) }
+            }, primary = true)
         }
     }
 }

@@ -187,6 +187,7 @@
  "objecttrack",
  "stabilizer",
  "echo",
+ "timeslice",
  "timequant",
  "spritecontroller",
  "collider2d",

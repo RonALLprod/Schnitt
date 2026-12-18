@@ -8184,5 +8184,7 @@
     <string name="video_library_today">Сьогодні</string>
     <string name="video_library_week">Цього тижня</string>
     <string name="video_library_year">Цього року</string>
+    <string name="desk_uninstall">Видалити Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt закриється, після чого Windows видалить його. Цю дію не можна скасувати.</string>
 </resources>
 

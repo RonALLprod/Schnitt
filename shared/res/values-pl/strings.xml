@@ -8184,5 +8184,7 @@
     <string name="video_library_today">Dziś</string>
     <string name="video_library_week">W tym tygodniu</string>
     <string name="video_library_year">W tym roku</string>
+    <string name="desk_uninstall">Odinstaluj Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt zostanie zamknięty, a następnie Windows go odinstaluje. Tej operacji nie można cofnąć.</string>
 </resources>
 

@@ -8004,5 +8004,7 @@
     <string name="video_library_today">امروز</string>
     <string name="video_library_week">این هفته</string>
     <string name="video_library_year">امسال</string>
+    <string name="desk_uninstall">حذف Schnitt</string>
+    <string name="desk_uninstall_ask">Schnitt بسته می‌شود و سپس Windows آن را حذف می‌کند. این کار قابل بازگشت نیست.</string>
 </resources>
 

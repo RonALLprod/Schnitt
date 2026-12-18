@@ -7914,5 +7914,7 @@
     <string name="video_library_today">今日</string>
     <string name="video_library_week">今週</string>
     <string name="video_library_year">今年</string>
+    <string name="desk_uninstall">Schnitt をアンインストール</string>
+    <string name="desk_uninstall_ask">Schnitt を終了すると、Windows がアンインストールします。この操作は元に戻せません。</string>
 </resources>
 
