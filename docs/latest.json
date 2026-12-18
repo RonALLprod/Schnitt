@@ -1,33 +1,33 @@
 {
-  "tag": "v5.37.0",
-  "name": "Schnitt 5.37.0",
-  "published": "2026-12-17T22:52:07Z",
-  "notes": "# 5.37.0\n\nThis release brings Aurea's effects into Schnitt and makes group previews cheaper to draw.\n\n## Aurea effects\n\n- **299 effects ported from Aurea Editor** into the Imported effects, converted automatically from Aurea's compiled\n  shaders by `tools/aurea_port.py` (GLSL ES → SPIR-V → GLSL ES 3.00 → SkSL). Every effect credits Aurea in its\n  author and licence metadata, and every one is marked **alpha**: the original effect names and parameter labels\n  are not stored in Aurea's app, so the controls are the raw shader slots, labelled by position.\n- The **Aurea Editor** tile now opens the full list of all 612 Aurea effects, grouped by category, with an\n  **Import .aureaplugin** button in the top right. Imported plugins keep their real names and parameters.\n- The effect loader now keeps a `#version 300` line (it lifts Skia's strict ES2 restrictions) and strips only\n  foreign GLSL version lines.\n\n## Preview\n\n- Group layers reuse one offscreen surface per size on raster canvases instead of allocating a new one every frame,\n  which removes the per-frame allocation stutter when previewing a group.\n\n## Imported effects\n\n- Pack creator tiles (Nova Editor Effects and any pack without a rendered cover) fall back to the pack's app icon\n  instead of showing an empty tile.\n\n## Not in this release\n\n- Of the 376 unique shader units recovered from Aurea, 77 are not shipped: they need dynamic uniform-block\n  indexing, compute, fragment depth, `discard` from a helper, or other features Skia's SkSL does not allow in a\n  runtime effect. The converter counts and skips them rather than shipping broken effects.\n",
+  "tag": "v5.37.1",
+  "name": "Schnitt 5.37.1",
+  "published": "2026-12-18T00:23:51Z",
+  "notes": "# 5.37.1\n\nSafe mode now understands what really happened, the Aurea Editor looks like a pack page, and every version ships its notes.\n\n## Safe mode\n\n- **Crash vs exit.** SafeMode now reads Android's process exit reasons (crash, native crash, ANR count; a normal exit, swipe away or a background kill do not), so a deliberate exit or a system kill never starts the next launch in safe mode. Below Android 11 an uncaught-exception handler records the crash synchronously before the process dies.\n- **Exit is remembered.** Choosing Exit in the safe-mode dialog clears the streak instead of reoffering it next launch.\n- **Settings switch.** Safe mode can be turned off in Settings > Advanced (on by default), and the startup check runs once per process even when the activity is recreated.\n\n## Effects\n\n- **Aurea Editor as a pack page.** The dialog now uses the same sheet as a Community pack: hero, byline, effect count, category tags, an \"Effects included\" lazy grid with a drawn (category-coloured) thumbnail per effect, and Cancel / Import Aurea plugin in the bottom bar.\n- **Crash fix.** The effect list keyed rows by category/name, which crashed when Aurea reused a name; rows are keyed by index now.\n\n## What's New\n\n- **Notes for 5.37.0 and 5.37.1** are shipped (5.37.0's were missing), and `WhatsNewTest.theCurrentVersionHasNotes` fails the suite when the current version has no notes file.\n- The 5.36.6 and 5.36.7 notes had backticks the reader rejects; they are plain text now.\n\n## Computer build\n\n- **The desktop test suite compiles again** against the current APIs (attachDesktop sample divisor, renderPreview refPx, capturePreviewFrame accept, ImportDialog store, ExportDebug counters, tool sheet, removed transform tab and shortcut entries). Four tests whose APIs no longer exist were removed; they stay in git history.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 159376698,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.0/app-arm64-v8a.apk"
+      "size": 159384502,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 154599935,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.0/app-armeabi-v7a.apk"
+      "size": 154607743,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 142608682,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.0/app-compatible-arm64-v8a.apk"
+      "size": 142615118,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 137788631,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.0/app-compatible-armeabi-v7a.apk"
+      "size": 137795067,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 180417396,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.0/app-universal.apk"
+      "size": 180425200,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-universal.apk"
     }
   ]
 }
