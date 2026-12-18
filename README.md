@@ -431,6 +431,7 @@ Special thanks to the upstream projects and libraries that make this possible:
 - **Skia** — GPU drawing and text
 - **ncnn / RIFE** — AI inference and frame interpolation
 - **whisper.cpp** — on-device captions
+- **BSRoformer.cpp / BS-RoFormer** — on-device stem separation (MIT engine, GPL-3.0 model)
 - **RNNoise** — noise reduction
 - **LAME** — MP3 encoding
 - **ONNX Runtime** — Depth Anything V2
