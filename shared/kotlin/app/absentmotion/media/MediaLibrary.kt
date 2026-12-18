@@ -41,7 +41,12 @@ class MediaLibrary(context: Context, private val engine: EngineThread) {
     private val loaded = mutableMapOf<String, Triple<MediaDeclaration?, String?, Pair<Int, Int>>>()
     private val models = mutableMapOf<String, Triple<String?, Pair<Pair<Int, Int>, Int>, Int>>()
     private val versions = VersionCache()
-    private val pictureBudget = runCatching { android.app.ActivityManager.MemoryInfo().also { appContext.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem / 8 }.getOrDefault(0L)
+    // Budget from what is actually free, not from the device's total RAM: a
+    // phone with 1 GB free cannot afford the same picture cache as an idle one.
+    private val pictureBudget = runCatching {
+        android.app.ActivityManager.MemoryInfo().also { appContext.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
+            .let { minOf(it.totalMem / 8, it.availMem / 4) }
+    }.getOrDefault(0L)
     @Volatile var pinned: Scene? = null
     @Volatile var fullQuality = false
 

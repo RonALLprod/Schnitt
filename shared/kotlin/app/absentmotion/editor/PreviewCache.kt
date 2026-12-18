@@ -454,7 +454,7 @@ object PreviewCache {
     }
 
     fun keyOf(state: EditorState, resources: Long = state.engine.mediaRevision.value) =
-        CacheKey(state.projectId, state.scene, state.settings.effectivePreviewDivisor(), state.settings.emojiStyle, resources, state.settings.fullMotionBlur, state.groupPath, state.settings.useProxies, state.settings.samplesDivisor)
+        CacheKey(state.projectId, state.scene, editorPreviewDivisor(state), state.settings.emojiStyle, resources, state.settings.fullMotionBlur, state.groupPath, state.settings.useProxies, state.settings.samplesDivisor)
 
     fun render(state: EditorState, context: Context, scope: CoroutineScope, allFrames: Boolean = false, wholeProject: Boolean = false) {
         if (phase == Phase.Rendering) return
@@ -462,7 +462,7 @@ object PreviewCache {
         // Pre-export always bakes the whole project, even while a group is open;
         // plain pre-render follows the focused view and resumes near the playhead.
         val scene = if (wholeProject) state.project else state.scene
-        val divisor = state.settings.effectivePreviewDivisor()
+        val divisor = editorPreviewDivisor(state)
         val (width, height) = cacheFrameSize(scene.width, scene.height, fit, divisor)
         val manager = app.getSystemService(ActivityManager::class.java)
         val memory = storeBudget(previewCacheBudget(manager?.memoryClass ?: 128, manager?.isLowRamDevice == true, Tier.compatible), width, height)
@@ -721,8 +721,16 @@ private fun previewEffectCost(id: String): Int {
     }
 }
 
+/** The divisor the live editor preview and its cache both render with. */
+fun editorPreviewDivisor(state: EditorState): Int =
+    state.settings.effectivePreviewDivisor() * previewComplexityDivisor(state.scene).coerceAtLeast(1)
+
+@Volatile private var complexityNode: app.absentmotion.model.XmlNode? = null
+@Volatile private var complexityValue = 1
+
 /** Extra preview reduction for scenes that are expensive to draw. */
 fun previewComplexityDivisor(scene: Scene): Int {
+    if (scene.node === complexityNode) return complexityValue
     // Groups can hide most of a project below the top level. Count the whole
     // tree, not only scene.layers, or a busy composition looks cheap.
     fun costOf(node: app.absentmotion.model.XmlNode): Int {
@@ -749,7 +757,7 @@ fun previewComplexityDivisor(scene: Scene): Int {
         return cost
     }
     val cost = costOf(scene.node)
-    return when {
+    val divisor = when {
         cost > 700 -> 12
         cost > 450 -> 8
         cost > 260 -> 6
@@ -758,4 +766,7 @@ fun previewComplexityDivisor(scene: Scene): Int {
         cost > 24 -> 1
         else -> 0
     }
+    complexityNode = scene.node
+    complexityValue = divisor
+    return divisor
 }

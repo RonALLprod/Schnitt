@@ -786,13 +786,13 @@ bool ShutterBlurOf(const Layer& l, double timeMs, ShutterBlur* blur) {
         if (e.id == "absent.shutterblur") {
             blur->angle = std::clamp(Param(e, "shutter", t, 180), 0.0f, 360.0f);
             blur->samples = std::clamp((int)std::lround(Param(e, "samples", t, 8)), 2, 32);
-            blur->samples = std::max(2, blur->samples / std::max(1, gShutterDivisor));
+            blur->samples = std::max(2, blur->samples / std::max(1, std::max(gShutterDivisor, PreviewDivisor())));
             return blur->angle > 0;
         }
         const float tune = std::clamp(Param(e, "tune", t, 1), 0.0f, 4.0f);
         blur->angle = 360 * tune;
         blur->samples = std::clamp((int)std::lround(8 * tune), 8, 32);
-        blur->samples = std::max(2, blur->samples / std::max(1, gShutterDivisor));
+        blur->samples = std::max(2, blur->samples / std::max(1, std::max(gShutterDivisor, PreviewDivisor())));
         blur->adaptive = true;
         blur->anyTime = true;
         blur->position = Param(e, "position", t, 1) >= 0.5f;

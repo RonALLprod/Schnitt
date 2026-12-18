@@ -608,21 +608,32 @@ double DrawnTime(const Layer& group, double timeMs) {
     return NestedTime(group, std::max((double)group.startTime, std::min(timeMs, (double)group.endTime)));
 }
 
-// One reusable offscreen per size, so previewing a group stops allocating and
-// freeing a surface every frame. Raster only: on GPU a snapshot may still alias
-// the surface texture, so a reused surface could race the previous frame's draw.
+// One reusable offscreen per nesting depth, so previewing a group stops
+// allocating and freeing a surface every frame, and two nested groups of the
+// same size never paint into the same surface. Raster only: on GPU a snapshot
+// may still alias the surface texture, so a reused surface could race the
+// previous frame's draw.
 // shortcut: raster-only reuse; extend to GPU once reuse is provably ordered.
-sk_sp<SkSurface> GroupSurface(SkCanvas* canvas, SkISize size) {
+struct GroupSurfaceSlot {
+    SkISize size = {0, 0};
+    sk_sp<SkSurface> surface;
+};
+std::mutex gGroupSurfaceLock;
+std::vector<GroupSurfaceSlot> gGroupSurfaces;
+
+sk_sp<SkSurface> GroupSurface(SkCanvas* canvas, SkISize size, int depth) {
     if (canvas->recordingContext() || canvas->recorder()) {
         return canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()));
     }
-    static thread_local sk_sp<SkSurface> cached;
-    static thread_local SkISize cachedSize = {0, 0};
-    if (!cached || cachedSize != size) {
-        cached = canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()));
-        cachedSize = size;
+    std::lock_guard<std::mutex> guard(gGroupSurfaceLock);
+    if (depth < 0) depth = 0;
+    if ((size_t)depth >= gGroupSurfaces.size()) gGroupSurfaces.resize(depth + 1);
+    GroupSurfaceSlot& slot = gGroupSurfaces[depth];
+    if (!slot.surface || slot.size != size) {
+        slot.surface = canvas->makeSurface(SkImageInfo::MakeN32Premul(size.width(), size.height()));
+        slot.size = size;
     }
-    return cached;
+    return slot.surface;
 }
 
 void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictures& pictures) {
@@ -669,7 +680,7 @@ void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictu
             DrawList(c, l.inner(), l.innerWidth, l.innerHeight, false, inner, pictures);
         };
         sk_sp<SkImage> image;
-        if (auto surface = GroupSurface(canvas, size)) {
+        if (auto surface = GroupSurface(canvas, size, gGroupDepth)) {
             paint(surface->getCanvas());
             image = surface->makeImageSnapshot();
         } else if (!canvas->recordingContext() && !canvas->recorder()) {
@@ -2602,6 +2613,12 @@ void DrawList(SkCanvas* canvas, const std::vector<Layer>& listed, int width, int
 
 void DrawLayerList(SkCanvas* canvas, const Scene& scene, const std::vector<Layer>& layers, double timeMs, const MediaPictures& pictures) {
     DrawList(canvas, layers, scene.width, scene.height, true, timeMs, pictures);
+}
+
+/** Drops the reused group offscreens, for a memory-pressure trim. */
+void ReleaseGroupSurfaces() {
+    std::lock_guard<std::mutex> guard(gGroupSurfaceLock);
+    gGroupSurfaces.clear();
 }
 
 }

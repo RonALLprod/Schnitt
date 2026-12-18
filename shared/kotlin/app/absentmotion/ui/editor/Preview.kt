@@ -157,7 +157,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
     val viewPan = if (fixedView) Offset.Zero else state.canvasPan
     val (scale, dx, dy) = previewFrame(size.width.toFloat(), size.height.toFloat(), with(LocalDensity.current) { reserveEnd.toPx() }, scene.width.toFloat(), scene.height.toFloat(), viewZoom, viewPan)
     var gesture by remember { mutableIntStateOf(IDLE) }
-    val settingsDivisor = state.settings.effectivePreviewDivisor()
+    val settingsDivisor = app.absentmotion.editor.editorPreviewDivisor(state)
     val samplesDivisor = state.settings.effectiveSamplesDivisor(
         if (state.settings.quickerWhileMoving && (state.playing || gesture != IDLE)) state.settings.autoPreviewBoost * 4 else state.settings.autoPreviewBoost
     )

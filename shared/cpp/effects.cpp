@@ -2110,8 +2110,15 @@ sk_sp<SkImage> EffectRuntime::held(SkCanvas* canvas, const Scene& scene, const L
     if (!taken->intersect(SkIRect::MakeWH(device->width(), device->height()))) return nullptr;
     const double at = layer.steppedMs(timeMs);
     std::lock_guard<std::mutex> lock(fHeldLock);
-    if (fHeld.size() > 16) fHeld.clear();
-    Held& kept = fHeld[{layer.id, device->width(), device->height()}];
+    const auto key = std::make_tuple(layer.id, device->width(), device->height());
+    if (!fHeld.count(key)) {
+        // Cap by bytes as well as entries: 16 device-sized images can be
+        // hundreds of megabytes on a tall phone.
+        size_t bytes = 0;
+        for (const auto& entry : fHeld) bytes += entry.second.image ? (size_t)entry.second.image->width() * entry.second.image->height() * 4 : 0;
+        if (bytes > (size_t(32) << 20) || fHeld.size() > 16) fHeld.clear();
+    }
+    Held& kept = fHeld[key];
     if (!kept.image || kept.at != at || kept.matrix != device->localToDevice() || kept.taken != *taken) {
         const sk_sp<SkSpecialImage> snap = device->snapSpecial(*taken, true);
         kept = {at, device->localToDevice(), *taken, snap ? snap->subset() : SkIRect::MakeEmpty(), snap ? snap->asImage() : nullptr};

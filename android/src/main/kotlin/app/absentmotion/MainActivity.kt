@@ -1159,6 +1159,8 @@ class MainActivity : ComponentActivity() {
         runCatching { purgeMemory(level) }
     }
 
+    private var lastNativeTrim = 0L
+
     private fun purgeMemory(level: Int) {
         CrashLogs.memoryWarning(level)
         app.absentmotion.editor.PreviewCache.trim(level)
@@ -1166,10 +1168,14 @@ class MainActivity : ComponentActivity() {
         dropThumbnails()
         dropVideoThumbnails()
         dropShapeIcons()
-        // Native trim drops every uploaded picture (re-decoding them all is
-        // the expensive part), so only pay it at RUNNING_CRITICAL; at
-        // RUNNING_LOW the preview cache trim above is pressure relief enough.
-        if (level >= TRIM_RUNNING_CRITICAL) engine.trimMemory()
+        // Native trim drops every uploaded picture and GPU texture, so on a
+        // RUNNING_LOW warning it is throttled; while hidden (BACKGROUND or
+        // deeper) it always runs.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (level >= TRIM_RUNNING_CRITICAL || now - lastNativeTrim >= 20_000) {
+            lastNativeTrim = now
+            engine.trimMemory()
+        }
         app.absentmotion.ai.BackgroundRemoval.release()
         runCatching { coil3.SingletonImageLoader.get(applicationContext).memoryCache?.clear() }
         if (level >= TRIM_RUNNING_CRITICAL) { // TRIM_MEMORY_RUNNING_CRITICAL

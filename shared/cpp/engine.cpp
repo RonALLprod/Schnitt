@@ -1460,8 +1460,11 @@ void EngineImpl::syncPipelines() {
     else if (fGanesh) fGanesh->storeVkPipelineCacheData(kMaxPipelineBytes);
 }
 
+void ReleaseGroupSurfaces();
+
 void EngineImpl::trim() {
     if (fGanesh) fGanesh->setResourceCacheLimit(MemoryTight() ? (size_t(64) << 20) : (size_t(192) << 20));
+    ReleaseGroupSurfaces();
     fTrails.clear();
     fPictures.clear();
     fMasks.clear();
