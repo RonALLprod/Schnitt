@@ -519,6 +519,7 @@ internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolea
                 app.absentmotion.ui.editor.panels.PhoneFit((if (top) lower.fillMaxHeight() else lower.height(PanelHeight)).tutorialTarget("panel")) {
                     AudioEffectsPanel(state, Modifier.fillMaxSize()) { state.audioFxFocus = null; state.audioFxOpen = false }
                 }
+            state.splitAudioOpen -> SplitAudioSheet(state) { state.splitAudioOpen = false }
             state.sourcePick != null -> SourcePickBar(state, lower)
             state.drawing is app.absentmotion.editor.PointMode -> Box(lower.height(PanelHeight).background(Am.Panel).tutorialTarget("panel")) { (state.drawing as? app.absentmotion.editor.PointMode)?.let { PointPanel(state, it) } }
             state.addOpen -> AddPopup(state, lower.height(AddPopupHeight).tutorialTarget("add_panel"), addLibrary)

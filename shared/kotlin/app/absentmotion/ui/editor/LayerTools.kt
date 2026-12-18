@@ -237,6 +237,7 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
                 // Audio effects live below the presets, opened as the same
                 // full rack that used to sit inside the volume panel.
                 listOf(Tile(AudioFxTool) { state.easingOpen = false; state.audioFxFocus = null; state.audioFxOpen = true }),
+                listOf(Tile(SplitAudioTool) { state.splitAudioOpen = true }),
                 )
             }
             "camera" -> listOf(
@@ -464,6 +465,7 @@ private val BeatMarkersTool = Tool(R.string.beat_markers_title, AudioIcons.Beat,
 private val BeatLinkTool = Tool(R.string.beat_link, AudioIcons.Beat, 19.4f)
 private val LoopTool = Tool(R.string.loop, PanelIcons.Animate, 19.4f)
 private val AudioFxTool = Tool(R.string.volume_audio_effects, AudioIcons.Effects, 19.4f)
+private val SplitAudioTool = Tool(R.string.split_audio, AudioIcons.Effects, 19.4f)
 private const val ToolPageSnapMs = 120
 private val EditGroup = Tool(R.string.layer_tool_edit_group, SelectionIcons.EnterGroup, 18.1f)
 private val MasterMakeTool = Tool(R.string.master_component, SelectionIcons.Group, 18.1f, text = "Master α")

@@ -1,0 +1,100 @@
+package app.absentmotion.ui.editor
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.absentmotion.R
+import app.absentmotion.audio.Stems
+import app.absentmotion.editor.EditorState
+import app.absentmotion.ui.home.DialogPill
+import app.absentmotion.ui.theme.Am
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Splits the selected audio layer into stems; only the stems the app can really produce are selectable. */
+@Composable
+internal fun SplitAudioSheet(state: EditorState, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uri = state.selected?.mediaFill?.uri
+    var picked by remember { mutableStateOf(setOf(Stems.Stem.Vocals)) }
+    var busy by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(stringResource(R.string.split_audio), color = Am.Navy) },
+        text = {
+            Column {
+                Stems.Stem.entries.forEach { stem ->
+                    val available = stem in Stems.available
+                    Row(
+                        Modifier.fillMaxWidth().height(38.dp)
+                            .clickable(enabled = available && !busy) { picked = if (stem in picked) picked - stem else picked + stem },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = stem in picked, onCheckedChange = null, enabled = available)
+                        Text(stringResource(stem.label), color = if (available) Am.Navy else Am.HomeDim, fontSize = 14.sp)
+                    }
+                }
+                Text(stringResource(R.string.split_audio_model_note), color = Am.HomeDim, fontSize = 12.sp, lineHeight = 16.sp)
+                if (busy) LinearProgressIndicator(
+                    progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(3.dp)), color = Am.Accent,
+                )
+                problem?.let { Text(it, Modifier.padding(top = 8.dp), color = Am.Accent, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            DialogPill(stringResource(R.string.split_audio_start), primary = !busy) {
+                if (uri == null || picked.isEmpty() || busy) return@DialogPill
+                busy = true
+                problem = null
+                scope.launch {
+                    try {
+                        val files = withContext(Dispatchers.IO) {
+                            Stems.split(context, uri, picked, File(context.cacheDir, "stems")) { progress = it }
+                        }
+                        state.addingMedia = true
+                        try {
+                            for (file in files.values) state.addPicked(context, Uri.fromFile(file), video = false, alwaysCopy = true)
+                        } finally {
+                            state.addingMedia = false
+                        }
+                        onClose()
+                    } catch (e: Exception) {
+                        problem = e.message ?: context.getString(R.string.split_audio_failed)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        },
+        dismissButton = { DialogPill(stringResource(R.string.cancel), primary = false) { if (!busy) onClose() } },
+        containerColor = Am.Card,
+    )
+}

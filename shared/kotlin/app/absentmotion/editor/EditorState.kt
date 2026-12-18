@@ -277,6 +277,7 @@ class EditorState(
         }
     var effectCategory by mutableStateOf<String?>(null)
     var audioFxOpen by mutableStateOf(false)
+    var splitAudioOpen by mutableStateOf(false)
     var audioFxFocus by mutableStateOf<Int?>(null)
     var beatMarkersOpen by mutableStateOf(false)
     var beatLinkOpen by mutableStateOf(false)

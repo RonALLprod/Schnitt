@@ -8293,6 +8293,16 @@
     <string name="video_library_failed">Could not load the video</string>
     <string name="video_library_none">Nothing found</string>
     <string name="video_library_start">Search a site, or paste a video link</string>
+    <string name="split_audio">Split audio</string>
+    <string name="split_audio_start">Split</string>
+    <string name="split_audio_failed">Could not split this audio</string>
+    <string name="split_audio_model_note">Vocals and instrumental are made from the stereo centre. Drums, bass, guitar and other need a separation model, which this app does not include yet.</string>
+    <string name="stem_vocals">Vocals</string>
+    <string name="stem_instrumental">Instrumental</string>
+    <string name="stem_drums">Drums</string>
+    <string name="stem_bass">Bass</string>
+    <string name="stem_guitar">Guitar</string>
+    <string name="stem_other">Other</string>
 
     <string name="admin_badge_custom">Custom badge (transparent PNG)</string>
 
