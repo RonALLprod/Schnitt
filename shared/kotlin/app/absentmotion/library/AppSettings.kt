@@ -64,11 +64,14 @@ class AppSettings(private val context: Context) {
     private var accentState by mutableStateOf(prefs.getString("accent", null)?.toLongOrNull(16)?.toInt())
     private var uiFontState by mutableStateOf(prefs.getString("uiFont", null))
 
-    private fun look(accent: Int? = accentState) = Accents.apply(Themes.palette(context, themeState, systemDarkState), accent)
+    private fun look(accent: Int? = accentState) = app.absentmotion.extensions.ExtensionRuntime.theme(
+        Accents.apply(Themes.palette(context, themeState, systemDarkState), accent),
+    )
 
     init {
         if (!prefs.contains("theme")) prefs.edit().putString("theme", themeState).apply()
         Am.palette = look()
+        app.absentmotion.extensions.ExtensionRuntime.onLook = { Am.palette = look() }
         app.absentmotion.extensions.ExtensionRuntime.attach(context)
     }
 

@@ -47,6 +47,9 @@ object ExtensionRuntime {
 
     @Volatile private var snapshot: Snapshot? = null
 
+    /** Called on the main thread once the startup scripts have finished. */
+    var onLook: (() -> Unit)? = null
+
     /** Script results per extension id; written only by the attach thread. */
     @Volatile private var scriptResults: Map<String, ExtensionScript> = emptyMap()
 
@@ -65,6 +68,8 @@ object ExtensionRuntime {
             runScripts(created)
             snapshot = null
             revision++
+            // The look may now include an extension theme: reapply it on the UI thread.
+            onLook?.let { callback -> android.os.Handler(android.os.Looper.getMainLooper()).post(callback) }
         }.start()
         snapshot = null
         revision++
