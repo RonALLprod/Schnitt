@@ -587,7 +587,11 @@ private fun Playback(state: EditorState) {
                     startFrame + previewFrameOffset(now - startNanos, fps, speed)
                 }
                 if (frame > state.scene.lastFrame) {
-                    if (state.settings.loopingPlay && state.scene.lastFrame > 0) {
+                    // Extensions may loop safe playback, but never while a
+                    // recording owns the playhead, inside a group, or during
+                    // an export.
+                    val loop = state.settings.loopingPlay || app.absentmotion.extensions.ExtensionRuntime.automationLoops()
+                    if (loop && state.scene.lastFrame > 0 && !state.recordingActive && !state.inGroup && !state.exportOpen) {
                         startFrame = 0
                         startMs = state.scene.frameStart(0)
                         startNanos = now

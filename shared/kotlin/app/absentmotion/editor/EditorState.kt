@@ -756,6 +756,10 @@ class EditorState(
     internal fun forgetEdit(after: Scene?): Boolean = after != null && scene.node === after.node && history.forget(root)
 
     private var liveRecording: LiveRecording? = null
+
+    /** True while a live recording gesture owns the playhead. */
+    val recordingActive: Boolean get() = liveRecording != null
+
     private fun normalizedPoint(effect: String, name: String): Boolean = engine.effects.value.find(effect)?.params?.firstOrNull { it.id == name }?.pixels == false
     private val recordingKey = Any()
 

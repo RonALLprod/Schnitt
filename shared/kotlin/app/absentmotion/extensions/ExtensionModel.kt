@@ -126,6 +126,8 @@ data class ExtensionManifest(
         val KnownCapabilities: Set<String> = linkedSetOf(
             // Original surface.
             "timeline.follow", "theme.css", "icons.home", "effects.custom", "layout.tools", "automation.safe",
+            // A sandboxed `script.js` at the bundle root.
+            "script.js",
             // Project and document settings.
             "project.settings", "project.read", "project.write",
             // Composition and effect surface.
@@ -208,7 +210,7 @@ internal object ExtensionPaths {
     }
 
     fun allowed(name: String): Boolean {
-        if (name == "manifest.json" || name == "README.md" || name == "LICENSE" || name == "LICENSE.txt" || name == "theme.css") return true
+        if (name == "manifest.json" || name == "README.md" || name == "LICENSE" || name == "LICENSE.txt" || name == "theme.css" || name == "script.js") return true
         if (name == "icons/icons.json") return true
         if (name.startsWith("icons/") && (name.endsWith(".svg") || name.endsWith(".png") || name.endsWith(".webp"))) return true
         if (name.startsWith("effects/") && name.endsWith(".json")) return true

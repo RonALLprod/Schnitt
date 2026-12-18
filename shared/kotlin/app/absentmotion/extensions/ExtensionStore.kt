@@ -167,6 +167,8 @@ class ExtensionStore(private val context: Context) {
 
     private fun validateFiles(dir: File, manifest: ExtensionManifest) {
         val caps = manifest.capabilities.toSet()
+        val script = File(dir, "script.js")
+        if (script.isFile && script.length() > MAX_SCRIPT) error("script.js is too large")
         if (manifest.category == ExtensionCategory.Theme || "theme.css" in caps) {
             val css = File(dir, "theme.css")
             if (!css.isFile || css.length() > MAX_THEME) error("theme.css is missing or too large")
@@ -206,6 +208,7 @@ class ExtensionStore(private val context: Context) {
         private const val MAX_FILE = 2 * 1024 * 1024L
         private const val MAX_TOTAL = 8 * 1024 * 1024L
         private const val MAX_THEME = 64 * 1024L
+        private const val MAX_SCRIPT = 64 * 1024L
         private const val MAX_ICONS = 64 * 1024L
     }
 }

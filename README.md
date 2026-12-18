@@ -348,20 +348,21 @@ zip -r ../my-extension.sc manifest.json README.md theme.css
 | Extension data | Target |
 | :--- | :--- |
 | `manifest.category` | The Extensions screen filter and required file set. |
-| `capabilities[]` | The closed allowlist of readers: `timeline.follow`, `theme.css`, `icons.home`, `effects.custom`, `layout.tools`, `automation.safe`. |
+| `capabilities[]` | The closed allowlist of readers: `timeline.follow`, `theme.css`, `icons.home`, `effects.custom`, `layout.tools`, `automation.safe`, `script.js`. |
 | `properties[]` | Native controls in the extension card; values are stored by extension id and property id. |
 | `theme.css` | Receives only `--palette-name: #hex`; maps to the 61 `Palette` fields used by `Am.*`. |
 | `icons/icons.json` | Maps `home.projects`, `home.plugins`, `home.templates`, `home.tools` and `tools.extensions` to vector path data. |
 | `effects/*.json` | Parsed as normal `EffectDefinition` objects and listed under **Imported** as `ext.<extension-id>.<effect-id>`. |
 | `layout/*.json` | Reads `toolsColumns` (1–3) for the Tools grid. |
+| `script.js` | Runs once at startup in the QuickJS sandbox, with no file, network or host access. `function run(input)` receives `{"event":"start","id","version","properties"}` and may return `theme`, `timeline.accent`, `tools.columns` and `automation.loopPlayback`. Its output is checked key by key; anything else is dropped. |
 | `automation.safe` + `loopPlayback` | Uses the existing playback loop branch at the scene end. |
 | `timeline.follow` + Auto Scroll properties | Drives only the timeline's vertical scroll; it never edits the frame, clock or scene. |
 
 ### Safe reader and limits
 
-The extension reader only accepts `manifest.json`, `README.md`, `LICENSE`, `LICENSE.txt`, `theme.css`, `icons/icons.json`, `effects/*.json` and `layout/*.json`. It rejects path traversal, duplicates, executables, native libraries, images, HTML, scripts and oversized archives. Themes can only set palette colours, icons only receive vector path data, and effects are shader JSON. Extensions cannot read Schnitt's internal files, execute code or bypass app permissions.
+The extension reader only accepts `manifest.json`, `README.md`, `LICENSE`, `LICENSE.txt`, `theme.css`, `script.js`, `icons/icons.json`, `effects/*.json` and `layout/*.json`. It rejects path traversal, duplicates, executables, native libraries, images, HTML and oversized archives. Themes can only set palette colours, icons only receive vector path data, effects are shader JSON, and `script.js` runs in the same QuickJS sandbox as custom tools with no host access and a short budget. Extensions cannot read Schnitt's internal files or bypass app permissions.
 
-Hard caps: 64 entries, 2 MiB per file, 8 MiB total, 64 KiB manifest/theme/icons, 24 properties, 32 icons, 24 effects and 4 layout files. Bundles are not signed; install from authors you trust.
+Hard caps: 64 entries, 2 MiB per file, 8 MiB total, 64 KiB manifest/theme/script/icons, 24 properties, 32 icons, 24 effects and 4 layout files. Bundles are not signed; install from authors you trust.
 
 The complete reference — every manifest field, property type, category mapping, the full 61-colour palette, effect JSON and shader contract, packaging commands, testing checklist, error table and versioning rules — is at **[fleurdeur.github.io/Schnitt/extensions.html](https://fleurdeur.github.io/Schnitt/extensions.html)**. The working **`auto-scroll.sc`** bundle is linked there and its source is in [`extensions/auto-scroll`](extensions/auto-scroll).
 

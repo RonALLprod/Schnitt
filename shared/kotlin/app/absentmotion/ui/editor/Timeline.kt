@@ -308,10 +308,9 @@ private val BarShadow get() = Am.PreviewBg
 private val GripColor get() = Am.Inactive
 private val HandleColor get() = Am.Inactive
 private val LimitColor get() = Am.Warning
-private val SnapColor get() = Am.Accent
 
 
-private class TimelineStyles(font: androidx.compose.ui.text.font.FontFamily?) {
+private class TimelineStyles(font: androidx.compose.ui.text.font.FontFamily?, val accent: androidx.compose.ui.graphics.Color = Am.Accent) {
     val ruler = TextStyle(color = Am.OnDarkDim, fontSize = 12.sp, fontFamily = font)
     val timecode = TextStyle(color = Am.OnDark, fontSize = 14.sp, fontFamily = font)
     val label = TextStyle(color = Am.OnBar, fontSize = if (deskLayout) 12.sp else 11.sp, fontWeight = if (deskLayout) androidx.compose.ui.text.font.FontWeight.SemiBold else null, fontFamily = font, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
@@ -339,7 +338,14 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
     view.uncovered = uncovered
     val measurer = rememberTextMeasurer(cacheSize = if (deskLayout) 512 else 256)
     val font = androidx.compose.material3.LocalTextStyle.current.fontFamily
-    val styles = remember(Am.palette, font) { TimelineStyles(font) }
+    val extensionRevision = app.absentmotion.extensions.ExtensionRuntime.revision
+    val autoScroll = remember(extensionRevision) { app.absentmotion.extensions.ExtensionRuntime.autoScroll() }
+    val timelineStyle = remember(extensionRevision) { app.absentmotion.extensions.ExtensionRuntime.timelineStyle() }
+    val accent = remember(timelineStyle, Am.palette) {
+        val hex = timelineStyle?.optString("accent").orEmpty()
+        if (hex.isBlank()) Am.Accent else app.absentmotion.extensions.ExtensionCss.apply(Am.palette, "--Accent: $hex").Accent
+    }
+    val styles = remember(Am.palette, font, accent) { TimelineStyles(font, accent) }
     val eye = rememberVectorPainter(TimelineIcons.Eye)
     val eyeOff = rememberVectorPainter(TimelineIcons.EyeOff)
     val locks = listOf(rememberVectorPainter(TimelineIcons.LockOpen), rememberVectorPainter(TimelineIcons.Lock), rememberVectorPainter(TimelineIcons.LockTiming))
@@ -374,8 +380,6 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
     val appear = remember(state.selectedId) { Animatable(if (state.selectedId == null) 1f else 0f) }
     LaunchedEffect(appear) { appear.animateTo(1f, Motion.enter()) }
     LaunchedEffect(view, state.playing) { if (state.playing) view.followPlayback() }
-    val extensionRevision = app.absentmotion.extensions.ExtensionRuntime.revision
-    val autoScroll = remember(extensionRevision) { app.absentmotion.extensions.ExtensionRuntime.autoScroll() }
     LaunchedEffect(view, state.playing, autoScroll, extensionRevision) {
         if (!state.playing || autoScroll == null) return@LaunchedEffect
         snapshotFlow {
@@ -2311,7 +2315,7 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     val desktop = deskLayout
     if (desktop) drawDeskRuler(view, time, measurer, styles)
     else {
-        if (view.layers.isNotEmpty()) drawRuler(time, fps, state.scene.lastFrame, step, if (state.settings.beatSnap) TimelineMath.beatFrames(state.scene) else emptySet())
+        if (view.layers.isNotEmpty()) drawRuler(time, fps, state.scene.lastFrame, step, if (state.settings.beatSnap) TimelineMath.beatFrames(state.scene) else emptySet(), styles.accent)
         if (view.layers.isNotEmpty() && (state.scene.isElement || state.inGroup)) drawRetimeMarks(state.scene, time)
     }
     if (view.layers.isNotEmpty() && !state.inGroup) drawCacheBar(state, time, fps, if (desktop) view.headerWidth else 0f, view.rulerH)
@@ -2321,8 +2325,8 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
         drawRow(layer, layer.id == state.selectedId, view.shownTop(row, layer.id), rowTime, stripe, measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[layer.id], view.keyFrames(layer), appear, view.keyFrame.takeIf { layer.id == view.keyId }, view.limits[layer.id], view.headerWidth, layer.id == view.hoveredId, view.hoveredKey?.takeIf { it.first == layer.id }?.second, view.otherKeyFrames(layer), state.sourcePick?.let { layer.id in it.usable }, layer.usesMissing(state.missingMedia))
         layer.mediaFill?.takeIf { it.video }?.uri?.let { uri ->
             val done = proxies[uri]
-            if (done != null) drawProxyProgress(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id), done)
-            else if (uri in proxied) drawProxyBadge(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id))
+            if (done != null) drawProxyProgress(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id), done, styles.accent)
+            else if (uri in proxied) drawProxyBadge(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id), styles.accent)
         }
     }
     clipRect(top = view.rulerH) {
@@ -2338,20 +2342,20 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
             } } }
         }
     }
-    if (desktop) drawDeskFrame(view, time)
+    if (desktop) drawDeskFrame(view, time, styles.accent)
     view.snapAt?.let { frame ->
         val half = SnapLine.toPx() / 2
-        drawRect(SnapColor, Offset(time.x(state.scene.frameStart(frame).toFloat()) - half, view.rulerH), Size(2 * half, size.height - view.rulerH))
+        drawRect(styles.accent, Offset(time.x(state.scene.frameStart(frame).toFloat()) - half, view.rulerH), Size(2 * half, size.height - view.rulerH))
     }
     if (desktop) {
         view.rubber?.let { rect ->
-            drawRect(Am.Accent.copy(alpha = 0.14f), rect.topLeft, rect.size)
-            drawRect(Am.Accent, rect.topLeft, rect.size, style = Stroke(1.dp.toPx()))
+            drawRect(styles.accent.copy(alpha = 0.14f), rect.topLeft, rect.size)
+            drawRect(styles.accent, rect.topLeft, rect.size, style = Stroke(1.dp.toPx()))
         }
         if ((DeskDrop.item != null || DeskDrop.outside) && DeskDrop.at.isSpecified) view.frameAtWindow(DeskDrop.at)?.let { frame ->
             val x = time.x(state.scene.frameStart(frame).toFloat())
-            drawLine(Am.Accent, Offset(x, view.rulerH), Offset(x, size.height), 2.dp.toPx())
-            view.dropLineAt(DeskDrop.at)?.let { y -> drawLine(Am.Accent, Offset(0f, y), Offset(size.width, y), 2.dp.toPx()) }
+            drawLine(styles.accent, Offset(x, view.rulerH), Offset(x, size.height), 2.dp.toPx())
+            view.dropLineAt(DeskDrop.at)?.let { y -> drawLine(styles.accent, Offset(0f, y), Offset(size.width, y), 2.dp.toPx()) }
         }
     }
     val marks = state.scene.bookmarks
@@ -2374,12 +2378,12 @@ private fun DrawScope.drawLiftShadow(top: Float, rowH: Float) {
     }
 }
 
-private fun DrawScope.drawDeskFrame(view: TimelineView, time: TimeScale) {
+private fun DrawScope.drawDeskFrame(view: TimelineView, time: TimeScale, accent: androidx.compose.ui.graphics.Color) {
     val headerWidth = view.headerWidth
     val end = max(time.x(view.state.scene.totalTime.toFloat()), headerWidth)
     if (end < size.width) drawRect(Am.PreviewBg.copy(alpha = 0.5f), Offset(end, view.rulerH), Size(size.width - end, size.height - view.rulerH))
     val line = 1.dp.toPx()
-    drawRect(if (view.resizeHover || view.resizingHeader) Am.Accent else Am.Button, Offset(headerWidth - line, 0f), Size(line, size.height))
+    drawRect(if (view.resizeHover || view.resizingHeader) accent else Am.Button, Offset(headerWidth - line, 0f), Size(line, size.height))
     val thick = 4.dp.toPx()
     val gap = 2.dp.toPx()
     val minThumb = 24.dp.toPx()
@@ -2450,23 +2454,23 @@ private fun DrawScope.drawLifted(view: TimelineView, measurer: TextMeasurer, sty
 
 private fun List<Painter>.of(layer: Layer): Painter = this[if (layer.locked) 1 else if (layer.timingLocked) 2 else 0]
 
-private fun DrawScope.drawProxyProgress(left: Float, right: Float, top: Float, done: Float) {
+private fun DrawScope.drawProxyProgress(left: Float, right: Float, top: Float, done: Float, accent: androidx.compose.ui.graphics.Color) {
     val from = max(left, 0f)
     val to = min(right, size.width)
     if (from >= to) return
     val height = ProxyLineHeight.toPx()
     val y = top + (RowHeight - BarInset).toPx() - height - ProxyLineInset.toPx()
     drawRect(Color.Black.copy(alpha = 0.35f), Offset(from, y), Size(to - from, height))
-    drawRect(Am.Accent, Offset(from, y), Size((to - from) * done.coerceIn(0f, 1f), height))
+    drawRect(accent, Offset(from, y), Size((to - from) * done.coerceIn(0f, 1f), height))
 }
 
-private fun DrawScope.drawProxyBadge(left: Float, right: Float, top: Float) {
+private fun DrawScope.drawProxyBadge(left: Float, right: Float, top: Float, accent: androidx.compose.ui.graphics.Color) {
     val bottom = top + (RowHeight - BarInset).toPx()
     val side = (RowHeight - BarInset * 2).toPx() * 0.44f
     val x = min(right, size.width) - side - 8.dp.toPx()
     if (x < max(left, 0f) + side) return
     val y = bottom - side - 3.dp.toPx()
-    drawRoundRect(Am.Accent, Offset(x, y), Size(side, side), CornerRadius(side * 0.25f))
+    drawRoundRect(accent, Offset(x, y), Size(side, side), CornerRadius(side * 0.25f))
     val stroke = max(1.2f, side * 0.13f)
     val stem = x + side * 0.36f
     val from = y + side * 0.24f
@@ -2516,7 +2520,7 @@ private fun DrawScope.drawCacheBar(state: EditorState, time: TimeScale, fps: Int
     }
 }
 
-private fun DrawScope.drawRuler(time: TimeScale, fps: Int, lastFrame: Int, tickFrames: Int, beatFrames: Set<Int> = emptySet()) {
+private fun DrawScope.drawRuler(time: TimeScale, fps: Int, lastFrame: Int, tickFrames: Int, beatFrames: Set<Int> = emptySet(), accent: androidx.compose.ui.graphics.Color = Am.Accent) {
     val width = TickWidth.toPx()
     val firstSecond = floor(time.time(0f) / 1000f).toInt().coerceAtLeast(0)
     val lastSecond = min(floor(time.time(size.width) / 1000f).toInt(), lastFrame / fps)
@@ -2538,7 +2542,7 @@ private fun DrawScope.drawRuler(time: TimeScale, fps: Int, lastFrame: Int, tickF
             if (frame < 0 || frame > lastFrame) continue
             val x = time.x(TimelineMath.frameTimeMs(frame, fps))
             if (x < 0f || x > size.width) continue
-            drawRect(Am.Accent.copy(alpha = 0.85f), Offset(x, 0f), Size(width, TickSecond.toPx()))
+            drawRect(accent.copy(alpha = 0.85f), Offset(x, 0f), Size(width, TickSecond.toPx()))
         }
     }
 }
@@ -2575,7 +2579,7 @@ private fun DrawScope.drawRow(
     val labelLeft = if (deskLayout) max(left, headerWidth) else left
     drawLabel(layer.shownName(), measurer, if (missing && right > left) drawMissingBar(outline, left, right, barTop, barBottom, labelLeft) else labelLeft, right, barTop, barBottom, labelStyle, mediaLabel)
     drawOtherKeys(otherKeys, scene, time, left, right, centre, outline)
-    drawKeyframes(keyFrames, scene, selected, frame, time, left, right, centre, outline, appear, held, hoverKey)
+    drawKeyframes(keyFrames, scene, selected, frame, time, left, right, centre, outline, styles.accent, appear, held, hoverKey)
     if (deskLayout) {
         val chosen = selected || layer.id in MultiSelect.ids
         drawDeskClipFrame(left, right, barTop, barBottom, headerWidth, chosen, hovered, limit)
@@ -2587,10 +2591,10 @@ private fun DrawScope.drawRow(
         } else {
             drawGrabLines(Offset(size.width - HandleInset.toPx(), centre))
         }
-        drawHeader(top, eye, lock, layer.locked || layer.timingLocked, layer.labelColour, layer.id in MultiSelect.ids, layer.node["clippingMask"] == "true")
+        drawHeader(top, eye, lock, layer.locked || layer.timingLocked, layer.labelColour, layer.id in MultiSelect.ids, layer.node["clippingMask"] == "true", styles.accent)
     }
     if (usable == false) drawRect(Am.TimelineBg, Offset(0f, top), Size(size.width, RowHeight.toPx()), alpha = 0.7f)
-    else if (usable == true && right > left) drawRoundRect(Am.Accent, Offset(left + 1.dp.toPx(), barTop + 1.dp.toPx()), Size(right - left - 2.dp.toPx(), barBottom - barTop - 2.dp.toPx()), CornerRadius(BarRadius.toPx()), style = Stroke(2.dp.toPx()))
+    else if (usable == true && right > left) drawRoundRect(styles.accent, Offset(left + 1.dp.toPx(), barTop + 1.dp.toPx()), Size(right - left - 2.dp.toPx(), barBottom - barTop - 2.dp.toPx()), CornerRadius(BarRadius.toPx()), style = Stroke(2.dp.toPx()))
 }
 
 private fun DrawScope.drawDeskClipFrame(left: Float, right: Float, top: Float, bottom: Float, headerWidth: Float, chosen: Boolean, hovered: Boolean, limit: Boolean?) {
@@ -2622,10 +2626,10 @@ private fun DrawScope.drawDeskHeader(layer: Layer, chosen: Boolean, hovered: Boo
     if (clipped) drawClipHook(width - 2.dp.toPx() - trim + 1.dp.toPx(), top + height / 2)
     val radius = CornerRadius(pillHeight / 2)
     drawRoundRect(HeaderFill, pillTop, pill, radius)
-    if (chosen) drawRoundRect(Am.Accent.copy(alpha = 0.28f), pillTop, pill, radius)
+    if (chosen) drawRoundRect(styles.accent.copy(alpha = 0.28f), pillTop, pill, radius)
     else if (hovered) drawRoundRect(Am.Field, pillTop, pill, radius)
     drawRoundRect(HeaderEdge, pillTop, pill, radius, style = Stroke(0.5.dp.toPx()))
-    if (chosen) drawRect(Am.Accent, Offset(0f, pillTop.y), Size(3.dp.toPx(), pillHeight))
+    if (chosen) drawRect(styles.accent, Offset(0f, pillTop.y), Size(3.dp.toPx(), pillHeight))
     layer.labelColour?.let { drawRect(Color(it.start), Offset(0f, pillTop.y), Size(3.dp.toPx(), pillHeight)) }
     val icon = eye.intrinsicSize
     translate(EyeCentre.toPx() - icon.width / 2, top + (height - icon.height) / 2) { with(eye) { draw(icon) } }
@@ -2690,7 +2694,7 @@ private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Flo
     }
 }
 
-private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: Boolean, frame: Int, time: TimeScale, left: Float, right: Float, centre: Float, outline: Path, appear: Float = 1f, held: Int? = null, hoverKey: Int? = null) {
+private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: Boolean, frame: Int, time: TimeScale, left: Float, right: Float, centre: Float, outline: Path, accent: androidx.compose.ui.graphics.Color, appear: Float = 1f, held: Int? = null, hoverKey: Int? = null) {
     if (frames.isEmpty()) return
     val grabbed = held?.let { h -> frames.minByOrNull { abs(it - h) } }
     clipRect(left = max(left, 0f), right = min(right, size.width)) {
@@ -2710,9 +2714,9 @@ private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: B
                 drawPath(outline, Color.White.copy(alpha = 0.7f))
                 continue
             }
-            if (here) drawPath(outline, Am.Accent, style = Stroke(3.55.dp.toPx()))
+            if (here) drawPath(outline, accent, style = Stroke(3.55.dp.toPx()))
             drawPath(outline, Color.Black, style = Stroke(1.4.dp.toPx()))
-            drawPath(outline, if (keyFrame == grabbed) Am.Accent else Color.White)
+            drawPath(outline, if (keyFrame == grabbed) accent else Color.White)
         }
     }
 }
@@ -2795,14 +2799,14 @@ private fun DrawScope.drawPadlock(lock: Painter, locked: Boolean, top: Float, he
     }
 }
 
-private fun DrawScope.drawHeader(top: Float, eye: Painter, lock: Painter, locked: Boolean, tag: LabelColour?, checked: Boolean, clipped: Boolean = false) {
+private fun DrawScope.drawHeader(top: Float, eye: Painter, lock: Painter, locked: Boolean, tag: LabelColour?, checked: Boolean, clipped: Boolean = false, accent: androidx.compose.ui.graphics.Color = Am.Accent) {
     val height = (RowHeight - HeaderInset * 2).toPx()
     val topLeft = Offset(-height, top + HeaderInset.toPx())
     val trim = if (clipped) ClipTrim.toPx() else 0f
     val pill = Size(HeaderWidth.toPx() + height - trim, height)
     if (clipped) drawClipHook(HeaderWidth.toPx() - trim + 1.dp.toPx(), top + RowHeight.toPx() / 2)
     val radius = CornerRadius(height / 2)
-    drawRoundRect(if (checked) Am.Accent else HeaderFill, topLeft, pill, radius)
+    drawRoundRect(if (checked) accent else HeaderFill, topLeft, pill, radius)
     drawRoundRect(HeaderEdge, topLeft, pill, radius, style = Stroke(0.5.dp.toPx()))
     if (tag != null) drawRect(Color(tag.start), Offset(0f, topLeft.y + 0.7.dp.toPx()), Size(TagStripWidth.toPx(), height - 1.8.dp.toPx()))
     drawPadlock(lock, locked, top, RowHeight.toPx())
@@ -2815,7 +2819,7 @@ private fun DrawScope.drawHeader(top: Float, eye: Painter, lock: Painter, locked
                 lineTo(centre.x - 1.dp.toPx(), centre.y + 2.5.dp.toPx())
                 lineTo(centre.x + 4.dp.toPx(), centre.y - 3.dp.toPx())
             }
-            drawPath(path, Am.Accent, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, accent, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
         }
         return
     }

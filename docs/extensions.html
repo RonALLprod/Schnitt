@@ -114,6 +114,7 @@
 ├── LICENSE                  optional
 ├── LICENSE.txt              optional
 ├── theme.css                required for THEME
+├── script.js                optional, sandboxed
 ├── icons/
 │   └── icons.json           required for ICONS
 ├── effects/
@@ -127,12 +128,12 @@
           <h3>Allowlist</h3>
           <p>Only these entries are accepted:</p>
           <table class="facts">
-            <tr><td><b>root</b></td><td><code>manifest.json</code>, <code>README.md</code>, <code>LICENSE</code>, <code>LICENSE.txt</code>, <code>theme.css</code></td></tr>
+            <tr><td><b>root</b></td><td><code>manifest.json</code>, <code>README.md</code>, <code>LICENSE</code>, <code>LICENSE.txt</code>, <code>theme.css</code>, <code>script.js</code></td></tr>
             <tr><td><b>icons/</b></td><td><code>icons.json</code> only</td></tr>
             <tr><td><b>effects/</b></td><td>up to 24 <code>.json</code> files</td></tr>
             <tr><td><b>layout/</b></td><td>up to 4 <code>.json</code> files</td></tr>
           </table>
-          <p class="fineprint">Everything else is rejected: APK, ZIP, DEX, JAR, SO, JS, HTML, CSS outside theme.css, SVG, PNG, hidden metadata and nested executables.</p>
+          <p class="fineprint">Everything else is rejected: APK, ZIP, DEX, JAR, SO, JavaScript outside <code>script.js</code>, HTML, CSS outside theme.css, SVG, PNG, hidden metadata and nested executables.</p>
         </div>
       </div>
       <div class="panel panel-pad" style="margin-top:14px">
@@ -143,6 +144,7 @@
           <tr><td><b>All extracted files</b></td><td>8 MiB.</td></tr>
           <tr><td><b>Manifest</b></td><td>64 KiB.</td></tr>
           <tr><td><b>theme.css</b></td><td>64 KiB.</td></tr>
+          <tr><td><b>script.js</b></td><td>64 KiB.</td></tr>
           <tr><td><b>icons/icons.json</b></td><td>64 KiB.</td></tr>
           <tr><td><b>Properties</b></td><td>24 per extension; value length 512 characters.</td></tr>
           <tr><td><b>Capabilities</b></td><td>8 per extension.</td></tr>
@@ -179,13 +181,13 @@
         <tr><td><b>author</b></td><td>Optional, up to 64 characters. Shown next to category and version.</td></tr>
         <tr><td><b>description</b></td><td>Optional, up to 400 characters. Shown when the card is expanded.</td></tr>
         <tr><td><b>category</b></td><td>Required. One of <code>behavior</code>, <code>theme</code>, <code>icons</code>, <code>effects</code>, <code>automation</code>, <code>layout</code>. Controls the app filter and which files are required.</td></tr>
-        <tr><td><b>capabilities</b></td><td>Optional string array, maximum 8. Closed allowlist: <code>timeline.follow</code>, <code>theme.css</code>, <code>icons.home</code>, <code>effects.custom</code>, <code>layout.tools</code>, <code>automation.safe</code>. An unknown capability fails the install.</td></tr>
+        <tr><td><b>capabilities</b></td><td>Optional string array, maximum 8. Closed allowlist: <code>timeline.follow</code>, <code>theme.css</code>, <code>icons.home</code>, <code>effects.custom</code>, <code>layout.tools</code>, <code>automation.safe</code>, <code>script.js</code>. An unknown capability fails the install.</td></tr>
         <tr><td><b>properties</b></td><td>Optional array, maximum 24. Each entry uses the property schema below. Ids must be unique inside the bundle.</td></tr>
       </table>
     </section>
 
     <section class="section shell" id="mapping" style="padding-top:0">
-      <div class="section-head"><div><span class="eyebrow">How mapping works</span><h2>Extension data to app target.</h2></div><p>This is the important part: an extension is not a script. The app reads specific data and maps it to a specific surface.</p></div>
+      <div class="section-head"><div><span class="eyebrow">How mapping works</span><h2>Extension data to app target.</h2></div><p>This is the important part: an extension is data, with one narrow sandboxed exception. The app reads specific data and maps it to a specific surface.</p></div>
       <div class="panel panel-pad">
         <table class="facts">
           <tr><td><b>manifest.category</b></td><td>Extensions screen filter and card label. It does not automatically grant a behavior; capabilities do.</td></tr>
@@ -194,6 +196,7 @@
           <tr><td><b>icons/icons.json</b></td><td>Mapped to <code>HomeIcons.custom(name, fallback)</code> at the four Home bottom-bar buttons and the Extensions tool card.</td></tr>
           <tr><td><b>effects/*.json</b></td><td>Parsed as <code>EffectDefinition</code>, appended to the normal effect catalog under <b>Imported</b>.</td></tr>
           <tr><td><b>layout/*.json</b></td><td>Reads <code>toolsColumns</code>, then passes it to the Tools grid column calculation.</td></tr>
+          <tr><td><b>script.js</b></td><td>Runs once at startup on a background thread in the QuickJS sandbox with no file, network or host access. <code>function run(input)</code> receives <code>{"event":"start","id","version","properties"}</code> and may return <code>theme</code>, <code>timeline.accent</code>, <code>tools.columns</code> and <code>automation.loopPlayback</code>. Every returned key and value is checked; anything else is dropped.</td></tr>
           <tr><td><b>automation.safe</b></td><td>Reads the <code>loopPlayback</code> property and enables the existing playback loop branch.</td></tr>
           <tr><td><b>timeline.follow</b></td><td>Reads the Auto Scroll property IDs and drives the timeline's vertical follow animation.</td></tr>
         </table>
@@ -212,7 +215,7 @@
         </div>
         <div class="panel panel-pad">
           <h3>What is not mapped</h3>
-          <p>Arbitrary property ids are <b>displayed and stored</b> but do nothing unless a capability reader knows them. There is no general-purpose scripting hook, no DOM, no WebView and no callback from the property screen into app internals. This is deliberate.</p>
+          <p>Arbitrary property ids are <b>displayed and stored</b> but do nothing unless a capability reader knows them. <code>script.js</code> is the only code hook: it runs once at startup, has no DOM, no WebView, no file or network access, and cannot call back into the app after it returns. This is deliberate.</p>
           <p class="fineprint">If you add a new property for a future reader, keep its id stable. Renaming an id makes it look like a new property and its saved value starts from the new default.</p>
         </div>
       </div>
@@ -579,7 +582,7 @@
     </section>
 
     <section class="section shell" id="automation" style="padding-top:0">
-      <div class="section-head"><div><span class="eyebrow">Automation category</span><h2>Small, predictable playback rules.</h2></div><p>The safe automation reader currently supports one action: loop at the scene end. It is a real playback branch, not a script.</p></div>
+      <div class="section-head"><div><span class="eyebrow">Automation category</span><h2>Small, predictable playback rules.</h2></div><p>The safe automation reader supports one action: loop at the scene end. It is a real playback branch, requested by a property or by <code>script.js</code>.</p></div>
       <div class="panel panel-pad">
 <pre><code>{
   "schema": 1,
@@ -597,11 +600,11 @@
     </section>
 
     <section class="section shell" id="security" style="padding-top:0">
-      <div class="section-head"><div><span class="eyebrow">Security model</span><h2>What the reader refuses.</h2></div><p>The extension system is a parser, not a plugin runtime. This is the security boundary.</p></div>
+      <div class="section-head"><div><span class="eyebrow">Security model</span><h2>What the reader refuses.</h2></div><p>The extension system is a parser with one bounded sandbox. This is the security boundary.</p></div>
       <div class="how-grid">
-        <article class="how"><b>01</b><h3>Allowlist</h3><p>Only manifest, README, license, theme.css, icons/icons.json, effects/*.json and layout/*.json. Everything else is rejected, including images and hidden metadata.</p></article>
+        <article class="how"><b>01</b><h3>Allowlist</h3><p>Only manifest, README, license, theme.css, script.js, icons/icons.json, effects/*.json and layout/*.json. Everything else is rejected, including images and hidden metadata.</p></article>
         <article class="how"><b>02</b><h3>Paths and archives</h3><p>Absolute paths, <code>..</code>, backslashes, colons, NUL, duplicate entries, oversized entries and archives over the total cap are rejected before commit.</p></article>
-        <article class="how"><b>03</b><h3>Data, never code</h3><p>No JavaScript, DEX, JAR, native library, shell command, WebView, network request or internal file read. Extensions live in their own <code>files/extensions/&lt;id&gt;</code> directory.</p></article>
+        <article class="how"><b>03</b><h3>Data, then a sandbox</h3><p>No DEX, JAR, native library, shell command, WebView or network request. <code>script.js</code> is the only code: QuickJS, no host calls, a short event budget and a 64 KiB source cap. Extensions live in their own <code>files/extensions/&lt;id&gt;</code> directory.</p></article>
       </div>
       <div class="panel panel-pad" style="margin-top:20px">
         <h3>Threat model details</h3>
@@ -610,6 +613,7 @@
           <li>Theme CSS cannot contain <code>url()</code>, <code>@import</code>, selectors or HTML; only palette hex declarations are read.</li>
           <li>Icon paths are vector data, not markup. Invalid paths fall back to the built-in icon.</li>
           <li>Effect JSON is shader source. It runs on the normal GPU engine and is not a native code path, but a pathological shader can still be expensive. Keep effects bounded.</li>
+          <li><code>script.js</code> runs in the QuickJS sandbox used by custom tools: no host functions, no file or network access, one <code>run(input)</code> call at startup, a short tick and time budget, and a 64 KiB source cap. Its return value is treated as untrusted config and checked key by key.</li>
           <li>Property strings are capped at 512 characters. Sliders are clamped again when read, so editing preferences by hand cannot create an unbounded behavior.</li>
           <li>The extensions directory is private app storage. Other apps cannot read it without root or a Schnitt bug.</li>
         </ul>
@@ -623,10 +627,10 @@
           <span class="panel-kicker">macOS / Linux</span>
 <pre><code>cd my-extension
 zip -r ../my-extension.sc \
-  manifest.json README.md theme.css \
+  manifest.json README.md theme.css script.js \
   icons effects layout</code></pre>
           <span class="panel-kicker" style="display:block;margin-top:18px">Windows PowerShell</span>
-<pre><code>Compress-Archive -Path manifest.json,README.md,theme.css,icons,effects,layout `
+<pre><code>Compress-Archive -Path manifest.json,README.md,theme.css,script.js,icons,effects,layout `
   -DestinationPath my-extension.zip
 Rename-Item my-extension.zip my-extension.sc</code></pre>
         </div>
@@ -651,6 +655,7 @@ Rename-Item my-extension.zip my-extension.sc</code></pre>
           <tr><td><b>Theme</b></td><td>Foreground/background contrast is readable in AMOLED mode, the editor and Home. The extension only changes intended colours.</td></tr>
           <tr><td><b>Effects</b></td><td>The effect appears under Imported, every property is visible, keyframes work, preview and export agree, and a malformed shader is not silently black.</td></tr>
           <tr><td><b>Behavior</b></td><td>Auto Scroll follows only while playing, does not move the playhead, and manual scrolling still works.</td></tr>
+          <tr><td><b>Script</b></td><td>A broken <code>script.js</code> never blocks startup; a valid one applies only its documented keys, and disabling the extension removes them after a restart.</td></tr>
           <tr><td><b>Uninstall</b></td><td>Remove the extension, restart and confirm the theme/icon/effect/layout/behavior returns to normal.</td></tr>
         </table>
         <p class="fineprint">The repository includes extension-system unit tests for manifest parsing, path rejection, the bundled bundle, CSS mapping and active-layer selection. Device rendering still needs a human pass on a phone or tablet.</p>
@@ -663,13 +668,14 @@ Rename-Item my-extension.zip my-extension.sc</code></pre>
         <table class="facts">
           <tr><td><b>Choose a .sc extension file</b></td><td>The display name does not end in <code>.sc</code>. Rename the archive; do not rename a folder.</td></tr>
           <tr><td><b>manifest.json is missing</b></td><td>The zip has a parent folder or omits the manifest. Re-zip from inside the extension folder.</td></tr>
-          <tr><td><b>Unsupported file in extension</b></td><td>Remove dotfiles, images, HTML, scripts, native libraries or any file outside the allowlist.</td></tr>
+          <tr><td><b>Unsupported file in extension</b></td><td>Remove dotfiles, images, HTML, JavaScript outside script.js, native libraries or any file outside the allowlist.</td></tr>
           <tr><td><b>Unsafe path in extension</b></td><td>An entry is absolute, contains <code>..</code>, a backslash, a colon or NUL. Rebuild the zip with relative slash paths.</td></tr>
           <tr><td><b>Duplicate file in extension</b></td><td>The same entry name appears twice. Remove one copy.</td></tr>
           <tr><td><b>This extension is too large</b></td><td>The archive exceeds 64 entries, 2 MiB per file or 8 MiB total.</td></tr>
           <tr><td><b>unknown extension category</b></td><td>Use exactly behavior, theme, icons, effects, automation or layout.</td></tr>
-          <tr><td><b>unknown extension capability</b></td><td>Use only the six documented capabilities.</td></tr>
+          <tr><td><b>unknown extension capability</b></td><td>Use only the seven documented capabilities.</td></tr>
           <tr><td><b>theme.css missing or too large</b></td><td>A theme category needs a theme.css at the root, under 64 KiB.</td></tr>
+          <tr><td><b>script.js is too large</b></td><td>Keep script.js under 64 KiB; it is also truncated at that length when read.</td></tr>
           <tr><td><b>icons/icons.json missing or too large</b></td><td>An icons category needs that exact path, under 64 KiB.</td></tr>
           <tr><td><b>effects extension needs 1-24 effect files</b></td><td>Add at least one .json directly inside effects/.</td></tr>
           <tr><td><b>A layout extension needs a layout file</b></td><td>Add a .json directly inside layout/.</td></tr>
@@ -707,11 +713,11 @@ Rename-Item my-extension.zip my-extension.sc</code></pre>
       <div class="section-head"><div><span class="eyebrow">Deliberate limits</span><h2>What is not in the contract.</h2></div><p>These are not missing features waiting to be enabled. They are outside the current safe reader.</p></div>
       <div class="panel panel-pad">
         <ul class="bullets">
-          <li><b>No executable code.</b> No JavaScript, DEX, JAR, native library, shell command, WebView, network access or internal file reads.</li>
+          <li><b>No native executable code.</b> No DEX, JAR, native library, shell command, WebView or network access. <code>script.js</code> runs only in the bounded QuickJS sandbox.</li>
           <li><b>No full CSS themes.</b> Only palette colour variables. No selectors, fonts, spacing, images, animations or layout rules.</li>
           <li><b>No arbitrary icons.</b> Only the four Home bar names and <code>tools.extensions</code>. Path data only, no images or markup.</li>
           <li><b>No editor layout redesign.</b> The layout reader only changes the Tools column count; it cannot move, hide or resize editor controls.</li>
-          <li><b>No scripting automation.</b> The only safe automation action is looping playback at the scene end.</li>
+          <li><b>No scripting automation.</b> <code>script.js</code> runs once at startup and cannot react to playback or edits; the only safe automation action is looping playback at the scene end.</li>
           <li><b>No custom property bindings.</b> A property that no reader knows is stored and displayed, but it does not execute an action.</li>
           <li><b>No extension store or signature.</b> Bundles are local files. Install trusted authors and read the manifest.</li>
         </ul>

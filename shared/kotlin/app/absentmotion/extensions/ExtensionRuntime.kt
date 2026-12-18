@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import app.absentmotion.effects.EffectDefinition
 import app.absentmotion.platform.Context
 import app.absentmotion.platform.Log
+import app.absentmotion.tools.custom.JsLimits
+import app.absentmotion.tools.custom.JsOutcome
+import app.absentmotion.tools.custom.ToolJs
+import app.absentmotion.tools.custom.ToolJsHost
 import app.absentmotion.ui.theme.Palette
 import org.json.JSONObject
 
@@ -38,20 +42,27 @@ object ExtensionRuntime {
         val icons: Map<String, ExtensionIconSpec>,
         val themeCss: String,
         val columns: Int,
+        val scripts: Map<String, ExtensionScript>,
     )
 
     @Volatile private var snapshot: Snapshot? = null
+
+    /** Script results per extension id; written only by the attach thread. */
+    @Volatile private var scriptResults: Map<String, ExtensionScript> = emptyMap()
 
     fun attach(context: Context) {
         val app = context.applicationContext ?: context
         if (appContext === app) return
         appContext = app
+        scriptResults = emptyMap()
         val created = ExtensionStore(app)
         store = created
-        // Installing/upgrading bundled extensions touches disk; keep it off
-        // the main thread (attach runs from AppSettings during startup).
+        // Installing/upgrading bundled extensions touches disk and scripts run
+        // in QuickJS; keep both off the main thread (attach runs from
+        // AppSettings during startup).
         Thread {
             runCatching { created.ensureBundled() }.onFailure { Log.w("Extensions", "bundled install failed", it) }
+            runScripts(created)
             snapshot = null
             revision++
         }.start()
@@ -97,6 +108,7 @@ object ExtensionRuntime {
     /** Safe playback automation currently supported: loop at the scene end. */
     fun automationLoops(): Boolean {
         val state = loaded() ?: return false
+        if (state.scripts.values.any { it.loopPlayback }) return true
         return state.installed.any { extension ->
             extension.enabled && "automation.safe" in extension.manifest.capabilities &&
                 extension.property("loopPlayback")?.let { prop -> prop.flag(state.values[extension.id to prop.id]) } == true
@@ -128,22 +140,18 @@ object ExtensionRuntime {
     }
 
     /**
-     * Timeline visual overrides. A bundle may restyle or re-animate the timeline
-     * itself (`timeline.tracks`) without touching playback logic.
+     * Timeline visual overrides. A bundle may restyle the timeline
+     * (`timeline.tracks`) without touching playback logic. Only the accent is
+     * exposed: the timeline has no honest consumer for a row count or density.
      */
     fun timelineStyle(): JSONObject? {
         val state = loaded() ?: return null
+        state.scripts.values.firstNotNullOfOrNull { it.timelineAccent }?.let { return JSONObject().put("accent", it) }
         for (extension in state.installed) {
             if (!extension.enabled || "timeline.tracks" !in extension.manifest.capabilities) continue
-            val values = state.values
-            val rows = extension.property("rows")?.let { it.number(values[extension.id to it.id]).toInt() }
-            val density = extension.property("density")?.let { it.choice(values[extension.id to it.id]) }
-            val accent = extension.property("accent")?.let { it.value(values[extension.id to it.id]) }
-            if (rows == null && density == null && accent == null) continue
-            return JSONObject()
-                .put("rows", rows ?: 0)
-                .put("density", density ?: "")
-                .put("accent", accent ?: "")
+            val prop = extension.property("accent") ?: continue
+            val accent = prop.value(state.values[extension.id to prop.id]).takeIf { it.matches(HexColour) } ?: continue
+            return JSONObject().put("accent", accent)
         }
         return null
     }
@@ -165,6 +173,7 @@ object ExtensionRuntime {
         val extensionStore = store ?: ExtensionStore(context).also { store = it }
         val installed = runCatching { extensionStore.list() }.getOrDefault(emptyList())
         val enabled = installed.filter { it.enabled }
+        val scripts = scriptResults.filterKeys { id -> enabled.any { it.id == id } }
         val values = HashMap<Pair<String, String>, String>()
         for (ext in installed) for (prop in ext.manifest.properties) values[ext.id to prop.id] = extensionStore.value(ext, prop)
         val effects = ArrayList<EffectDefinition>()
@@ -204,9 +213,48 @@ object ExtensionRuntime {
                 }
             }
         }
+        // Script themes go through the same custom-property reader as theme.css.
+        // A separator keeps the last theme.css declaration from swallowing the first.
+        if (scripts.isNotEmpty() && theme.isNotEmpty()) theme.append(';')
+        for (script in scripts.values) for ((name, hex) in script.theme) theme.append("--$name: $hex;")
+        scripts.values.firstNotNullOfOrNull { it.columns.takeIf { c -> c in 1..3 } }?.let { columns = it }
         return Snapshot(
-            installed, values, effects.distinctBy { it.id }, icons, theme.toString(), columns,
+            installed, values, effects.distinctBy { it.id }, icons, theme.toString(), columns, scripts,
         ).also { snapshot = it }
+    }
+
+    /**
+     * Runs every enabled `script.js` once at startup, sandboxed with no host
+     * access. A failure is logged and skipped: the app still starts.
+     */
+    private fun runScripts(extensionStore: ExtensionStore) {
+        val installed = runCatching { extensionStore.list() }.getOrDefault(emptyList())
+        val results = LinkedHashMap<String, ExtensionScript>()
+        for (extension in installed) {
+            if (!extension.enabled || "script.js" !in extension.manifest.capabilities) continue
+            val file = extension.directory.resolve("script.js")
+            if (!file.isFile) continue
+            val source = runCatching { file.readText().take(ScriptLimit) }.getOrNull() ?: continue
+            val properties = JSONObject()
+            for (property in extension.manifest.properties) properties.put(property.id, extensionStore.value(extension, property))
+            val input = JSONObject()
+                .put("event", "start").put("id", extension.id).put("version", extension.manifest.version)
+                .put("properties", properties).toString()
+            val outcome = runCatching {
+                ToolJs.run(source, input, emptyList(), ToolJsHost(answer = { _, _ -> ByteArray(0) }), JsLimits.Event)
+            }.getOrElse { JsOutcome.Failed(it.message ?: "script failed") }
+            when (outcome) {
+                is JsOutcome.Done -> {
+                    val parsed = parseExtensionScript(outcome.json)
+                    if (parsed.dropped) Log.w("Extensions", "script in ${extension.id} returned unsupported values; they were ignored")
+                    results[extension.id] = parsed.script
+                }
+                is JsOutcome.Failed -> Log.w("Extensions", "script in ${extension.id} failed: ${outcome.message.take(160)}")
+                is JsOutcome.Limit -> Log.w("Extensions", "script in ${extension.id} hit a limit: ${outcome.message.take(160)}")
+                JsOutcome.Stopped -> Log.w("Extensions", "script in ${extension.id} was stopped")
+            }
+        }
+        scriptResults = results
     }
 
     private fun parseIcons(text: String): Map<String, ExtensionIconSpec> {
@@ -232,4 +280,76 @@ object ExtensionRuntime {
         fun files(dir: java.io.File, child: String, extension: String): List<java.io.File> =
             dir.resolve(child).listFiles { f -> f.isFile && f.extension == extension }.orEmpty().sortedBy { it.name }.take(24)
     }
+}
+
+/** What one `script.js` returned, after [parseExtensionScript] checked it. */
+internal data class ExtensionScript(
+    val theme: Map<String, String> = emptyMap(),
+    val timelineAccent: String? = null,
+    val columns: Int = 0,
+    val loopPlayback: Boolean = false,
+)
+
+internal data class ScriptParse(val script: ExtensionScript, val dropped: Boolean)
+
+private val ScriptTopKeys = setOf("theme", "timeline", "tools", "automation")
+private val ScriptKey = Regex("[A-Za-z][A-Za-z0-9-]{0,47}")
+private val HexColour = Regex("#[0-9a-fA-F]{6}")
+private const val ScriptLimit = 64 * 1024
+
+/**
+ * Reads a script result as untrusted config: only the documented keys survive
+ * and every value is checked here. Palette names are checked again by
+ * [ExtensionCss] when the theme is applied, exactly like a theme.css file.
+ */
+internal fun parseExtensionScript(text: String): ScriptParse {
+    val json = runCatching { JSONObject(text) }.getOrNull() ?: return ScriptParse(ExtensionScript(), true)
+    var dropped = false
+    val theme = LinkedHashMap<String, String>()
+    when (val raw = json.opt("theme")) {
+        null -> {}
+        is JSONObject -> {
+            if (raw.length() > 32) dropped = true
+            for (key in raw.keys().asSequence().take(32)) {
+                val hex = raw.optString(key)
+                if (key.matches(ScriptKey) && hex.matches(HexColour)) theme[key] = hex.lowercase() else dropped = true
+            }
+        }
+        else -> dropped = true
+    }
+    var accent: String? = null
+    when (val raw = json.opt("timeline")) {
+        null -> {}
+        is JSONObject -> {
+            val hex = raw.optString("accent")
+            if (hex.matches(HexColour)) accent = hex.lowercase() else if (raw.has("accent")) dropped = true
+            if (raw.keys().asSequence().any { it != "accent" }) dropped = true
+        }
+        else -> dropped = true
+    }
+    var columns = 0
+    when (val raw = json.opt("tools")) {
+        null -> {}
+        is JSONObject -> {
+            val value = raw.opt("columns")
+            val number = value as? Number
+            columns = number?.toInt()?.takeIf { it in 1..3 && number.toDouble() == it.toDouble() } ?: 0
+            if (value != null && columns == 0) dropped = true
+            if (raw.keys().asSequence().any { it != "columns" }) dropped = true
+        }
+        else -> dropped = true
+    }
+    var loop = false
+    when (val raw = json.opt("automation")) {
+        null -> {}
+        is JSONObject -> {
+            val flag = raw.opt("loopPlayback")
+            loop = flag as? Boolean ?: false
+            if (flag != null && flag !is Boolean) dropped = true
+            if (raw.keys().asSequence().any { it != "loopPlayback" }) dropped = true
+        }
+        else -> dropped = true
+    }
+    if (json.keys().asSequence().any { it !in ScriptTopKeys }) dropped = true
+    return ScriptParse(ExtensionScript(theme, accent, columns, loop), dropped)
 }
