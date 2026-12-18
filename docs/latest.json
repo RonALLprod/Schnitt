@@ -1,33 +1,33 @@
 {
-  "tag": "v5.38.0",
-  "name": "Schnitt 5.38.0",
-  "published": "2026-12-18T09:45:24Z",
-  "notes": "# 5.38.0\n\nStem separation with a real model, a redesigned video library, and lighter previews on small phones.\n\n## Stem separation\n\n- **BS-RoFormer stem model**: the split-audio sheet can download the BS-RoFormer model (Q8, about 53 MB) once and runs it natively through the app's GGML engine (`third_party/bsroformer`, `stems_jni.cpp`, `StemsNative.kt`). It separates vocals from the rest; the accompaniment is the mix minus the vocals.\n- **Fast split stays**: without the model (or while it downloads) the stereo-centre split still produces vocals and instrumental, and mono files ask for the model instead of returning a silent stem.\n- **Long audio is safe**: the model runs on overlapping 24-second segments with a crossfade, so a song never holds more than one segment in memory; progress and cancel are wired through the sheet.\n- **Honest limits**: drums, bass, guitar and other stems stay unavailable - this model does not separate them, and they are not faked.\n\n## Video library\n\n- **Search button**: the search field has a send button (and the keyboard's search action), instead of firing a request on every keystroke; network work runs off the main thread and searches are cancelled by the composition when the sheet closes.\n- **Real filters**: relevance/upload-date order and today/this week/this year windows are encoded as YouTube's own `sp` filter; the filter row is a compact segmented control instead of stretched chips.\n- **Scene packs in the app**: ScenePacks, EditPacks and Veels results are parsed and shown in the same grid (series posters, pack rows with quality/size/uploaded, pack previews), with an All-sites search that merges every source in parallel and never lets one failing site hide the others.\n- **Same shape as the image library**: underlined tabs, a search row, a thumbnail grid and a preview sheet.\n\n## Preview memory\n\n- **Heavy scenes preview at a lower resolution**: the editor preview now uses the complexity divisor that was already computed for template previews, so a 46-layer, 131-effect project stops rendering every group and effect layer at full device resolution.\n- **Low-memory trims reach the native side**: at Android's running-low warning the engine now releases pictures, uploads, held images, trails and GPU resources (throttled), instead of waiting for a critical warning that arrived too late.\n- **Picture cache budget** is based on free memory, not just total RAM, and group precompose surfaces are reused per nesting depth and released on trim.\n\n## Look\n\n- **README banner** redesigned around the current cat app icon, with the brand palette and a generator script (`tools/banner.py`).\n",
+  "tag": "v5.38.1",
+  "name": "Schnitt 5.38.1",
+  "published": "2026-12-18T13:59:45Z",
+  "notes": "# 5.38.1\n\nThe AbsentMotion 5.6.5 port, split-audio and Windows fixes, and preview memory work.\n\n## AbsentMotion 5.6.5 (ported)\n\n- **Presets tab**: `PresetsPage.kt` (new), the Presets tab on the phone home and in DeskHome, `presetsOnly` in `TemplatesTab`, `PresetTools`, the preset preview picker, and `loadPill` in `PresetScreen`.\n- **Back up presets / Load presets**: `Backup.kt` and `PresetStore.kt`.\n- **Time Slice**: `shared/assets/effects/timeslice.json`, its help pages and thumbnails, `TimeSliceOf` in `motion.cpp`, the slice pass in `styles.cpp`, `Trails::slice`, and the `fx.slice` / `LayerEffects::slice` wiring.\n- **Export Group**: the `group` flag in `ExportScreen`, `exportScene` in `EditorState`, the top-bar label, and the desktop/Android call sites.\n- **Keyframe buttons**: `KeyNav` in `Timeline`, `keyNote`, `DeskJump`, and the `KeyPrevious`/`KeyNext` icons.\n- **Media Missing**: Don't show again.\n- **Motion Blur while playing** on rotating/scaling layers and on layers that see what is behind them.\n- **Old custom effects** that call `sample(name, ...)` compile again.\n- **AI tools on cut clips** process only the kept part (`AiVideo.kt`, `ClipSmooth.kt`, `VideoBackground.kt`, `DeskAiVideo.kt`).\n- **Groups**: `Layer.trimmedTo` gains `childMediaMs` and `extendedNested`, and leaving a group goes through `exitTo`, so the inner layers extend and the preview syncs. `GroupLengthTest` covers it.\n- **Zoom Blur** answers to the alias Radial Blur.\n- **Paste Style** with several layers was already in the app.\n\n## Audio\n\n- Split audio reads `Layer.soundUri` (audio layers store the file in `node[\"src\"]`), reports a layer with no sound, and imports every stem as an audio layer (`mime = \"audio/wav\"`).\n- Audio effects and Split audio share one row in the audio layer tools.\n\n## Windows\n\n- `deviceMedia` calls `deviceMediaEntries`: MediaStore on Android, `DeskGallery.entries` (real files) on Windows, empty on iOS. A runtime `MediaStore` shim keeps the remaining Android-shaped references addressable.\n- `DeskUninstall` runs the registered uninstaller after the app exits, from Settings > Updates.\n- The Settings > Updates update row opens the existing in-app downloader/installer (`Updater`), which restarts Schnitt after installing.\n\n## Memory\n\n- The editor preview uses `editorPreviewDivisor` (preview quality x scene complexity), shared with the preview cache key.\n- Native trims run at Android's running-low warning (throttled to once per 20 s; always while hidden), not only at critical.\n- Picture budget is `min(totalMem / 8, availMem / 4)`, group offscreens are per nesting depth and released by `ReleaseGroupSurfaces` on trim, held images are capped at 32 MB, and blur samples divide by the larger of the shutter and samples divisors.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 160041529,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-arm64-v8a.apk"
+      "size": 160298881,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.1/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 155192896,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-armeabi-v7a.apk"
+      "size": 155443744,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.1/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 143275505,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-compatible-arm64-v8a.apk"
+      "size": 143437377,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.1/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 138382264,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-compatible-armeabi-v7a.apk"
+      "size": 138537796,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.1/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 181561928,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.0/app-universal.apk"
+      "size": 181844536,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.1/app-universal.apk"
     }
   ]
 }
