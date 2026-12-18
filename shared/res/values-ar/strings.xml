@@ -8386,5 +8386,8 @@
     
     <string name="settings_keep_alive">التشغيل التلقائي والبطارية (%1$s)</string>
     <string name="settings_keep_alive_note">هواتف %1$s توقف تطبيقات الخلفية أسرع. اسمح لـ Schnitt بالتشغيل التلقائي والعمل في الخلفية حتى تكتمل التصديرات والمعاينات.</string>
+    <string name="achievements">الإنجازات</string>
+    <string name="achievement_secret">إنجاز سري</string>
+    <string name="achievement_night_owl">بومة الليل</string>
 </resources>
 

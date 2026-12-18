@@ -8026,5 +8026,8 @@
     
     <string name="settings_keep_alive">شروع خودکار و باتری (%1$s)</string>
     <string name="settings_keep_alive_note">گوشی‌های %1$s برنامه‌های پس‌زمینه را زودتر می‌بندند. اجازه دهید Schnitt خودکار شروع شود و در پس‌زمینه بماند تا خروجی‌ها و پیش‌نمایش‌ها کامل شوند.</string>
+    <string name="achievements">دستاوردها</string>
+    <string name="achievement_secret">دستاورد پنهان</string>
+    <string name="achievement_night_owl">جغد شب</string>
 </resources>
 

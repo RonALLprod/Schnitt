@@ -8026,5 +8026,8 @@
     
     <string name="settings_keep_alive">Autostart at baterya (%1$s)</string>
     <string name="settings_keep_alive_note">Mas mabilis patayin ng %1$s ang mga app sa background. Payagan ang Schnitt na mag-autostart at tumakbo sa background para matapos ang mga export at preview.</string>
+    <string name="achievements">Mga tagumpay</string>
+    <string name="achievement_secret">Lihim na tagumpay</string>
+    <string name="achievement_night_owl">Night Owl</string>
 </resources>
 

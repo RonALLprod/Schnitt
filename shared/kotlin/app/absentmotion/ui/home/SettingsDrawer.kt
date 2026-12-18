@@ -1,5 +1,7 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.library.Achievement
+import app.absentmotion.library.Achievements
 import app.absentmotion.media.MODEL_HIGH_DETAIL_BUDGET
 import app.absentmotion.media.MODEL_TRIANGLE_BUDGET
 import app.absentmotion.media.triangles
@@ -934,6 +936,9 @@ internal fun UpdateSettings(settings: AppSettings) {
     SwitchRow(stringResource(R.string.update_check_on_open), settings.autoUpdateCheck, enabled = true) { settings.chooseUpdates(it) }
     Divider(10.dp)
     ActionRow(stringResource(R.string.update_check_now), busy = Updates.checking) { Updates.check(context, settings, manual = true) }
+    Divider(10.dp)
+    ActionRow(stringResource(R.string.achievements), value = "${Achievements.unlockedCount(context)}/${Achievement.entries.size}") { Achievements.open = true }
+    if (Achievements.open) AchievementsScreen { Achievements.open = false }
     // Chinese ROMs stop background apps sooner; offer their own autostart page.
     app.absentmotion.platform.oemName()?.let { maker ->
         Divider(10.dp)

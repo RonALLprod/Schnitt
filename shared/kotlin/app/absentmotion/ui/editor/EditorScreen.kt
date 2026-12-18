@@ -90,6 +90,7 @@ internal val LocalEditorScope = staticCompositionLocalOf<CoroutineScope> { error
 
 @Composable
 fun EditorScreen(state: EditorState, onExit: () -> Unit) {
+    app.absentmotion.ui.home.AchievementClock()
     val scope = rememberCoroutineScope()
     LaunchedEffect(state) {
         androidx.compose.runtime.snapshotFlow { state.project }.collectLatest { project ->

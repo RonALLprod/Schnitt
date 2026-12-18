@@ -8026,5 +8026,8 @@
     
     <string name="settings_keep_alive">Autostart und Akku (%1$s)</string>
     <string name="settings_keep_alive_note">%1$s-Geräte beenden Hintergrund-Apps früher. Erlaube Schnitt den Autostart und das Arbeiten im Hintergrund, damit Exporte und Vorschauen fertig werden.</string>
+    <string name="achievements">Erfolge</string>
+    <string name="achievement_secret">Geheimer Erfolg</string>
+    <string name="achievement_night_owl">Nachteule</string>
 </resources>
 

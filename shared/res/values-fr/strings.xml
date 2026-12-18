@@ -8116,5 +8116,8 @@
     
     <string name="settings_keep_alive">Démarrage auto et batterie (%1$s)</string>
     <string name="settings_keep_alive_note">Les téléphones %1$s arrêtent plus vite les applis en arrière-plan. Autorisez Schnitt à démarrer automatiquement et à rester en arrière-plan pour que les exports et aperçus se terminent.</string>
+    <string name="achievements">Succès</string>
+    <string name="achievement_secret">Succès secret</string>
+    <string name="achievement_night_owl">Oiseau de nuit</string>
 </resources>
 

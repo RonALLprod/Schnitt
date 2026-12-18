@@ -8026,5 +8026,8 @@
     
     <string name="settings_keep_alive">Autostart en batterij (%1$s)</string>
     <string name="settings_keep_alive_note">%1$s-telefoons stoppen achtergrondapps sneller. Sta Schnitt toe automatisch te starten en op de achtergrond te draaien, zodat exports en previews afronden.</string>
+    <string name="achievements">Prestaties</string>
+    <string name="achievement_secret">Geheime prestatie</string>
+    <string name="achievement_night_owl">Nachtuil</string>
 </resources>
 

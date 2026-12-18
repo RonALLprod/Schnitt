@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,4 +61,14 @@ internal fun RainbowCatBadge(size: Dp = 18.dp) {
         }
         Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize().padding(size * 0.16f))
     }
+}
+
+/** A soft brand-coloured halo behind a staff member's name. */
+internal fun Modifier.staffAura(staff: Boolean): Modifier = if (!staff) this else drawBehind {
+    drawRect(
+        brush = Brush.horizontalGradient(
+            0f to Color(0x00FF6B4A), 0.35f to Color(0x44FF6B4A), 0.65f to Color(0x4434C759), 1f to Color(0x002196F3),
+        ),
+        size = size,
+    )
 }

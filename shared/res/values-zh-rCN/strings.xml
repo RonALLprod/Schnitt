@@ -7940,5 +7940,8 @@
     
     <string name="settings_keep_alive">自启动与电池（%1$s）</string>
     <string name="settings_keep_alive_note">%1$s 手机更早停止后台应用。请允许 Schnitt 自启动并在后台运行，让导出和预览能够完成。</string>
+    <string name="achievements">成就</string>
+    <string name="achievement_secret">隐藏成就</string>
+    <string name="achievement_night_owl">夜猫子</string>
 </resources>
 

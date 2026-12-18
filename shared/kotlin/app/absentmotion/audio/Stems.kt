@@ -177,6 +177,7 @@ object Stems {
             StemsNative.nativeClose(handle)
         }
         progress(1f)
+        app.absentmotion.library.Achievements.add(context, app.absentmotion.library.Achievement.Counter.Stems)
         return files
     }
 

@@ -7945,5 +7945,8 @@
     
     <string name="settings_keep_alive">Mulai otomatis dan baterai (%1$s)</string>
     <string name="settings_keep_alive_note">Ponsel %1$s menghentikan aplikasi latar belakang lebih cepat. Izinkan Schnitt memulai otomatis dan berjalan di latar belakang agar ekspor dan pratinjau selesai.</string>
+    <string name="achievements">Pencapaian</string>
+    <string name="achievement_secret">Pencapaian rahasia</string>
+    <string name="achievement_night_owl">Burung hantu malam</string>
 </resources>
 

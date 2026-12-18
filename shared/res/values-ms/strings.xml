@@ -7936,5 +7936,8 @@
     
     <string name="settings_keep_alive">Mula automatik dan bateri (%1$s)</string>
     <string name="settings_keep_alive_note">Telefon %1$s menghentikan aplikasi latar belakang lebih awal. Benarkan Schnitt bermula automatik dan berjalan di latar belakang supaya eksport dan pratonton selesai.</string>
+    <string name="achievements">Pencapaian</string>
+    <string name="achievement_secret">Pencapaian rahsia</string>
+    <string name="achievement_night_owl">Burung hantu</string>
 </resources>
 

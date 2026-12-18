@@ -1664,7 +1664,7 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(comment.author?.name?.takeIf { it.isNotBlank() } ?: comment.author?.username ?: "", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(comment.author?.name?.takeIf { it.isNotBlank() } ?: comment.author?.username ?: "", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.staffAura(comment.author?.staff == true))
                                     comment.author?.verification?.let { VerificationBadge(it) }
                                     comment.author?.let { ProfileBadges(it) }
                                     Text("@" + (comment.author?.username ?: "") + " · " + formatWhen(comment.createdAt), color = Am.HomeMid, fontSize = 11.sp)
@@ -1838,7 +1838,7 @@ private fun ProfileDialog(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(current.name.takeIf { it.isNotBlank() } ?: current.username, color = Am.HomeInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(current.name.takeIf { it.isNotBlank() } ?: current.username, color = Am.HomeInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.staffAura(current.staff))
                             VerificationBadge(current.verification)
                             ProfileBadges(current)
                         }
@@ -1995,7 +1995,7 @@ private fun ProfileListDialog(profileId: String, kind: String, onClose: () -> Un
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(person.name.takeIf { it.isNotBlank() } ?: person.username, color = Am.HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(person.name.takeIf { it.isNotBlank() } ?: person.username, color = Am.HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.staffAura(person.staff))
                                     VerificationBadge(person.verification)
                                     ProfileBadges(person)
                                 }
@@ -2242,7 +2242,7 @@ private fun SearchPeopleDialog(onClose: () -> Unit, onOpenProfile: (String) -> U
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(person.name.takeIf { it.isNotBlank() } ?: person.username, color = Am.HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(person.name.takeIf { it.isNotBlank() } ?: person.username, color = Am.HomeInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.staffAura(person.staff))
                                 VerificationBadge(person.verification)
                                 ProfileBadges(person)
                             }

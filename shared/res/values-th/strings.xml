@@ -7936,5 +7936,8 @@
     
     <string name="settings_keep_alive">เริ่มอัตโนมัติและแบตเตอรี่ (%1$s)</string>
     <string name="settings_keep_alive_note">โทรศัพท์ %1$s หยุดแอปเบื้องหลังเร็วกว่า อนุญาตให้ Schnitt เริ่มอัตโนมัติและทำงานเบื้องหลังเพื่อให้การส่งออกและตัวอย่างเสร็จ</string>
+    <string name="achievements">ความสำเร็จ</string>
+    <string name="achievement_secret">ความสำเร็จลับ</string>
+    <string name="achievement_night_owl">นกฮูกกลางคืน</string>
 </resources>
 

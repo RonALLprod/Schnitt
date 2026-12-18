@@ -8206,5 +8206,8 @@
     
     <string name="settings_keep_alive">Автозапуск и батарея (%1$s)</string>
     <string name="settings_keep_alive_note">Телефоны %1$s раньше останавливают фоновые приложения. Разрешите Schnitt автозапуск и работу в фоне, чтобы экспорт и предпросмотр завершились.</string>
+    <string name="achievements">Достижения</string>
+    <string name="achievement_secret">Секретное достижение</string>
+    <string name="achievement_night_owl">Полуночник</string>
 </resources>
 

@@ -8116,5 +8116,8 @@
     
     <string name="settings_keep_alive">Avvio automatico e batteria (%1$s)</string>
     <string name="settings_keep_alive_note">I telefoni %1$s chiudono prima le app in background. Consenti a Schnitt l\'avvio automatico e l\'esecuzione in background così esportazioni e anteprime finiscono.</string>
+    <string name="achievements">Obiettivi</string>
+    <string name="achievement_secret">Obiettivo segreto</string>
+    <string name="achievement_night_owl">Nottambulo</string>
 </resources>
 

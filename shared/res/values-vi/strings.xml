@@ -7936,5 +7936,8 @@
     
     <string name="settings_keep_alive">Tự khởi động và pin (%1$s)</string>
     <string name="settings_keep_alive_note">Điện thoại %1$s dừng ứng dụng chạy nền sớm hơn. Cho phép Schnitt tự khởi động và chạy nền để xuất và xem trước hoàn tất.</string>
+    <string name="achievements">Thành tựu</string>
+    <string name="achievement_secret">Thành tựu bí mật</string>
+    <string name="achievement_night_owl">Cú đêm</string>
 </resources>
 

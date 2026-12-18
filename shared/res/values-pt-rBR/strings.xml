@@ -8116,5 +8116,8 @@
     
     <string name="settings_keep_alive">Início automático e bateria (%1$s)</string>
     <string name="settings_keep_alive_note">Celulares %1$s param apps em segundo plano mais cedo. Permita que o Schnitt inicie automaticamente e rode em segundo plano para exports e prévias terminarem.</string>
+    <string name="achievements">Conquistas</string>
+    <string name="achievement_secret">Conquista secreta</string>
+    <string name="achievement_night_owl">Coruja noturna</string>
 </resources>
 

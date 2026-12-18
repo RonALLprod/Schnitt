@@ -7936,5 +7936,8 @@
     
     <string name="settings_keep_alive">自啟動與電池（%1$s）</string>
     <string name="settings_keep_alive_note">%1$s 手機會更早停止背景應用程式。請允許 Schnitt 自啟動並在背景執行，讓匯出與預覽能完成。</string>
+    <string name="achievements">成就</string>
+    <string name="achievement_secret">隱藏成就</string>
+    <string name="achievement_night_owl">夜貓子</string>
 </resources>
 
