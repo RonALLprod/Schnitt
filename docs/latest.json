@@ -1,33 +1,43 @@
 {
-  "tag": "v5.37.1",
-  "name": "Schnitt 5.37.1",
-  "published": "2026-12-18T00:23:51Z",
-  "notes": "# 5.37.1\n\nSafe mode now understands what really happened, the Aurea Editor looks like a pack page, and every version ships its notes.\n\n## Safe mode\n\n- **Crash vs exit.** SafeMode now reads Android's process exit reasons (crash, native crash, ANR count; a normal exit, swipe away or a background kill do not), so a deliberate exit or a system kill never starts the next launch in safe mode. Below Android 11 an uncaught-exception handler records the crash synchronously before the process dies.\n- **Exit is remembered.** Choosing Exit in the safe-mode dialog clears the streak instead of reoffering it next launch.\n- **Settings switch.** Safe mode can be turned off in Settings > Advanced (on by default), and the startup check runs once per process even when the activity is recreated.\n\n## Effects\n\n- **Aurea Editor as a pack page.** The dialog now uses the same sheet as a Community pack: hero, byline, effect count, category tags, an \"Effects included\" lazy grid with a drawn (category-coloured) thumbnail per effect, and Cancel / Import Aurea plugin in the bottom bar.\n- **Crash fix.** The effect list keyed rows by category/name, which crashed when Aurea reused a name; rows are keyed by index now.\n\n## What's New\n\n- **Notes for 5.37.0 and 5.37.1** are shipped (5.37.0's were missing), and `WhatsNewTest.theCurrentVersionHasNotes` fails the suite when the current version has no notes file.\n- The 5.36.6 and 5.36.7 notes had backticks the reader rejects; they are plain text now.\n\n## Computer build\n\n- **The desktop test suite compiles again** against the current APIs (attachDesktop sample divisor, renderPreview refPx, capturePreviewFrame accept, ImportDialog store, ExportDebug counters, tool sheet, removed transform tab and shortcut entries). Four tests whose APIs no longer exist were removed; they stay in git history.\n",
+  "tag": "v5.37.2",
+  "name": "Schnitt 5.37.2",
+  "published": "2026-12-18T01:35:49Z",
+  "notes": "# 5.37.2\r\n\r\nA small release: the Aurea Editor gets the pack page's real buttons, and its effect grid does less text work.\r\n\r\n## Effects\r\n\r\n- **Import is the top-right action.** `ToolSheet` now takes an optional header action, and the Aurea Editor uses it for the .aureaplugin import (Import icon, described by the import string), instead of putting Import in the bottom row.\r\n- **The bottom row is Cancel and Add.** Add confirms the Aurea pack, which is bundled as its own pack (`shared/assets/aurea-effects`), so there is nothing to download; it closes the sheet and says so.\r\n- **The effect grid draws faster.** The 8sp effect labels are clipped instead of ellipsized. Android's ellipsis measurement runs the `IndentationFixSpan` path that re-measures the line, and this grid lists 612 effects.\r\n- **Nova Editor Effects shows its app icon.** The creator tile falls back to `effect-packs/nova.png` when no cover has been rendered, and the pack page hero does the same when the community index has no cover for the pack.\r\n\r\n## Thumbnails\r\n\r\n- Nova's pack has 1283 effects and only 144 real thumbnails in the community source; the rest are rendered on demand by the engine, and no other source exists. Aurea's 612 effects have no stored thumbnails and no effect-to-shader mapping in the APK, so a real rendered preview cannot be generated for them; the Aurea grid draws a category-coloured tile per effect instead.\r\n\r\n## Not changed\r\n\r\n- The ANR reported in 5.37.1 was a text-layout stall in the editor. The only part of that stack this code matches is the ellipsized grid label above; if it happens again, the screen it happened on would pin it down.\r\n\r\n## Computer build\r\n\r\n- The desktop test suite still compiles and `TilesWholeLayerTest` and `AureaPortTest` pass.\r\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 159384502,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-arm64-v8a.apk"
+      "size": 159386358,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 154607743,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-armeabi-v7a.apk"
+      "size": 154609595,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 142615118,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-compatible-arm64-v8a.apk"
+      "size": 142617430,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 137795067,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-compatible-armeabi-v7a.apk"
+      "size": 137797379,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 180425200,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.1/app-universal.apk"
+      "size": 180427056,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-universal.apk"
+    },
+    {
+      "name": "Schnitt-5.37.2-windows-x64-setup.exe",
+      "size": 399249088,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/Schnitt-5.37.2-windows-x64-setup.exe"
+    },
+    {
+      "name": "Schnitt-5.37.2-windows-x64.ampack",
+      "size": 398429376,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/Schnitt-5.37.2-windows-x64.ampack"
     }
   ]
 }
