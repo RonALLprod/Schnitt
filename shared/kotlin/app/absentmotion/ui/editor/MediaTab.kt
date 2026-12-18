@@ -254,6 +254,7 @@ internal fun MediaTab(state: EditorState, modifier: Modifier, library: AddLibrar
     var search by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var imageLibrary by remember { mutableStateOf(false) }
+    var videoLibrary by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val picks = library.picks
     DisposableEffect(Unit) { onDispose { picks.clear() } }
@@ -342,6 +343,9 @@ internal fun MediaTab(state: EditorState, modifier: Modifier, library: AddLibrar
             item(key = "imageLibrary") {
                 MediaTile(mediaCell, app.absentmotion.ui.home.HomeIcons.Notes, stringResource(R.string.image_library), false) { imageLibrary = true }
             }
+            item(key = "videoLibrary") {
+                MediaTile(mediaCell, ChromeIcons.MediaTab, stringResource(R.string.video_library), false) { videoLibrary = true }
+            }
             if (app.absentmotion.platform.PlatformFeatures.linkFolders) item(key = "folder") {
                 MediaTile(mediaCell, app.absentmotion.ui.home.HomeIcons.Folder, app.absentmotion.platform.linkFolderLabel(), false) { app.absentmotion.platform.linkMediaFolder() }
             }
@@ -400,6 +404,7 @@ internal fun MediaTab(state: EditorState, modifier: Modifier, library: AddLibrar
         if (tall) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(96.dp), Modifier.fillMaxSize(), content = cells)
         else LazyHorizontalGrid(AtLeastTwo(96.dp), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(0.dp), content = cells)
         if (imageLibrary) ImageLibrarySheet(state) { imageLibrary = false }
+        if (videoLibrary) VideoLibrarySheet(state) { videoLibrary = false }
         Presence(searching) {
             Box(Modifier.align(Alignment.TopCenter).presence(slide = -1f).fillMaxWidth().background(Am.Panel).padding(6.dp)) {
                 SearchField(search, { search = it }, Modifier.fillMaxWidth().height(36.dp), hint = stringResource(R.string.mediatab_search_hint), autoFocus = true,

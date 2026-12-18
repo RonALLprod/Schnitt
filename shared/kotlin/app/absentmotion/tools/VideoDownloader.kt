@@ -55,6 +55,11 @@ class SavedMedia(val uri: Uri, val mime: String, val name: String) {
 /** One flat search hit: [page] is the item's own watch/page URL. */
 data class AudioSearchHit(val id: String, val title: String, val page: String, val durationSeconds: Double = 0.0)
 
+data class VideoSearchHit(
+    val id: String, val title: String, val author: String, val page: String,
+    val durationSeconds: Double = 0.0, val thumbnail: String? = null,
+)
+
 internal const val PYTHON_RELEASE = "https://www.python.org/ftp/python/3.14.10/"
 internal const val YT_DLP_RELEASES = "https://github.com/yt-dlp/yt-dlp/releases"
 private const val PYTHON_LIB = "libpython3.14.so"
@@ -384,6 +389,47 @@ object VideoDownloader : VideoFetcher {
         } else hits
         return windowed.distinctBy { it.page }
     }
+
+    /**
+     * One flat page of video hits, for the video library. [byDate] asks
+     * YouTube for upload-date order instead of relevance.
+     */
+    suspend fun searchVideos(context: Context, query: String, byDate: Boolean, offset: Int, limit: Int): List<VideoSearchHit> {
+        val text = query.trim().substringAfter("ytsearch:", query.trim()).substringAfter("ytsearchdate:", query.trim()).trim()
+        if (text.isBlank()) return emptyList()
+        val boundedLimit = limit.coerceIn(1, 20)
+        val boundedOffset = offset.coerceAtLeast(0)
+        val window = "${boundedOffset + 1}:${boundedOffset + boundedLimit}"
+        val target = if (text.startsWith("http://") || text.startsWith("https://")) text
+            else "${if (byDate) "ytsearchdate" else "ytsearch"}${boundedOffset + boundedLimit}:$text"
+        val data = python(context, JSONObject().put("op", "check").put("url", target).put("flat", true).put("playlist_items", window))
+        val items = data.optJSONArray("items") ?: return emptyList()
+        val hits = ArrayList<VideoSearchHit>()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val stubUrl = item.optJSONArray("formats")?.optJSONObject(0)?.optString("url")
+            val page = listOf(item.optString("page"), item.optString("url"), stubUrl)
+                .firstOrNull { it != null && (it.startsWith("http://") || it.startsWith("https://")) }.orEmpty()
+            if (page.isEmpty()) continue
+            val id = item.optString("id")
+            val thumbs = item.optJSONArray("thumbnails")
+            val thumbnail = (if (thumbs != null && thumbs.length() > 0) thumbs.optJSONObject(thumbs.length() - 1)?.optString("url") else null)
+                ?.takeIf { it.isNotBlank() }
+                ?: id.takeIf { it.isNotBlank() }?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+            hits += VideoSearchHit(id, item.optString("title").ifBlank { page }, item.optString("uploader").ifBlank { item.optString("channel") },
+                page, item.optDouble("duration", 0.0), thumbnail)
+        }
+        return hits.distinctBy { it.page }
+    }
+
+    /** Downloads [url] at the best quality and saves it, for a one-tap import. */
+    suspend fun importBest(context: Context, url: String, progress: (Float) -> Unit): List<SavedMedia> {
+        val info = parseLinkInfo(python(context, JSONObject().put("op", "check").put("url", url)).toString())
+        val item = info.items.firstOrNull() ?: throw DownloadProblem(R.string.downloader_error_novideo)
+        val options = qualities(item, SaveMode.Both, av1Hardware)
+        return download(context, url, info, SaveMode.Both, defaultQuality(options, SaveMode.Both), progress)
+    }
+
 
     /**
      * Resolves one link for audio preview: the parsed [LinkInfo] plus,

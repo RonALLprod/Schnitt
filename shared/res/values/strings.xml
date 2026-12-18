@@ -8277,6 +8277,21 @@
     <string name="aurea_import_plugin">Import .aureaplugin</string>
     <string name="aurea_already_added">Aurea effects are already in your library</string>
     <string name="settings_safe_mode">Safe mode</string>
+    <string name="video_library">Video library</string>
+    <string name="video_library_videos">Videos</string>
+    <string name="video_library_scene_packs">Scene packs</string>
+    <string name="video_library_overlays">Overlays</string>
+    <string name="video_library_search">Search videos, or paste a video link</string>
+    <string name="video_library_relevance">Relevance</string>
+    <string name="video_library_newest">Upload date</string>
+    <string name="video_library_all_sites">All sites</string>
+    <string name="video_library_open_site">Open site</string>
+    <string name="video_library_site_hint">Paste a video link from this site in the search box: it opens through the video downloader.</string>
+    <string name="video_library_import">Import</string>
+    <string name="video_library_imported">Video added to the timeline</string>
+    <string name="video_library_failed">Could not load the video</string>
+    <string name="video_library_none">Nothing found</string>
+    <string name="video_library_start">Search a site, or paste a video link</string>
 
     <string name="admin_badge_custom">Custom badge (transparent PNG)</string>
 
