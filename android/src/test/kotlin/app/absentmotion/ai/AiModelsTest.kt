@@ -21,10 +21,12 @@ class AiModelsTest {
 
     @Test fun everyModelFileIsPinnedWithSizeAndHash() {
         assertEquals(AiModel.entries.size, AiModel.entries.map { it.folder }.toSet().size)
+        // Audio models have no megapixel cost and live on Hugging Face.
+        val audio = setOf(AiModel.StemModel)
         for (model in AiModel.entries) {
             assertTrue(model.files.isNotEmpty())
             assertTrue(model.licence.isNotBlank())
-            assertTrue(model.gmacPerMegapixel > 0)
+            if (model !in audio) assertTrue(model.gmacPerMegapixel > 0)
             for (file in model.files) {
                 assertTrue(file.bytes > 0)
                 assertTrue(file.sha256.matches(Regex("[0-9a-f]{64}")))
@@ -34,7 +36,9 @@ class AiModelsTest {
         }
         val rife = listOf(AiModel.SmoothLow, AiModel.SmoothMedium, AiModel.SmoothHigh)
         assertTrue(rife.all { m -> m.files.all { "/13338e38debe2e400b3eeecf6792312d01a692f9/models/${m.folder}/" in it.url } })
-        assertTrue((AiModel.entries - rife.toSet() - setOf(AiModel.Cutout, AiModel.CutoutSmall, AiModel.SplitParts, AiModel.DetailMax, AiModel.CartoonMax, AiModel.Noise, AiModel.RemoveLight, AiModel.RemoveStrong)).all { m -> m.files.all { it.url == MODEL_RELEASE + it.name } })
+        assertTrue((AiModel.entries - rife.toSet() - audio - setOf(AiModel.Cutout, AiModel.CutoutSmall, AiModel.SplitParts, AiModel.DetailMax, AiModel.CartoonMax, AiModel.Noise, AiModel.RemoveLight, AiModel.RemoveStrong)).all { m -> m.files.all { it.url == MODEL_RELEASE + it.name } })
+        assertTrue(AiModel.StemModel.files.all { it.url.startsWith("https://huggingface.co/") })
+        assertEquals(AiModel.StemModel.bytes, AiModel.StemModel.files.sumOf { it.bytes })
         assertTrue(listOf(AiModel.DetailMax, AiModel.CartoonMax).all { model -> model.files.all { it.url == MODEL_RELEASE_5 + it.name } })
         assertEquals(listOf(MODEL_RELEASE_9 + "dpdfnet2_48khz_hr.param", MODEL_RELEASE_9 + "dpdfnet2_48khz_hr.bin"), AiModel.Noise.files.map { it.url })
         assertTrue(MODEL_RELEASE_9.endsWith("/releases/download/ai-models-9/"))
