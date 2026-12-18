@@ -126,6 +126,7 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
                 1 -> when {
                     settled.isNotBlank() && looksLikeLink(settled) -> VideoLibrary.resolve(context, settled)
                     settled.isBlank() -> emptyList()
+                    site?.host == "pinterest.com" -> VideoLibrary.pinterest(settled)
                     site == null || site?.host == "sakugabooru.com" -> VideoLibrary.sakugabooru(settled, order, 0)
                     else -> emptyList()
                 }
@@ -183,7 +184,7 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
                     problem != null -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(problem!!, color = Am.OnDark, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
                     }
-                    tab == 1 && site != null && site?.host != "sakugabooru.com" -> Column(
+                    tab == 1 && site != null && site?.host !in setOf("sakugabooru.com", "pinterest.com") -> Column(
                         Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(site!!.label, color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -197,8 +198,10 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
                         stringResource(if (query.isBlank()) R.string.video_library_start else R.string.video_library_none),
                         Modifier.align(Alignment.Center).padding(24.dp), color = Am.OnDarkDim, fontSize = 14.sp, textAlign = TextAlign.Center,
                     )
-                    else -> LazyVerticalGrid(GridCells.Adaptive(118.dp), Modifier.fillMaxSize().padding(8.dp)) {
-                        items(results, key = { it.site + it.id + it.page }) { hit -> VideoCard(hit) { picked = hit } }
+                    else -> LazyVerticalGrid(GridCells.Adaptive(if (results.any { it.site == "Pinterest" }) 130.dp else 118.dp), Modifier.fillMaxSize().padding(8.dp)) {
+                        items(results, key = { it.site + it.id + it.page }) { hit ->
+                            if (hit.site == "Pinterest") PinterestCard(hit) { picked = hit } else VideoCard(hit) { picked = hit }
+                        }
                     }
                 }
             }
@@ -271,6 +274,20 @@ private fun VideoCard(hit: VideoLibrary.Hit, onClick: () -> Unit) {
         }
         Text(hit.title, Modifier.padding(top = 4.dp), color = Am.OnDark, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(hit.site, Modifier.padding(top = 1.dp), color = Am.OnDarkDim, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+/** Pinterest pins are portrait videos: a tall tile with a play mark. */
+@Composable
+private fun PinterestCard(hit: VideoLibrary.Hit, onClick: () -> Unit) {
+    Box(Modifier.padding(4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.75f).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
+            NetworkThumb(hit.thumbnail, Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.Center).size(34.dp).clip(RoundedCornerShape(50)).background(Color(0x66000000)), Alignment.Center) {
+                Icon(ChromeIcons.Play, null, Modifier.size(18.dp), tint = Color.White)
+            }
+            Text("Pinterest", Modifier.align(Alignment.BottomStart).padding(6.dp), color = Color.White, fontSize = 10.sp)
+        }
     }
 }
 

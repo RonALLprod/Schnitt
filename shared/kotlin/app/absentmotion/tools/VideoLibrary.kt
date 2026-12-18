@@ -114,6 +114,51 @@ object VideoLibrary {
         return hits
     }
 
+    // ------------------------------------------------------------------ Pinterest
+
+    /** Pinterest's video search page embeds each pin's video variants as JSON;
+     *  its scroll API refuses anonymous requests, so this is the first page. */
+    suspend fun pinterest(query: String): List<Hit> {
+        if (query.isBlank()) return emptyList()
+        val html = read("https://www.pinterest.com/search/videos/?q=" + URLEncoder.encode(query, "UTF-8"))
+        val hits = LinkedHashMap<String, Hit>()
+        var at = html.indexOf("\"videos\":")
+        while (at >= 0) {
+            val open = html.indexOf('{', at + 9)
+            val block = if (open >= 0) jsonObject(html, open) else null
+            if (block != null) {
+                val variant = Regex("\"url\"\\s*:\\s*\"(https://[^\"]+\\.mp4[^\"]*)\"[^}]*?\"thumbnail\"\\s*:\\s*\"([^\"]+)\"", RegexOption.DOT_MATCHES_ALL).find(block)
+                val stream = variant?.groupValues?.get(1)
+                if (stream != null && stream !in hits) {
+                    hits[stream] = Hit("Pinterest", stream.hashCode().toString(), "Pinterest video", "Pinterest", 0L,
+                        variant.groupValues[2].ifEmpty { null }, stream, stream)
+                }
+            }
+            at = html.indexOf("\"videos\":", at + 9)
+        }
+        return hits.values.toList()
+    }
+
+    /** The balanced JSON object starting at [from], string-aware. */
+    private fun jsonObject(text: String, from: Int): String? {
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        for (i in from until text.length) {
+            val c = text[i]
+            if (quoted) {
+                if (escaped) escaped = false
+                else if (c == '\\') escaped = true
+                else if (c == '"') quoted = false
+            } else when (c) {
+                '"' -> quoted = true
+                '{' -> depth++
+                '}' -> { depth--; if (depth == 0) return text.substring(from, i + 1) }
+            }
+        }
+        return null
+    }
+
     // ---------------------------------------------------------------- Paste link
 
     /** Resolves a pasted link: Mega links list their videos, others go to yt-dlp. */
