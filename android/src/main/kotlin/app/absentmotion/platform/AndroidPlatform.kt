@@ -576,6 +576,8 @@ fun revealDeskFile(uri: android.net.Uri) {}
 
 internal fun loadNoiseLibrary() { System.loadLibrary("amengine") }
 
+internal fun loadStemsLibrary() { System.loadLibrary("stems_jni") }
+
 internal suspend fun desktopReverse(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.ReversedClip = error("Desktop only")
 
 internal suspend fun desktopVideoMatte(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, side: Int, keep: List<app.absentmotion.ai.Tap>, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.VideoMatte = error("Desktop only")

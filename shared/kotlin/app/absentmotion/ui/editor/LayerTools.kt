@@ -234,10 +234,12 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
                 listOfNotNull(presets, Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true },
                     Tile(BeatLinkTool, active = links.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true },
                     if (app.absentmotion.platform.PlatformFeatures.ai) Tile(AiTools) { openEffectBrowser(state, "ai") } else null),
-                // Audio effects live below the presets, opened as the same
-                // full rack that used to sit inside the volume panel.
-                listOf(Tile(AudioFxTool) { state.easingOpen = false; state.audioFxFocus = null; state.audioFxOpen = true }),
-                listOf(Tile(SplitAudioTool) { state.splitAudioOpen = true }),
+                // Audio effects and split audio share one row, opened as the
+                // same full rack that used to sit inside the volume panel.
+                listOf(
+                    Tile(AudioFxTool) { state.easingOpen = false; state.audioFxFocus = null; state.audioFxOpen = true },
+                    Tile(SplitAudioTool) { state.splitAudioOpen = true },
+                ),
                 )
             }
             "camera" -> listOf(

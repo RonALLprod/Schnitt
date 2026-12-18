@@ -108,11 +108,15 @@ internal enum class AiModel(val folder: String, @StringRes val title: Int, val l
         hosted(ENCODER_PARAM, 35_461, "566f71ddf61067a455790c61387fcb85e48e241bb2169c38b541d53a04296f65", MODEL_RELEASE_8),
         hosted(ENCODER_BIN, 14_601_812, "970e5d9c9ffa1e9676b1262d6b5a17d45db14277f1fae73728158a38d9258622", MODEL_RELEASE_8),
         hosted(DECODER_PARAM, 17_204, "b7046704fcad0d4d46186aa06e3fb137dce19e2dd50ed1e7db4e97406c28232c", MODEL_RELEASE_8),
-        hosted(DECODER_BIN, 9_951_920, "96189b4802d3927fc5555415e261105277d6d0f5c5f3444c739ebf9b0d006fa9", MODEL_RELEASE_8)));
+        hosted(DECODER_BIN, 9_951_920, "96189b4802d3927fc5555415e261105277d6d0f5c5f3444c739ebf9b0d006fa9", MODEL_RELEASE_8))),
+    StemModel("bs-roformer", R.string.split_audio, "BS-RoFormer (GPL-3.0)", 0.0, listOf(
+        ModelFile("BSRoformer-anvuew-Q8_0.gguf",
+            "https://huggingface.co/chenmozhijin/BSRoformer-GGUF/resolve/main/anvuew/BS-RoFormer/BSRoformer-anvuew-Q8_0.gguf",
+            55_663_712, "f0b0093b29ec92aaf6a866973996953a6687df02e0cad68a3833672060c177af")));
 
     val bytes: Long get() = files.sumOf { it.bytes }
     val param: String? get() = files.firstOrNull { it.name.endsWith(".param") }?.name
-    val bin: String get() = files.first { it.name.endsWith(".bin") }.name
+    val bin: String? get() = files.firstOrNull { it.name.endsWith(".bin") }?.name
 
     fun dir(context: Context) = File(context.filesDir, "models/ai/$folder")
     fun file(context: Context, name: String) = File(dir(context), name)

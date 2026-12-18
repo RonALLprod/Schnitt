@@ -444,6 +444,8 @@ fun revealDeskFile(uri: android.net.Uri) { app.absentmotion.desk.DeskFiles.revea
 
 internal fun loadNoiseLibrary() { app.absentmotion.pc.engine.DesktopNative.hashCode() }
 
+internal fun loadStemsLibrary() { app.absentmotion.pc.engine.DesktopNative.hashCode() }
+
 internal suspend fun desktopReverse(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.ReversedClip = app.absentmotion.ai.desktopReverse(context, layer, media, progress)
 
 internal suspend fun desktopVideoMatte(context: android.content.Context, layer: app.absentmotion.model.Layer, media: app.absentmotion.model.MediaDeclaration, side: Int, keep: List<app.absentmotion.ai.Tap>, progress: app.absentmotion.ai.AiProgress): app.absentmotion.ai.VideoMatte = app.absentmotion.ai.desktopVideoMatte(context, layer, media, side, keep, progress)

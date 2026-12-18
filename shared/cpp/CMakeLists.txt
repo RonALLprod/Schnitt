@@ -111,6 +111,16 @@ add_library(whisper_jni SHARED whisper_jni.cpp)
 target_compile_options(whisper_jni PRIVATE -O3 -g0 -fvisibility=hidden -Wall)
 target_link_libraries(whisper_jni PRIVATE whisper -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 
+# BS-RoFormer stem separation (MIT, GGML): reuses whisper.cpp's ggml.
+set(BSR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/bsroformer)
+add_library(bs_roformer STATIC ${BSR_DIR}/src/model.cpp ${BSR_DIR}/src/inference.cpp)
+target_include_directories(bs_roformer PUBLIC ${BSR_DIR}/include PRIVATE ${BSR_DIR}/src)
+target_link_libraries(bs_roformer PUBLIC ggml)
+target_compile_options(bs_roformer PRIVATE -O3 -g0 -fexceptions -fvisibility=hidden)
+add_library(stems_jni SHARED stems_jni.cpp)
+target_compile_options(stems_jni PRIVATE -O3 -g0 -fexceptions -fvisibility=hidden -Wall)
+target_link_libraries(stems_jni PRIVATE bs_roformer -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+
 get_target_property(GGML_CPU_DIR ggml-cpu SOURCE_DIR)
 get_target_property(GGML_CPU_SOURCES ggml-cpu SOURCES)
 list(TRANSFORM GGML_CPU_SOURCES PREPEND ${GGML_CPU_DIR}/)

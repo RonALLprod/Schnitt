@@ -436,7 +436,7 @@ internal object TestHooks {
             val picks = mapOf(
                 app.absentmotion.ai.CUTOUT_PARAM_768 to files.first { it.name.endsWith(".param") && "768" in it.name },
                 app.absentmotion.ai.CUTOUT_PARAM_1024 to files.first { it.name.endsWith(".param") && "1024" in it.name },
-                model.bin to files.first { it.name.endsWith(".bin") },
+                checkNotNull(model.bin) to files.first { it.name.endsWith(".bin") },
             )
             model.dir(activity).mkdirs()
             val stamps = activity.getSharedPreferences("ai_models", android.content.Context.MODE_PRIVATE).edit()

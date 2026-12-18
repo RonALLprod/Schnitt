@@ -145,8 +145,8 @@ internal class AiNet private constructor(private val handle: Long, private val g
             val param = model.file(context, checkNotNull(paramName)).path
             val useGpu = gpu && !cpuOnly && !app.absentmotion.Tier.openGl
             if (useGpu) AiDevice.gpuRunning(context, true)
-            val bin = model.file(context, model.bin).path
-            val other = blend?.let { it.file(context, it.bin).path }
+            val bin = model.file(context, checkNotNull(model.bin) { "${model.name} has no ncnn weights" }).path
+            val other = blend?.let { other -> other.file(context, checkNotNull(other.bin) { "${other.name} has no ncnn weights" }).path }
             var handle = try {
                 AiNative.nativeOpen(param, bin, other, weight, useGpu)
             } catch (t: Throwable) {

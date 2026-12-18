@@ -8284,6 +8284,10 @@
     <string name="video_library_search">Search videos, or paste a video link</string>
     <string name="video_library_relevance">Relevance</string>
     <string name="video_library_newest">Upload date</string>
+    <string name="video_library_any_time">Any time</string>
+    <string name="video_library_today">Today</string>
+    <string name="video_library_week">This week</string>
+    <string name="video_library_year">This year</string>
     <string name="video_library_all_sites">All sites</string>
     <string name="video_library_open_site">Open site</string>
     <string name="video_library_site_hint">Paste a video link from this site in the search box: it opens through the video downloader.</string>
@@ -8296,7 +8300,8 @@
     <string name="split_audio">Split audio</string>
     <string name="split_audio_start">Split</string>
     <string name="split_audio_failed">Could not split this audio</string>
-    <string name="split_audio_model_note">Vocals and instrumental are made from the stereo centre. Drums, bass, guitar and other need a separation model, which this app does not include yet.</string>
+    <string name="split_audio_model_note">Vocals and instrumental use the stem model when it is installed, otherwise the stereo centre. Drums, bass, guitar and other need a model that separates them, which this app does not include yet.</string>
+    <string name="split_audio_needs_stereo">This audio is mono: the fast split needs stereo. Install the stem model to split it.</string>
     <string name="stem_vocals">Vocals</string>
     <string name="stem_instrumental">Instrumental</string>
     <string name="stem_drums">Drums</string>

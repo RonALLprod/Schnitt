@@ -7919,5 +7919,9 @@
     <string name="puppet_mirror_pose">Cermin</string>
     <string name="puppet_reset_pose">Atur ulang pose</string>
     <string name="track_auto">Otomatis</string>
+    <string name="video_library_any_time">Kapan saja</string>
+    <string name="video_library_today">Hari ini</string>
+    <string name="video_library_week">Minggu ini</string>
+    <string name="video_library_year">Tahun ini</string>
 </resources>
 
