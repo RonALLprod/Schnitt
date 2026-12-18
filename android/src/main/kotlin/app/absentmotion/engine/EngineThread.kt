@@ -249,7 +249,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                 setEngineScene(Scene.parse(xml))
                 val pixels = engine().still(100.0, 128, 128)
                 pixels != null && (3 until pixels.size step 4).any { pixels[it].toInt() != 0 }
-            } finally { shown?.let { setEngineScene(it) } }
+            } finally { (mediaScene ?: shown)?.let { setEngineScene(it) } }
         }
     }
 
@@ -390,6 +390,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             engine?.close()
             engine = null
             installed = null
+            renderedScene = null
             lost = true
         }
         return engine ?: startEngine().also { next ->
@@ -588,7 +589,10 @@ class EngineThread(private val background: Int, context: Context? = null, privat
         if (back != null) attachSoon(back) else videos?.suspendPreview()
     }
 
-    fun setScene(next: Scene) {
+    fun setScene(next: Scene) = setScene(next, null)
+
+    /** Sets the scene and the time it belongs to, so a pending scene is not shown at the old time. */
+    fun setScene(next: Scene, timeMs: Int?) {
         pendingScene.set(next)
         fonts?.let { library ->
             val names = next.fontNames()
@@ -601,7 +605,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             val previous = mediaScene
             mediaScene = next
             audio?.setScene(next)
-            videos?.update(next, requestedView?.timeMs ?: 0, playing)
+            videos?.update(next, timeMs ?: requestedView?.timeMs ?: 0, playing)
             val budget = app.absentmotion.media.ModelDetail.budget.value
             // Same scene tree and media list as last time: nothing for the media
             // loader to redo, and walking the tree for the key would be waste.
@@ -675,6 +679,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
 
     internal suspend fun setVideoPicture(uri: String, buffer: HardwareBuffer, layerId: Long,
                                          exact: Boolean, standard: Int, range: Int, crop: Rect, accept: () -> Boolean): Boolean = withContext(dispatcher) {
+        if (!exact && capturing) droppedVideoWhileCapturing = true
         if (closed || (!exact && capturing) || !accept()) return@withContext false
         engine().setPicture(uri, buffer, layerId, standard = standard, range = range, crop = crop).also { if (it && !exact && !playing) engine().forgetHeld() }
     }
@@ -689,22 +694,26 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     }
 
     internal suspend fun moshStart(uri: String, layerId: Long, pts: LongArray, mosh: FloatArray, flow: FloatArray, exact: Boolean): Int = withContext(dispatcher) {
+        if (!exact && capturing) droppedVideoWhileCapturing = true
         if (closed || (!exact && capturing)) return@withContext -1
         engine().moshStart(uri, layerId, pts, mosh, flow).also { if (it == pts.size && !exact) renderNow() }
     }
 
     internal suspend fun moshFrame(uri: String, buffer: HardwareBuffer, layerId: Long, step: Int, last: Boolean, exact: Boolean,
                                    standard: Int, range: Int, crop: Rect, accept: () -> Boolean): Boolean = withContext(dispatcher) {
+        if (!exact && capturing) droppedVideoWhileCapturing = true
         if (closed || (!exact && capturing) || !accept()) return@withContext false
         engine().moshFrame(uri, layerId, step, buffer, standard, range, crop).also { if (it && last && !exact) renderNow() }
     }
 
     internal suspend fun videoTrail(uri: String, layerId: Long, shown: Long, tags: LongArray, step: Float, exact: Boolean): LongArray = withContext(dispatcher) {
+        if (!exact && capturing) droppedVideoWhileCapturing = true
         if (closed || (!exact && capturing)) LongArray(0) else engine().videoTrail(uri, layerId, shown, tags, step)
     }
 
     internal suspend fun videoTrailFrame(uri: String, buffer: HardwareBuffer, layerId: Long, tag: Long, exact: Boolean,
                                          standard: Int, range: Int, crop: Rect, accept: () -> Boolean): Boolean = withContext(dispatcher) {
+        if (!exact && capturing) droppedVideoWhileCapturing = true
         if (closed || (!exact && capturing) || !accept()) return@withContext false
         engine().videoTrailFrame(uri, layerId, tag, buffer, standard, range, crop)
     }
@@ -778,6 +787,10 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private var textTime = Int.MIN_VALUE
 
     private var installed: app.absentmotion.model.XmlNode? = null
+    private var renderedScene: app.absentmotion.model.XmlNode? = null
+
+    // A video frame was refused while a frame was being captured: refresh them after.
+    @Volatile private var droppedVideoWhileCapturing = false
 
     private fun setEngineScene(document: Scene, timeMs: Int = view?.timeMs ?: 0, keepHeld: Boolean = false) {
         val native = engine()
@@ -832,8 +845,9 @@ class EngineThread(private val background: Int, context: Context? = null, privat
         try {
             applyPending()
             val v = view ?: return
+            val sceneChanged = scene?.node !== renderedScene
             val exact = mediaScene?.let { videos?.previewReady(it, v.timeMs, playing) } != false
-            if (!exact && mediaScene?.let { videos?.previewShown(it, v.timeMs, playing) } == false) return pauseWatch()
+            if (!sceneChanged && !exact && mediaScene?.let { videos?.previewShown(it, v.timeMs, playing) } == false) return pauseWatch()
             if (target != 0L) {
                 val native = engine()
                 if (watchPaused) {
@@ -996,8 +1010,10 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             media?.pinned = null
             try {
                 withContext(NonCancellable + dispatcher) {
-                    try { restoreScene(shown) }
-                    finally { capturing = false }
+                    try {
+                        droppedVideoWhileCapturing = false
+                        restoreScene(mediaScene ?: shown)
+                    } finally { capturing = false }
                 }
             } finally {
                 videos?.resumePreview()
@@ -1075,8 +1091,10 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             var noPreview = true
             try {
                 withContext(NonCancellable + dispatcher) {
-                    try { if (swapped) restoreScene(shown) }
-                    finally { capturing = false; noPreview = target == 0L }
+                    try {
+                        droppedVideoWhileCapturing = false
+                        if (swapped) restoreScene(mediaScene ?: shown)
+                    } finally { capturing = false; noPreview = target == 0L }
                 }
             } finally {
                 if (noPreview) videos?.suspendPreview()
@@ -1150,6 +1168,8 @@ internal class PendingScene<T> {
     fun set(scene: T) = next.set(scene)
 
     fun fontsChanged() = fonts.set(true)
+
+    fun hasPending(): Boolean = next.get() != null || fonts.get()
 
     fun take(shown: T?): T? {
         val again = fonts.getAndSet(false)

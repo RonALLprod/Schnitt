@@ -7916,5 +7916,23 @@
     <string name="video_library_year">ปีนี้</string>
     <string name="desk_uninstall">ถอนการติดตั้ง Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt จะปิดลง แล้ว Windows จะถอนการติดตั้ง ไม่สามารถย้อนกลับได้</string>
+    <string name="export_group">ส่งออกกลุ่ม</string>
+    
+    <string name="dont_show_again">ไม่ต้องแสดงอีก</string>
+    
+    <string name="presets_preview_on">ดูตัวอย่างพรีเซ็ตทั้งหมดบนรูปภาพหรือวิดีโอของคุณ</string>
+    
+    <string name="presets_preview_clear">หยุดดูตัวอย่าง</string>
+    
+    <string name="presets_back_up">สำรองพรีเซ็ต</string>
+    
+    <string name="presets_load">โหลดพรีเซ็ต</string>
+    
+    <string name="presets_backed_up">สำรองพรีเซ็ตแล้ว: %1$s</string>
+    
+    <string name="presets_loaded">โหลดพรีเซ็ตแล้ว: %1$s</string>
+    
+    <string name="presets_load_failed">โหลดพรีเซ็ตจากไฟล์นี้ไม่ได้</string>
+    
 </resources>
 

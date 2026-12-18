@@ -8006,5 +8006,23 @@
     <string name="video_library_year">Ngayong taon</string>
     <string name="desk_uninstall">I-uninstall ang Schnitt</string>
     <string name="desk_uninstall_ask">Magsasara ang Schnitt, at iu-uninstall ito ng Windows. Hindi na ito maibabalik.</string>
+    <string name="export_group">I-export ang grupo</string>
+    
+    <string name="dont_show_again">Huwag nang ipakita</string>
+    
+    <string name="presets_preview_on">I-preview ang lahat ng preset sa iyong larawan o video</string>
+    
+    <string name="presets_preview_clear">Ihinto ang pag-preview</string>
+    
+    <string name="presets_back_up">I-back up ang mga preset</string>
+    
+    <string name="presets_load">I-load ang mga preset</string>
+    
+    <string name="presets_backed_up">Na-back up ang mga preset: %1$s</string>
+    
+    <string name="presets_loaded">Na-load ang mga preset: %1$s</string>
+    
+    <string name="presets_load_failed">Hindi ma-load ang mga preset mula sa file na ito</string>
+    
 </resources>
 

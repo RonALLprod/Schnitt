@@ -8096,5 +8096,23 @@
     <string name="video_library_year">Este ano</string>
     <string name="desk_uninstall">Desinstalar Schnitt</string>
     <string name="desk_uninstall_ask">O Schnitt será fechado e o Windows o desinstalará. Isso não pode ser desfeito.</string>
+    <string name="export_group">Exportar grupo</string>
+    
+    <string name="dont_show_again">Não mostrar novamente</string>
+    
+    <string name="presets_preview_on">Pré-visualizar todas as predefinições na sua foto ou vídeo</string>
+    
+    <string name="presets_preview_clear">Parar pré-visualização</string>
+    
+    <string name="presets_back_up">Fazer backup das predefinições</string>
+    
+    <string name="presets_load">Carregar predefinições</string>
+    
+    <string name="presets_backed_up">Backup das predefinições feito: %1$s</string>
+    
+    <string name="presets_loaded">Predefinições carregadas: %1$s</string>
+    
+    <string name="presets_load_failed">Não foi possível carregar as predefinições deste arquivo</string>
+    
 </resources>
 

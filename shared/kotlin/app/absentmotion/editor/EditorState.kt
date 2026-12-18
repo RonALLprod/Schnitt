@@ -22,6 +22,7 @@ import app.absentmotion.model.Layer
 import app.absentmotion.model.isMasterInstance
 import app.absentmotion.model.PropRef
 import app.absentmotion.model.Scene
+import app.absentmotion.model.mediaUris
 import app.absentmotion.model.nestedHostTime
 import app.absentmotion.model.nestedTime
 import app.absentmotion.model.syncMasterComponents
@@ -127,44 +128,62 @@ class EditorState(
             return groupPath.map { id -> inner.layer(id)?.also { l -> l.nested?.let { inner = it } }?.label.orEmpty() }
         }
 
-    fun exitTo(depth: Int) { while (groupPath.size > depth.coerceAtLeast(0)) exitGroup() }
+    fun exitTo(depth: Int) {
+        val target = depth.coerceIn(0, groupPath.size)
+        if (target == groupPath.size) return
+        endGesture()
+        playing = false
+        shownChange = null
+        MultiSelect.clear()
+        panel = EditorPanel.Tools
+        effectIndex = -1
+        keyTarget = null
+        var ms = timeMs.toDouble()
+        var exited: Long? = null
+        for (i in groupPath.lastIndex downTo target) {
+            val popped = groupPath[i]
+            val outer = root.focused(groupPath.take(i)) ?: root
+            val group = outer.layer(popped)
+            exited = group?.id
+            if (group != null) ms = hostMsOf(group, outer.fps, ms, enteredMs.getOrNull(i))
+        }
+        groupPath = groupPath.take(target)
+        enteredMs = enteredMs.take(target)
+        selectedId = exited
+        // Inside a group only its own layers may show: drop any root-scene
+        // pre-rendered frames so none of them can be drawn over the group.
+        PreviewCache.clear()
+        frame = scene.frameAt(ms.toInt()).coerceIn(0, maxOf(scene.lastFrame, 0))
+        PreviewCache.interaction()
+        if (!lookOnly) engine.setScene(scene, timeMs)
+    }
 
     fun enterGroup(id: Long) {
         val group = scene.layer(id)?.takeIf { it.isPlainGroup && !it.locked && !it.isMasterInstance } ?: return
         val inner = group.nested ?: return
         endGesture()
         playing = false
+        shownChange = null
         val hostMs = timeMs
         val hostFps = scene.fps
         MultiSelect.clear()
         selectedId = null
         panel = EditorPanel.Tools
+        effectIndex = -1
+        keyTarget = null
         enteredMs = enteredMs.take(groupPath.size) + hostMs
         groupPath = groupPath + id
         // Inside a group only its own layers may show: drop any root-scene
         // pre-rendered frames so none of them can be drawn over the group.
         PreviewCache.clear()
         frame = inner.frameAt(group.nestedTime(hostMs.toDouble(), hostFps, quantize = false).ms.toInt().coerceIn(0, maxOf(inner.totalTime, 0))).coerceIn(0, maxOf(scene.lastFrame, 0))
-        if (!lookOnly) engine.setScene(scene)
+        PreviewCache.interaction()
+        if (!lookOnly) engine.setScene(scene, timeMs)
     }
 
-    fun exitGroup() {
-        val id = groupPath.lastOrNull() ?: return
-        endGesture()
-        playing = false
-        val innerMs = timeMs
-        val entered = enteredMs.getOrNull(groupPath.size - 1)
-        MultiSelect.clear()
-        panel = EditorPanel.Tools
-        groupPath = groupPath.dropLast(1)
-        PreviewCache.clear()
-        val group = scene.layer(id)
-        selectedId = group?.id
-        frame = scene.frameAt(group?.let { hostMsOf(it, scene.fps, innerMs.toDouble(), entered).toInt() } ?: innerMs).coerceIn(0, maxOf(scene.lastFrame, 0))
-        if (!lookOnly) engine.setScene(scene)
-    }
+    fun exitGroup() { exitTo(groupPath.size - 1) }
 
-    fun leaveGroups() { while (groupPath.isNotEmpty()) exitGroup() }
+    fun leaveGroups() { exitTo(0) }
 
     private var enteredMs: List<Int> = emptyList()
 
@@ -180,15 +199,15 @@ class EditorState(
 
     var pointsAsk by mutableStateOf<(() -> Unit)?>(null)
 
-    val exportFrame: Int
+    val exportFrame: Int get() = frame
+
+    val exportScene: Scene
         get() {
-            if (groupPath.isEmpty()) return frame
-            val chain = ArrayList<Pair<Layer, Int>>()
-            var inner = root
-            for (id in groupPath) { val layer = inner.layer(id)!!; chain.add(layer to inner.fps); inner = layer.nested ?: inner }
-            var ms = timeMs.toDouble()
-            for (i in chain.indices.reversed()) ms = hostMsOf(chain[i].first, chain[i].second, ms, enteredMs.getOrNull(i))
-            return root.frameAt(ms.toInt()).coerceIn(0, maxOf(root.lastFrame, 0))
+            if (groupPath.isEmpty()) return root
+            val inner = scene
+            val used = inner.node.mediaUris()
+            val kept = Scene(inner.node.copy(children = inner.node.children.filterNot { it.name == "media" && it["uri"] !in used }))
+            return kept.withTitle(groupNames.lastOrNull()?.takeIf { it.isNotBlank() } ?: root.title)
         }
 
     private var selection by mutableStateOf<Long?>(null)
@@ -579,7 +598,7 @@ class EditorState(
         val path = groupPath
         val shown = if (path.isEmpty()) next else next.focused(path) ?: next
         val change = previewChange
-        engine.setScene(change?.invoke(shown) ?: shown)
+        engine.setScene(change?.invoke(shown) ?: shown, timeMs)
     }
 
     var volumeOpen by mutableStateOf(false)
@@ -833,6 +852,10 @@ class EditorState(
         val oldPath = groupPath
         root = next
         groupPath = next.openablePath(groupPath)
+        if (groupPath.size < oldPath.size) {
+            enteredMs = enteredMs.take(groupPath.size)
+            shownChange = null
+        }
         val now = scene
         if (MultiSelect.active) {
             val alive = now.layers.filterNot { it.locked }.mapTo(HashSet()) { it.id }

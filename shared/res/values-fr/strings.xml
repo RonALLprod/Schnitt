@@ -8096,5 +8096,23 @@
     <string name="video_library_year">Cette année</string>
     <string name="desk_uninstall">Désinstaller Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt va se fermer, puis Windows le désinstallera. Cette action est irréversible.</string>
+    <string name="export_group">Exporter le groupe</string>
+    
+    <string name="dont_show_again">Ne plus afficher</string>
+    
+    <string name="presets_preview_on">Prévisualiser tous les préréglages sur une photo ou une vidéo</string>
+    
+    <string name="presets_preview_clear">Arrêter l\'aperçu</string>
+    
+    <string name="presets_back_up">Sauvegarder les préréglages</string>
+    
+    <string name="presets_load">Charger les préréglages</string>
+    
+    <string name="presets_backed_up">Préréglages sauvegardés : %1$s</string>
+    
+    <string name="presets_loaded">Préréglages chargés : %1$s</string>
+    
+    <string name="presets_load_failed">Impossible de charger les préréglages depuis ce fichier</string>
+    
 </resources>
 

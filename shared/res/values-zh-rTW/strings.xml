@@ -7916,5 +7916,23 @@
     <string name="video_library_year">今年</string>
     <string name="desk_uninstall">解除安裝 Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt 將關閉，然後由 Windows 解除安裝。此操作無法復原。</string>
+    <string name="export_group">匯出群組</string>
+    
+    <string name="dont_show_again">不再顯示</string>
+    
+    <string name="presets_preview_on">在你的圖片或影片上預覽所有預設集</string>
+    
+    <string name="presets_preview_clear">停止預覽</string>
+    
+    <string name="presets_back_up">備份預設集</string>
+    
+    <string name="presets_load">載入預設集</string>
+    
+    <string name="presets_backed_up">預設集已備份：%1$s</string>
+    
+    <string name="presets_loaded">預設集已載入：%1$s</string>
+    
+    <string name="presets_load_failed">無法從此檔案載入預設集</string>
+    
 </resources>
 

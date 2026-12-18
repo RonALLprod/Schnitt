@@ -8006,5 +8006,23 @@
     <string name="video_library_year">Dit jaar</string>
     <string name="desk_uninstall">Schnitt verwijderen</string>
     <string name="desk_uninstall_ask">Schnitt wordt gesloten, daarna verwijdert Windows het. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="export_group">Groep exporteren</string>
+    
+    <string name="dont_show_again">Niet meer tonen</string>
+    
+    <string name="presets_preview_on">Bekijk alle voorinstellingen op je foto of video</string>
+    
+    <string name="presets_preview_clear">Voorbeeld stoppen</string>
+    
+    <string name="presets_back_up">Voorinstellingen back-uppen</string>
+    
+    <string name="presets_load">Voorinstellingen laden</string>
+    
+    <string name="presets_backed_up">Back-up van voorinstellingen gemaakt: %1$s</string>
+    
+    <string name="presets_loaded">Voorinstellingen geladen: %1$s</string>
+    
+    <string name="presets_load_failed">De voorinstellingen konden niet uit dit bestand worden geladen</string>
+    
 </resources>
 

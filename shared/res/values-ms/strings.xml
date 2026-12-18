@@ -7916,5 +7916,23 @@
     <string name="video_library_year">Tahun ini</string>
     <string name="desk_uninstall">Nyahpasang Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt akan ditutup, kemudian Windows akan menyahpasangnya. Ini tidak boleh dibatalkan.</string>
+    <string name="export_group">Eksport kumpulan</string>
+    
+    <string name="dont_show_again">Jangan tunjukkan lagi</string>
+    
+    <string name="presets_preview_on">Pratonton semua pratetap pada gambar atau video anda</string>
+    
+    <string name="presets_preview_clear">Henti pratonton</string>
+    
+    <string name="presets_back_up">Sandar pratetap</string>
+    
+    <string name="presets_load">Muatkan pratetap</string>
+    
+    <string name="presets_backed_up">Pratetap disandarkan: %1$s</string>
+    
+    <string name="presets_loaded">Pratetap dimuatkan: %1$s</string>
+    
+    <string name="presets_load_failed">Pratetap tidak dapat dimuatkan daripada fail ini</string>
+    
 </resources>
 

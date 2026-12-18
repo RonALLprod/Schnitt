@@ -8096,5 +8096,23 @@
     <string name="video_library_year">Quest\'anno</string>
     <string name="desk_uninstall">Disinstalla Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt verrà chiuso, poi Windows lo disinstallerà. L\'operazione non può essere annullata.</string>
+    <string name="export_group">Esporta gruppo</string>
+    
+    <string name="dont_show_again">Non mostrare più</string>
+    
+    <string name="presets_preview_on">Mostra l\'anteprima di tutti i preset su una foto o un video</string>
+    
+    <string name="presets_preview_clear">Interrompi anteprima</string>
+    
+    <string name="presets_back_up">Esegui il backup dei preset</string>
+    
+    <string name="presets_load">Carica preset</string>
+    
+    <string name="presets_backed_up">Backup dei preset eseguito: %1$s</string>
+    
+    <string name="presets_loaded">Preset caricati: %1$s</string>
+    
+    <string name="presets_load_failed">Impossibile caricare i preset da questo file</string>
+    
 </resources>
 

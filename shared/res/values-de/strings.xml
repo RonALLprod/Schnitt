@@ -8006,5 +8006,23 @@
     <string name="video_library_year">Dieses Jahr</string>
     <string name="desk_uninstall">Schnitt deinstallieren</string>
     <string name="desk_uninstall_ask">Schnitt wird geschlossen, danach wird es von Windows deinstalliert. Das lässt sich nicht rückgängig machen.</string>
+    <string name="export_group">Gruppe exportieren</string>
+    
+    <string name="dont_show_again">Nicht mehr anzeigen</string>
+    
+    <string name="presets_preview_on">Alle Voreinstellungen auf einem Bild oder Video in der Vorschau zeigen</string>
+    
+    <string name="presets_preview_clear">Vorschau beenden</string>
+    
+    <string name="presets_back_up">Voreinstellungen sichern</string>
+    
+    <string name="presets_load">Voreinstellungen laden</string>
+    
+    <string name="presets_backed_up">Voreinstellungen gesichert: %1$s</string>
+    
+    <string name="presets_loaded">Voreinstellungen geladen: %1$s</string>
+    
+    <string name="presets_load_failed">Die Voreinstellungen konnten aus dieser Datei nicht geladen werden</string>
+    
 </resources>
 

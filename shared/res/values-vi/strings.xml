@@ -7916,5 +7916,23 @@
     <string name="video_library_year">Năm nay</string>
     <string name="desk_uninstall">Gỡ cài đặt Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt sẽ đóng, sau đó Windows sẽ gỡ cài đặt. Không thể hoàn tác.</string>
+    <string name="export_group">Xuất nhóm</string>
+    
+    <string name="dont_show_again">Không hiển thị lại</string>
+    
+    <string name="presets_preview_on">Xem trước tất cả preset trên ảnh hoặc video của bạn</string>
+    
+    <string name="presets_preview_clear">Dừng xem trước</string>
+    
+    <string name="presets_back_up">Sao lưu preset</string>
+    
+    <string name="presets_load">Tải preset</string>
+    
+    <string name="presets_backed_up">Đã sao lưu preset: %1$s</string>
+    
+    <string name="presets_loaded">Đã tải preset: %1$s</string>
+    
+    <string name="presets_load_failed">Không thể tải preset từ tệp này</string>
+    
 </resources>
 

@@ -18,6 +18,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -198,6 +201,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import app.absentmotion.ui.home.DialogPill
+import app.absentmotion.desk.DeskJump
+import app.absentmotion.editor.jumpAlong
 
 private val RulerHeight = 42.dp
 private val RowHeight get() = if (deskLayout) 30.dp else 28.dp
@@ -226,6 +231,10 @@ private val PillHeight = 16.7.dp
 private val PillNotch = 5.dp
 
 private val ReadoutHalfWidth = PillWidth / 2 + 12.dp
+private val KeyNavWidth = 72.dp
+private val KeyNavGap = 6.dp
+private val NoteGap = 3.dp
+private val NotePad = 5.dp
 private val PillInset = 2.dp
 private const val SelectedRowShade = 0.16f
 private val ReadoutTop = PillTop + PillHeight / 2 - 24.dp
@@ -318,6 +327,7 @@ private class TimelineStyles(font: androidx.compose.ui.text.font.FontFamily?, va
     val audioLabel = label.copy(color = Am.OnAudioBar)
     val header = TextStyle(color = Am.OnDark, fontSize = 13.sp, fontFamily = font)
     val hiddenHeader = TextStyle(color = Am.OnDarkDim, fontSize = 13.sp, fontFamily = font)
+    val keyNote = TextStyle(color = Am.Accent, fontSize = 12.sp, fontFamily = font, fontFeatureSettings = "tnum")
 }
 
 @Composable
@@ -483,6 +493,32 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
         if (deskLayout) {
             DesktopTimelineMenu(view)
             DesktopTimelineRename(view)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.KeyNav(view: TimelineView, locale: java.util.Locale) {
+    val state = view.state
+    if (view.layers.isEmpty() || state.lookOnly) return
+    val keys by remember(view) { derivedStateOf { DeskJump.keyFrames(state) } }
+    val back by remember(view) { derivedStateOf { keys.any { it < state.frame } } }
+    val ahead by remember(view) { derivedStateOf { keys.any { it > state.frame } } }
+    val note by remember(view, locale) { derivedStateOf { view.keyNote(locale)?.let { TimelineMath.timecode(state.frame, view.fps) + " " + it } } }
+    val place = if (deskLayout) Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset(x = view.headerDp.dp - KeyNavWidth - KeyNavGap)
+    else Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)
+    val previous = stringResource(R.string.desk_key_previous_keyframe)
+    val next = stringResource(R.string.desk_key_next_keyframe)
+    val previousHint = if (deskLayout) deskShortcut(R.string.desk_key_previous_keyframe, deskKeys("PreviousKeyframe", "J")) else null
+    val nextHint = if (deskLayout) deskShortcut(R.string.desk_key_next_keyframe, deskKeys("NextKeyframe", "K")) else null
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        androidx.compose.foundation.layout.Row(
+            place.zIndex(2f).width(KeyNavWidth).height(RulerHeight).background(if (deskLayout) Am.Panel else Am.TimelineBg)
+                .semantics { note?.let { stateDescription = it } },
+        ) {
+            val cell = Modifier.weight(1f).fillMaxHeight()
+            BarButton(ChromeIcons.KeyPrevious, previous, cell, enabled = back, iconSize = DpSize(20.dp, 20.dp), hint = previousHint) { DeskJump.previousKey(state) }
+            BarButton(ChromeIcons.KeyNext, next, cell, enabled = ahead, iconSize = DpSize(20.dp, 20.dp), hint = nextHint) { DeskJump.nextKey(state) }
         }
     }
 }
@@ -711,6 +747,8 @@ internal object TimelineMath {
         fun two(n: Int) = n.toString().padStart(2, '0')
         return "${two(frame / fps / 60)}:${two(frame / fps % 60)}:${two(frame % fps)}"
     }
+
+    fun keyPercent(offsetMs: Int, spanMs: Int, locale: java.util.Locale): String = "(" + String.format(locale, "%.1f", offsetMs * 100.0 / spanMs) + "%)"
 
     fun tickStep(fps: Int, dpPerSecond: Float): Int =
         (1..fps).firstOrNull { fps % it == 0 && it * dpPerSecond / fps >= MIN_TICK_GAP_DP } ?: fps
@@ -1344,7 +1382,22 @@ private class TimelineView(val state: EditorState, density: Density, private val
         scrollPx = TimelineMath.centredScroll(layers.lastIndex - index, rowH, rulerH, rowsBottom)
     }
 
-    fun isCovered(at: Offset): Boolean = (covered && at.y >= maxOf(panelTop, rowsBottom)) || (multiBar > 0f && at.y >= size.height - multiBar)
+    fun isCovered(at: Offset): Boolean = (covered && at.y >= maxOf(panelTop, rowsBottom)) || (multiBar > 0f && at.y >= size.height - multiBar) || overKeyNav(at)
+
+    private fun overKeyNav(at: Offset): Boolean {
+        if (layers.isEmpty() || state.lookOnly || at.y >= rulerH || timingId != null) return false
+        val right = if (deskLayout) headerWidth - KeyNavGap.px else size.width.toFloat()
+        return at.x in right - KeyNavWidth.px..right
+    }
+
+    fun keyNote(locale: java.util.Locale): String? {
+        if (state.atEnd) return null
+        val layer = state.scene.layer(state.selectedId ?: return null) ?: return null
+        val span = layer.endTime - layer.startTime
+        if (span <= 0 || state.frame !in keyFrames(layer)) return null
+        val ms = layer.keyframeTimes(scopeOf(layer)).firstOrNull { state.scene.frameAt(it) == state.frame } ?: return null
+        return TimelineMath.keyPercent(ms - layer.startTime, span, locale)
+    }
 
     fun dismissZone(at: Offset): Boolean = state.addOpen && TimelineMath.aboveAddMenu(at.y, size.height.toFloat(), AddPopupHeight.px, rulerH)
 
@@ -1409,7 +1462,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
             is Hit.Key -> select(hit.id)
             Hit.Readout -> state.toggleBookmark()
             Hit.Empty, Hit.Ruler, is Hit.Row -> state.clearSelection()
-            Hit.Corner, is Hit.Grip, is Hit.Handle -> Unit
+            is Hit.Grip -> if (!deskLayout) state.scene.layer(hit.id)?.let { state.jumpAlong(it, later = !hit.start) }
+            Hit.Corner, is Hit.Handle -> Unit
         }
     }
 
@@ -2307,7 +2361,7 @@ private suspend fun PointerInputScope.timelineGestures(view: TimelineView, onLon
     }
 }
 
-private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, styles: TimelineStyles, eye: Painter, eyeOff: Painter, locks: List<Painter>, outline: Path, pictures: Map<Long, StripPicture>, proxies: Map<String, Float>, proxied: Set<String>, appear: Float = 1f) {
+private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, styles: TimelineStyles, eye: Painter, eyeOff: Painter, locks: List<Painter>, outline: Path, pictures: Map<Long, StripPicture>, proxies: Map<String, Float>, proxied: Set<String>, appear: Float = 1f, note: String? = null) {
     val state = view.state
     val fps = view.fps
     val time = view.timeScale()
@@ -2362,10 +2416,10 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     val onBookmark = marks.any { state.scene.frameAt(it) == state.frame }
     if (desktop) {
         clipRect(left = view.headerWidth) { for (ms in marks) drawBookmark(time.x(ms.toFloat()), outline) }
-        if (time.originX in view.headerWidth..size.width) drawPlayhead(time.originX, TimelineMath.timecode(state.playheadFrame, fps), measurer, styles, outline, onBookmark, view.headerWidth + PillInset.toPx())
+        if (time.originX in view.headerWidth..size.width) drawPlayhead(time.originX, TimelineMath.timecode(state.playheadFrame, fps), measurer, styles, outline, onBookmark, view.headerWidth + PillInset.toPx(), note)
     } else {
         for (ms in marks) drawBookmark(time.x(ms.toFloat()), outline)
-        drawPlayhead(time.originX, TimelineMath.timecode(state.playheadFrame, fps), measurer, styles, outline, onBookmark)
+        drawPlayhead(time.originX, TimelineMath.timecode(state.playheadFrame, fps), measurer, styles, outline, onBookmark, note = note)
     }
 }
 
@@ -2850,7 +2904,7 @@ private fun DrawScope.drawClipHook(x: Float, y: Float) {
     drawPath(hook, Am.OnDark, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-private fun DrawScope.drawPlayhead(originX: Float, timecode: String, measurer: TextMeasurer, styles: TimelineStyles, outline: Path, onBookmark: Boolean, minLeft: Float = Float.NEGATIVE_INFINITY) {
+private fun DrawScope.drawPlayhead(originX: Float, timecode: String, measurer: TextMeasurer, styles: TimelineStyles, outline: Path, onBookmark: Boolean, minLeft: Float = Float.NEGATIVE_INFINITY, note: String? = null) {
     val width = PlayheadWidth.toPx()
     drawRect(if (onBookmark) BookmarkColor else Am.OnDark, Offset(originX, 0f), Size(width, size.height))
     if (onBookmark) {

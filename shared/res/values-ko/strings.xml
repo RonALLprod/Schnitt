@@ -7916,5 +7916,23 @@
     <string name="video_library_year">올해</string>
     <string name="desk_uninstall">Schnitt 제거</string>
     <string name="desk_uninstall_ask">Schnitt가 종료되면 Windows가 제거합니다. 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="export_group">그룹 내보내기</string>
+    
+    <string name="dont_show_again">다시 표시하지 않음</string>
+    
+    <string name="presets_preview_on">내 사진이나 동영상에서 모든 프리셋 미리 보기</string>
+    
+    <string name="presets_preview_clear">미리 보기 중지</string>
+    
+    <string name="presets_back_up">프리셋 백업</string>
+    
+    <string name="presets_load">프리셋 불러오기</string>
+    
+    <string name="presets_backed_up">프리셋 백업 완료: %1$s</string>
+    
+    <string name="presets_loaded">프리셋 불러옴: %1$s</string>
+    
+    <string name="presets_load_failed">이 파일에서 프리셋을 불러오지 못했습니다</string>
+    
 </resources>
 

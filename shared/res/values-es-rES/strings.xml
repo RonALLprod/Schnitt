@@ -8096,5 +8096,23 @@
     <string name="video_library_year">Este año</string>
     <string name="desk_uninstall">Desinstalar Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt se cerrará y Windows lo desinstalará. Esto no se puede deshacer.</string>
+    <string name="export_group">Exportar grupo</string>
+    
+    <string name="dont_show_again">No volver a mostrar</string>
+    
+    <string name="presets_preview_on">Previsualizar todos los preajustes en una imagen o un vídeo</string>
+    
+    <string name="presets_preview_clear">Detener la previsualización</string>
+    
+    <string name="presets_back_up">Copia de seguridad de preajustes</string>
+    
+    <string name="presets_load">Cargar preajustes</string>
+    
+    <string name="presets_backed_up">Preajustes copiados: %1$s</string>
+    
+    <string name="presets_loaded">Preajustes cargados: %1$s</string>
+    
+    <string name="presets_load_failed">No se han podido cargar los preajustes de este archivo</string>
+    
 </resources>
 

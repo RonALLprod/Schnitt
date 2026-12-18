@@ -8186,5 +8186,23 @@
     <string name="video_library_year">В этом году</string>
     <string name="desk_uninstall">Удалить Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt закроется, после чего Windows удалит его. Это действие нельзя отменить.</string>
+    <string name="export_group">Экспорт группы</string>
+    
+    <string name="dont_show_again">Больше не показывать</string>
+    
+    <string name="presets_preview_on">Просмотр всех пресетов на вашем фото или видео</string>
+    
+    <string name="presets_preview_clear">Остановить просмотр</string>
+    
+    <string name="presets_back_up">Сделать резервную копию пресетов</string>
+    
+    <string name="presets_load">Загрузить пресеты</string>
+    
+    <string name="presets_backed_up">Резервная копия пресетов создана: %1$s</string>
+    
+    <string name="presets_loaded">Пресеты загружены: %1$s</string>
+    
+    <string name="presets_load_failed">Не удалось загрузить пресеты из этого файла</string>
+    
 </resources>
 

@@ -8006,5 +8006,23 @@
     <string name="video_library_year">Bu yıl</string>
     <string name="desk_uninstall">Schnitt\'i kaldır</string>
     <string name="desk_uninstall_ask">Schnitt kapanacak, ardından Windows onu kaldıracak. Bu işlem geri alınamaz.</string>
+    <string name="export_group">Grubu dışa aktar</string>
+    
+    <string name="dont_show_again">Bir daha gösterme</string>
+    
+    <string name="presets_preview_on">Tüm ön ayarları bir fotoğraf veya videoda önizle</string>
+    
+    <string name="presets_preview_clear">Önizlemeyi durdur</string>
+    
+    <string name="presets_back_up">Ön ayarları yedekle</string>
+    
+    <string name="presets_load">Ön ayarları yükle</string>
+    
+    <string name="presets_backed_up">Ön ayarlar yedeklendi: %1$s</string>
+    
+    <string name="presets_loaded">Ön ayarlar yüklendi: %1$s</string>
+    
+    <string name="presets_load_failed">Ön ayarlar bu dosyadan yüklenemedi</string>
+    
 </resources>
 

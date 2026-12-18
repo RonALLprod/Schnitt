@@ -8366,5 +8366,23 @@
     <string name="video_library_year">هذا العام</string>
     <string name="desk_uninstall">إلغاء تثبيت Schnitt</string>
     <string name="desk_uninstall_ask">سيُغلق Schnitt ثم يزيله Windows. لا يمكن التراجع عن ذلك.</string>
+    <string name="export_group">تصدير المجموعة</string>
+    
+    <string name="dont_show_again">عدم العرض مرة أخرى</string>
+    
+    <string name="presets_preview_on">معاينة كل الإعدادات المسبقة على صورتك أو الفيديو الخاص بك</string>
+    
+    <string name="presets_preview_clear">إيقاف المعاينة</string>
+    
+    <string name="presets_back_up">نسخ الإعدادات المسبقة احتياطيًا</string>
+    
+    <string name="presets_load">تحميل الإعدادات المسبقة</string>
+    
+    <string name="presets_backed_up">تم نسخ الإعدادات المسبقة احتياطيًا: %1$s</string>
+    
+    <string name="presets_loaded">تم تحميل الإعدادات المسبقة: %1$s</string>
+    
+    <string name="presets_load_failed">تعذّر تحميل الإعدادات المسبقة من هذا الملف</string>
+    
 </resources>
 

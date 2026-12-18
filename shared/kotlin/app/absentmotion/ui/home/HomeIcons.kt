@@ -100,6 +100,7 @@ internal object HomeIcons {
             }.getOrDefault(fallback)
         }
     }
+val Picture = icon("Picture", stroke = "M5 4L19 4A2 2 0 0 1 21 6L21 18A2 2 0 0 1 19 20L5 20A2 2 0 0 1 3 18L3 6A2 2 0 0 1 5 4ZM3 16L8.5 11L13 15.5L15.5 13L21 18M15 8.5H15.1", width = 1.7f)
 }
 
 private const val WRENCH = "M14.7 6.3A1 1 0 0 0 14.7 7.7L16.3 9.3A1 1 0 0 0 17.7 9.3L20.806 6.195C21.126 5.873 21.669 5.975 21.789 6.413A6 6 0 0 1 13.53 13.47L5.62 21.38" +

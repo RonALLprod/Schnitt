@@ -8547,5 +8547,23 @@
 
     </plurals>
 
+    <string name="export_group">Export Group</string>
+    
+    <string name="dont_show_again">Don\'t show again</string>
+    
+    <string name="presets_preview_on">Preview all presets on your picture or video</string>
+    
+    <string name="presets_preview_clear">Stop previewing</string>
+    
+    <string name="presets_back_up">Back up presets</string>
+    
+    <string name="presets_load">Load presets</string>
+    
+    <string name="presets_backed_up">Presets backed up: %1$s</string>
+    
+    <string name="presets_loaded">Presets loaded: %1$s</string>
+    
+    <string name="presets_load_failed">Could not load presets from this file</string>
+    
 </resources>
 

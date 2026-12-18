@@ -8006,5 +8006,23 @@
     <string name="video_library_year">امسال</string>
     <string name="desk_uninstall">حذف Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt بسته می‌شود و سپس Windows آن را حذف می‌کند. این کار قابل بازگشت نیست.</string>
+    <string name="export_group">خروجی گروه</string>
+    
+    <string name="dont_show_again">دیگر نشان داده نشود</string>
+    
+    <string name="presets_preview_on">پیش‌نمایش همه پریست‌ها روی عکس یا ویدیو</string>
+    
+    <string name="presets_preview_clear">توقف پیش‌نمایش</string>
+    
+    <string name="presets_back_up">پشتیبان‌گیری از پریست‌ها</string>
+    
+    <string name="presets_load">بارگذاری پریست‌ها</string>
+    
+    <string name="presets_backed_up">از پریست‌ها پشتیبان گرفته شد: %1$s</string>
+    
+    <string name="presets_loaded">پریست‌ها بارگذاری شدند: %1$s</string>
+    
+    <string name="presets_load_failed">بارگذاری پریست‌ها از این فایل ممکن نشد</string>
+    
 </resources>
 

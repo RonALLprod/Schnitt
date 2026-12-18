@@ -8006,5 +8006,23 @@
     <string name="video_library_year">इस साल</string>
     <string name="desk_uninstall">Schnitt अनइंस्टॉल करें</string>
     <string name="desk_uninstall_ask">Schnitt बंद हो जाएगा, फिर Windows इसे अनइंस्टॉल कर देगा। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="export_group">ग्रुप एक्सपोर्ट करें</string>
+    
+    <string name="dont_show_again">फिर से न दिखाएं</string>
+    
+    <string name="presets_preview_on">अपनी फ़ोटो या वीडियो पर सभी प्रीसेट का प्रीव्यू देखें</string>
+    
+    <string name="presets_preview_clear">प्रीव्यू बंद करें</string>
+    
+    <string name="presets_back_up">प्रीसेट का बैकअप लें</string>
+    
+    <string name="presets_load">प्रीसेट लोड करें</string>
+    
+    <string name="presets_backed_up">प्रीसेट का बैकअप लिया गया: %1$s</string>
+    
+    <string name="presets_loaded">प्रीसेट लोड हुए: %1$s</string>
+    
+    <string name="presets_load_failed">इस फ़ाइल से प्रीसेट लोड नहीं हो सके</string>
+    
 </resources>
 

@@ -7916,5 +7916,23 @@
     <string name="video_library_year">今年</string>
     <string name="desk_uninstall">Schnitt をアンインストール</string>
     <string name="desk_uninstall_ask">Schnitt を終了すると、Windows がアンインストールします。この操作は元に戻せません。</string>
+    <string name="export_group">グループを書き出し</string>
+    
+    <string name="dont_show_again">今後表示しない</string>
+    
+    <string name="presets_preview_on">すべてのプリセットを写真や動画でプレビュー</string>
+    
+    <string name="presets_preview_clear">プレビューを停止</string>
+    
+    <string name="presets_back_up">プリセットをバックアップ</string>
+    
+    <string name="presets_load">プリセットを読み込む</string>
+    
+    <string name="presets_backed_up">プリセットをバックアップしました: %1$s</string>
+    
+    <string name="presets_loaded">プリセットを読み込みました: %1$s</string>
+    
+    <string name="presets_load_failed">このファイルからプリセットを読み込めませんでした</string>
+    
 </resources>
 

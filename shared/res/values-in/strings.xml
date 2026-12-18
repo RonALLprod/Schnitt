@@ -7925,5 +7925,23 @@
     <string name="video_library_year">Tahun ini</string>
     <string name="desk_uninstall">Hapus Schnitt</string>
     <string name="desk_uninstall_ask">Schnitt akan ditutup, lalu Windows akan menghapusnya. Ini tidak dapat dibatalkan.</string>
+    <string name="export_group">Ekspor grup</string>
+    
+    <string name="dont_show_again">Jangan tampilkan lagi</string>
+    
+    <string name="presets_preview_on">Pratinjau semua preset pada foto atau video</string>
+    
+    <string name="presets_preview_clear">Hentikan pratinjau</string>
+    
+    <string name="presets_back_up">Cadangkan preset</string>
+    
+    <string name="presets_load">Muat preset</string>
+    
+    <string name="presets_backed_up">Preset dicadangkan: %1$s</string>
+    
+    <string name="presets_loaded">Preset dimuat: %1$s</string>
+    
+    <string name="presets_load_failed">Preset tidak dapat dimuat dari file ini</string>
+    
 </resources>
 
