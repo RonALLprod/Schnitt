@@ -1,43 +1,43 @@
 {
-  "tag": "v5.37.2",
-  "name": "Schnitt 5.37.2",
-  "published": "2026-12-18T01:35:49Z",
-  "notes": "# 5.37.2\r\n\r\nA small release: the Aurea Editor gets the pack page's real buttons, and its effect grid does less text work.\r\n\r\n## Effects\r\n\r\n- **Import is the top-right action.** `ToolSheet` now takes an optional header action, and the Aurea Editor uses it for the .aureaplugin import (Import icon, described by the import string), instead of putting Import in the bottom row.\r\n- **The bottom row is Cancel and Add.** Add confirms the Aurea pack, which is bundled as its own pack (`shared/assets/aurea-effects`), so there is nothing to download; it closes the sheet and says so.\r\n- **The effect grid draws faster.** The 8sp effect labels are clipped instead of ellipsized. Android's ellipsis measurement runs the `IndentationFixSpan` path that re-measures the line, and this grid lists 612 effects.\r\n- **Nova Editor Effects shows its app icon.** The creator tile falls back to `effect-packs/nova.png` when no cover has been rendered, and the pack page hero does the same when the community index has no cover for the pack.\r\n\r\n## Thumbnails\r\n\r\n- Nova's pack has 1283 effects and only 144 real thumbnails in the community source; the rest are rendered on demand by the engine, and no other source exists. Aurea's 612 effects have no stored thumbnails and no effect-to-shader mapping in the APK, so a real rendered preview cannot be generated for them; the Aurea grid draws a category-coloured tile per effect instead.\r\n\r\n## Not changed\r\n\r\n- The ANR reported in 5.37.1 was a text-layout stall in the editor. The only part of that stack this code matches is the ellipsized grid label above; if it happens again, the screen it happened on would pin it down.\r\n\r\n## Computer build\r\n\r\n- The desktop test suite still compiles and `TilesWholeLayerTest` and `AureaPortTest` pass.\r\n",
+  "tag": "v5.37.3",
+  "name": "Schnitt 5.37.3",
+  "published": "2026-12-18T04:52:46Z",
+  "notes": "# 5.37.3\n\nThe video library arrives in the editor, and extensions can now run a script.\n\n## Video library\n\n- **A Video library tile in the media section** of the add-layer sheet (`MediaTab.kt`) opens a full-screen sheet (`VideoLibrarySheet.kt`) with Videos, Scene packs and Overlays tabs, a search field, order chips and a lazy thumbnail grid.\n- **Sources** (`VideoLibrary.kt`): YouTube through the yt-dlp bridge (relevance or `ytsearchdate`), Sakugabooru through its JSON API, Pinterest through both search pages (video entries only), Mixkit through the JSON-LD on its overlay page, and pasted links through yt-dlp. Mega file and folder links are resolved by `Mega.kt` (AES-CTR file data, AES-CBC names, folder tree walk) and decrypted on import.\n- **Import** is one tap: YouTube downloads the best stream through the existing downloader and adds it; direct and Mega files are fetched into the cache and added with a project copy.\n- **Paging**: results accumulate across pages with a Load more footer, deduplicated and capped, and the thumbnail cache is bounded.\n\n## Extensions\n\n- **script.js**: bundles declaring the new `script.js` capability may ship a script at the archive root. It runs once on the startup background thread through the QuickJS sandbox (`ToolJs`, no host calls, Event limits), receives only its id, version and property values, and returns JSON checked by `parseExtensionScript` against an allow-list: theme colours (at most 32, validated again by `ExtensionCss`), timeline accent, tools columns and the safe playback loop.\n- **Wiring**: the timeline accent now styles the timeline's own drawing (playhead guides, snap, rubber band, keyframes, proxy badges, selected rows); the loop runs in the real playback path, never while recording, in a group or exporting; tools columns reach the tools grid.\n- **Theme**: `AppSettings.look()` applies the extension theme over the palette, and the runtime reapplies the look on the main thread when the startup scripts finish.\n- Dropped honestly: timeline rows and density have no real consumer, and the settings override surface is not exposed.\n\n## Verification\n\n- Full Android unit suite, including `ExtensionScriptTest`, and the desktop compile both pass.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 159386358,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-arm64-v8a.apk"
+      "size": 159460466,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 154609595,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-armeabi-v7a.apk"
+      "size": 154683703,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 142617430,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-compatible-arm64-v8a.apk"
+      "size": 142686506,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 137797379,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-compatible-armeabi-v7a.apk"
+      "size": 137866451,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 180427056,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/app-universal.apk"
+      "size": 180501164,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/app-universal.apk"
     },
     {
-      "name": "Schnitt-5.37.2-windows-x64-setup.exe",
-      "size": 399249088,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/Schnitt-5.37.2-windows-x64-setup.exe"
+      "name": "Schnitt-5.37.3-windows-x64-setup.exe",
+      "size": 399407594,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/Schnitt-5.37.3-windows-x64-setup.exe"
     },
     {
-      "name": "Schnitt-5.37.2-windows-x64.ampack",
-      "size": 398429376,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.2/Schnitt-5.37.2-windows-x64.ampack"
+      "name": "Schnitt-5.37.3-windows-x64.ampack",
+      "size": 398587882,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.37.3/Schnitt-5.37.3-windows-x64.ampack"
     }
   ]
 }
