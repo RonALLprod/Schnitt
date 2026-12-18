@@ -116,25 +116,29 @@ object VideoLibrary {
 
     // ------------------------------------------------------------------ Pinterest
 
-    /** Pinterest's video search page embeds each pin's video variants as JSON;
-     *  its scroll API refuses anonymous requests, so this is the first page. */
+    /** Pinterest's video search pages embed each pin's video variants as JSON;
+     *  its scroll API refuses anonymous requests, so these are the first pages
+     *  of both the video and the pin search, videos only. */
     suspend fun pinterest(query: String): List<Hit> {
         if (query.isBlank()) return emptyList()
-        val html = read("https://www.pinterest.com/search/videos/?q=" + URLEncoder.encode(query, "UTF-8"))
+        val encoded = URLEncoder.encode(query, "UTF-8")
         val hits = LinkedHashMap<String, Hit>()
-        var at = html.indexOf("\"videos\":")
-        while (at >= 0) {
-            val open = html.indexOf('{', at + 9)
-            val block = if (open >= 0) jsonObject(html, open) else null
-            if (block != null) {
-                val variant = Regex("\"url\"\\s*:\\s*\"(https://[^\"]+\\.mp4[^\"]*)\"[^}]*?\"thumbnail\"\\s*:\\s*\"([^\"]+)\"", RegexOption.DOT_MATCHES_ALL).find(block)
-                val stream = variant?.groupValues?.get(1)
-                if (stream != null && stream !in hits) {
-                    hits[stream] = Hit("Pinterest", stream.hashCode().toString(), "Pinterest video", "Pinterest", 0L,
-                        variant.groupValues[2].ifEmpty { null }, stream, stream)
+        for (page in listOf("https://www.pinterest.com/search/videos/?q=", "https://www.pinterest.com/search/pins/?q=")) {
+            val html = runCatching { read(page + encoded) }.getOrDefault("")
+            var at = html.indexOf("\"videos\":")
+            while (at >= 0) {
+                val open = html.indexOf('{', at + 9)
+                val block = if (open >= 0) jsonObject(html, open) else null
+                if (block != null) {
+                    val variant = Regex("\"url\"\\s*:\\s*\"(https://[^\"]+\\.mp4[^\"]*)\"[^}]*?\"thumbnail\"\\s*:\\s*\"([^\"]+)\"", RegexOption.DOT_MATCHES_ALL).find(block)
+                    val stream = variant?.groupValues?.get(1)
+                    if (stream != null && stream !in hits) {
+                        hits[stream] = Hit("Pinterest", stream.hashCode().toString(), "Pinterest video", "Pinterest", 0L,
+                            variant.groupValues[2].ifEmpty { null }, stream, stream)
+                    }
                 }
+                at = html.indexOf("\"videos\":", at + 9)
             }
-            at = html.indexOf("\"videos\":", at + 9)
         }
         return hits.values.toList()
     }

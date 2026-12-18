@@ -8287,6 +8287,7 @@
     <string name="video_library_all_sites">All sites</string>
     <string name="video_library_open_site">Open site</string>
     <string name="video_library_site_hint">Paste a video link from this site in the search box: it opens through the video downloader.</string>
+    <string name="video_library_more">Load more</string>
     <string name="video_library_import">Import</string>
     <string name="video_library_imported">Video added to the timeline</string>
     <string name="video_library_failed">Could not load the video</string>

@@ -427,7 +427,8 @@ object VideoDownloader : VideoFetcher {
         val info = parseLinkInfo(python(context, JSONObject().put("op", "check").put("url", url)).toString())
         val item = info.items.firstOrNull() ?: throw DownloadProblem(R.string.downloader_error_novideo)
         val options = qualities(item, SaveMode.Both, av1Hardware)
-        return download(context, url, info, SaveMode.Both, defaultQuality(options, SaveMode.Both), progress)
+        // qualities() is sorted best first: keep up to 4K and the highest frame rate.
+        return download(context, url, info, SaveMode.Both, options.indices.firstOrNull() ?: 0, progress)
     }
 
 

@@ -116,26 +116,58 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
     }
 
     val settled = debounced(query)
+    var page by remember { mutableIntStateOf(0) }
+    var canMore by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+
+    suspend fun fetch(at: Int): List<VideoLibrary.Hit> = when (tab) {
+        0 -> if (settled.length < 2) emptyList() else VideoLibrary.youtube(context, settled, order, at)
+        1 -> when {
+            settled.isNotBlank() && looksLikeLink(settled) -> if (at == 0) VideoLibrary.resolve(context, settled) else emptyList()
+            settled.isBlank() -> emptyList()
+            site?.host == "pinterest.com" -> if (at == 0) VideoLibrary.pinterest(settled) else emptyList()
+            site == null || site?.host == "sakugabooru.com" -> VideoLibrary.sakugabooru(settled, order, at)
+            else -> emptyList()
+        }
+        else -> if (at == 0) VideoLibrary.mixkit(settled) else emptyList()
+    }
+
     LaunchedEffect(tab, settled, order, site) {
         loading = true
         problem = null
         results = emptyList()
+        page = 0
+        canMore = false
         try {
-            results = when (tab) {
-                0 -> if (settled.isBlank()) emptyList() else VideoLibrary.youtube(context, settled, order, 0)
-                1 -> when {
-                    settled.isNotBlank() && looksLikeLink(settled) -> VideoLibrary.resolve(context, settled)
-                    settled.isBlank() -> emptyList()
-                    site?.host == "pinterest.com" -> VideoLibrary.pinterest(settled)
-                    site == null || site?.host == "sakugabooru.com" -> VideoLibrary.sakugabooru(settled, order, 0)
-                    else -> emptyList()
-                }
-                else -> VideoLibrary.mixkit(settled)
-            }
+            val list = fetch(0)
+            results = list
+            canMore = (tab == 0 || (tab == 1 && !looksLikeLink(settled) && site?.host != "pinterest.com")) && list.size >= 20
         } catch (e: Exception) {
             problem = e.message ?: context.getString(R.string.video_library_failed)
         } finally {
             loading = false
+        }
+    }
+
+    fun loadMore() {
+        if (loadingMore || !canMore) return
+        loadingMore = true
+        val forQuery = settled
+        scope.launch {
+            try {
+                val next = page + 1
+                val list = fetch(next)
+                if (settled != forQuery) return@launch
+                val known = results.mapTo(HashSet()) { it.site + it.id + it.page }
+                val fresh = list.filter { known.add(it.site + it.id + it.page) }
+                results = (results + fresh).take(300)
+                page = next
+                canMore = fresh.isNotEmpty() && list.size >= 20
+            } catch (e: Exception) {
+                problem = e.message ?: context.getString(R.string.video_library_failed)
+            } finally {
+                loadingMore = false
+            }
         }
     }
 
@@ -201,6 +233,16 @@ internal fun VideoLibrarySheet(state: EditorState, onClose: () -> Unit) {
                     else -> LazyVerticalGrid(GridCells.Adaptive(if (results.any { it.site == "Pinterest" }) 130.dp else 118.dp), Modifier.fillMaxSize().padding(8.dp)) {
                         items(results, key = { it.site + it.id + it.page }) { hit ->
                             if (hit.site == "Pinterest") PinterestCard(hit) { picked = hit } else VideoCard(hit) { picked = hit }
+                        }
+                        if (canMore) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                Modifier.fillMaxWidth().padding(6.dp).height(44.dp).clip(RoundedCornerShape(10.dp)).background(Am.Well)
+                                    .clickable(enabled = !loadingMore) { loadMore() },
+                                Alignment.Center,
+                            ) {
+                                if (loadingMore) CircularProgressIndicator(Modifier.size(18.dp), color = Am.Accent)
+                                else Text(stringResource(R.string.video_library_more), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -318,7 +360,7 @@ private fun NetworkThumb(url: String?, modifier: Modifier) {
                     connection.disconnect()
                 }
             }.getOrNull()
-        }.also { Thumbnails[url] = it }
+        }.also { if (Thumbnails.size < 300) Thumbnails[url] = it }
     }
     if (image != null) Image(image!!, null, modifier, contentScale = ContentScale.Crop)
     else Box(modifier.background(Am.Well))
