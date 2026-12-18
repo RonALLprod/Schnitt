@@ -381,7 +381,7 @@ private fun AddToolsSheet(settings: AppSettings, onClose: () -> Unit) {
 
 @Composable
 private fun ToolGrid(order: List<String>, card: @Composable (String, Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = ((maxWidth + 16.dp) / 336.dp).toInt().coerceIn(1, 3)
+    val columns = app.absentmotion.extensions.ExtensionRuntime.layoutColumns(((maxWidth + 16.dp) / 336.dp).toInt().coerceIn(1, 3))
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         order.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
