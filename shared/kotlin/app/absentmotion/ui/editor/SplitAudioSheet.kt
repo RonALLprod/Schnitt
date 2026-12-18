@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import app.absentmotion.R
 import app.absentmotion.ai.AiModel
 import app.absentmotion.audio.Stems
+import app.absentmotion.audio.soundUri
 import app.absentmotion.editor.EditorState
 import app.absentmotion.ui.home.DialogPill
 import app.absentmotion.ui.theme.Am
@@ -47,7 +48,8 @@ import java.io.File
 internal fun SplitAudioSheet(state: EditorState, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val uri = state.selected?.mediaFill?.uri
+    // Audio layers keep their sound in node["src"]; video layers in mediaFill.
+    val uri = state.selected?.soundUri
     var picked by remember { mutableStateOf(setOf(Stems.Stem.Vocals)) }
     var installed by remember { mutableStateOf(Stems.modelInstalled(context)) }
     var busy by remember { mutableStateOf(false) }
@@ -79,7 +81,11 @@ internal fun SplitAudioSheet(state: EditorState, onClose: () -> Unit) {
     }
 
     fun split() {
-        if (uri == null || picked.isEmpty() || working) return
+        if (picked.isEmpty() || working) return
+        if (uri == null) {
+            problem = context.getString(R.string.ai_select_audio_layer)
+            return
+        }
         busy = true
         problem = null
         progress = 0f
@@ -90,7 +96,8 @@ internal fun SplitAudioSheet(state: EditorState, onClose: () -> Unit) {
                 }
                 state.addingMedia = true
                 try {
-                    for (file in files.values) state.addPicked(context, Uri.fromFile(file), video = false, alwaysCopy = true)
+                    // video stays null so the WAVs take the audio branch, not the image one.
+                    for (file in files.values) state.addPicked(context, Uri.fromFile(file), alwaysCopy = true, mime = "audio/wav")
                 } finally {
                     state.addingMedia = false
                 }
