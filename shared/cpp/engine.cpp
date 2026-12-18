@@ -84,6 +84,9 @@
 
 namespace am {
 
+/** styles.cpp: drops the reused group offscreens on a memory-pressure trim. */
+void ReleaseGroupSurfaces();
+
 struct Target {
     ANativeWindow* window = nullptr;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -1459,8 +1462,6 @@ void EngineImpl::syncPipelines() {
     if (fGraphite) fGraphite->syncPipelineData(kMaxPipelineBytes);
     else if (fGanesh) fGanesh->storeVkPipelineCacheData(kMaxPipelineBytes);
 }
-
-void ReleaseGroupSurfaces();
 
 void EngineImpl::trim() {
     if (fGanesh) fGanesh->setResourceCacheLimit(MemoryTight() ? (size_t(64) << 20) : (size_t(192) << 20));
