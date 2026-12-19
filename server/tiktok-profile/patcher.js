@@ -5,6 +5,17 @@
 // (or a tiny extra mdat is appended), the original moov is renamed to free and a
 // rebuilt moov with clean metadata is appended. The output is byte-checked
 // against the reference implementation by patcher.test.mjs.
+//
+// Layout options:
+//   "moov-last" (default): ftyp, free?, mdat, moov — the historical Zilem shape.
+//   "moov-first" (FastStart): ftyp, moov, free?, mdat — hazemethod shape, moves
+//     the index ahead of the media data so TikTok Web Studio ingests cleanly
+//     without re-encoding. Chunk offsets are shifted by the layout delta.
+//
+// When normalizeFtyp is true, the ftyp brand is rewritten to mp42 with a clean
+// compat list (mp41 + the video sample-entry brand), matching hazemethod output.
+// When stripMetadata is true, udta/meta boxes are removed from moov before the
+// comment box is re-added.
 
 const CONTAINERS = new Set(["moov", "trak", "mdia", "minf", "stbl", "edts", "dinf"]);
 const FORBIDDEN = new Set(["mvex", "pssh", "senc", "saio", "saiz", "iloc", "encv", "enca", "tenc", "sinf"]);
@@ -281,11 +292,43 @@ function obxRt(track, sizes, mdats) {
   return { offsets, sc, list };
 }
 
+function shiftChunkOffsets(offsetsBox, delta) {
+  const data = Uint8Array.from(offsetsBox.data);
+  const wide = offsetsBox.name === "co64";
+  const count = u32(data, 4);
+  const width = wide ? 8 : 4;
+  for (let i = 0; i < count; i++) {
+    const oldOff = wide ? u64(data, 8 + i * width) : u32(data, 8 + i * width);
+    const newOff = oldOff + delta;
+    if (wide) data.set(p64(newOff), 8 + i * width);
+    else data.set(p32(newOff >>> 0), 8 + i * width);
+  }
+  setData(offsetsBox, data);
+}
+
+function buildFtyp(majorBrand, compatBrands, minorVersion = 512) {
+  const brands = [majorBrand, ...compatBrands];
+  const payload = concat([
+    ascii(majorBrand.padEnd(4, " ").slice(0, 4)),
+    p32(minorVersion),
+    ...brands.slice(1).map((b) => ascii(b.padEnd(4, " ").slice(0, 4))),
+  ]);
+  return box("ftyp", payload);
+}
+
+function mp4TrailingPad() {
+  return new Uint8Array(0);
+}
+
 /**
  * Patches one MP4 for a lossless TikTok upload. Returns a new Uint8Array.
- * `comment` lands in the movie metadata (the reference writes its watermark).
+ * `comment` lands in the movie metadata.
+ * `options.layout`: "moov-last" (default) or "moov-first" (FastStart).
+ * `options.normalizeFtyp`: rewrite ftyp to mp42 with clean compat brands.
+ * `options.stripMetadata`: remove udta/meta boxes before re-adding comment.
  */
-export function patchMp4(input, comment = DEFAULT_COMMENT) {
+export function patchMp4(input, comment = DEFAULT_COMMENT, options = {}) {
+  const { layout = "moov-last", normalizeFtyp = false, stripMetadata = false } = options;
   const data = input instanceof Uint8Array ? input : new Uint8Array(input);
   const tops = [];
   let pos = 0;
@@ -358,7 +401,11 @@ export function patchMp4(input, comment = DEFAULT_COMMENT) {
   let extraMdat = null;
   if (inPlace) {
     for (const [offset, length] of existing) edits.push([offset, offset + length, concat([tail, new Uint8Array(length - tail.length)])]);
-  } else {
+  } else if (layout === "moov-last") {
+    // FastStart keeps the original mdat in place (the four tail samples stay
+    // inside it) and only relocates the index, so the sample-table rewrite
+    // that appends a second mdat is moov-last only. Applying it here would
+    // point chunks at a box that the moov-first output never writes.
     const kept = [];
     for (const chunk of runs.list) {
       const count = Math.min(chunk.count, Math.max(0, last - chunk.first));
@@ -380,7 +427,6 @@ export function patchMp4(input, comment = DEFAULT_COMMENT) {
     const newSizes = new Uint8Array(12 + 4 * sizes.length);
     newSizes.set(p32(sizes.length), 8);
     sizes.forEach((value, index) => newSizes.set(p32(value), 12 + 4 * index));
-    // The four tail samples now live in the appended mdat.
     for (let index = last; index < sizes.length; index++) newSizes.set(p32(tail.length), 12 + 4 * index);
     setData(sizesBox, newSizes);
     extraMdat = box("mdat", concat([tail, tail, tail, tail]));
@@ -390,6 +436,10 @@ export function patchMp4(input, comment = DEFAULT_COMMENT) {
   if (!udta) {
     udta = { name: "udta", data: new Uint8Array(0), raw: null, children: null };
     root.children.push(udta);
+  } else if (stripMetadata) {
+    udta.data = new Uint8Array(0);
+    udta.raw = null;
+    udta.children = null;
   }
   const hdlr = box("hdlr", concat([p32s(0, 0), ascii("mdir"), new Uint8Array(12), new Uint8Array(1)]));
   const commentBox = box("\u00a9cmt", box("data", concat([p32s(1, 0), utf8(comment)])));
@@ -400,6 +450,105 @@ export function patchMp4(input, comment = DEFAULT_COMMENT) {
     if (item.zero) edits.push([item.at, item.at + 4, p32(item.size)]);
   }
   edits.sort((a, b) => a[0] - b[0]);
+
+  if (layout === "moov-first") {
+    // FastStart layout: ftyp, moov, free?, mdat_header, mdat_payload, pad
+    const mdat = mdats[0];
+    const mdatPayloadOffset = mdat.at + mdat.width;
+    const mdatHeaderSize = mdat.width;
+    const mdatLength = mdat.size - mdat.width;
+
+    // Normalize ftyp if requested
+    let newFtyp = null;
+    if (normalizeFtyp) {
+      const ftypInfo = tops.find((b) => b.name === "ftyp");
+      if (ftypInfo) {
+        const ftypData = data.subarray(ftypInfo.at + 8, ftypInfo.at + ftypInfo.size);
+        const majorBrand = String.fromCharCode(ftypData[0], ftypData[1], ftypData[2], ftypData[3]);
+        const compatBrands = [];
+        for (let i = 4; i + 3 < ftypData.length; i += 4) {
+          compatBrands.push(String.fromCharCode(ftypData[i], ftypData[i + 1], ftypData[i + 2], ftypData[i + 3]));
+        }
+        // Dedupe, keep video brand + mp41 at the end
+        const seen = new Set();
+        const clean = [];
+        for (const b of [...compatBrands, "mp41"]) {
+          const bb = b.trim();
+          if (bb && !seen.has(bb)) { seen.add(bb); clean.push(bb); }
+        }
+        newFtyp = buildFtyp("mp42", clean, 512);
+      }
+    }
+
+    const freeBox = new Uint8Array([0, 0, 0, 8, 102, 114, 101, 101]); // "free", size 8
+
+    // First pass: serialize moov to get its length
+    const newMoov1 = serialize(root);
+    const newMoovLen1 = newMoov1.length;
+
+    const ftypSize = newFtyp ? newFtyp.length : tops.find((b) => b.name === "ftyp")?.size || 0;
+    const freeSize = freeBox.length;
+    const moovFirstPayloadStart = ftypSize + newMoovLen1 + freeSize + mdatHeaderSize;
+    const delta = moovFirstPayloadStart - mdatPayloadOffset;
+
+    if (delta !== 0) {
+      // Shift chunk offsets in both video and audio tracks
+      for (const track of tracks) {
+        try {
+          const trackStbl = child(child(child(track, "mdia"), "minf"), "stbl");
+          const trackOffsets = findChild(trackStbl, "stco") || findChild(trackStbl, "co64");
+          if (trackOffsets) shiftChunkOffsets(trackOffsets, delta);
+        } catch {
+          // best effort
+        }
+      }
+    }
+
+    const newMoov = serialize(root);
+    const newMoovLen = newMoov.length;
+
+    // Recompute delta if moov length changed after shifting
+    const finalDelta = delta + (newMoovLen - newMoovLen1);
+    if (finalDelta !== delta && finalDelta !== 0) {
+      for (const track of tracks) {
+        try {
+          const trackStbl = child(child(child(track, "mdia"), "minf"), "stbl");
+          const trackOffsets = findChild(trackStbl, "stco") || findChild(trackStbl, "co64");
+          if (trackOffsets) shiftChunkOffsets(trackOffsets, finalDelta - delta);
+        } catch {
+          // best effort
+        }
+      }
+    }
+
+    const output = [];
+    if (newFtyp) output.push(newFtyp);
+    else {
+      const ftypInfo = tops.find((b) => b.name === "ftyp");
+      output.push(data.subarray(ftypInfo.at, ftypInfo.at + ftypInfo.size));
+    }
+    output.push(newMoov);
+    output.push(freeBox);
+    // mdat header
+    const hdr = new Uint8Array(mdatHeaderSize);
+    const view = new DataView(hdr.buffer);
+    if (mdatHeaderSize === 16) {
+      view.setUint32(0, 1);
+      hdr.set(ascii("mdat"), 4);
+      view.setUint32(8, (mdatLength + 16) >>> 0);
+      view.setUint32(12, 0);
+    } else {
+      view.setUint32(0, (mdatLength + 8) >>> 0);
+      hdr.set(ascii("mdat"), 4);
+    }
+    output.push(hdr);
+    // mdat payload
+    output.push(data.subarray(mdatPayloadOffset, mdatPayloadOffset + mdatLength));
+    output.push(mp4TrailingPad());
+    return concat(output);
+  }
+
+  // moov-last layout (default, backward compatible)
   const output = [];
   let cursor = 0;
   for (const [start, end, replacement] of edits) {

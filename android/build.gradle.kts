@@ -118,8 +118,10 @@ android {
         create("compat") {
             dimension = "distribution"
             manifestPlaceholders["variant"] = "compat"
-            // The native media path (AImageReader hardware buffers) needs Android 8.0.
-            minSdk = 26
+            // Targets Android 7 (API 24) so the compat build can be installed there. Note: the
+            // native media path uses AHardwareBuffer (API 26+) and must be guarded behind
+            // SDK_INT checks with a Java fallback before it actually runs on API 24/25.
+            minSdk = 24
             ndk { abiFilters += appAbis }
             buildConfigField("boolean", "COMPATIBLE", "true")
             externalNativeBuild { cmake { arguments += "-DAM_COMPAT=ON" } }
@@ -127,7 +129,7 @@ android {
         create("compat32") {
             dimension = "distribution"
             manifestPlaceholders["variant"] = "compat32"
-            minSdk = 26
+            minSdk = 24
             ndk { abiFilters += "armeabi-v7a" }
             buildConfigField("boolean", "COMPATIBLE", "true")
             externalNativeBuild { cmake { arguments += "-DAM_COMPAT=ON" } }

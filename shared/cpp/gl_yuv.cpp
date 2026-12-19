@@ -135,8 +135,9 @@ sk_sp<SkImage> GlYuv::convert(GrDirectContext* context, AHardwareBuffer* buffer,
     if (fState == 0) fState = this->setUp() ? 1 : -1;
     if (fState < 0) return nullptr;
     if (!fDriver && colorStandard != 1 && colorStandard != 2 && colorStandard != 4 && colorStandard != 6) return nullptr;
+    if (!__builtin_available(android 26, *)) return nullptr;
     AHardwareBuffer_Desc desc;
-    AHardwareBuffer_describe(buffer, &desc);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_describe(buffer, &desc);
     if (IsRgb(desc.format)) return nullptr;
     if (gFrameDebug.poison & 15) {
         if (!fPoison) glGenSamplers(1, &fPoison);

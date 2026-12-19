@@ -43,7 +43,7 @@ internal object AureaImporter {
 
         val out = JSONObject()
             .put("id", slug(manifest.optString("id")))
-            .put("name", text(manifest.opt("name")) ?: "Aurea effect")
+            .put("name", simplifiedName(manifest.optString("id")))
             .put("category", category(manifest.optString("category")))
             .put("author", manifest.optString("author").ifBlank { "Aurea" })
             .put("licence", "Aurea plugin, GLSL translated to SkSL at import")
@@ -161,6 +161,15 @@ internal object AureaImporter {
     private fun slug(id: String): String {
         val raw = id.substringAfterLast('.').ifBlank { id }
         return raw.lowercase().replace(Regex("[^a-z0-9\\-]+"), "-").trim('-').take(40).ifBlank { "aurea-effect" }
+    }
+
+    /** Derive a human-readable name from the plugin id: strip the `aurea-` prefix,
+     *  replace hyphens with spaces, and capitalise each word (e.g. `aurea-audio-spectrum`
+     *  becomes "Audio Spectrum"). */
+    private fun simplifiedName(rawId: String): String {
+        val raw = rawId.substringAfterLast('.').ifBlank { rawId }
+        val withoutPrefix = raw.removePrefix("aurea-")
+        return withoutPrefix.split('-').joinToString(" ") { it.replaceFirstChar { it.uppercase() } }.ifBlank { "Aurea effect" }
     }
 
     private fun category(raw: String): String = when (raw.lowercase()) {

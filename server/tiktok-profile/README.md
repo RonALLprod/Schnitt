@@ -26,10 +26,49 @@ compression pipeline evolves.
 ## Deploy
 
 ```bash
+npm test                 # patcher + worker endpoint tests
 npx wrangler kv namespace create TIKTOK_KV   # paste the id into wrangler.toml
 npx wrangler secret put ADMIN_TOKEN          # optional, enables admin override
 npx wrangler deploy
 ```
+
+`POST /patch` defaults to the layout/flags stored in the profile (`moov-first`
+with ftyp normalization and metadata stripping in the seed profile) and can be
+overridden per request with `?layout=moov-last`. A failed patch returns `422`,
+oversized bodies `413`, and the admin endpoint needs `x-admin-token`.
+
+## Adaptive passthrough signal
+
+Every `/report` is a readback of what TikTok actually served. `lane: "original"`
+with `hashVerified: true` means TikTok served the uploaded bitstream back
+byte-for-byte; `lane: "ladder"` means it re-encoded. The worker aggregates the
+last 300 reports into:
+
+- `passthrough.samples` / `verified` / `confidence` — share of readbacks that
+  were hash-verified originals (0..1).
+- `advice` — `method`, `layout`, ftyp/metadata flags, `passthroughConfidence`,
+  `preferPassthrough` (on at ≥ 0.5), `maxFps` 120, `maxLongEdge` 2160,
+  `safeAspects` (observed passthrough shapes), `riskyAspects` (ladder-only
+  shapes), and `ladder540p30` when the top ladder is 540p/30.
+
+The seed profile carries a 0.75 baseline until real reports arrive. Clients
+should treat `advice` as the current pipeline recommendation: patch and attempt
+passthrough while confidence holds, and prefer a high-bitrate source transcode
+plus post-upload verification when it falls. The patch itself is container-only
+(video/audio samples are copied, never re-encoded), so a verified passthrough
+means the uploaded file is intact; a ladder result is TikTok recompressing it.
+
+## What this does and does not guarantee
+
+TikTok re-encodes almost every upload and serves renditions often far below
+the export (measured 2026-12-13: 14/16 ordinary web posts at 540p, 0.3–1.8
+Mbps). Passthrough is empirical: it depends on uploading the patched file
+through TikTok Web/desktop or an official API posting path (the app uses
+Zernio), without trimming/cropping or adding a TikTok sound/edit inside
+TikTok, and on TikTok's current ingest quirks. The Upload HD toggle raises the
+served ceiling but does not by itself prevent re-encoding. Nothing here can
+guarantee pass-through forever; the check/report loop exists so a change in
+TikTok's pipeline shows up as falling confidence and can be handled.
 
 Then set `TIKTOK_PROFILE_BASE` in
 `shared/kotlin/app/absentmotion/ui/home/TikTokUploadScreen.kt` to the

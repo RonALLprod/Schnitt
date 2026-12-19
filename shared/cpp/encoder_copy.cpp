@@ -60,7 +60,7 @@ struct Copier {
         const EGLint attributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
         EGLImageKHR image = createImage(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer(buffer), attributes);
         if (image == EGL_NO_IMAGE_KHR) return image;
-        AHardwareBuffer_acquire(buffer);
+        if (__builtin_available(android 26, *)) AHardwareBuffer_acquire(buffer);
         images.push_back({buffer, image});
         return image;
     }
@@ -71,7 +71,7 @@ struct Copier {
     ~Copier() {
         for (const Imported& i : images) {
             destroyImage(display, i.image);
-            AHardwareBuffer_release(i.buffer);
+            if (__builtin_available(android 26, *)) AHardwareBuffer_release(i.buffer);
         }
         if (display != EGL_NO_DISPLAY) {
             if (program && current()) {
@@ -197,7 +197,10 @@ JNIEXPORT jlong JNICALL Java_app_absentmotion_export_EncoderCopy_nativeOpen(JNIE
 }
 
 JNIEXPORT jboolean JNICALL Java_app_absentmotion_export_EncoderCopy_nativeCopy(JNIEnv* env, jclass, jlong handle, jobject buffer, jlong presentNs) {
-    return copy(reinterpret_cast<Copier*>(handle), AHardwareBuffer_fromHardwareBuffer(env, buffer), presentNs);
+    if (!__builtin_available(android 26, *)) return false;
+    AHardwareBuffer* hb = nullptr;
+    if (__builtin_available(android 26, *)) hb = AHardwareBuffer_fromHardwareBuffer(env, buffer);
+    return copy(reinterpret_cast<Copier*>(handle), hb, presentNs);
 }
 
 JNIEXPORT void JNICALL Java_app_absentmotion_export_EncoderCopy_nativeClose(JNIEnv*, jclass, jlong handle) {

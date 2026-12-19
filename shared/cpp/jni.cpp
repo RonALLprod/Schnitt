@@ -132,7 +132,10 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeSetPicture)(JNIEnv* env, jclass, jlong e
     std::string text((size_t)env->GetArrayLength(uri), '\0');
     env->GetByteArrayRegion(uri, 0, (jsize)text.size(), reinterpret_cast<jbyte*>(text.data()));
     if (!bitmap) {
-        auto* buffer = hardwareBuffer ? AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer) : nullptr;
+        AHardwareBuffer* buffer = nullptr;
+        if (__builtin_available(android 26, *)) {
+            if (hardwareBuffer) buffer = AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer);
+        }
         return engineOf(engine)->setPicture(text, layerId, buffer, nullptr, 0, 0, 0, opaque, standard, range, {left, top, right, bottom});
     }
     AndroidBitmapInfo info;
@@ -150,7 +153,9 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeSetVideoFrame)(JNIEnv* env, jclass, jlon
                                                        jlong pts, jobject hardwareBuffer, jint standard, jint range, jint left, jint top, jint right, jint bottom) {
     std::string text((size_t)env->GetArrayLength(uri), '\0');
     env->GetByteArrayRegion(uri, 0, (jsize)text.size(), reinterpret_cast<jbyte*>(text.data()));
-    return engineOf(engine)->setVideoFrame(text, layerId, pts, AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer), standard, range, {left, top, right, bottom});
+    AHardwareBuffer* vb = nullptr;
+    if (__builtin_available(android 26, *)) vb = AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer);
+    return engineOf(engine)->setVideoFrame(text, layerId, pts, vb, standard, range, {left, top, right, bottom});
 }
 
 JNIEXPORT jboolean JNICALL JNI_FN(nativeInterpolateVideo)(JNIEnv* env, jclass, jlong engine, jbyteArray uri, jlong layerId,
@@ -193,7 +198,9 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeMoshFrame)(JNIEnv* env, jclass, jlong en
                                                    jobject hardwareBuffer, jint standard, jint range, jint left, jint top, jint right, jint bottom) {
     std::string text((size_t)env->GetArrayLength(uri), '\0');
     env->GetByteArrayRegion(uri, 0, (jsize)text.size(), reinterpret_cast<jbyte*>(text.data()));
-    return engineOf(engine)->moshFrame(text, layerId, step, AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer), standard, range,
+    AHardwareBuffer* vb = nullptr;
+    if (__builtin_available(android 26, *)) vb = AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer);
+    return engineOf(engine)->moshFrame(text, layerId, step, vb, standard, range,
                                        {left, top, right, bottom});
 }
 
@@ -217,7 +224,9 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeVideoTrailFrame)(JNIEnv* env, jclass, jl
                                                          jobject hardwareBuffer, jint standard, jint range, jint left, jint top, jint right, jint bottom) {
     std::string text((size_t)env->GetArrayLength(uri), '\0');
     env->GetByteArrayRegion(uri, 0, (jsize)text.size(), reinterpret_cast<jbyte*>(text.data()));
-    return engineOf(engine)->videoTrailFrame(text, layerId, tag, AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer), standard, range,
+    AHardwareBuffer* vb = nullptr;
+    if (__builtin_available(android 26, *)) vb = AHardwareBuffer_fromHardwareBuffer(env, hardwareBuffer);
+    return engineOf(engine)->videoTrailFrame(text, layerId, tag, vb, standard, range,
                                              {left, top, right, bottom});
 }
 
@@ -228,7 +237,9 @@ JNIEXPORT jint JNICALL JNI_FN(nativeRenderFrame)(JNIEnv*, jclass, jlong engine, 
 
 JNIEXPORT jint JNICALL JNI_FN(nativeRenderBuffer)(JNIEnv* env, jclass, jlong engine, jobject buffer, jdouble timeMs,
                                                   jint background) {
-    return engineOf(engine)->renderBuffer(AHardwareBuffer_fromHardwareBuffer(env, buffer), timeMs, (uint32_t)background);
+    AHardwareBuffer* vb = nullptr;
+    if (__builtin_available(android 26, *)) vb = AHardwareBuffer_fromHardwareBuffer(env, buffer);
+    return engineOf(engine)->renderBuffer(vb, timeMs, (uint32_t)background);
 }
 
 JNIEXPORT void JNICALL JNI_FN(nativeReleaseBuffers)(JNIEnv*, jclass, jlong engine) {

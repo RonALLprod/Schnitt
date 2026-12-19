@@ -1076,7 +1076,6 @@ private fun PackAssetIcon(name: String, modifier: Modifier) {
 @Composable
 private fun AureaPackTile(width: Float, onImport: () -> Unit) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
     val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
@@ -1084,7 +1083,7 @@ private fun AureaPackTile(width: Float, onImport: () -> Unit) {
         }
     }
     Column(
-        Modifier.width(width.dp).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor().clickable { open = true }.padding(5.dp),
+        Modifier.width(width.dp).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor().clickable { onImport() }.padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)).background(RecommendedBg), Alignment.Center) {
@@ -1096,107 +1095,6 @@ private fun AureaPackTile(width: Float, onImport: () -> Unit) {
             fontSize = if (deskLayout) 12.sp else 8.sp, lineHeight = if (deskLayout) 14.sp else 9.sp,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-    }
-    if (open) AureaDialog(onClose = { open = false }, onImport = { open = false; onImport() })
-}
-
-/** Every Aurea effect, in the same sheet layout as a Community pack page. */
-@Composable
-private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
-    val context = LocalContext.current
-    // What the port actually contains. The dialog used to list the raw Aurea
-    // inventory from effects.tsv, including effects that cannot be ported
-    // (3D, AI, controls), each drawn as a gradient tile. Pictures are loaded
-    // per tile so opening the sheet never decodes hundreds of images at once.
-    val entries by androidx.compose.runtime.produceState<List<EffectDefinition>>(emptyList()) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val keys = org.json.JSONArray(context.assets.open("aurea-effects/index.json").bufferedReader().use { it.readText() })
-                List(keys.length()) { i ->
-                    runCatching {
-                        EffectDefinition.parse(org.json.JSONObject(context.assets.open("aurea-effects/${keys.getString(i)}.json").bufferedReader().use { it.readText() }))
-                    }.getOrNull()
-                }.filterNotNull()
-            }.getOrDefault(emptyList())
-        }
-    }
-    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.category ?: "other" } }
-    val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
-                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-        }
-    }
-    app.absentmotion.ui.home.ToolSheet(
-        title = "Aurea Editor",
-        onBack = onClose,
-        action = app.absentmotion.ui.home.HomeIcons.ImportFile,
-        actionDescription = stringResource(R.string.aurea_import_plugin),
-        onAction = onImport,
-        bottom = {
-            Column(Modifier.fillMaxWidth().background(Am.Card).padding(16.dp)) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    app.absentmotion.ui.home.BigButton(stringResource(R.string.cancel), Modifier.weight(1f).fillMaxHeight(), primary = false) { onClose() }
-                    app.absentmotion.ui.home.BigButton(stringResource(R.string.community_add), Modifier.weight(1f).fillMaxHeight(), icon = app.absentmotion.ui.home.HomeIcons.Plus) {
-                        // The ported pack is bundled, so there is nothing to download.
-                        android.widget.Toast.makeText(context, context.getString(R.string.aurea_already_added), android.widget.Toast.LENGTH_SHORT).show()
-                        onClose()
-                    }
-                }
-            }
-        },
-    ) {
-        Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(12.dp)).background(Am.Scrim), Alignment.Center) {
-            if (logo != null) androidx.compose.foundation.Image(logo!!, null, Modifier.fillMaxSize().padding(24.dp), contentScale = ContentScale.Fit)
-            else Icon(app.absentmotion.ui.home.HomeIcons.CommunityTab, null, Modifier.size(48.dp), tint = Am.OnScrim.copy(alpha = 0.7f))
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.community_by, "Aurea"), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(2.dp))
-        Text(stringResource(R.string.aurea_effect_count, entries.size.toString()), color = Am.HomeDim, fontSize = 13.sp)
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.aurea_editor_effects, entries.size.toString()), color = Am.Navy, fontSize = 15.sp, lineHeight = 22.sp)
-        if (categories.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text(categories.joinToString("  \u00B7  "), color = Am.HomeDim, fontSize = 13.sp, lineHeight = 19.sp)
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.community_effects_included), color = Am.Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(380.dp)) {
-            itemsIndexed(entries, key = { _, effect -> "aurea-effect-${effect.key}" }) { _, effect ->
-                AureaEffectTile(effect)
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-/** One ported Aurea effect: its rendered picture when the pack has one. */
-@Composable
-private fun AureaEffectTile(effect: EffectDefinition) {
-    val context = LocalContext.current
-    val picture by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, effect.key) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { context.assets.open("effects/" + effect.thumbnail).use { it.readBytes() } }.getOrNull()
-                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-        }
-    }
-    Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(RecommendedBg), Alignment.Center) {
-            val shown = picture
-            if (shown != null) {
-                androidx.compose.foundation.Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                val hue = (effect.key.hashCode() and 0xFFFF) / 65535f * 360f
-                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsl(hue, 0.45f, 0.46f), Color.hsl((hue + 30f) % 360f, 0.5f, 0.28f)))), Alignment.Center) {
-                    Text(effect.name.take(1).uppercase(), color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        Text(effect.name, Modifier.fillMaxWidth().padding(top = 3.dp), color = Am.Navy, fontSize = 8.sp, lineHeight = 9.sp,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

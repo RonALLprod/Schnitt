@@ -282,12 +282,17 @@ JNIEXPORT jlong JNICALL Java_app_absentmotion_ffamp_FfampNative_picture(JNIEnv* 
     desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
     desc.usage = AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
     AHardwareBuffer* buffer = nullptr;
-    if (AHardwareBuffer_allocate(&desc, &buffer) != 0) return 0;
-    AHardwareBuffer_describe(buffer, &desc);
+    if (!__builtin_available(android 26, *)) return 0;
+    if (__builtin_available(android 26, *)) {
+        if (AHardwareBuffer_allocate(&desc, &buffer) != 0) return 0;
+        AHardwareBuffer_describe(buffer, &desc);
+    }
     void* pixels = nullptr;
-    if (AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1, nullptr, &pixels) != 0) {
-        AHardwareBuffer_release(buffer);
-        return 0;
+    if (__builtin_available(android 26, *)) {
+        if (AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1, nullptr, &pixels) != 0) {
+            AHardwareBuffer_release(buffer);
+            return 0;
+        }
     }
     for (int row = 0; row < height; ++row) {
         auto* out = static_cast<uint8_t*>(pixels) + size_t(row) * desc.stride * 4;
@@ -305,15 +310,19 @@ JNIEXPORT jlong JNICALL Java_app_absentmotion_ffamp_FfampNative_picture(JNIEnv* 
             out[4 * x + 3] = uint8_t(alpha);
         }
     }
-    AHardwareBuffer_unlock(buffer, nullptr);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_unlock(buffer, nullptr);
     return reinterpret_cast<jlong>(buffer);
 }
 
 JNIEXPORT jobject JNICALL Java_app_absentmotion_ffamp_FfampNative_pictureBuffer(JNIEnv* env, jobject, jlong picture) {
-    return AHardwareBuffer_toHardwareBuffer(env, reinterpret_cast<AHardwareBuffer*>(picture));
+    if (!__builtin_available(android 26, *)) return nullptr;
+    if (__builtin_available(android 26, *)) return AHardwareBuffer_toHardwareBuffer(env, reinterpret_cast<AHardwareBuffer*>(picture));
+    return nullptr;
 }
 
-JNIEXPORT void JNICALL Java_app_absentmotion_ffamp_FfampNative_pictureRelease(JNIEnv*, jobject, jlong picture) { AHardwareBuffer_release(reinterpret_cast<AHardwareBuffer*>(picture)); }
+JNIEXPORT void JNICALL Java_app_absentmotion_ffamp_FfampNative_pictureRelease(JNIEnv*, jobject, jlong picture) {
+    if (__builtin_available(android 26, *)) AHardwareBuffer_release(reinterpret_cast<AHardwareBuffer*>(picture));
+}
 
 JNIEXPORT void JNICALL Java_app_absentmotion_ffamp_FfampNative_audioClose(JNIEnv*, jobject, jlong a) { delete reinterpret_cast<Audio*>(a); }
 

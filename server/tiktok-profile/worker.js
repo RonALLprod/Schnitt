@@ -35,6 +35,9 @@ const SEED_PROFILE = {
   // implements the same OBX method). Ported from tiktok-lossless-upload (MIT).
   patcher: {
     method: "obx",
+    layout: "moov-first",
+    normalizeFtyp: true,
+    stripMetadata: true,
     inflationRate: 10,
     dummySizes: { avc1: 8, hvc1: 16, hev1: 16, vp09: 4, av01: 4, mp4v: 8 },
     trailingBytes: 184100,
@@ -47,6 +50,21 @@ const SEED_PROFILE = {
   hasFree: true,
   noBtrt: true,
   originalLane: { observed: true, samples: 3 },
+  passthrough: { samples: 3, verified: 0, confidence: 0.75 },
+  advice: {
+    method: "obx",
+    layout: "moov-first",
+    normalizeFtyp: true,
+    stripMetadata: true,
+    passthroughConfidence: 0.75,
+    preferPassthrough: true,
+    maxFps: 120,
+    maxLongEdge: 2160,
+    safeAspects: ["9:16"],
+    riskyAspects: ["16:9"],
+    ladder540p30: false,
+    note: "Container-only patch: video/audio samples are copied, never re-encoded. Passthrough is empirical and TikTok can change it; verify the served spec after posting.",
+  },
   // All measured passthrough deliveries (Haze/Zilem) are 9:16 portrait; a
   // square 1:1 upload was laddered to lower_540_0 despite being short.
   originalAspects: ["9:16"],
@@ -196,8 +214,16 @@ function aggregate(reports) {
     hasFree: traitRows.length ? freeCount * 2 >= traitRows.length : SEED_PROFILE.hasFree,
     noBtrt: traitRows.length ? btrtCount * 2 < traitRows.length : SEED_PROFILE.noBtrt,
     originalLane: { observed: originals.length > 0, samples: originals.length },
-    // Fall back to the measured seed buckets until that lane has reports,
-    // so one ladder-only report can't erase the known 9:16 passthrough.
+    passthrough: {
+      samples: originals.length,
+      verified: originals.filter((r) => r.hashVerified).length,
+      // Share of all readbacks that came back byte-identical (hash-verified
+      // original lane). This is the adaptive signal: when it drops, the
+      // pipeline (or the upload path) stopped passing files through.
+      confidence: reports.length ? Math.round((originals.filter((r) => r.hashVerified).length / reports.length) * 100) / 100 : 0,
+    },
+    // All measured passthroughs are 9:16 portrait; a
+    // square 1:1 upload was laddered to lower_540_0 despite being short.
     originalAspects: aspectModes(originals).length ? aspectModes(originals) : SEED_PROFILE.originalAspects,
     ladderAspects: aspectModes(ladder).length ? aspectModes(ladder) : SEED_PROFILE.ladderAspects,
     ladderTop: topRow
@@ -211,6 +237,25 @@ function aggregate(reports) {
       : SEED_PROFILE.ladderTop,
     audioKbps: median(ladder.map((r) => r.audioKbps)) || SEED_PROFILE.audioKbps,
     patcher: SEED_PROFILE.patcher,
+    advice: (() => {
+      const safe = aspectModes(originals).length ? aspectModes(originals) : SEED_PROFILE.originalAspects;
+      const risky = aspectModes(ladder).filter((a) => !safe.includes(a));
+      const shortEdge540 = ladder.some((r) => Math.min(r.width, r.height) === 540 && Math.abs(r.fps - 30) < 0.5);
+      return {
+        method: "obx",
+        layout: SEED_PROFILE.patcher.layout,
+        normalizeFtyp: true,
+        stripMetadata: true,
+        passthroughConfidence: reports.length ? Math.round((originals.filter((r) => r.hashVerified).length / reports.length) * 100) / 100 : 0.75,
+        preferPassthrough: reports.length === 0 || originals.filter((r) => r.hashVerified).length / reports.length >= 0.5,
+        maxFps: 120,
+        maxLongEdge: 2160,
+        safeAspects: safe,
+        riskyAspects: risky,
+        ladder540p30: shortEdge540,
+        note: "Container-only patch: video/audio samples are copied, never re-encoded. Passthrough is empirical and TikTok can change it; verify the served spec after posting.",
+      };
+    })(),
     notes: SEED_PROFILE.notes,
   };
   return profile;
@@ -255,8 +300,18 @@ export default {
       if (body.length > MAX_PATCH) return jsonResponse({ error: "too_large", limit: MAX_PATCH }, 413);
       const profile = await currentProfile(env);
       const comment = profile.patcher && profile.patcher.comment ? profile.patcher.comment : "Patched by Schnitt";
+      const url = new URL(request.url);
+      const patcher = profile.patcher || {};
+      const requested = url.searchParams.get("layout");
+      const layout = requested === "moov-first" || requested === "moov-last"
+        ? requested
+        : (patcher.method === "obx" && (patcher.layout === "moov-first" || patcher.layout === "moov-last")
+          ? patcher.layout
+          : "moov-last");
+      const normalizeFtyp = patcher.normalizeFtyp === true;
+      const stripMetadata = patcher.stripMetadata === true;
       try {
-        const patched = patchMp4(body, comment);
+        const patched = patchMp4(body, comment, { layout, normalizeFtyp, stripMetadata });
         return new Response(patched, {
           status: 200,
           headers: {
@@ -317,6 +372,9 @@ export default {
         override.patcher = {
           ...SEED_PROFILE.patcher,
           ...(typeof body.patcher.method === "string" ? { method: body.patcher.method.slice(0, 8) } : {}),
+          ...(typeof body.patcher.layout === "string" ? { layout: body.patcher.layout.slice(0, 16) } : {}),
+          ...(typeof body.patcher.normalizeFtyp === "boolean" ? { normalizeFtyp: body.patcher.normalizeFtyp } : {}),
+          ...(typeof body.patcher.stripMetadata === "boolean" ? { stripMetadata: body.patcher.stripMetadata } : {}),
           ...(typeof body.patcher.comment === "string" ? { comment: body.patcher.comment.slice(0, 120) } : {}),
           ...(typeof body.patcher.inflationRate === "number" ? { inflationRate: Math.round(clampNum(body.patcher.inflationRate, 1, 100, 10)) } : {}),
           ...(typeof body.patcher.trailingBytes === "number" ? { trailingBytes: Math.round(clampNum(body.patcher.trailingBytes, 0, 1000000, 184100)) } : {}),

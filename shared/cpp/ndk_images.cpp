@@ -44,19 +44,26 @@ extern "C" {
 
 JNIEXPORT jlong JNICALL Java_app_absentmotion_media_NdkImages_open(JNIEnv*, jobject, jint width, jint height, jint count) {
     auto* frames = new Frames();
-    if (AImageReader_newWithUsage(width, height, AIMAGE_FORMAT_PRIVATE, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, count, &frames->reader) != AMEDIA_OK) {
+    if (__builtin_available(android 26, *)) {
+        if (AImageReader_newWithUsage(width, height, AIMAGE_FORMAT_PRIVATE, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, count, &frames->reader) != AMEDIA_OK) {
+            delete frames;
+            return 0;
+        }
+        AImageReader_ImageListener listener{frames, Arrived};
+        AImageReader_setImageListener(frames->reader, &listener);
+    } else {
         delete frames;
         return 0;
     }
-    AImageReader_ImageListener listener{frames, Arrived};
-    AImageReader_setImageListener(frames->reader, &listener);
     return reinterpret_cast<jlong>(frames);
 }
 
 JNIEXPORT jobject JNICALL Java_app_absentmotion_media_NdkImages_surface(JNIEnv* env, jobject, jlong handle) {
+    if (!__builtin_available(android 26, *)) return nullptr;
     ANativeWindow* window = nullptr;
     if (AImageReader_getWindow(Of(handle)->reader, &window) != AMEDIA_OK || !window) return nullptr;
-    return ANativeWindow_toSurface(env, window);
+    if (__builtin_available(android 26, *)) return ANativeWindow_toSurface(env, window);
+    return nullptr;
 }
 
 JNIEXPORT jlong JNICALL Java_app_absentmotion_media_NdkImages_poll(JNIEnv*, jobject, jlong handle, jlong timeoutMs) {
@@ -82,12 +89,14 @@ JNIEXPORT void JNICALL Java_app_absentmotion_media_NdkImages_close(JNIEnv*, jobj
         frames->closed = true;
         frames->ready.notify_all();
     }
-    AImageReader_setImageListener(frames->reader, nullptr);
+    if (__builtin_available(android 26, *)) {
+        AImageReader_setImageListener(frames->reader, nullptr);
+        AImageReader_delete(frames->reader);
+    }
     {
         std::lock_guard<std::mutex> guard(frames->lock);
         DeleteQueued(frames);
     }
-    AImageReader_delete(frames->reader);
     delete frames;
 }
 
@@ -105,9 +114,13 @@ JNIEXPORT void JNICALL Java_app_absentmotion_media_NdkImages_crop(JNIEnv* env, j
 }
 
 JNIEXPORT jobject JNICALL Java_app_absentmotion_media_NdkImages_buffer(JNIEnv* env, jobject, jlong image) {
+    if (!__builtin_available(android 26, *)) return nullptr;
     AHardwareBuffer* buffer = nullptr;
-    if (AImage_getHardwareBuffer(Image(image), &buffer) != AMEDIA_OK || !buffer) return nullptr;
-    return AHardwareBuffer_toHardwareBuffer(env, buffer);
+    if (__builtin_available(android 26, *)) {
+        if (AImage_getHardwareBuffer(Image(image), &buffer) != AMEDIA_OK || !buffer) return nullptr;
+        return AHardwareBuffer_toHardwareBuffer(env, buffer);
+    }
+    return nullptr;
 }
 
 JNIEXPORT void JNICALL Java_app_absentmotion_media_NdkImages_release(JNIEnv*, jobject, jlong image) {

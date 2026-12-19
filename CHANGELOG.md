@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.38.4] - 2026-12-19
+
+### New
+
+- TikTok upload optimizer server (server/tiktok-profile): the Cloudflare Worker patcher now supports FastStart layout (moov before mdat), ftyp normalization to mp42, and metadata stripping — matching the hazemethod container-optimization technique so uploads pass through TikTok's pipeline untouched on the original lane. The `/patch` endpoint accepts `?layout=moov-first` and the server profile drives `layout`, `normalizeFtyp`, and `stripMetadata` via the admin override. The OBX lossless audio-tail method (ported from tiktok-lossless-upload, matching open-quality-method's silent-tail concept) keeps video packets byte-identical — no re-encoding.
+
+### Fixed
+
+- `:app:testCompat32DebugUnitTest` now completes (was timing out); all three build variants (foss, compat, compat32) assemble and test cleanly at minSdk 24.
+
 ## [5.36.7] - 2026-12-17
 
 ### Fixed

@@ -689,7 +689,7 @@ void EngineImpl::deleteDeadTextures(skgpu::graphite::Recorder* cleanup) {
     for (const auto& tex : fDeadTextures) {
         if (cleanup) cleanup->deleteBackendTexture(tex.texture);
         else fGraphite->deleteBackendTexture(tex.texture);
-        AHardwareBuffer_release(tex.buffer);
+        if (__builtin_available(android 26, *)) AHardwareBuffer_release(tex.buffer);
     }
     fDeadTextures.clear();
 }
@@ -851,8 +851,9 @@ void EngineImpl::detach(Target* target) {
 }
 
 skgpu::graphite::BackendTexture EngineImpl::importTexture(AHardwareBuffer* buffer, int colorStandard, bool* rawYuv) {
+    if (!__builtin_available(android 26, *)) return {};
     AHardwareBuffer_Desc desc;
-    AHardwareBuffer_describe(buffer, &desc);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_describe(buffer, &desc);
     auto tex = fRecorder->createBackendTexture(buffer, false,
                                                false,
                                                {(int)desc.width, (int)desc.height});
@@ -931,13 +932,16 @@ sk_sp<SkImage> EngineImpl::importFrame(AHardwareBuffer* buffer, bool opaque, int
                                        const MediaKey* key) {
     if (!fLoggedFrame) {
         fLoggedFrame = true;
-        AHardwareBuffer_Desc desc;
-        AHardwareBuffer_describe(buffer, &desc);
-        LOGI("first frame buffer: %ux%u format 0x%x usage 0x%" PRIx64, desc.width, desc.height,
-             desc.format, desc.usage);
+        if (__builtin_available(android 26, *)) {
+            AHardwareBuffer_Desc desc;
+            AHardwareBuffer_describe(buffer, &desc);
+            LOGI("first frame buffer: %ux%u format 0x%x usage 0x%" PRIx64, desc.width, desc.height,
+                 desc.format, desc.usage);
+        }
     }
     const SkAlphaType alpha = opaque ? kOpaque_SkAlphaType : kPremul_SkAlphaType;
     if (fBackend != Backend::kGraphite) {
+        if (!__builtin_available(android 26, *)) return {};
         return SkImages::DeferredFromAHardwareBuffer(buffer, alpha, SkColorSpace::MakeSRGB());
     }
     uint64_t id = 0;
@@ -958,7 +962,7 @@ sk_sp<SkImage> EngineImpl::importFrame(AHardwareBuffer* buffer, bool opaque, int
             bool yuv = false;
             auto tex = this->importTexture(buffer, colorStandard, &yuv);
             if (!tex.isValid()) return nullptr;
-            AHardwareBuffer_acquire(buffer);
+            if (__builtin_available(android 26, *)) AHardwareBuffer_acquire(buffer);
             if (cache.size() >= kImportedPerMedia) {
                 auto oldest = std::min_element(cache.begin(), cache.end(), [](const ImportedTexture& a, const ImportedTexture& b) {
                     return a.used < b.used;
@@ -996,7 +1000,7 @@ sk_sp<SkImage> EngineImpl::importFrame(AHardwareBuffer* buffer, bool opaque, int
         skgpu::graphite::BackendTexture tex;
         AHardwareBuffer* buffer;
     };
-    AHardwareBuffer_acquire(buffer);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_acquire(buffer);
     return SkImages::WrapTexture(
             fRecorder.get(), tex, alpha, SkColorSpace::MakeSRGB(),
             [](void* context) {
@@ -1106,7 +1110,9 @@ bool EngineImpl::setPicture(const std::string& uri, int64_t layerId, AHardwareBu
 bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t pts, AHardwareBuffer* buffer, int colorStandard, int colorRange, const FrameCrop& crop) {
     const auto key = std::make_pair(uri, layerId);
     AHardwareBuffer_Desc desc{};
-    if (buffer) AHardwareBuffer_describe(buffer, &desc);
+    if (__builtin_available(android 26, *)) {
+        if (buffer) AHardwareBuffer_describe(buffer, &desc);
+    }
     auto image = buffer ? this->copyFrame(buffer, desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || !(desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK), colorStandard, colorRange, crop, &key) : nullptr;
     if (!image) return false;
     auto& slot = fVideoFrames[{uri, layerId}];
@@ -1390,10 +1396,11 @@ int EngineImpl::renderFrame(Target* target, double timeMs, uint32_t background, 
 SkSurface* EngineImpl::bufferSurface(AHardwareBuffer* buffer) {
     uint64_t id = 0;
     if (!buffer || BufferId(buffer, &id) != 0) return nullptr;
+    if (!__builtin_available(android 26, *)) return nullptr;
     auto found = fBufferSurfaces.find(id);
     if (found != fBufferSurfaces.end()) return found->second.get();
     AHardwareBuffer_Desc desc;
-    AHardwareBuffer_describe(buffer, &desc);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_describe(buffer, &desc);
     if (!fGraphite) {
         SkSurfaceProps props(0, kUnknown_SkPixelGeometry);
         auto surface = SkSurfaces::WrapAndroidHardwareBuffer(fGanesh.get(), buffer, kTopLeft_GrSurfaceOrigin, SkColorSpace::MakeSRGB(), &props);
@@ -1416,7 +1423,7 @@ SkSurface* EngineImpl::bufferSurface(AHardwareBuffer* buffer) {
         skgpu::graphite::BackendTexture tex;
         AHardwareBuffer* buffer;
     };
-    AHardwareBuffer_acquire(buffer);
+    if (__builtin_available(android 26, *)) AHardwareBuffer_acquire(buffer);
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry);
     auto surface = SkSurfaces::WrapBackendTexture(
             fRecorder.get(), tex, SkColorSpace::MakeSRGB(), &props,

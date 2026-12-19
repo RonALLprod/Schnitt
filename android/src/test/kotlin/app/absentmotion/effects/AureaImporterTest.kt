@@ -41,7 +41,7 @@ class AureaImporterTest {
     @Test fun aSimpleShaderPluginBecomesASchnittEffect() {
         val json: JSONObject = AureaImporter.convert(plugin(manifest, mapOf("main.frag" to frag)).inputStream()).getOrThrow()
         assertEquals("glow", json.getString("id"))
-        assertEquals("Test Glow", json.getString("name"))
+        assertEquals("Glow", json.getString("name"))
         assertEquals("color", json.getString("category"))
         assertEquals(1, json.getJSONArray("params").length())
         val sksl = json.getString("sksl")

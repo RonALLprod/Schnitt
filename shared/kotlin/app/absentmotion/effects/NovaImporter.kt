@@ -45,6 +45,14 @@ internal object NovaImporter {
         if (shaderEls.isEmpty()) throw Skip("noshader")
         val body = shaderEls.first().text
         if (body.isBlank()) throw Skip("noshader")
+        // <shutter angle="id" frames="true" shift="id">: the engine binds idFim at shutter close.
+        // Declare each param's idFim twin when the shader reads it.
+        val shutterEl = root.child("shutter")
+        val fimTwins = if (shutterEl != null) {
+            params.filter { p ->
+                Regex("""\b${Regex.escape(p.optString("id"))}Fim\b""").containsMatchIn(body)
+            }.map { it.optString("id") }.toSet()
+        } else emptySet()
         val compactCopy = body.replace(Regex("\\s+"), "")
         if (root["stage"] != null && (compactCopy == "voidmain(){fragColor=texture(inputImg,acScreenNorm);}" || compactCopy == "voidmain(){gl_FragColor=texture(inputImg,acScreenNorm);}")) {
             // Exact-copy shader: Nova's native stage does the real work. Where the
@@ -56,9 +64,9 @@ internal object NovaImporter {
             out.put("sksl", stageHandler(root, params, textures))
             out
         } else if (passEls.size > 1 || (passEls.size == 1 && passEls.first()["target"] != null)) {
-            buildMultipass(root, params, textures, body, passEls)
+            buildMultipass(root, params, textures, body, passEls, fimTwins)
         } else {
-            buildSingle(root, params, textures, body)
+            buildSingle(root, params, textures, body, fimTwins)
         }
     }
 
@@ -81,31 +89,31 @@ internal object NovaImporter {
         return out
     }
 
-    private fun buildSingle(root: XmlNode, params: List<JSONObject>, textures: List<Pair<String, String>>, body: String): JSONObject {
+    private fun buildSingle(root: XmlNode, params: List<JSONObject>, textures: List<Pair<String, String>>, body: String, fimTwins: Set<String> = emptySet()): JSONObject {
         val out = baseObject(root, JSONArray(params))
         out.put("id", slugOf(root, "nova-effect"))
-        out.put("sksl", translate(body, params, textures, passIndex = null))
+        out.put("sksl", translate(body, params, textures, passIndex = null, twins = fimTwins))
         return out
     }
 
-    private fun buildMultipass(root: XmlNode, params: List<JSONObject>, textures: List<Pair<String, String>>, body: String, passEls: List<XmlNode>): JSONObject {
+    private fun buildMultipass(root: XmlNode, params: List<JSONObject>, textures: List<Pair<String, String>>, body: String, passEls: List<XmlNode>, fimTwins: Set<String> = emptySet()): JSONObject {
         val out = baseObject(root, JSONArray(params))
         out.put("id", slugOf(root, "nova-effect"))
         val passes = JSONArray()
         var mainIndex = passEls.size
         passEls.forEachIndexed { index, pass ->
             val target = pass["target"]
-            val sksl = translate(body, params, textures, passIndex = index)
+            val sksl = translate(body, params, textures, passIndex = index, twins = fimTwins)
             if (target == null) {
                 mainIndex = index
                 out.put("sksl", sksl)
             } else if (',' in target) {
                 val (first, second) = target.split(',', limit = 2).map { it.trim() }
-                val firstEntry = JSONObject().put("target", first).put("sksl", translate(body, params, textures, index, mrtOutput = 0))
+                val firstEntry = JSONObject().put("target", first).put("sksl", translate(body, params, textures, index, mrtOutput = 0, twins = fimTwins))
                 pass["skipIfZero"]?.let { firstEntry.put("when", it) }
                 pass["downsample"]?.toIntOrNull()?.let { firstEntry.put("downsample", it) }
                 passes.put(firstEntry)
-                val secondEntry = JSONObject().put("target", second).put("sksl", translate(body, params, textures, index, mrtOutput = 1))
+                val secondEntry = JSONObject().put("target", second).put("sksl", translate(body, params, textures, index, mrtOutput = 1, twins = fimTwins))
                 pass["skipIfZero"]?.let { secondEntry.put("when", it) }
                 pass["downsample"]?.toIntOrNull()?.let { secondEntry.put("downsample", it) }
                 passes.put(secondEntry)
@@ -118,7 +126,7 @@ internal object NovaImporter {
         }
         if (mainIndex == passEls.size) {
             // No untargeted final pass: the main shader runs after the passes.
-            out.put("sksl", translate(body, params, textures, passIndex = passEls.size))
+            out.put("sksl", translate(body, params, textures, passIndex = passEls.size, twins = fimTwins))
         }
         if (passes.length() > 0) out.put("passes", passes)
         return out
@@ -197,7 +205,7 @@ internal object NovaImporter {
 
     // ------------------------------------------------------------------ shader translation
 
-    private fun translate(rawBody: String, params: List<JSONObject>, textures: List<Pair<String, String>>, passIndex: Int?, mrtOutput: Int? = null): String {
+    private fun translate(rawBody: String, params: List<JSONObject>, textures: List<Pair<String, String>>, passIndex: Int?, mrtOutput: Int? = null, twins: Set<String> = emptySet()): String {
         var body = rawBody
         if (body.contains("fragColor1")) {
             body = when (mrtOutput) {
@@ -367,11 +375,21 @@ internal object NovaImporter {
             }
             header.append("\nuniform $ut ${p.optString("id")};")
         }
+        // Shutter twins: declare idFim uniforms so the engine can bind them at shutter close.
+        for (twin in twins) {
+            val p = params.firstOrNull { it.optString("id") == twin } ?: continue
+            val ut = when (p.optString("type")) {
+                "color" -> "float4"
+                "point" -> "float2"
+                else -> "float"
+            }
+            header.append("\nuniform $ut ${twin}Fim;")
+        }
         val result = header.toString() + "\n" + body.trim()
         val declared = Regex("uniform\\s+\\w+\\s+(\\w+)\\s*;").findAll(result).map { it.groupValues[1] }.toSet() +
             Regex("uniform\\s+shader\\s+(\\w+)").findAll(result).map { it.groupValues[1] }
         val known = params.map { it.optString("id") }.toSet() + setOf("image", "size", "time", "screen", "amDivisor", "layer", "below", "backdrop") +
-            textures.map { it.first }
+            textures.map { it.first } + twins
         declared.firstOrNull { it !in known }?.let { throw Skip("unknown-uniforms:$it") }
         if (Regex("\\binputImg\\b|\\btexture2DCv\\b|\\btexelFetch\\b|\\bfragColor\\b").containsMatchIn(result)) throw Skip("leftover-tokens")
         if (result.count { it == '{' } != result.count { it == '}' }) throw Skip("brace-mismatch")
