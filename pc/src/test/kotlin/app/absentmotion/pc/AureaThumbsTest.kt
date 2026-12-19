@@ -19,9 +19,12 @@ import javax.imageio.ImageIO
  */
 class AureaThumbsTest {
     @Test fun renderEveryPortedAureaEffect() {
-        assumeTrue("set AM_AUREA_THUMBS=1 to render the thumbnails", System.getenv("AM_AUREA_THUMBS") == "1")
+        // The Gradle daemon keeps the environment it started with, so a marker
+        // file is the reliable opt-in; the env var also works on a fresh daemon.
+        val marker = File("../build/render-aurea-thumbs")
+        assumeTrue("create build/render-aurea-thumbs to render the thumbnails", marker.exists() || System.getenv("AM_AUREA_THUMBS") == "1")
         val files = File("../shared/assets/aurea-effects").listFiles { f -> f.extension == "json" && f.name != "index.json" }!!.sorted()
-        val out = File("../../build/aurea-thumbs").apply { mkdirs() }
+        val out = File("../build/aurea-thumbs").apply { mkdirs() }
         val size = 256
         val handle = DesktopNative.create()
         try {
