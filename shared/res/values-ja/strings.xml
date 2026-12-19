@@ -7941,5 +7941,10 @@
     <string name="achievement_night_owl">夜更かし</string>
     <string name="puppet_front">前面</string>
     <string name="puppet_extent">範囲</string>
+    <string name="puppet_previous_pin">前のピン</string>
+    <string name="puppet_next_pin">次のピン</string>
+    <string name="puppet_duplicate_pin">このピンを複製</string>
+    <string name="puppet_show_mesh">メッシュを表示</string>
+    <string name="puppet_auto_key">自動キー</string>
 </resources>
 

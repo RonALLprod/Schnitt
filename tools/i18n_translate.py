@@ -50,7 +50,7 @@ RULES = {'uk': 'Write natural modern Ukrainian for an app interface (never Russi
          'fil': 'Filipino video apps keep many English editing terms (layer, keyframe, preset, export, template); use them as the glossary says. '
                 'Write the count placeholder in every plural form, including "one" (it also covers 2, 3, 5, 7, 8, 10 ...), unless the English text has none.'}
 EFFECT_I18N = EFFECTS / 'i18n'
-CATALOG_KT = KOTLIN / 'com/arch/schnitt/effects/EffectCatalog.kt'
+CATALOG_KT = KOTLIN / 'app/absentmotion/effects/EffectCatalog.kt'
 NOT_EFFECTS = {'index', 'releases', 'foreign'}
 API = 'https://api.deepseek.com/chat/completions'
 TERMS = ['layer', 'keyframe', 'effect', 'export', 'project', 'timeline', 'template', 'preset', 'clip', 'group', 'mask', 'blending mode',

@@ -25,9 +25,41 @@ internal fun previewOrder(last: Int, playhead: Int, run: Int = 1): List<Int> {
     }
 }
 
-private fun XmlNode.visual(): XmlNode = copy(attrs = attrs - setOf("label", "lock"), children = children.map { it.visual() })
+/** Membership in sorted, non-overlapping ranges without scanning them all. */
+internal fun List<IntRange>.inRanges(frame: Int): Boolean {
+    var low = 0
+    var high = lastIndex
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        val range = this[mid]
+        when {
+            frame < range.first -> high = mid - 1
+            frame > range.last -> low = mid + 1
+            else -> return true
+        }
+    }
+    return false
+}
 
-private fun sameVisual(a: XmlNode?, b: XmlNode?): Boolean = a === b || a != null && b != null && a.visual() == b.visual()
+private val InvisibleAttrs = setOf("label", "lock")
+
+// Compare without building the two mirrored trees the old version allocated:
+// labels and locks are the only attributes that do not change the picture.
+private fun XmlNode.visualEquals(other: XmlNode): Boolean {
+    if (this === other) return true
+    if (name != other.name || text != other.text || children.size != other.children.size) return false
+    var notable = 0
+    for ((key, value) in attrs) {
+        if (key in InvisibleAttrs) continue
+        notable++
+        if (other.attrs[key] != value) return false
+    }
+    if (other.attrs.keys.count { it !in InvisibleAttrs } != notable) return false
+    for (i in children.indices) if (!children[i].visualEquals(other.children[i])) return false
+    return true
+}
+
+private fun sameVisual(a: XmlNode?, b: XmlNode?): Boolean = a === b || (a != null && b != null && a.visualEquals(b))
 
 private fun Scene.visualLayers(): List<Layer> = layers.filter { it.kind != "audio" }
 

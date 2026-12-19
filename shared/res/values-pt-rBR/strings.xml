@@ -8121,5 +8121,10 @@
     <string name="achievement_night_owl">Coruja noturna</string>
     <string name="puppet_front">Frente</string>
     <string name="puppet_extent">Extensão</string>
+    <string name="puppet_previous_pin">Pino anterior</string>
+    <string name="puppet_next_pin">Próximo pino</string>
+    <string name="puppet_duplicate_pin">Duplicar este pino</string>
+    <string name="puppet_show_mesh">Mostrar malha</string>
+    <string name="puppet_auto_key">Chave automática</string>
 </resources>
 

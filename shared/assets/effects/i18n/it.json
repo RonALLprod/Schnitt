@@ -6259,6 +6259,21 @@
       "Casuale"
      ]
     },
+    "swayChain": {
+     "label": "Oscillazione a catena"
+    },
+    "swayStiffness": {
+     "label": "Rigidità della catena"
+    },
+    "swayDamping": {
+     "label": "Smorzamento della catena"
+    },
+    "swayTip": {
+     "label": "Peso della punta"
+    },
+    "swayLockRoot": {
+     "label": "Blocca radice"
+    },
     "swayPins": {
      "label": "Perni oscillanti",
      "options": [

@@ -8211,5 +8211,10 @@
     <string name="achievement_night_owl">Nocny marek</string>
     <string name="puppet_front">Przód</string>
     <string name="puppet_extent">Zasięg</string>
+    <string name="puppet_previous_pin">Poprzedni pin</string>
+    <string name="puppet_next_pin">Następny pin</string>
+    <string name="puppet_duplicate_pin">Zduplikuj ten pin</string>
+    <string name="puppet_show_mesh">Pokaż siatkę</string>
+    <string name="puppet_auto_key">Automatyczny klucz</string>
 </resources>
 

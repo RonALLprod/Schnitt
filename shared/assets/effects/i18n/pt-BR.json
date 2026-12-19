@@ -6259,6 +6259,21 @@
       "Aleatória"
      ]
     },
+    "swayChain": {
+     "label": "Balanço em cadeia"
+    },
+    "swayStiffness": {
+     "label": "Rigidez da cadeia"
+    },
+    "swayDamping": {
+     "label": "Amortecimento da cadeia"
+    },
+    "swayTip": {
+     "label": "Peso da ponta"
+    },
+    "swayLockRoot": {
+     "label": "Travar raiz"
+    },
     "swayPins": {
      "label": "Pinos com balanço",
      "options": [

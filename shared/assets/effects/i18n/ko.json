@@ -6259,6 +6259,21 @@
       "무작위"
      ]
     },
+    "swayChain": {
+     "label": "체인 흔들림"
+    },
+    "swayStiffness": {
+     "label": "체인 강성"
+    },
+    "swayDamping": {
+     "label": "체인 감쇠"
+    },
+    "swayTip": {
+     "label": "끝 무게"
+    },
+    "swayLockRoot": {
+     "label": "루트 고정"
+    },
     "swayPins": {
      "label": "흔들 핀",
      "options": [

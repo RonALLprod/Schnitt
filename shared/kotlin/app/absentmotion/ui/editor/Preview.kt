@@ -936,6 +936,14 @@ private fun LayerPointsOverlay(points: LayerPoints, world: FloatArray, scale: Fl
             drawLine(Color.Black.copy(alpha = 0.5f), from, to, line * 2.5f)
             drawLine(Am.Accent, from, to, line)
         }
+        if (points.mesh.isNotEmpty()) {
+            for ((a, b) in points.mesh) {
+                val from = world.projected(a)?.let { Offset(it.x, it.y) * scale + offset } ?: continue
+                val to = world.projected(b)?.let { Offset(it.x, it.y) * scale + offset } ?: continue
+                drawLine(Color.Black.copy(alpha = 0.4f), from, to, line * 2)
+                drawLine(Color.White.copy(alpha = 0.55f), from, to, line * 0.8f)
+            }
+        }
         shown.forEachIndexed { i, at ->
             if (at == null) return@forEachIndexed
             val chosen = i == points.selected

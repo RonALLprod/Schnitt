@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">Nachteule</string>
     <string name="puppet_front">Vorne</string>
     <string name="puppet_extent">Ausdehnung</string>
+    <string name="puppet_previous_pin">Vorheriger Pin</string>
+    <string name="puppet_next_pin">Nächster Pin</string>
+    <string name="puppet_duplicate_pin">Diesen Pin duplizieren</string>
+    <string name="puppet_show_mesh">Netz zeigen</string>
+    <string name="puppet_auto_key">Auto-Key</string>
 </resources>
 

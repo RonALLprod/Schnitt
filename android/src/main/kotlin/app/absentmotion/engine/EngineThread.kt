@@ -904,9 +904,15 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                     engine().setPreviewDivisor(samplesDivisor)
                     engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6; lastRenderDoneNs = System.nanoTime(); rendersSinceRecover++ }
                 } finally {
-                    capturing = false
-                    runCatching { engine().setPreviewDivisor(1) }
-                    prepareTextTime(requestedView?.timeMs ?: 0)
+                    try {
+                        runCatching { engine().setPreviewDivisor(1) }
+                        // Restore the text time while still capturing: the restore
+                        // reinstalls the scene, and with capturing already false it
+                        // used to pay a warm-up render for every captured frame.
+                        prepareTextTime(requestedView?.timeMs ?: 0)
+                    } finally {
+                        capturing = false
+                    }
                 }
             }
         } finally {

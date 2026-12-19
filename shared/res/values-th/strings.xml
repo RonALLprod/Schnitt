@@ -7941,5 +7941,10 @@
     <string name="achievement_night_owl">นกฮูกกลางคืน</string>
     <string name="puppet_front">ด้านหน้า</string>
     <string name="puppet_extent">ขอบเขต</string>
+    <string name="puppet_previous_pin">หมุดก่อนหน้า</string>
+    <string name="puppet_next_pin">หมุดถัดไป</string>
+    <string name="puppet_duplicate_pin">ทำสำเนาหมุดนี้</string>
+    <string name="puppet_show_mesh">แสดงเมช</string>
+    <string name="puppet_auto_key">คีย์อัตโนมัติ</string>
 </resources>
 

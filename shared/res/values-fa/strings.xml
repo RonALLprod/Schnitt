@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">جغد شب</string>
     <string name="puppet_front">جلو</string>
     <string name="puppet_extent">میزان</string>
+    <string name="puppet_previous_pin">پین قبلی</string>
+    <string name="puppet_next_pin">پین بعدی</string>
+    <string name="puppet_duplicate_pin">کپی این پین</string>
+    <string name="puppet_show_mesh">نمایش شبکه</string>
+    <string name="puppet_auto_key">کلید خودکار</string>
 </resources>
 

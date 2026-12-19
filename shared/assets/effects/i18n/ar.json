@@ -6259,6 +6259,21 @@
       "عشوائي"
      ]
     },
+    "swayChain": {
+     "label": "سلسلة تمايل"
+    },
+    "swayStiffness": {
+     "label": "صلابة السلسلة"
+    },
+    "swayDamping": {
+     "label": "تخميد السلسلة"
+    },
+    "swayTip": {
+     "label": "وزن الطرف"
+    },
+    "swayLockRoot": {
+     "label": "تثبيت الجذر"
+    },
     "swayPins": {
      "label": "دبابيس التأرجح",
      "options": [

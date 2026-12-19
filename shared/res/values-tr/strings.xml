@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">Gece kuşu</string>
     <string name="puppet_front">Ön</string>
     <string name="puppet_extent">Kapsam</string>
+    <string name="puppet_previous_pin">Önceki iğne</string>
+    <string name="puppet_next_pin">Sonraki iğne</string>
+    <string name="puppet_duplicate_pin">Bu iğneyi çoğalt</string>
+    <string name="puppet_show_mesh">Ağı göster</string>
+    <string name="puppet_auto_key">Otomatik anahtar</string>
 </resources>
 

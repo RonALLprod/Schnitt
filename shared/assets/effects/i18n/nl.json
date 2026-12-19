@@ -6259,6 +6259,21 @@
       "Willekeurig"
      ]
     },
+    "swayChain": {
+     "label": "Kettingslingering"
+    },
+    "swayStiffness": {
+     "label": "Kettingstijfheid"
+    },
+    "swayDamping": {
+     "label": "Kettingsdemping"
+    },
+    "swayTip": {
+     "label": "Puntgewicht"
+    },
+    "swayLockRoot": {
+     "label": "Wortel vergrendelen"
+    },
     "swayPins": {
      "label": "Zwaaipinnen",
      "options": [

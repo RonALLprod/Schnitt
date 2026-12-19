@@ -7941,5 +7941,10 @@
     <string name="achievement_night_owl">Burung hantu</string>
     <string name="puppet_front">Depan</string>
     <string name="puppet_extent">Julat</string>
+    <string name="puppet_previous_pin">Pin sebelumnya</string>
+    <string name="puppet_next_pin">Pin seterusnya</string>
+    <string name="puppet_duplicate_pin">Duplikasi pin ini</string>
+    <string name="puppet_show_mesh">Tunjuk mesh</string>
+    <string name="puppet_auto_key">Kunci automatik</string>
 </resources>
 

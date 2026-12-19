@@ -8,7 +8,7 @@
  "params": [
   {
    "id": "aurea_border_fs0_f",
-   "label": "aurea border fs0 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   }

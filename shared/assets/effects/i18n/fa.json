@@ -6259,6 +6259,21 @@
       "تصادفی"
      ]
     },
+    "swayChain": {
+     "label": "تکان زنجیره‌ای"
+    },
+    "swayStiffness": {
+     "label": "سختی زنجیره"
+    },
+    "swayDamping": {
+     "label": "میرایی زنجیره"
+    },
+    "swayTip": {
+     "label": "وزن نوک"
+    },
+    "swayLockRoot": {
+     "label": "قفل ریشه"
+    },
     "swayPins": {
      "label": "پین‌های تاب",
      "options": [

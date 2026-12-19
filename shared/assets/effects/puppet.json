@@ -106,6 +106,45 @@
     "Selected"
    ],
    "legacyDefault": 0
+  },
+  {
+   "id": "swayChain",
+   "label": "Chain Sway",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "swayStiffness",
+   "label": "Chain Stiffness",
+   "type": "float",
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "swayDamping",
+   "label": "Chain Damping",
+   "type": "float",
+   "default": 0.3,
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "swayTip",
+   "label": "Tip Weight",
+   "type": "float",
+   "default": 0.5,
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "swayLockRoot",
+   "label": "Lock Root",
+   "type": "switch",
+   "default": true
   }
  ]
 }

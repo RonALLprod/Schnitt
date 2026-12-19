@@ -18,8 +18,11 @@ internal object AureaEffectLibrary {
                 EffectDefinition.parse(JSONObject(assets.open("aurea-effects/$key.json").bufferedReader().use { it.readText() }))
             }.getOrNull()
         }.filterNotNull()
-        val known = catalog.definitions.mapTo(HashSet()) { it.id }
-        val fresh = extra.filter { known.add(it.id) }
+        // Check what is already in the catalog before adding: the same effect
+        // can arrive under a new id after a re-port, and a name match keeps the
+        // library from listing it twice.
+        val known = catalog.definitions.flatMapTo(HashSet()) { listOf(it.id, it.name.lowercase()) }
+        val fresh = extra.filter { known.add(it.id) && known.add(it.name.lowercase()) }
         if (fresh.isEmpty()) catalog else catalog.copy(definitions = catalog.definitions + fresh)
     }.getOrDefault(catalog)
 }

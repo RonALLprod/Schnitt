@@ -8211,5 +8211,10 @@
     <string name="achievement_night_owl">Полуночник</string>
     <string name="puppet_front">Впереди</string>
     <string name="puppet_extent">Охват</string>
+    <string name="puppet_previous_pin">Предыдущий пин</string>
+    <string name="puppet_next_pin">Следующий пин</string>
+    <string name="puppet_duplicate_pin">Дублировать этот пин</string>
+    <string name="puppet_show_mesh">Показать сетку</string>
+    <string name="puppet_auto_key">Автоключ</string>
 </resources>
 

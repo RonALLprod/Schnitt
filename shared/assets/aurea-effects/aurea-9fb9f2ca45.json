@@ -8,43 +8,43 @@
  "params": [
   {
    "id": "aurea_ubo_fs0_m0_col0",
-   "label": "aurea ubo fs0 m0 col0",
+   "label": "Control 1 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m0_col1",
-   "label": "aurea ubo fs0 m0 col1",
+   "label": "Control 2 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m0_col2",
-   "label": "aurea ubo fs0 m0 col2",
+   "label": "Control 3 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m1_col0",
-   "label": "aurea ubo fs0 m1 col0",
+   "label": "Control 4 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m1_col1",
-   "label": "aurea ubo fs0 m1 col1",
+   "label": "Control 5 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m1_col2",
-   "label": "aurea ubo fs0 m1 col2",
+   "label": "Control 6 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m2",
-   "label": "aurea ubo fs0 m2",
+   "label": "Control 7 (Color)",
    "type": "color",
    "default": "#80808080"
   }

@@ -43,11 +43,14 @@ import app.absentmotion.model.effectProperty
 import app.absentmotion.model.effects
 import app.absentmotion.model.finiteFloat
 import app.absentmotion.model.formatFloats
+import app.absentmotion.model.isKeyframed
+import app.absentmotion.model.withKeyframeToggled
 import app.absentmotion.model.puppetFalloff
 import app.absentmotion.model.allPuppetPins
 import app.absentmotion.model.puppetPins
 import app.absentmotion.model.renderPuppetPins
 import app.absentmotion.model.puppetOffset
+import app.absentmotion.model.sways
 import app.absentmotion.model.puppetNumber
 import app.absentmotion.model.puppetMeshSource
 import app.absentmotion.model.withPuppetPin
@@ -57,6 +60,7 @@ import app.absentmotion.model.withEffectProperty
 import app.absentmotion.model.withoutPuppetPin
 import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.editor.PanelIcons
+import app.absentmotion.ui.editor.SelectionIcons
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.HoldName
 
@@ -121,11 +125,47 @@ internal fun TextPathHint(state: EditorState, layer: Layer, instance: XmlNode) {
 }
 
 private fun EditorState.movePin(index: Int, pin: PuppetPin, to: Pt, key: Any?) = editSelected(key) { current ->
-    current.withEffect(index) { it.withEffectProperty(pin.name, "vec2", formatFloats(floatArrayOf(to.x, to.y)), current.t, current.snap) }
+    current.withEffect(index) { effect ->
+        // Auto-key turns the first drag of a still pin into a keyframe so the
+        // motion can be played back; later drags update that key.
+        val prop = effect.effectProperty(pin.name)
+        val keyed = if (puppetAutoKey && prop != null && !prop.isKeyframed)
+            effect.copy(children = effect.children.map { if (it === prop) it.withKeyframeToggled(current.t, current.snap) else it })
+        else effect
+        keyed.withEffectProperty(pin.name, "vec2", formatFloats(floatArrayOf(to.x, to.y)), current.t, current.snap)
+    }
 }
 
-internal fun puppetPoints(state: EditorState, layer: Layer, index: Int, instance: XmlNode, pin: String?, adding: Boolean, onPin: (String?) -> Unit,
-                          onFull: () -> Unit): LayerPoints {
+/** The deformed mesh as line segments, for the "show mesh" overlay: a rest-space grid pushed through the warp. */
+internal fun puppetMeshOverlay(source: (Pt) -> Pt, pins: List<PuppetPin>, cells: Int = 8): List<Pair<Pt, Pt>> {
+    if (pins.isEmpty()) return emptyList()
+    val xs = pins.map { it.at.x } + pins.map { it.rest.x }
+    val ys = pins.map { it.at.y } + pins.map { it.rest.y }
+    val pad = 40f
+    val left = xs.min() - pad; val right = xs.max() + pad
+    val top = ys.min() - pad; val bottom = ys.max() + pad
+    // We only have destination -> source, so invert it: nudge each point until it lands on the grid point.
+    fun forward(q: Pt): Pt {
+        var d = q
+        repeat(6) {
+            val s = source(d)
+            d = Pt(d.x + (q.x - s.x), d.y + (q.y - s.y))
+        }
+        return d
+    }
+    val grid = List(cells + 1) { j -> List(cells + 1) { i ->
+        forward(Pt(left + (right - left) * i / cells, top + (bottom - top) * j / cells))
+    } }
+    val segments = ArrayList<Pair<Pt, Pt>>(2 * cells * (cells + 1))
+    for (j in 0..cells) for (i in 0..cells) {
+        if (i < cells) segments += grid[j][i] to grid[j][i + 1]
+        if (j < cells) segments += grid[j][i] to grid[j + 1][i]
+    }
+    return segments
+}
+
+internal fun puppetPoints(state: EditorState, layer: Layer, index: Int, instance: XmlNode, pin: String?, adding: Boolean, meshOverlay: Boolean,
+                          onPin: (String?) -> Unit, onFull: () -> Unit): LayerPoints {
     val t = layer.at(state.timeMs, state.scene.fps).t
     val pins = instance.renderPuppetPins(t, state.timeMs)
     val mesh = instance.puppetNumber("density", t, 0f, 0f, 48f) > 0 || instance.puppetNumber("expansion", t, 0f, 0f, 500f) > 0 || pins.any { it.mode != 0 }
@@ -141,23 +181,34 @@ internal fun puppetPoints(state: EditorState, layer: Layer, index: Int, instance
                     val added = effect.withPuppetPin(at, rest)
                     val p = added.puppetPins(current.t).last()
                     made = p.name
-                    val base = at - added.puppetOffset(p, t, state.timeMs)
+                    val chain = added.puppetPins(current.t).takeWhile { it.name != p.name }.count { added.sways(it, current.t) }
+                    val base = at - added.puppetOffset(p, t, state.timeMs, chain)
                     added.withEffectProperty(p.name, "vec2", formatFloats(floatArrayOf(base.x, base.y)), current.t, current.snap)
                 }
             }
             onPin(made)
         }
     }
-    return LayerPoints(pins.map { it.at }, pins.indexOfFirst { it.name == pin }, pick = { onPin(pins[it].name) }, tap = add, source = source) { i, to ->
+    return LayerPoints(pins.map { it.at }, pins.indexOfFirst { it.name == pin }, pick = { onPin(pins[it].name) }, tap = add, source = source,
+        mesh = if (meshOverlay) puppetMeshOverlay(source, pins) else emptyList()) { i, to ->
         pins.getOrNull(i)?.let { p ->
-            val offset = instance.puppetOffset(p, t, state.timeMs)
+            val chain = pins.take(i).count { instance.sways(it, t) }
+            val offset = instance.puppetOffset(p, t, state.timeMs, chain)
             state.movePin(index, p, to - offset, "puppet-$index-${p.name}")
         }
     }
 }
 
 @Composable
-internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instance: XmlNode, pin: String?, field: String, onField: (String) -> Unit, adding: Boolean, onPin: (String?) -> Unit, onAdding: (Boolean) -> Unit) {
+private fun PinTool(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(20.dp), tint = when { active -> Am.Accent; enabled -> Am.OnDark; else -> Am.Caption })
+    }
+}
+
+@Composable
+internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instance: XmlNode, pin: String?, field: String, onField: (String) -> Unit, adding: Boolean,
+                           meshOverlay: Boolean, onMesh: (Boolean) -> Unit, onPin: (String?) -> Unit, onAdding: (Boolean) -> Unit) {
     val all = instance.allPuppetPins(layer.t)
     val pins = all.take(MAX_PINS)
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -168,23 +219,50 @@ internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instanc
                 Text(stringResource(R.string.puppet_add_pins), color = if (adding) Am.Accent else Am.OnDark, fontSize = 13.sp, maxLines = 1)
             }
         }
-        if (pins.isNotEmpty()) {
-            // Alpha pose tools: mirror the whole pin layout, or put every pin
-            // back on its rest position, as one undoable edit each.
-            fun pose(change: (PuppetPin) -> Pt) = state.editSelected("puppet-pose") { current ->
-                current.withEffect(index) { effect ->
-                    pins.fold(effect) { acc, p ->
-                        val to = change(p)
-                        acc.withEffectProperty(p.name, "vec2", formatFloats(floatArrayOf(to.x, to.y)), current.t, current.snap)
-                    }
+    }
+    if (pins.isNotEmpty()) {
+        // Pin tools: step through the pins, copy the selected one, and the pose
+        // actions that mirror the whole layout or reset every pin, each undoable.
+        val chosen = pins.indexOfFirst { it.name == pin }
+        fun cycle(step: Int) = pins[if (chosen < 0) (if (step < 0) pins.size - 1 else 0) else ((chosen + step) % pins.size + pins.size) % pins.size].name
+        fun pose(change: (PuppetPin) -> Pt) = state.editSelected("puppet-pose") { current ->
+            current.withEffect(index) { effect ->
+                pins.fold(effect) { acc, p ->
+                    val to = change(p)
+                    acc.withEffectProperty(p.name, "vec2", formatFloats(floatArrayOf(to.x, to.y)), current.t, current.snap)
                 }
             }
-            Box(Modifier.size(48.dp).clickable { pose { Pt(-it.at.x, it.at.y) }; onPin(null) }, contentAlignment = Alignment.Center) {
-                DeskTip(stringResource(R.string.puppet_mirror_pose)) { Text(stringResource(R.string.puppet_mirror_pose), color = Am.OnDark, fontSize = 10.sp, maxLines = 1) }
+        }
+        fun duplicate(p: PuppetPin) {
+            if (all.size >= MAX_PINS) return
+            var made: String? = null
+            state.editSelected("puppet-duplicate") { current ->
+                current.withEffect(index) { effect ->
+                    val added = effect.withPuppetPin(p.at + Pt(16f, 16f), p.rest + Pt(16f, 16f))
+                    val copy = added.puppetPins(current.t).last()
+                    made = copy.name
+                    var next = added
+                    for (base in listOf("pinMode", "pinRotation", "pinScale", "pinRadius", "pinExtent", "swayPin")) {
+                        val value = effect.effectProperty("$base${p.number}")?.valueAt(current.t) ?: continue
+                        next = next.withEffectProperty("$base${copy.number}", "float", value, current.t, current.snap)
+                    }
+                    next
+                }
             }
-            Box(Modifier.size(48.dp).clickable { pose { it.rest }; onPin(null) }, contentAlignment = Alignment.Center) {
-                DeskTip(stringResource(R.string.puppet_reset_pose)) { Icon(ChromeIcons.Undo, stringResource(R.string.puppet_reset_pose), Modifier.size(20.dp), tint = Am.OnDark) }
-            }
+            onPin(made)
+        }
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            PinTool(SelectionIcons.Previous, stringResource(R.string.puppet_previous_pin), pins.size > 1) { onPin(cycle(-1)) }
+            PinTool(SelectionIcons.Next, stringResource(R.string.puppet_next_pin), pins.size > 1) { onPin(cycle(1)) }
+            PinTool(ChromeIcons.Duplicate, stringResource(R.string.puppet_duplicate_pin), chosen >= 0) { duplicate(pins[chosen]) }
+            PinTool(ChromeIcons.Copy, stringResource(R.string.puppet_mirror_pose)) { pose { Pt(-it.at.x, it.at.y) }; onPin(null) }
+            PinTool(ChromeIcons.Undo, stringResource(R.string.puppet_reset_pose)) { pose { it.rest }; onPin(null) }
+            PinTool(PanelIcons.Keyframe, stringResource(R.string.puppet_auto_key), active = state.puppetAutoKey) { state.puppetAutoKey = !state.puppetAutoKey }
+        }
+        Row(Modifier.fillMaxWidth().height(44.dp).toggleable(meshOverlay, role = Role.Switch) { onMesh(it) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.puppet_show_mesh), color = if (meshOverlay) Am.Accent else Am.OnDark, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(if (meshOverlay) R.string.puppet_sway_on else R.string.puppet_sway_off), color = if (meshOverlay) Am.Accent else Am.Caption, fontSize = 13.sp)
         }
     }
     if (pins.isEmpty() || adding) Text(stringResource(R.string.puppet_pins_hint), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = Am.Caption, fontSize = 12.sp, lineHeight = 15.sp)

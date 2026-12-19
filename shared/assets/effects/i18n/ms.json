@@ -6259,6 +6259,21 @@
       "Rawak"
      ]
     },
+    "swayChain": {
+     "label": "Ayunan rantai"
+    },
+    "swayStiffness": {
+     "label": "Kekakuan rantai"
+    },
+    "swayDamping": {
+     "label": "Peredaman rantai"
+    },
+    "swayTip": {
+     "label": "Berat hujung"
+    },
+    "swayLockRoot": {
+     "label": "Kunci akar"
+    },
     "swayPins": {
      "label": "Pin Diayun",
      "options": [

@@ -75,18 +75,20 @@ internal fun PuppetPanel(state: EditorState, modifier: Modifier = Modifier) {
     var pin by remember(layer.id, index) { mutableStateOf<String?>(null) }
     var field by remember(layer.id, index) { mutableStateOf("position") }
     var adding by remember(layer.id, index) { mutableStateOf(false) }
+    var meshOverlay by remember(layer.id, index) { mutableStateOf(false) }
     var active by remember(layer.id, index, tab) { mutableStateOf<app.absentmotion.effects.EffectParam?>(null) }
     var rigBone by remember(layer.id, index) { mutableStateOf<Int?>(null) }
     var rigIk by remember(layer.id, index) { mutableStateOf(true) }
     val full = rememberPinsFull()
     val points = if (tab == 3) rigPoints(state, layer, index, instance, rigBone, { rigBone = it }, rigIk)
-        else puppetPoints(state, layer, index, instance, pin, adding, { pin = it; field = "position"; if (it != null) active = null }, full)
+        else puppetPoints(state, layer, index, instance, pin, adding, meshOverlay, { pin = it; field = "position"; if (it != null) active = null }, full)
     SideEffect { state.keyTarget = null; state.pointAdjust = null; state.layerPoints = points }
     DisposableEffect(Unit) { onDispose { state.layerPoints = null } }
     val filtered = definition?.let { def ->
         val ids = when (tab) {
             1 -> setOf("falloff", "density", "expansion")
-            2 -> setOf("sway", "swayAmount", "swaySpeed", "swayDirection", "swayAngle", "swaySeed", "swayPins")
+            2 -> setOf("sway", "swayAmount", "swaySpeed", "swayDirection", "swayAngle", "swaySeed", "swayPins",
+                "swayChain", "swayStiffness", "swayDamping", "swayTip", "swayLockRoot")
             3 -> emptySet()
             else -> emptySet()
         }
@@ -106,7 +108,7 @@ internal fun PuppetPanel(state: EditorState, modifier: Modifier = Modifier) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        PuppetSection(state, layer, index, instance, pin, field, { field = it }, adding, { pin = it; field = "position" }, { adding = it })
+                        PuppetSection(state, layer, index, instance, pin, field, { field = it }, adding, meshOverlay, { meshOverlay = it }, { pin = it; field = "position" }, { adding = it })
                     }
                     3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         RigSection(state, layer, index, instance, rigBone, { rigBone = it }, rigIk) { rigIk = it }

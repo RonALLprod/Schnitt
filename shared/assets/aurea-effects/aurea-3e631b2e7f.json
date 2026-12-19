@@ -8,163 +8,163 @@
  "params": [
   {
    "id": "aurea_border_fs6_f",
-   "label": "aurea border fs6 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs1_f",
-   "label": "aurea border fs1 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs0_f",
-   "label": "aurea border fs0 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs7_f",
-   "label": "aurea border fs7 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs2_f",
-   "label": "aurea border fs2 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs3_f",
-   "label": "aurea border fs3 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs4_f",
-   "label": "aurea border fs4 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs5_f",
-   "label": "aurea border fs5 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs8_f",
-   "label": "aurea border fs8 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_border_fs9_f",
-   "label": "aurea border fs9 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_ubo_fs0_m0",
-   "label": "aurea ubo fs0 m0",
+   "label": "Control 11 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m11",
-   "label": "aurea ubo fs0 m11",
+   "label": "Control 12 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m4",
-   "label": "aurea ubo fs0 m4",
+   "label": "Control 13 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m10",
-   "label": "aurea ubo fs0 m10",
+   "label": "Control 14 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m9",
-   "label": "aurea ubo fs0 m9",
+   "label": "Control 15 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m8",
-   "label": "aurea ubo fs0 m8",
+   "label": "Control 16 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m5",
-   "label": "aurea ubo fs0 m5",
+   "label": "Control 17 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m12",
-   "label": "aurea ubo fs0 m12",
+   "label": "Control 18 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m3",
-   "label": "aurea ubo fs0 m3",
+   "label": "Control 19 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m2",
-   "label": "aurea ubo fs0 m2",
+   "label": "Control 20 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m6",
-   "label": "aurea ubo fs0 m6",
+   "label": "Control 21 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m15",
-   "label": "aurea ubo fs0 m15",
+   "label": "Control 22 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m16",
-   "label": "aurea ubo fs0 m16",
+   "label": "Control 23 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m13",
-   "label": "aurea ubo fs0 m13",
+   "label": "Control 24 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m14",
-   "label": "aurea ubo fs0 m14",
+   "label": "Control 25 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m7",
-   "label": "aurea ubo fs0 m7",
+   "label": "Control 26 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m1",
-   "label": "aurea ubo fs0 m1",
+   "label": "Control 27 (Color)",
    "type": "color",
    "default": "#80808080"
   }

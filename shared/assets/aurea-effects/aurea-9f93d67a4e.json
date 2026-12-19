@@ -8,7 +8,7 @@
  "params": [
   {
    "id": "aurea_push_fs_m1",
-   "label": "aurea push fs m1",
+   "label": "Control 1 (Color)",
    "type": "color",
    "default": "#80808080"
   }

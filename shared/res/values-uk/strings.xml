@@ -8211,5 +8211,10 @@
     <string name="achievement_night_owl">Нічний птах</string>
     <string name="puppet_front">Спереду</string>
     <string name="puppet_extent">Обсяг</string>
+    <string name="puppet_previous_pin">Попередній пін</string>
+    <string name="puppet_next_pin">Наступний пін</string>
+    <string name="puppet_duplicate_pin">Дублювати цей пін</string>
+    <string name="puppet_show_mesh">Показати сітку</string>
+    <string name="puppet_auto_key">Автоключ</string>
 </resources>
 

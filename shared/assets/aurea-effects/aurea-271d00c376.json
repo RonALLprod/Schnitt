@@ -8,13 +8,13 @@
  "params": [
   {
    "id": "aurea_border_fs0_f",
-   "label": "aurea border fs0 f",
+   "label": "Edge Mode",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_push_fs_m3",
-   "label": "aurea push fs m3",
+   "label": "Control 2 (Color)",
    "type": "color",
    "default": "#80808080"
   }

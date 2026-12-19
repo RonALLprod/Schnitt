@@ -7941,5 +7941,10 @@
     <string name="achievement_night_owl">Cú đêm</string>
     <string name="puppet_front">Phía trước</string>
     <string name="puppet_extent">Phạm vi</string>
+    <string name="puppet_previous_pin">Ghim trước</string>
+    <string name="puppet_next_pin">Ghim sau</string>
+    <string name="puppet_duplicate_pin">Nhân bản ghim này</string>
+    <string name="puppet_show_mesh">Hiện lưới</string>
+    <string name="puppet_auto_key">Tự động đặt khóa</string>
 </resources>
 

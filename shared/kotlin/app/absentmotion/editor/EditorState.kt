@@ -82,6 +82,7 @@ class LayerPoints(
     val pivot: Boolean = false,
     val lines: List<Pair<Int, Int>> = emptyList(),
     val guide: List<app.absentmotion.model.Pt> = emptyList(),
+    val mesh: List<Pair<app.absentmotion.model.Pt, app.absentmotion.model.Pt>> = emptyList(),
     val pick: (Int) -> Unit = {},
     val tap: ((app.absentmotion.model.Pt) -> Unit)? = null,
     val source: (app.absentmotion.model.Pt) -> app.absentmotion.model.Pt = { it },
@@ -572,6 +573,9 @@ class EditorState(
     var pointAdjust by mutableStateOf<PointAdjust?>(null)
 
     var layerPoints by mutableStateOf<LayerPoints?>(null)
+
+    /** Pin dragging keys automatically while this is on (Keyflaw's auto-key). */
+    var puppetAutoKey by mutableStateOf(false)
 
     var turner by mutableStateOf<((drag: Offset, twist: Float) -> Unit)?>(null)
 

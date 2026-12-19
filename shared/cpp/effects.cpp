@@ -320,6 +320,15 @@ std::vector<warp::Pin> PuppetPins(const LayerEffect& e, float t, double timeMs) 
     const float seed = PuppetNumber(e, "swaySeed", t, 0, 0, 1000);
     const bool random = PuppetNumber(e, "swayDirection", t, 0, 0, 1) >= 0.5f;
     const bool selected = PuppetNumber(e, "swayPins", t, 0, 0, 1) >= 0.5f;
+    // Chain sway matches the editor: one wave down the pins in order, with the
+    // lag set by stiffness and damping, the swing shrinking toward the tip and
+    // tip weight letting the far links swing further. Root can be locked.
+    const bool chained = PuppetNumber(e, "swayChain", t, 0, 0, 1) >= 0.5f;
+    const float stiffness = PuppetNumber(e, "swayStiffness", t, 0.5f, 0, 1);
+    const float damping = PuppetNumber(e, "swayDamping", t, 0.3f, 0, 1);
+    const float tip = PuppetNumber(e, "swayTip", t, 0.5f, 0, 1);
+    const bool lockRoot = PuppetNumber(e, "swayLockRoot", t, 1, 0, 1) >= 0.5f;
+    int chain = 0;
     std::vector<warp::Pin> pins;
     for (const Property& p : e.props) {
         if (p.name.size() < 4 || p.name.size() > 12 || p.name.compare(0, 3, "pin") != 0 || p.name[3] == '0' ||
@@ -329,18 +338,26 @@ std::vector<warp::Pin> PuppetPins(const LayerEffect& e, float t, double timeMs) 
         warp::Pin pin{p.anim.get(0, t, NAN), p.anim.get(1, t, NAN), r->anim.get(0, t, NAN), r->anim.get(1, t, NAN)};
         if (!std::isfinite(pin.x) || !std::isfinite(pin.y) || !std::isfinite(pin.restX) || !std::isfinite(pin.restY)) continue;
         const std::string number = p.name.substr(3);
-        pin.mode = (int)std::lround(PuppetNumber(e, "pinMode" + number, t, 0, 0, 2));
+        pin.mode = (int)std::lround(PuppetNumber(e, "pinMode" + number, t, 0, 0, 4));
         pin.rotation = PuppetNumber(e, "pinRotation" + number, t, 0, -3600, 3600);
         pin.scale = PuppetNumber(e, "pinScale" + number, t, 1, 0.05f, 10);
-        if (pin.mode == 2) { pin.x = pin.restX; pin.y = pin.restY; }
-        if (pin.mode != 2 && sway && amount > 0 && (!selected || PuppetNumber(e, "swayPin" + number, t, 0, 0, 1) >= 0.5f)) {
+        pin.radius = PuppetNumber(e, "pinRadius" + number, t, 40, 0, 500);
+        pin.extent = PuppetNumber(e, "pinExtent" + number, t, 0, -500, 500);
+        // Sway only moves position pins; front pins order the picture and
+        // bend/free pins turn around their own spot.
+        const bool canSway = (pin.mode == warp::Pin::kMove || pin.mode == warp::Pin::kStiff) && sway &&
+            (!selected || PuppetNumber(e, "swayPin" + number, t, 0, 0, 1) >= 0.5f);
+        if (canSway && amount > 0 && !(chained && lockRoot && chain == 0)) {
             const unsigned id = (unsigned)std::strtoul(number.c_str(), nullptr, 10);
-            const double phase = std::fmod((std::isfinite(timeMs) ? timeMs : 0.0) * 0.001 * speed, 100000.0) * 6.283185307179586 + id * 2.3999632297 + seed;
-            const double direction = random ? id * 2.3999632297 + seed * 0.6180339887 : angle;
-            const float d = amount * (float)std::sin(phase);
+            const double base = std::fmod((std::isfinite(timeMs) ? timeMs : 0.0) * 0.001 * speed, 100000.0) * 6.283185307179586 + seed;
+            const double phase = chained ? base + chain * ((1 - stiffness) * 1.6 + damping * 2.2) : base + id * 2.3999632297;
+            const double direction = random ? (chained ? seed * 0.6180339887 : id * 2.3999632297 + seed * 0.6180339887) : angle;
+            const double reach = chained ? amount * std::pow(1 - damping * 0.45, (double)chain) * (1 + tip * chain * 0.12) : amount;
+            const float d = (float)(reach * std::sin(phase));
             pin.x += d * (float)std::cos(direction);
             pin.y += d * (float)std::sin(direction);
         }
+        if (canSway) chain++;
         pins.push_back(pin);
         if ((int)pins.size() == warp::kMaxPins) break;
     }
@@ -352,7 +369,7 @@ bool Bent(const Layer& layer, float t, double timeMs) {
         if (e.hidden || e.id != kPuppet) return false;
         const std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
         return !pins.empty() && (!warp::AtRest(pins) || std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) {
-            return p.mode == 1 && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f);
+            return p.turns() && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f);
         }));
     });
 }
@@ -445,7 +462,7 @@ sk_sp<SkImageFilter> PuppetMesh(const std::vector<warp::Pin>& pins, float fallof
     for (const auto& p : pins) {
         bounds.fLeft = std::min(bounds.fLeft, p.x); bounds.fRight = std::max(bounds.fRight, p.x);
         bounds.fTop = std::min(bounds.fTop, p.y); bounds.fBottom = std::max(bounds.fBottom, p.y);
-        if (p.mode == 1 && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f)) {
+        if (p.turns() && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f)) {
             const float angle = p.rotation * 0.01745329252f, c = std::cos(angle), s = std::sin(angle);
             for (float x : {src.left(), src.right()}) for (float y : {src.top(), src.bottom()}) {
                 const float dx = (x - p.restX) * p.scale, dy = (y - p.restY) * p.scale;
@@ -535,6 +552,24 @@ half4 main(float2 p) {
     return SkImageFilters::Crop(SkRect::MakeWH(32, 4), SkImageFilters::RuntimeShader(b, std::max(width, height) * 2, "image", std::move(input)));
 }
 
+sk_sp<SkImageFilter> FrontMask(sk_sp<SkImageFilter> input, SkPoint center, float radius) {
+    static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(R"(
+uniform shader image;
+uniform float2 center;
+uniform float radius;
+half4 main(float2 p) {
+    float d = length(p - center) / max(radius, 1.0);
+    half a = half(1.0 - smoothstep(0.35, 1.0, d));
+    return image.eval(p) * a;
+}
+)")).effect;
+    if (!effect) return input;
+    SkRuntimeShaderBuilder b(effect);
+    b.uniform("center") = SkV2{center.x(), center.y()};
+    b.uniform("radius") = radius;
+    return SkImageFilters::RuntimeShader(b, 0, "image", std::move(input));
+}
+
 sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t, double timeMs, const SkRect& area,
                                   SkMatrix placed, const SkRect& seen, const SkRect& inside, float reach, sk_sp<SkImageFilter> input) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(kPuppetShader)).effect;
@@ -542,41 +577,72 @@ sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::stri
     // preview bend differently from the export, which looked like a glitch.
     const std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
     if (!effect || pins.empty()) return input;
-    const bool special = std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) { return p.mode != 0; });
-    const bool changed = !warp::AtRest(pins) || std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) {
-        return p.mode == 1 && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f);
-    });
-    if (!changed) return input;
     if (e.owner && !EffectOwnerMatrix(e.owner, timeMs, &placed)) return input;
     const int density = std::max(0, (int)std::lround(PuppetNumber(e, "density", t, 0, 0, 48)) / std::max(1, PreviewDivisor()));
     const float expansion = PuppetNumber(e, "expansion", t, 0, 0, 500);
-    if (density > 0 || expansion > 0 || special)
-        return PuppetMesh(pins, Value(e, defaults, "falloff", 0, t, 1), density > 0 ? density : 24, expansion, area, inside, reach, placed, std::move(input));
-    const warp::Bend bend = warp::Solve(pins, Value(e, defaults, "falloff", 0, t, 1));
-    const SkMatrix fromLocal = SkMatrix::Translate(-area.left(), -area.top()) * placed;
-    SkMatrix toLocal;
-    if (!fromLocal.invert(&toLocal)) return input;
-    const SkMatrix centered = fromLocal * SkMatrix::Translate((float)bend.centerX, (float)bend.centerY);
-    SkMatrix toCentered;
-    if (!centered.invert(&toCentered)) return input;
-    const auto columns = [](const SkMatrix& m) { return std::array<float, 9>{m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]}; };
-    std::vector<float> packed(4 * warp::kMaxPins, 0.0f);
-    for (size_t i = 0; i < bend.cx.size(); i++) {
-        packed[4 * i] = (float)bend.x[i];
-        packed[4 * i + 1] = (float)bend.y[i];
-        packed[4 * i + 2] = (float)bend.cx[i];
-        packed[4 * i + 3] = (float)bend.cy[i];
+    const float falloff = Value(e, defaults, "falloff", 0, t, 1);
+
+    const auto warped = [&](const std::vector<warp::Pin>& use, bool forceMesh) -> sk_sp<SkImageFilter> {
+        if (use.empty()) return input;
+        const bool special = std::any_of(use.begin(), use.end(), [](const warp::Pin& p) { return p.mode != 0; });
+        const bool changed = !warp::AtRest(use) || std::any_of(use.begin(), use.end(), [](const warp::Pin& p) {
+            return p.turns() && (std::fabs(p.rotation) > 1e-4f || std::fabs(p.scale - 1) > 1e-4f);
+        });
+        if (!changed) return input;
+        if (forceMesh || density > 0 || expansion > 0 || special)
+            return PuppetMesh(use, falloff, density > 0 ? density : 24, expansion, area, inside, reach, placed, input);
+        const warp::Bend bend = warp::Solve(use, falloff);
+        const SkMatrix fromLocal = SkMatrix::Translate(-area.left(), -area.top()) * placed;
+        SkMatrix toLocal;
+        if (!fromLocal.invert(&toLocal)) return input;
+        const SkMatrix centered = fromLocal * SkMatrix::Translate((float)bend.centerX, (float)bend.centerY);
+        SkMatrix toCentered;
+        if (!centered.invert(&toCentered)) return input;
+        const auto columns = [](const SkMatrix& m) { return std::array<float, 9>{m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]}; };
+        std::vector<float> packed(4 * warp::kMaxPins, 0.0f);
+        for (size_t i = 0; i < bend.cx.size(); i++) {
+            packed[4 * i] = (float)bend.x[i];
+            packed[4 * i + 1] = (float)bend.y[i];
+            packed[4 * i + 2] = (float)bend.cx[i];
+            packed[4 * i + 3] = (float)bend.cy[i];
+        }
+        SkRuntimeShaderBuilder b(effect);
+        const auto to = columns(toCentered), from = columns(centered);
+        b.uniform("toLocal").set(to.data(), 9);
+        b.uniform("fromLocal").set(from.data(), 9);
+        b.uniform("pins").set(packed.data(), (int)packed.size());
+        b.uniform("similar") = SkV4{(float)bend.ar, (float)bend.ai, (float)bend.tx, (float)bend.ty};
+        b.uniform("count") = (float)bend.cx.size();
+        b.uniform("power") = (float)bend.power;
+        return SkImageFilters::RuntimeShader(b, PuppetReach(bend, fromLocal, toLocal, seen, inside, reach), "image",
+                                             SkImageFilters::Crop(inside, input), true);
+    };
+
+    std::vector<warp::Pin> base, fronts;
+    for (const warp::Pin& p : pins) {
+        if (p.mode == warp::Pin::kFront && std::fabs(p.extent) > 1) fronts.push_back(p); else base.push_back(p);
     }
-    SkRuntimeShaderBuilder b(effect);
-    const auto to = columns(toCentered), from = columns(centered);
-    b.uniform("toLocal").set(to.data(), 9);
-    b.uniform("fromLocal").set(from.data(), 9);
-    b.uniform("pins").set(packed.data(), (int)packed.size());
-    b.uniform("similar") = SkV4{(float)bend.ar, (float)bend.ai, (float)bend.tx, (float)bend.ty};
-    b.uniform("count") = (float)bend.cx.size();
-    b.uniform("power") = (float)bend.power;
-    return SkImageFilters::RuntimeShader(b, PuppetReach(bend, fromLocal, toLocal, seen, inside, reach), "image",
-                                         SkImageFilters::Crop(inside, std::move(input)), true);
+    sk_sp<SkImageFilter> out = warped(base, !fronts.empty());
+    if (fronts.empty()) return out;
+    // Front pins are z-order, not warp: the area around each one is drawn over
+    // the rest (positive extent) or under it (negative extent), with the
+    // Extent as its reach. Not a per-triangle z-buffer, but the fold really
+    // changes which side of the picture wins.
+    const SkMatrix fromLocal = SkMatrix::Translate(-area.left(), -area.top()) * placed;
+    for (const warp::Pin& f : fronts) {
+        warp::Pin local = f;
+        local.mode = warp::Pin::kMove;
+        local.rotation = 0; local.scale = 1; local.radius = 0; local.extent = 0;
+        sk_sp<SkImageFilter> top = warped({local}, true);
+        const SkPoint center = fromLocal.mapPoint({f.x, f.y});
+        const SkPoint unit = fromLocal.mapVector({1, 0});
+        const float radius = std::max(std::fabs(f.extent) * std::hypot(unit.x(), unit.y()), 1.0f);
+        if (!center.isFinite() || !std::isfinite(radius)) continue;
+        sk_sp<SkImageFilter> masked = FrontMask(std::move(top), center, radius);
+        out = f.extent > 0 ? SkImageFilters::Blend(SkBlendMode::kSrcOver, out, std::move(masked))
+                          : SkImageFilters::Blend(SkBlendMode::kSrcOver, std::move(masked), out);
+    }
+    return SkImageFilters::Crop(inside, std::move(out));
 }
 
 float Value(const LayerEffect& e, const std::map<std::string, Anim>* defaults, const std::string& name, int i, float t,
@@ -2458,13 +2524,34 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
             };
             const auto fill = [&](SkRuntimeShaderBuilder& b, float s) {
                 const SkMatrix toShader = SkMatrix::Scale(s, s) * (backdropTiles ? SkMatrix::I() : fromTile);
+                // Shutter twins: an imported effect that declares both X and XFim
+                // reads its controls at the open and the close of the shutter, in
+                // frames of the scene, so animated curves blur along their path.
+                thread_local std::vector<std::string> uniformNames;
+                uniformNames.clear();
+                for (const SkRuntimeEffect::Uniform& u : b.effect()->uniforms()) uniformNames.emplace_back(u.name);
+                const auto declared = [&](const std::string& n) {
+                    return std::find(uniformNames.begin(), uniformNames.end(), n) != uniformNames.end();
+                };
+                const float layerSeconds = std::max((float)(layer.endTime - layer.startTime) / 1000.0f, 1e-3f);
+                const float frameT = 1.0f / std::max(1, scene.fps) / layerSeconds;
+                const float openT = std::max(Value(e, defaults, "shutterDuration", 0, t, 0), 0.0f) * frameT;
+                const float shiftT = Value(e, defaults, "shutterShift", 0, t, 0) * frameT;
                 for (const SkRuntimeEffect::Uniform& u : b.effect()->uniforms()) {
                     const std::string name(u.name);
                     const int n = (int)(u.sizeInBytes() / 4);
                     thread_local std::vector<float> v;
                     v.assign(n, 0.0f);
                     const bool automatic = !(defaults && defaults->count(name));
-                    if (automatic && name == "amDivisor") v = {(float)PreviewDivisor()};
+                    const bool closes = name.size() > 3 && name.compare(name.size() - 3, 3, "Fim") == 0 &&
+                        declared(name.substr(0, name.size() - 3));
+                    const bool opens = declared(name + "Fim");
+                    if (closes || opens) {
+                        const std::string base = closes ? name.substr(0, name.size() - 3) : name;
+                        const float at = t + shiftT + (closes ? openT / 2 : -openT / 2);
+                        for (int i = 0; i < n; i++) v[i] = Value(e, defaults, base, i, at, 0);
+                    }
+                    else if (automatic && name == "amDivisor") v = {(float)PreviewDivisor()};
                     else if (automatic && name == "size") v = {shaderArea.width() * s, shaderArea.height() * s};
                     else if (automatic && name == "time") v = {e.owner ? (float)((layer.steppedMs(timeMs) - e.ownerStart) / 1000.0) : seconds};
                     else if (automatic && name == "layer") v = {std::max(tiled.width(), 1.0f), std::max(tiled.height(), 1.0f)};

@@ -76,7 +76,12 @@ def run(cmd):
 
 def split_uniform_blocks(text: str) -> str:
     """Turns `uniform Block { fields } inst;` into loose uniforms, splitting
-    arrays and matrix columns so every leaf is a bindable uniform."""
+    arrays and matrix columns so every leaf is a bindable uniform, and does the
+    same for struct-typed uniforms (SkSL cannot take those either)."""
+    return _flatten_structs(_split_blocks(text))
+
+
+def _split_blocks(text: str) -> str:
     pattern = re.compile(r"(?:layout\s*\([^)]*\)\s*)?uniform\s+([A-Za-z_]\w*)\s*\{([^}]*)\}\s*([A-Za-z_]\w*)\s*;", re.S)
     while True:
         m = pattern.search(text)
@@ -108,6 +113,12 @@ def split_uniform_blocks(text: str) -> str:
                 for i in range(int(count)):
                     declarations.append("uniform %s %s_%d;" % (kind, prefix, i))
                     text = re.sub(ref + r"\[%d\](?!\w)" % i, "%s_%d" % (prefix, i), text)
+                # A dynamic index (a light list, a palette, ...) cannot name a
+                # uniform, so an if-chain picks the element at runtime.
+                if re.search(ref + r"\s*\[", text) and int(count) <= 256:
+                    picks = "\n".join("if (i == %d) return %s_%d;" % (i, prefix, i) for i in range(int(count)))
+                    declarations.append("%s %s_at(int i) {\n%s\nreturn %s_0;\n}" % (kind, prefix, picks, prefix))
+                    text = re.sub(ref + r"\s*\[([^\]]+)\]", prefix + r"_at(int(\1))", text)
             else:
                 declarations.append("uniform %s %s;" % (kind, prefix))
                 text = re.sub(ref + r"(?!\w)", prefix, text)
@@ -116,12 +127,79 @@ def split_uniform_blocks(text: str) -> str:
         text = text[:m.start()] + "\n".join(declarations) + text[m.end():]
 
 
+def _flatten_structs(text: str) -> str:
+    """SkSL cannot take struct-typed uniforms, so a struct uniform becomes one
+    uniform per leaf and every `inst.field` access is renamed to match."""
+    for _ in range(64):
+        table = {}
+        for m in re.finditer(r"(?s)\bstruct\s+([A-Za-z_]\w*)\s*\{([^}]*)\}\s*;", text):
+            fields = []
+            for fm in re.finditer(r"([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?\s*;", m.group(2)):
+                fields.append((fm.group(1), fm.group(2), int(fm.group(3)) if fm.group(3) else None))
+            if fields:
+                table[m.group(1)] = fields
+        if not table:
+            return text
+        found = False
+        for name in list(table):
+            m = re.search(r"(?m)^(\s*)uniform\s+(?:highp|mediump|lowp)?\s*" + re.escape(name) +
+                          r"\s+([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?\s*;", text)
+            if not m:
+                continue
+            inst, count = m.group(2), int(m.group(3)) if m.group(3) else None
+            declarations = []
+            for i in (range(min(count, 256)) if count else [None]):
+                prefix = inst if i is None else "%s_%d" % (inst, i)
+                if i is not None:
+                    text = re.sub(r"\b" + re.escape(inst) + r"\s*\[\s*" + str(i) + r"\s*\]", prefix, text)
+                text, made = _expand(text, name, prefix, table, 0)
+                declarations += made
+                # A bare use is the struct array's runtime selector (`x_at`),
+                # which cannot return several flattened uniforms: refuse it.
+                if re.search(r"(?<![\w.])" + re.escape(prefix) + r"(?![\w.])", text):
+                    raise Skip("dynamic struct array index")
+            text = text[:m.start()] + "\n".join(declarations) + text[m.end():]
+            found = True
+            break
+        if not found:
+            return text
+    return text
+
+
+def _expand(text: str, kind: str, prefix: str, table: dict, depth: int):
+    if kind not in table or depth > 6:
+        return text, ["uniform %s %s;" % (kind, prefix)]
+    declarations = []
+    for fkind, fname, fcount in table[kind]:
+        if fcount:
+            for i in range(min(fcount, 256)):
+                full = "%s_%s_%d" % (prefix, fname, i)
+                text = re.sub(r"\b" + re.escape(prefix) + r"\s*\.\s*" + re.escape(fname) + r"\s*\[\s*" + str(i) + r"\s*\]", full, text)
+                text, made = _expand(text, fkind, full, table, depth + 1)
+                declarations += made
+        else:
+            full = "%s_%s" % (prefix, fname)
+            text = re.sub(r"\b" + re.escape(prefix) + r"\s*\.\s*" + re.escape(fname) + r"\b", full, text)
+            text, made = _expand(text, fkind, full, table, depth + 1)
+            declarations += made
+    return text, declarations
+
+
 def prepare_source(source: str) -> str:
+    if re.search(r"\blocal_size_[xyz]\b", source):
+        raise Skip("compute shader")
+    if re.search(r"\bgl_(?:VertexID|InstanceID)\b", source):
+        raise Skip("vertex shader stage")
     lines = source.replace("\r\n", "\n").splitlines()
     version = next((l for l in lines if l.lstrip().startswith("#version")), "#version 310 es")
     body = [l for l in lines if not l.lstrip().startswith("#version")]
     text = "\n".join([version] + body)
     text = split_uniform_blocks(text)
+    # Integer varyings must be flat in GLSL ES 3; fragment outputs must not
+    # carry an interpolation qualifier at all.
+    text = re.sub(r"(?m)^(\s*)in\s+((?:highp|mediump|lowp)?\s*(?:u?int|u?ivec)[234]?\s+\w+\s*;)", r"\1flat in \2", text)
+    text = re.sub(r"(?m)^(\s*)(?:flat|smooth|noperspective)\s+(out\s+)", r"\1\2", text)
+    text = re.sub(r"(?m)^(\s*)(out\s+)(?:flat|smooth|noperspective)\s+", r"\1\2", text)
     if not re.search(r"precision\s+\w+\s+float", text):
         text = re.sub(r"(#version[^\n]*\n)", r"\1precision highp float;\nprecision highp int;\n", text, count=1)
     return text
@@ -341,6 +419,26 @@ def param_default(kind: str):
     return 0.5
 
 
+def rewrite_discard(text: str) -> str:
+    """SkSL runtime shaders do not allow discard; end the enclosing function
+    with a zero (or transparent) result instead."""
+    zero = {"float": "0.0", "vec2": "vec2(0.0)", "vec3": "vec3(0.0)", "vec4": "vec4(0.0)",
+            "int": "0", "int2": "int2(0)", "int3": "int3(0)", "int4": "int4(0)", "bool": "false"}
+    for m, end in reversed(list(functions(text))):
+        body = text[m.end():end - 1]
+        if not re.search(r"\bdiscard\s*;", body):
+            continue
+        ret = m.group(1)
+        outs = re.findall(r"\bout\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)", m.group(3))
+        if ret == "void":
+            replacement = "".join(" %s = %s;" % (name, zero.get(kind, "0.0")) for kind, name in outs) + " return;"
+        else:
+            replacement = " return %s;" % zero.get(ret, "0.0")
+        body = re.sub(r"\bdiscard\s*;", replacement, body)
+        text = text[:m.end()] + body + text[end - 1:]
+    return text
+
+
 def convert(flat: str):
     text = flat.replace("\r\n", "\n")
     text = re.sub(r"(?m)^\s*#.*$", "", text)
@@ -348,6 +446,10 @@ def convert(flat: str):
     text = re.sub(r"layout\s*\([^)]*\)\s*", "", text)
     text = PRECISION.sub("", text)
     text = text.replace("invariant ", "").replace("flat ", "")
+    # A depth write has no meaning in a 2D effect and SkSL reserves the name.
+    text = re.sub(r"\bgl_FragDepth\s*=\s*[^;]+;", "", text)
+    if re.search(r"\bgl_(?:VertexID|InstanceID)\b", text):
+        raise Skip("vertex shader stage")
 
     plain_uniforms, varyings, outputs = {}, [], []
     for m in re.finditer(r"(?m)^\s*uniform\s+[^;]*\[[^\]]*\]\s*;\s*$", text):
@@ -368,6 +470,10 @@ def convert(flat: str):
         varyings.append((m.group(1), m.group(2)))
     for m in re.finditer(r"(?m)^\s*out\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;\s*$", text):
         outputs.append((m.group(1), m.group(2)))
+    # Old ES2 shaders still write gl_FragColor; give it a name of its own.
+    if not outputs and re.search(r"\bgl_FragColor\b", text):
+        text = re.sub(r"\bgl_FragColor\b", "_fragColor", text)
+        outputs.append(("vec4", "_fragColor"))
     text = re.sub(r"(?m)^\s*(uniform|in|out)\s+[^;]+;\s*$", "", text)
 
     # A non-const global would be rejected by SkSL; top-level declarations start
@@ -411,6 +517,7 @@ def convert(flat: str):
 
     text = substitute_sampler_params(text)
     text = rewrite_texture_calls(text)
+    text = rewrite_discard(text)
 
     # SkSL has no globals: coord and the varyings travel as parameters.
     ambient = {"coord": "vec2"}
@@ -464,7 +571,12 @@ def convert(flat: str):
             comps = [0.0, 0.0, 0.0, 0.0]
             comps[identity[visible]] = 1.0
             default = "#%02x%02x%02x%02x" % tuple(int(round(c * 255)) for c in comps)
-        params.append({"id": visible, "label": visible.replace("_", " "), "type": ptype,
+        # The recovered slots have no original labels, so number them in
+        # declaration order and keep the type visible.
+        label = "Edge Mode" if "border" in visible else "Control %d (%s)" % (len(params) + 1, {
+            "float": "Number", "float2": "Position", "float3": "Vector", "float4": "Color",
+            "int": "Whole number", "bool": "Switch"}.get(kind, kind))
+        params.append({"id": visible, "label": label, "type": ptype,
                        "default": default, "min": -8.0 if kind == "float" else None,
                        "max": 8.0 if kind == "float" else None, "step": 0.01 if kind == "float" else None})
         if params[-1]["min"] is None:
@@ -498,7 +610,16 @@ def convert(flat: str):
                    "float imod(float a, float b) { return a - floor(a / b) * b; }",
                    "float2 imod(float2 a, float2 b) { return mod(a, b); }",
                    "float3 imod(float3 a, float3 b) { return mod(a, b); }",
-                   "float4 imod(float4 a, float4 b) { return mod(a, b); }"]
+                   "float4 imod(float4 a, float4 b) { return mod(a, b); }",
+                   "int2 imod(int2 a, int2 b) { return a - (a / b) * b; }",
+                   "int3 imod(int3 a, int3 b) { return a - (a / b) * b; }",
+                   "int4 imod(int4 a, int4 b) { return a - (a / b) * b; }",
+                   "int2 imod(int a, int2 b) { return int2(a) - (int2(a) / b) * b; }",
+                   "int3 imod(int a, int3 b) { return int3(a) - (int3(a) / b) * b; }",
+                   "int4 imod(int a, int4 b) { return int4(a) - (int4(a) / b) * b; }",
+                   "int2 imod(int2 a, int b) { return a - (a / b) * b; }",
+                   "int3 imod(int3 a, int b) { return a - (a / b) * b; }",
+                   "int4 imod(int4 a, int b) { return a - (a / b) * b; }"]
     tail = "half4 main(float2 coord) {\n    %s\n    aurea_body(%s);\n    return half4(%s);\n}\n" % (
         "\n    ".join(main_locals), ", ".join(call_args), out_name or "float4(0.0)")
     # #version 300 opts this shader out of the strict ES2 restrictions, which
@@ -549,7 +670,7 @@ def rewrite_while(text: str) -> str:
 
 def rewrite_percent(text: str) -> tuple[str, bool]:
     """SkSL has no % operator; imod() overloads replace it."""
-    operand = r"(?:\([^()]*\)|[A-Za-z_]\w*|\d+(?:\.\d+)?)"
+    operand = r"(?:\([^()]*\)|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\d+(?:\.\d+)?)"
     pattern = re.compile("(" + operand + r")\s*%\s*(" + operand + ")")
     used = False
     while True:
@@ -586,6 +707,9 @@ def wrap_int_literals(text: str) -> str:
         value = int(m.group(1), 16)
         return str(value - (1 << 32)) if value >= (1 << 31) else m.group(0)
     text = re.sub(r"(?<![\w.])0[xX]([0-9A-Fa-f]{8})(?:[uU])?(?![\w.])", hexadecimal, text)
+    # Any other hex literal with a u suffix: 0x1u, 0xffu, ...
+    text = re.sub(r"(?<![\w.])0[xX]([0-9A-Fa-f]+)[uU](?![\w.])",
+                  lambda m: str((int(m.group(1), 16) + (1 << 31)) % (1 << 32) - (1 << 31)), text)
     text = re.sub(r"(?<![\w.])(\d{10,})(?:[uU])?(?![\w.])", decimal, text)
     # Short unsigned literals: 1u -> 1.
     text = re.sub(r"(?<![\w.])(\d+)[uU](?![\w.])", r"\1", text)

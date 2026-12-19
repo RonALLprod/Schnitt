@@ -6259,6 +6259,21 @@
       "Случайно"
      ]
     },
+    "swayChain": {
+     "label": "Колебание цепочки"
+    },
+    "swayStiffness": {
+     "label": "Жёсткость цепочки"
+    },
+    "swayDamping": {
+     "label": "Затухание цепочки"
+    },
+    "swayTip": {
+     "label": "Вес кончика"
+    },
+    "swayLockRoot": {
+     "label": "Зафиксировать корень"
+    },
     "swayPins": {
      "label": "Раскачиваемые булавки",
      "options": [

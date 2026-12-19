@@ -6259,6 +6259,21 @@
       "Випадковий"
      ]
     },
+    "swayChain": {
+     "label": "Коливання ланцюга"
+    },
+    "swayStiffness": {
+     "label": "Жорсткість ланцюга"
+    },
+    "swayDamping": {
+     "label": "Затухання ланцюга"
+    },
+    "swayTip": {
+     "label": "Вага кінчика"
+    },
+    "swayLockRoot": {
+     "label": "Зафіксувати корінь"
+    },
     "swayPins": {
      "label": "Шпильки для погойдування",
      "options": [

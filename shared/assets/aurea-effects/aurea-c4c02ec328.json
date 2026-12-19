@@ -8,7 +8,7 @@
  "params": [
   {
    "id": "aurea_ubo_fs0_m0_f",
-   "label": "aurea ubo fs0 m0 f",
+   "label": "Control 1 (int4)",
    "type": "float",
    "default": 0.5
   }

@@ -8,67 +8,67 @@
  "params": [
   {
    "id": "aurea_ubo_fs0_size",
-   "label": "aurea ubo fs0 size",
+   "label": "Control 1 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_extra",
-   "label": "aurea ubo fs0 extra",
+   "label": "Control 2 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_more",
-   "label": "aurea ubo fs0 more",
+   "label": "Control 3 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_shape",
-   "label": "aurea ubo fs0 shape",
+   "label": "Control 4 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_blob",
-   "label": "aurea ubo fs0 blob",
+   "label": "Control 5 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_gradInfo",
-   "label": "aurea ubo fs0 gradInfo",
+   "label": "Control 6 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_fill",
-   "label": "aurea ubo fs0 fill",
+   "label": "Control 7 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_gradPts",
-   "label": "aurea ubo fs0 gradPts",
+   "label": "Control 8 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_grad0",
-   "label": "aurea ubo fs0 grad0",
+   "label": "Control 9 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_grad1",
-   "label": "aurea ubo fs0 grad1",
+   "label": "Control 10 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_stroke",
-   "label": "aurea ubo fs0 stroke",
+   "label": "Control 11 (Color)",
    "type": "color",
    "default": "#80808080"
   }

@@ -53,8 +53,10 @@ private val Position = listOf(
     Axis("Z", PropRef.Location, 2, 0f, -100000f, 100000f, " px", -5000f, 5000f),
 )
 private val Tilt = listOf(
-    Axis("Rotate X", PropRef.Tilt, 0, 0f, -89f, 89f, "°"),
-    Axis("Rotate Y", PropRef.Tilt, 1, 0f, -89f, 89f, "°"),
+    // The slider stays near edge-on, but a typed value may pass 90 so a
+    // camera can be exactly axis-aligned (top, bottom, left, right).
+    Axis("Rotate X", PropRef.Tilt, 0, 0f, -180f, 180f, "°", sliderMin = -89f, sliderMax = 89f),
+    Axis("Rotate Y", PropRef.Tilt, 1, 0f, -180f, 180f, "°", sliderMin = -89f, sliderMax = 89f),
 )
 private val Scale = listOf(
     Axis("Scale X", PropRef.Scale, 0, 1f, 0.01f, 100f, sliderMax = 5f),
@@ -81,6 +83,12 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
                 state.editSelected { l -> l.copy(node = l.node.with("threeD", if (on) "true" else null)) }
             }
         }
+        val implicit = layer.node["threeD"] != "true" && (layer.location.getOrElse(2) { 0f } != 0f ||
+            layer.tilt.any { it != 0f } || layer.kind == "model")
+        if (implicit) {
+            Text("This layer is already drawn in 3D by its Z, tilt or model. The switch forces it on.",
+                Modifier.padding(top = 2.dp, bottom = 4.dp), color = Am.Caption, fontSize = 11.sp, lineHeight = 14.sp)
+        }
         if (!state.scene.depthOrder) {
             Text("Depth sorting is off. Turn it on to sort this layer against other 3D layers.", Modifier.padding(top = 2.dp, bottom = 4.dp), color = Am.Caption, fontSize = 11.sp, lineHeight = 14.sp)
             Box(
@@ -94,6 +102,31 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
         Section("3D rotation", Tilt, state, layer, active, { active = it })
         Section("Scale", Scale, state, layer, active, { active = it })
         if (camera) {
+            // View presets: the flat canvas is the custom view, cameraMode is
+            // the active camera, and the axis buttons aim the selected camera.
+            fun preset(rotation: Float, tiltX: Float, tiltY: Float) {
+                state.editSelected("3d-view-preset") { l ->
+                    l.withValue(PropRef.Rotation, formatFloats(floatArrayOf(rotation)))
+                        .withValue(PropRef.Tilt, formatFloats(floatArrayOf(tiltX, tiltY)))
+                }
+                state.cameraMode = true
+            }
+            Text("View", Modifier.padding(top = 6.dp), color = Am.Caption, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Action("Custom", true, active = !state.cameraMode) { state.cameraMode = false }
+                Action("Active camera", true, active = state.cameraMode) { state.cameraMode = true }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Action("Front", true) { preset(0f, 0f, 0f) }
+                Action("Back", true) { preset(180f, 0f, 0f) }
+                Action("Top", true) { preset(0f, -90f, 0f) }
+                Action("Bottom", true) { preset(0f, 90f, 0f) }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Action("Left", true) { preset(0f, 0f, 90f) }
+                Action("Right", true) { preset(0f, 0f, -90f) }
+            }
+            Spacer(Modifier.height(8.dp))
             val fov = layer.cameraFov
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Field of view", Modifier.width(96.dp), color = Am.OnDark, fontSize = 13.sp)
@@ -198,10 +231,10 @@ private fun Section(title: String, rows: List<Axis>, state: EditorState, layer: 
 }
 
 @Composable
-private fun RowScope.Action(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun RowScope.Action(label: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(6.dp)).background(if (enabled) Am.Button else Am.Well)
             .clickable(enabled = enabled, onClick = onClick),
         Alignment.Center,
-    ) { Text(label, color = if (enabled) Am.Accent else Am.OnDarkDim, fontSize = 12.sp, maxLines = 1) }
+    ) { Text(label, color = if (active) Am.Accent else if (enabled) Am.OnDark else Am.OnDarkDim, fontSize = 12.sp, maxLines = 1) }
 }

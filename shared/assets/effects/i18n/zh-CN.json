@@ -6259,6 +6259,21 @@
       "随机"
      ]
     },
+    "swayChain": {
+     "label": "链式摇摆"
+    },
+    "swayStiffness": {
+     "label": "链式刚度"
+    },
+    "swayDamping": {
+     "label": "链式阻尼"
+    },
+    "swayTip": {
+     "label": "末端权重"
+    },
+    "swayLockRoot": {
+     "label": "锁定根部"
+    },
     "swayPins": {
      "label": "摇摆图钉",
      "options": [

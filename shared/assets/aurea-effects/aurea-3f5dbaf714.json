@@ -8,31 +8,31 @@
  "params": [
   {
    "id": "aurea_ubo_fs0_m4",
-   "label": "aurea ubo fs0 m4",
+   "label": "Control 1 (Color)",
    "type": "color",
    "default": "#80808080"
   },
   {
    "id": "aurea_ubo_fs0_m0_f",
-   "label": "aurea ubo fs0 m0 f",
+   "label": "Control 2 (int4)",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_ubo_fs0_m2_f",
-   "label": "aurea ubo fs0 m2 f",
+   "label": "Control 3 (int4)",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_ubo_fs0_m3_f",
-   "label": "aurea ubo fs0 m3 f",
+   "label": "Control 4 (int4)",
    "type": "float",
    "default": 0.5
   },
   {
    "id": "aurea_ubo_fs0_m1_f",
-   "label": "aurea ubo fs0 m1 f",
+   "label": "Control 5 (int4)",
    "type": "float",
    "default": 0.5
   }

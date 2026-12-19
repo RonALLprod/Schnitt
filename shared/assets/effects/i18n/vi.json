@@ -6259,6 +6259,21 @@
       "Ngẫu nhiên"
      ]
     },
+    "swayChain": {
+     "label": "Đung đưa theo chuỗi"
+    },
+    "swayStiffness": {
+     "label": "Độ cứng chuỗi"
+    },
+    "swayDamping": {
+     "label": "Giảm chấn chuỗi"
+    },
+    "swayTip": {
+     "label": "Trọng lượng đầu mút"
+    },
+    "swayLockRoot": {
+     "label": "Khóa gốc"
+    },
     "swayPins": {
      "label": "Ghim đung đưa",
      "options": [

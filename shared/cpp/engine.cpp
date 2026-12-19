@@ -98,6 +98,11 @@ struct Target {
     std::vector<VkPastPresentationTimingGOOGLE> timings;
     bool encoder = false;
     EGLSurface eglSurface = EGL_NO_SURFACE;
+    // Offscreen layer reused across frames when accurate blur, grabbing or
+    // encoding needs a full-resolution copy (allocating one per frame was the
+    // expensive part, not the copy).
+    sk_sp<SkSurface> layerSurface;
+    SkImageInfo layerInfo;
 };
 
 namespace {
@@ -1793,7 +1798,15 @@ int EngineImpl::frame(Target* target, int64_t presentTimeNs, bool sync,
         {
             SkAutoCanvasRestore restore(surface->getCanvas(), true);
             const bool grabbing = fEffects.grabs(fScene.layers, timeMs);
-            sk_sp<SkSurface> layer = target->encoder || grabbing || fAccurateBlur ? SkSurfaces::RenderTarget(fRecorder.get(), surface->imageInfo()) : nullptr;
+            sk_sp<SkSurface> layer;
+            if (target->encoder || grabbing || fAccurateBlur) {
+                if (!target->layerSurface || target->layerInfo != surface->imageInfo()) {
+                    target->layerSurface = SkSurfaces::RenderTarget(fRecorder.get(), surface->imageInfo());
+                    target->layerInfo = surface->imageInfo();
+                }
+                layer = target->layerSurface;
+                if (layer) layer->getCanvas()->clear(SK_ColorTRANSPARENT);
+            }
             if (layer) {
                 const std::function<void()> flush = [this] { this->flushPartial(); };
                 SetLayerBreak(&flush);

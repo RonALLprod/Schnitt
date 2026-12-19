@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">Night Owl</string>
     <string name="puppet_front">Harap</string>
     <string name="puppet_extent">Saklaw</string>
+    <string name="puppet_previous_pin">Nakaraang pin</string>
+    <string name="puppet_next_pin">Susunod na pin</string>
+    <string name="puppet_duplicate_pin">Kopyahin ang pin na ito</string>
+    <string name="puppet_show_mesh">Ipakita ang mesh</string>
+    <string name="puppet_auto_key">Auto-key</string>
 </resources>
 

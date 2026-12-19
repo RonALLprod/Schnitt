@@ -6259,6 +6259,21 @@
       "র‍্যান্ডম"
      ]
     },
+    "swayChain": {
+     "label": "Ketten-Schwanken"
+    },
+    "swayStiffness": {
+     "label": "Kettensteifheit"
+    },
+    "swayDamping": {
+     "label": "Kettendämpfung"
+    },
+    "swayTip": {
+     "label": "Spitzengewicht"
+    },
+    "swayLockRoot": {
+     "label": "Wurzel sperren"
+    },
     "swayPins": {
      "label": "Schwingende Pins",
      "options": [

@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">Nachtuil</string>
     <string name="puppet_front">Voor</string>
     <string name="puppet_extent">Bereik</string>
+    <string name="puppet_previous_pin">Vorige pin</string>
+    <string name="puppet_next_pin">Volgende pin</string>
+    <string name="puppet_duplicate_pin">Deze pin dupliceren</string>
+    <string name="puppet_show_mesh">Mesh tonen</string>
+    <string name="puppet_auto_key">Automatische sleutel</string>
 </resources>
 

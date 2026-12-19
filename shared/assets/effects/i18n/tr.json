@@ -6259,6 +6259,21 @@
       "Rastgele"
      ]
     },
+    "swayChain": {
+     "label": "Zincir salınımı"
+    },
+    "swayStiffness": {
+     "label": "Zincir sertliği"
+    },
+    "swayDamping": {
+     "label": "Zincir sönümü"
+    },
+    "swayTip": {
+     "label": "Uç ağırlığı"
+    },
+    "swayLockRoot": {
+     "label": "Kökü kilitle"
+    },
     "swayPins": {
      "label": "Sallanan pinler",
      "options": [

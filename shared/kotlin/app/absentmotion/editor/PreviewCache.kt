@@ -367,7 +367,16 @@ object PreviewCache {
         val dirty = withContext(Dispatchers.Default) { previewDirtyRanges(previous.scene, next.scene) }
         currentCoroutineContext().ensureActive()
         if (key !== previous) return
-        store?.removeWhere { frame -> dirty.any { frame in it } || frame > next.scene.lastFrame }
+        // Merge the dirty ranges once and binary-search each cached frame,
+        // instead of testing every frame against every range.
+        val merged = dirty.sortedBy { it.first }.fold(ArrayList<IntRange>()) { list, range ->
+            val last = list.lastOrNull()
+            if (last != null && range.first <= last.last + 1) list[list.lastIndex] = last.first..maxOf(last.last, range.last)
+            else list.add(range)
+            list
+        }
+        val lastFrame = next.scene.lastFrame
+        store?.removeWhere { frame -> frame > lastFrame || merged.inRanges(frame) }
         if (dirty.isNotEmpty()) player?.drop()
         key = next
         revise(force = true)
@@ -736,12 +745,23 @@ private fun previewEffectCost(id: String): Int {
 fun editorPreviewDivisor(state: EditorState): Int =
     state.settings.effectivePreviewDivisor() * previewComplexityDivisor(state.scene).coerceAtLeast(1)
 
-@Volatile private var complexityNode: app.absentmotion.model.XmlNode? = null
-@Volatile private var complexityValue = 1
+private class ComplexityEntry(val node: app.absentmotion.model.XmlNode, val value: Int)
+
+// Two slots: the editor alternates between the root and the focused group
+// scene, so one slot would re-walk the whole tree on every switch.
+@Volatile private var complexityLast: ComplexityEntry? = null
+@Volatile private var complexityPrevious: ComplexityEntry? = null
 
 /** Extra preview reduction for scenes that are expensive to draw. */
 fun previewComplexityDivisor(scene: Scene): Int {
-    if (scene.node === complexityNode) return complexityValue
+    val last = complexityLast
+    if (last?.node === scene.node) return last.value
+    val previous = complexityPrevious
+    if (previous?.node === scene.node) {
+        complexityPrevious = last
+        complexityLast = previous
+        return previous.value
+    }
     // Groups can hide most of a project below the top level. Count the whole
     // tree, not only scene.layers, or a busy composition looks cheap.
     fun costOf(node: app.absentmotion.model.XmlNode): Int {
@@ -777,7 +797,7 @@ fun previewComplexityDivisor(scene: Scene): Int {
         cost > 24 -> 1
         else -> 0
     }
-    complexityNode = scene.node
-    complexityValue = divisor
+    complexityPrevious = last
+    complexityLast = ComplexityEntry(scene.node, divisor)
     return divisor
 }

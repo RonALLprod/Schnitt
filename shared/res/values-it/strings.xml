@@ -8121,5 +8121,10 @@
     <string name="achievement_night_owl">Nottambulo</string>
     <string name="puppet_front">Davanti</string>
     <string name="puppet_extent">Estensione</string>
+    <string name="puppet_previous_pin">Pin precedente</string>
+    <string name="puppet_next_pin">Pin successivo</string>
+    <string name="puppet_duplicate_pin">Duplica questo pin</string>
+    <string name="puppet_show_mesh">Mostra mesh</string>
+    <string name="puppet_auto_key">Chiave automatica</string>
 </resources>
 

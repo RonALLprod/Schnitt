@@ -6259,6 +6259,21 @@
       "Aléatoire"
      ]
     },
+    "swayChain": {
+     "label": "Balancement en chaîne"
+    },
+    "swayStiffness": {
+     "label": "Rigidité de la chaîne"
+    },
+    "swayDamping": {
+     "label": "Amortissement de la chaîne"
+    },
+    "swayTip": {
+     "label": "Poids de l’extrémité"
+    },
+    "swayLockRoot": {
+     "label": "Verrouiller la racine"
+    },
     "swayPins": {
      "label": "Épingles à balancer",
      "options": [

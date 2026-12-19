@@ -212,13 +212,22 @@ object AmEffectImporter {
         val description = label("desc", tagAttr("desc-en") ?: tagAttr("desc"), strings).takeIf { it.isNotBlank() } ?: "Alight Motion effect"
         val category = Regex("""<effect\s+[^>]*category="([^"]+)""" + "\"").find(xml)?.groupValues?.get(1) ?: "other"
         val textures = textureIds(xml)
-        val chained = shader?.let { if (passes.size > 1) translatePasses(it, params, passes, textures) else null }
-        val native = shader?.let { if (passes.size > 1) nativePasses(id, it, params, passes, textures) else null }
+        // A <cycle> is Alight's colour-wheel palette texture; it has no
+        // picture, so the shader gets a generated rainbow instead.
+        val cycles = Regex("""<cycle\s+[^>]*\bid="([^"]+)"""").findAll(xml)
+            .map { it.groupValues[1] }.filter { it.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) }.toSet()
+        // Shutter twins (idFim) are only declared when the effect actually has
+        // a <shutter> and the shader reads the twin.
+        val twins = if (xml.contains("<shutter")) params.filter { p ->
+            Regex("""\b${Regex.escape(p.id)}Fim\b""").containsMatchIn(shader.orEmpty())
+        }.mapTo(LinkedHashSet()) { it.id } else emptySet()
+        val chained = shader?.let { if (passes.size > 1) translatePasses(it, params, passes, textures, twins) else null }
+        val native = shader?.let { if (passes.size > 1) nativePasses(id, it, params, passes, textures, twins) else null }
         val stem = id.substringAfterLast('.')
         val auto = shader == null && (stem in AutoEffects || stem in NativeScriptEffects)
         val alpha = shader == null && stem in OpacityEffects
         val part = stem == "growparts" || stem == "shakeparts"
-        val sksl = if (!native.isNullOrEmpty()) null else chained ?: shader?.let { translate(it, params, textures) } ?: when {
+        val sksl = if (!native.isNullOrEmpty()) null else chained ?: shader?.let { translate(it, params, textures, twins, cycles) } ?: when {
             auto -> null
             alpha -> null
             else -> fallback(name, category, params)
@@ -425,7 +434,7 @@ object AmEffectImporter {
      * their real intermediate data instead of being collapsed into a random
      * generic filter.
      */
-    private fun nativePasses(id: String, source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>): List<EffectPass>? {
+    private fun nativePasses(id: String, source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): List<EffectPass>? {
         val clean = common(expandMacros(source))
         if (clean.contains("acLayerToScreen")) { /* handled by header uniforms */ }
         val allTargets = passes.mapNotNull { it.target?.takeIf { t -> t.isNotBlank() && t != "image" && t != "comp" } }.distinct()
@@ -453,7 +462,7 @@ object AmEffectImporter {
                 stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
                 stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
                 stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-                val shader = header(params, images) + targetHeader +
+                val shader = header(params, images, twins) + targetHeader +
                     "half4 main(float2 coord) {\n" + stage + "\n}\n"
                 out += EffectPass(shader, pass.target?.takeIf { it.isNotBlank() })
             }
@@ -486,7 +495,7 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
             stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-            val shader = header(params, images) + targetHeader +
+            val shader = header(params, images, twins) + targetHeader +
                 "half4 main(float2 coord) {\n" + stage + "\n}\n"
             out += EffectPass(shader, passes[i].target?.takeIf { it.isNotBlank() })
         }
@@ -541,7 +550,7 @@ object AmEffectImporter {
         appendLine("}")
     }
 
-    private fun translatePasses(source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>): String? {
+    private fun translatePasses(source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): String? {
         val clean = common(expandMacros(source))
         if (clean.contains("acPass")) return null
         val main = Regex("""void\s+main\s*\(\s*\)\s*\{""").find(clean) ?: return null
@@ -566,7 +575,7 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
             stages += stage
         }
-        val out = StringBuilder(header(params, images))
+        val out = StringBuilder(header(params, images, twins))
         for (i in stages.indices) out.append("half4 pass").append(i).append("(float2 uv);\n")
         for (i in stages.indices) {
             out.append("half4 pass").append(i).append("(float2 uv) {\n")
@@ -633,17 +642,18 @@ object AmEffectImporter {
         return end
     }
 
-    private fun translate(source: String, params: List<EffectParam>, textures: Set<String>): String? {
+    private fun translate(source: String, params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet()): String? {
         var s = expandMacros(source)
         s = common(s)
         s = specializeSampler(s)
+        if (cycles.isNotEmpty()) s = rewriteCycles(s, cycles)
         s = convertBody(s, "coord", emptyMap(), textures)
         s = s.replace(Regex("""void\s+main\s*\(\s*\)"""), "half4 main(float2 coord)")
         if (!s.contains("half4 main")) return null
         s = s.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
         s = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(s, "return $1;")
         s = s.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-        return header(params, textures) + s
+        return header(params, textures, twins, cycles) + s
     }
 
     private fun identityShader(): String = "uniform shader image;\nhalf4 main(float2 coord) { return image.eval(coord); }\n"
@@ -657,7 +667,7 @@ object AmEffectImporter {
             id.takeIf { id != "inputImg" && src != "buffer" }
         }.toSet()
 
-    private fun header(params: List<EffectParam>, textures: Set<String>): String = buildString {
+    private fun header(params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet()): String = buildString {
         appendLine("uniform shader image;")
         appendLine("uniform float2 amSize;")
         appendLine("uniform float4 screen;")
@@ -700,6 +710,21 @@ object AmEffectImporter {
             val type = when (p.kind) { "point" -> "float2"; "point3", "hue" -> "float3"; "color" -> "float4"; "text" -> null; else -> "float" }
             if (type != null) appendLine("uniform $type ${p.id};")
         }
+        // Shutter twins: the engine binds idFim at the close of the shutter
+        // and id at its open, so a shader can blur along the curve it moved.
+        for (id in twins) {
+            val p = params.firstOrNull { it.id == id } ?: continue
+            val type = when (p.kind) { "point" -> "float2"; "point3", "hue" -> "float3"; "color" -> "float4"; "text" -> null; else -> "float" }
+            if (type != null) appendLine("uniform $type ${id}Fim;")
+        }
+        if (cycles.isNotEmpty()) {
+            appendLine("float4 aurea_cycle(float t) {")
+            appendLine("    float h = fract(t) * 6.0;")
+            appendLine("    float3 c = h + float3(0.0, 4.0, 2.0);")
+            appendLine("    c = c - 6.0 * floor(c / 6.0);")
+            appendLine("    return float4(clamp(abs(c - 3.0) - 1.0, 0.0, 1.0), 1.0);")
+            appendLine("}")
+        }
     }
 
     private fun convertBody(body: String, uv: String, targets: Map<String, Int>, textures: Set<String>, normalized: Boolean = false): String {
@@ -713,6 +738,13 @@ object AmEffectImporter {
         s = Regex("""\bacProgress\b""").replace(s, "(amDuration > 0.0 ? amTime / max(amDuration, 0.0001) : 0.0)")
         s = Regex("""\bacAspect\b""").replace(s, "(acPreviewSize.x / max(acPreviewSize.y, 1.0))")
         s = Regex("""\bacEscalaDePixel\b""").replace(s, "(acLayerSize.x / max(screen.zw.x, 1.0))")
+        // The engine's input is always top-down, so the "upright input" flip
+        // the original buffer needed is a no-op here.
+        s = Regex("""\bacEntradaDePe\b""").replace(s, "0")
+        // Pixel-exact reads: the layer image lives in screen space, so a layer
+        // pixel index becomes its centre in device coordinates. texelFetch and
+        // friends are rewritten with balanced parentheses by sampleTextures.
+        s = s.replace("textureSize(inputImg, 0)", "ivec2(acLayerSize)")
         s = Regex("""\bacRascunho\b""").replace(s, "0")
         s = Regex("""\bacStateFresh\b""").replace(s, "1")
         s = Regex("""\bacTotalDeLetters\b""").replace(s, "1")
@@ -829,28 +861,34 @@ object AmEffectImporter {
     }
 
     private fun sampleTextures(source: String, uv: String, targets: Map<String, Int>, textures: Set<String>): String =
-        rewriteTextures(source) { texture, coord ->
+        rewriteTextures(source) { call, texture, coord ->
+            val fetch = call == "texelFetch"
             when {
-                texture == "inputImg" -> "image.eval(($coord) * screen.zw + screen.xy)"
-                texture == "comp" -> "comp.eval(($coord) * screen.zw + screen.xy)"
-                texture in targets -> "pass${targets[texture]}(($coord))"
-                texture in textures -> "$texture.eval(($coord) * ${texture}Size)"
+                texture == "inputImg" -> if (fetch) "image.eval(screen.xy + (vec2($coord) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)))"
+                    else "image.eval(($coord) * screen.zw + screen.xy)"
+                texture == "comp" -> if (fetch) "comp.eval(screen.xy + (vec2($coord) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)))"
+                    else "comp.eval(($coord) * screen.zw + screen.xy)"
+                texture in targets -> if (fetch) "pass${targets[texture]}(vec2($coord) / max(acLayerSize, float2(1.0)))"
+                    else "pass${targets[texture]}(($coord))"
+                texture in textures -> if (fetch) "$texture.eval(vec2($coord) + 0.5)" else "$texture.eval(($coord) * ${texture}Size)"
                 else -> null
             }
         }
 
     private fun sampleTargets(source: String, targets: List<String>): String =
-        rewriteTextures(source) { texture, coord ->
-            if (texture in targets) "$texture.eval(($coord) * screen.zw + screen.xy)" else null
+        rewriteTextures(source) { call, texture, coord ->
+            if (texture !in targets) null
+            else if (call == "texelFetch") "$texture.eval(screen.xy + (vec2($coord) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)))"
+            else "$texture.eval(($coord) * screen.zw + screen.xy)"
         }
 
-    /** Rewrites texture2D/texture2DCv calls with balanced parentheses, so nested
-     *  expressions such as (vec4(uv,0,1) * acLayerToScreen).xy survive intact. */
-    private fun rewriteTextures(source: String, map: (String, String) -> String?): String {
+    /** Rewrites texture2D/texture2DCv (and texelFetch) calls with balanced
+     *  parentheses, so nested expressions such as (vec4(uv,0,1) * acLayerToScreen).xy survive intact. */
+    private fun rewriteTextures(source: String, map: (String, String, String) -> String?): String {
         val out = StringBuilder(source.length + 64)
         var at = 0
         while (true) {
-            val match = Regex("""\b(texture2DCv|texture2DProj|texture2D|texture)\s*\(""").find(source, at) ?: break
+            val match = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""").find(source, at) ?: break
             val open = source.indexOf('(', match.range.first)
             var p = open + 1
             var depth = 1
@@ -869,20 +907,32 @@ object AmEffectImporter {
                 p++
             }
             if (depth != 0 || comma < 0) { out.append(source, at, p + 1); at = p + 1; continue }
+            val call = match.groupValues[1]
             val texture = source.substring(open + 1, comma).trim().removeSuffix(".texture").trim()
             val secondEnd = commas.getOrNull(1) ?: p
             var coord = source.substring(comma + 1, secondEnd).trim()
             // GLSL sampler calls may carry an optional bias or gradient pair.
             // A runtime shader has no derivatives/bias, so the first coordinate
             // argument is the complete sample position for this use.
-            if (match.groupValues[1] == "texture2DProj") coord = "($coord).xy / max(($coord).w, 1e-6)"
-            val replacement = map(texture, coord)
+            if (call == "texture2DProj") coord = "($coord).xy / max(($coord).w, 1e-6)"
+            val replacement = map(call, texture, coord)
             out.append(source, at, match.range.first)
             out.append(replacement ?: source.substring(match.range.first, p + 1))
             at = p + 1
         }
         out.append(source, at, source.length)
         return out.toString()
+    }
+
+    private fun rewriteCycles(source: String, cycles: Set<String>): String {
+        var s = source
+        for (id in cycles) {
+            s = Regex("""texelFetch\s*\(\s*${Regex.escape(id)}\s*,\s*ivec2\s*\(([^,]+),\s*0\s*\)\s*,\s*0\s*\)""").replace(s) { m ->
+                "aurea_cycle(float(${m.groupValues[1]}) / 256.0)"
+            }
+            s = Regex("""textureSize\s*\(\s*${Regex.escape(id)}\s*,\s*0\s*\)""").replace(s, "ivec2(256)")
+        }
+        return s
     }
 
     private fun expandMacros(source: String): String {

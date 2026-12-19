@@ -8572,5 +8572,10 @@
     <string name="achievement_night_owl">Night Owl</string>
     <string name="puppet_front">Front</string>
     <string name="puppet_extent">Extent</string>
+    <string name="puppet_previous_pin">Previous pin</string>
+    <string name="puppet_next_pin">Next pin</string>
+    <string name="puppet_duplicate_pin">Duplicate this pin</string>
+    <string name="puppet_show_mesh">Show mesh</string>
+    <string name="puppet_auto_key">Auto-key</string>
 </resources>
 

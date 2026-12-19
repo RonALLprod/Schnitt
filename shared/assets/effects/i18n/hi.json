@@ -6259,6 +6259,21 @@
       "रैंडम"
      ]
     },
+    "swayChain": {
+     "label": "श्रृंखला झूला"
+    },
+    "swayStiffness": {
+     "label": "श्रृंखला कठोरता"
+    },
+    "swayDamping": {
+     "label": "श्रृंखला अवमंदन"
+    },
+    "swayTip": {
+     "label": "सिरा भार"
+    },
+    "swayLockRoot": {
+     "label": "मूल लॉक"
+    },
     "swayPins": {
      "label": "झूलने वाले पिन",
      "options": [

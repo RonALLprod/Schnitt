@@ -107,12 +107,24 @@ internal fun EffectsPanel(state: EditorState, modifier: Modifier) {
     var pin by remember(layer.id, index) { mutableStateOf<String?>(null) }
     var adding by remember(layer.id, index) { mutableStateOf(false) }
     var pinField by remember(layer.id, index) { mutableStateOf("position") }
+    var meshOverlay by remember(layer.id, index) { mutableStateOf(false) }
     val puppet = usable && definition.id == PUPPET_ID && instance["hidden"] != "true"
     val pathText = usable && definition.id == TEXT_PATH_ID
     val pinTarget = if (puppet) pin?.let { name ->
         val number = name.removePrefix("pin")
-        val prop = when (pinField) { "rotation" -> "pinRotation$number"; "scale" -> "pinScale$number"; else -> name }
-        val fallback = when (pinField) { "rotation" -> "0"; "scale" -> "1"; else -> "0,0" }
+        val prop = when (pinField) {
+            "rotation" -> "pinRotation$number"
+            "scale" -> "pinScale$number"
+            "position" -> name
+            // The pin-type fields pass their property id straight through.
+            else -> pinField
+        }
+        val fallback = when {
+            pinField == "position" -> "0,0"
+            pinField.startsWith("pinScale") -> "1"
+            pinField.startsWith("pinRadius") -> "40"
+            else -> "0"
+        }
         KeyTarget(PropRef.effect(index, prop), instance.effectProperty(prop)?.valueAt(layer.t) ?: fallback, if (pinField == "position") "vec2" else "float")
     } else null
     val target = pinTarget ?: active?.takeIf { usable && it.kind != "text" && definition.shown(it, instance, layer.t) }?.let { KeyTarget(PropRef.effect(index, it.id), it.missingDefault, it.type) }
@@ -131,7 +143,7 @@ internal fun EffectsPanel(state: EditorState, modifier: Modifier) {
     }
     val full = rememberPinsFull()
     val points = when {
-        puppet -> puppetPoints(state, layer, index, instance, pin, adding, { pin = it; pinField = "position"; if (it != null) active = null }, full)
+        puppet -> puppetPoints(state, layer, index, instance, pin, adding, meshOverlay, { pin = it; pinField = "position"; if (it != null) active = null }, full)
         pathText -> textPathPoints(state, layer, index, instance, definition, active) { active = it; pin = null }
         else -> null
     }
@@ -205,7 +217,7 @@ internal fun EffectsPanel(state: EditorState, modifier: Modifier) {
                     Column(Modifier.weight(1f).fillMaxWidth().tutorialTarget("effect_adjust".takeIf { deskLayout && current }).tutorialGuard(any = true).deskVerticalScroll(settingsScroll)) {
                         if (shownDefinition != null) EffectSettings(state, layer, shown, shownDefinition, if (current) active else null, { active = it; pin = null }, settingsScroll)
                         else Text(shown["id"] ?: "", Modifier.padding(12.dp).dimmed(), color = Am.OnDark, fontSize = 12.sp)
-                        if (current && puppet) PuppetSection(state, layer, index, shown, pin, pinField, { pinField = it }, adding, { pin = it; pinField = "position"; if (it != null) active = null }) { adding = it }
+                        if (current && puppet) PuppetSection(state, layer, index, shown, pin, pinField, { pinField = it }, adding, meshOverlay, { meshOverlay = it }, { pin = it; pinField = "position"; if (it != null) active = null }) { adding = it }
                         if (current && pathText) TextPathHint(state, layer, shown)
                     }
                 }

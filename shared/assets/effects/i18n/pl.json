@@ -6259,6 +6259,21 @@
       "Losowy"
      ]
     },
+    "swayChain": {
+     "label": "Kołysanie łańcucha"
+    },
+    "swayStiffness": {
+     "label": "Sztywność łańcucha"
+    },
+    "swayDamping": {
+     "label": "Tłumienie łańcucha"
+    },
+    "swayTip": {
+     "label": "Waga końcówki"
+    },
+    "swayLockRoot": {
+     "label": "Zablokuj korzeń"
+    },
     "swayPins": {
      "label": "Pinezki kołysania",
      "options": [

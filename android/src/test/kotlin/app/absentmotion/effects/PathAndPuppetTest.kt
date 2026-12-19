@@ -178,6 +178,31 @@ class PathAndPuppetTest {
         for (name in listOf("pinMode2", "pinRotation2", "pinScale2", "swayPin2")) assertNull(removed.effectProperty(name))
     }
 
+    @Test fun chainSwayRunsOneWaveDownThePins() {
+        var effect = puppet.instance().withPuppetPin(Pt(0f, 0f), Pt(0f, 0f)).withPuppetPin(Pt(50f, 0f), Pt(50f, 0f))
+        effect = effect.withEffectProperty("sway", "bool", "true", 0f, 0f..0f)
+            .withEffectProperty("swayAmount", "float", "20", 0f, 0f..0f)
+            .withEffectProperty("swaySpeed", "float", "1", 0f, 0f..0f)
+            .withEffectProperty("swayAngle", "float", "0", 0f, 0f..0f)
+            .withEffectProperty("swayChain", "float", "1", 0f, 0f..0f)
+        val pins = effect.puppetPins(0f)
+        // The first link is the locked root by default.
+        near(Pt(0f, 0f), effect.puppetOffset(pins[0], 0f, 250, chain = 0))
+        assertTrue(effect.puppetOffset(pins[1], 0f, 250, chain = 1).x != 0f)
+        // No lag and no damping: every link swings together with the same reach.
+        effect = effect.withEffectProperty("swayStiffness", "float", "1", 0f, 0f..0f)
+            .withEffectProperty("swayDamping", "float", "0", 0f, 0f..0f)
+            .withEffectProperty("swayTip", "float", "0", 0f, 0f..0f)
+            .withEffectProperty("swayLockRoot", "float", "0", 0f, 0f..0f)
+        near(effect.puppetOffset(pins[0], 0f, 250, 0), effect.puppetOffset(pins[1], 0f, 250, 1))
+        // Soft and damped, the next link lags behind and swings less.
+        effect = effect.withEffectProperty("swayStiffness", "float", "0", 0f, 0f..0f)
+            .withEffectProperty("swayDamping", "float", "0.6", 0f, 0f..0f)
+        val first = effect.puppetOffset(pins[0], 0f, 250, 0)
+        val second = effect.puppetOffset(pins[1], 0f, 250, 1)
+        assertTrue(kotlin.math.abs(first.x - second.x) > 0.5f)
+    }
+
     @Test fun pinPositionsAnimateWithKeyframes() {
         val base = Layer(shapeNode(id = 1, children = listOf(puppet.instance().withPuppetPin(Pt(0f, 0f), Pt(0f, 0f)))))
         val ref = app.absentmotion.model.PropRef.effect(0, "pin1")

@@ -8121,5 +8121,10 @@
     <string name="achievement_night_owl">Oiseau de nuit</string>
     <string name="puppet_front">Avant</string>
     <string name="puppet_extent">Étendue</string>
+    <string name="puppet_previous_pin">Épingle précédente</string>
+    <string name="puppet_next_pin">Épingle suivante</string>
+    <string name="puppet_duplicate_pin">Dupliquer cette épingle</string>
+    <string name="puppet_show_mesh">Afficher le maillage</string>
+    <string name="puppet_auto_key">Clé automatique</string>
 </resources>
 

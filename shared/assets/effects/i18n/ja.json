@@ -6259,6 +6259,21 @@
       "ランダム"
      ]
     },
+    "swayChain": {
+     "label": "チェーンの揺れ"
+    },
+    "swayStiffness": {
+     "label": "チェーンの剛性"
+    },
+    "swayDamping": {
+     "label": "チェーンの減衰"
+    },
+    "swayTip": {
+     "label": "先端の重み"
+    },
+    "swayLockRoot": {
+     "label": "ルートを固定"
+    },
     "swayPins": {
      "label": "揺らすピン",
      "options": [

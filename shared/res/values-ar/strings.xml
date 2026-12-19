@@ -8391,5 +8391,10 @@
     <string name="achievement_night_owl">بومة الليل</string>
     <string name="puppet_front">أمامي</string>
     <string name="puppet_extent">المدى</string>
+    <string name="puppet_previous_pin">الدبوس السابق</string>
+    <string name="puppet_next_pin">الدبوس التالي</string>
+    <string name="puppet_duplicate_pin">نسخ هذا الدبوس</string>
+    <string name="puppet_show_mesh">إظهار الشبكة</string>
+    <string name="puppet_auto_key">مفتاح تلقائي</string>
 </resources>
 

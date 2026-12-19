@@ -454,7 +454,11 @@ bool SeeLayers(const std::vector<Layer>& layers, int width, int height, bool top
     const View before = camera ? LayerView(layers, *camera, width, height, beforeMs, depthOrder) : now;
     const bool smears = camera && MotionBlurTune(*camera, camera->localTime(timeMs)) > 0;
 
-    std::vector<Layer> copies;
+    // Reused across frames: Layer owns strings, vectors and a path, so a fresh
+    // vector per call was pure allocation churn on every 3D frame.
+    static thread_local std::vector<Layer> storage;
+    std::vector<Layer>& copies = storage;
+    copies.clear();
     std::vector<float> depth;
     std::vector<bool> dropped;
     static thread_local std::vector<bool> spatial;
@@ -510,7 +514,10 @@ bool SeeLayers(const std::vector<Layer>& layers, int width, int height, bool top
         const size_t end = k + 1 < starts.size() ? starts[k + 1] : copies.size();
         for (size_t i = starts[k]; i < end; i++) copies[i].sight.run = run;
     };
-    if (!depthOrder || !camera) {
+    if (!depthOrder) {
+        // Depth ordering off means painter's order: the layer stack already is
+        // the draw order, so there is nothing to sort (and nothing to pay for).
+    } else if (!camera) {
         std::stable_sort(order.begin(), order.end(), farther);
     } else {
         static thread_local std::vector<size_t> slots, sorted;

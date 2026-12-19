@@ -178,6 +178,30 @@ int main() {
             check(std::isfinite(x) && std::isfinite(y), "far from tiny or huge pins the warp stays finite at the highest falloff");
         }
     }
+    {
+        float x, y;
+        check(Pin::kMove == 0 && Pin::kBend == 1 && Pin::kStiff == 2 && Pin::kFront == 3 && Pin::kFree == 4,
+              "pin modes keep their on-disk numbers");
+        const std::vector<Pin> front = {{100, 100, 60, 60, Pin::kFront}};
+        source(front, 130, 80, &x, &y);
+        check(near(x, 130) && near(y, 80), "a front pin never warps the picture");
+        const std::vector<Pin> stiff = {{60, 0, 50, 0, Pin::kStiff, 0, 1, 20, 0}};
+        source(stiff, 60, 0, &x, &y);
+        check(near(x, 50) && near(y, 0), "a stiff pin carries its area from where it was placed");
+        double sx, sy;
+        const std::vector<Pin> disc = {{45, 0, 40, 0, Pin::kStiff, 0, 1, 20, 0}};
+        const auto discAngles = MeshAngles(disc);
+        MeshSource(disc, discAngles, 1, 60, 0, &sx, &sy);
+        check(near((float)sx, 55) && near((float)sy, 0), "inside a stiff radius the disc moves rigidly");
+        MeshSource(disc, discAngles, 1, 100, 0, &sx, &sy);
+        check(near((float)sx, 100) && near((float)sy, 0), "outside a stiff radius nothing moves");
+        const std::vector<Pin> loose = {{10, 0, 0, 0, Pin::kFree}};
+        MeshSource(loose, MeshAngles(loose), 1, 1000, 0, &sx, &sy);
+        check(near((float)sx, 990) && near((float)sy, 0), "a free pin acts everywhere");
+        const std::vector<Pin> turning = {{0, 0, 0, 0, Pin::kBend, 90, 1, 40, 0}};
+        MeshSource(turning, MeshAngles(turning), 1, 10, 0, &sx, &sy);
+        check(near((float)sx, 0) && near(std::fabs((float)sy), 10), "a bend pin turns its area");
+    }
     if (failures) {
         printf("%d warp check(s) failed\n", failures);
         return 1;

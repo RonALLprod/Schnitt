@@ -6259,6 +6259,21 @@
       "رینڈم"
      ]
     },
+    "swayChain": {
+     "label": "زنجیر جھول"
+    },
+    "swayStiffness": {
+     "label": "زنجیر سختی"
+    },
+    "swayDamping": {
+     "label": "زنجیر ڈیمپنگ"
+    },
+    "swayTip": {
+     "label": "سرے کا وزن"
+    },
+    "swayLockRoot": {
+     "label": "جڑ مقفل"
+    },
     "swayPins": {
      "label": "جھولنے والے پنز",
      "options": [

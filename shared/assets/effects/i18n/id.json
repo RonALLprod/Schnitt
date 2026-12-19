@@ -6259,6 +6259,21 @@
       "Acak"
      ]
     },
+    "swayChain": {
+     "label": "Ayunan berantai"
+    },
+    "swayStiffness": {
+     "label": "Kekakuan rantai"
+    },
+    "swayDamping": {
+     "label": "Peredaman rantai"
+    },
+    "swayTip": {
+     "label": "Bobot ujung"
+    },
+    "swayLockRoot": {
+     "label": "Kunci akar"
+    },
     "swayPins": {
      "label": "Pin yang Diayun",
      "options": [

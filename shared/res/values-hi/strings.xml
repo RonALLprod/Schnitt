@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">नाइट आउल</string>
     <string name="puppet_front">सामने</string>
     <string name="puppet_extent">विस्तार</string>
+    <string name="puppet_previous_pin">पिछली पिन</string>
+    <string name="puppet_next_pin">अगली पिन</string>
+    <string name="puppet_duplicate_pin">इस पिन को डुप्लिकेट करें</string>
+    <string name="puppet_show_mesh">मेश दिखाएं</string>
+    <string name="puppet_auto_key">ऑटो-की</string>
 </resources>
 

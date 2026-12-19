@@ -6259,6 +6259,21 @@
       "র‍্যান্ডম"
      ]
     },
+    "swayChain": {
+     "label": "শিকল দোলন"
+    },
+    "swayStiffness": {
+     "label": "শিকলের দৃঢ়তা"
+    },
+    "swayDamping": {
+     "label": "শিকলের স্যাঁতসেঁতে"
+    },
+    "swayTip": {
+     "label": "প্রান্তের ওজন"
+    },
+    "swayLockRoot": {
+     "label": "মূল লক"
+    },
     "swayPins": {
      "label": "দোলার পিন",
      "options": [

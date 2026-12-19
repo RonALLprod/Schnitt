@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">رات کا الّو</string>
     <string name="puppet_front">سامنے</string>
     <string name="puppet_extent">حد</string>
+    <string name="puppet_previous_pin">پچھلی پن</string>
+    <string name="puppet_next_pin">اگلی پن</string>
+    <string name="puppet_duplicate_pin">اس پن کی نقل بنائیں</string>
+    <string name="puppet_show_mesh">میش دکھائیں</string>
+    <string name="puppet_auto_key">خودکار کلید</string>
 </resources>
 

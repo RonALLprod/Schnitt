@@ -7950,5 +7950,10 @@
     <string name="achievement_night_owl">Burung hantu malam</string>
     <string name="puppet_front">Depan</string>
     <string name="puppet_extent">Cakupan</string>
+    <string name="puppet_previous_pin">Pin sebelumnya</string>
+    <string name="puppet_next_pin">Pin berikutnya</string>
+    <string name="puppet_duplicate_pin">Duplikat pin ini</string>
+    <string name="puppet_show_mesh">Tampilkan mesh</string>
+    <string name="puppet_auto_key">Kunci otomatis</string>
 </resources>
 

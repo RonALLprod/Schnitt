@@ -2729,9 +2729,14 @@ private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Flo
             val tileHeight = (bottom - top).roundToInt().coerceAtLeast(1)
             val tileWidth = (tileHeight.toFloat() * picture.size.width / picture.size.height).roundToInt().coerceAtLeast(1)
             var x = left + tileWidth * floor((from - left) / tileWidth)
+            // Frames are sorted by time and x only grows, so step the index
+            // instead of scanning the list for every tile.
+            val frames = picture.frames
+            var index = -1
             while (x < to) {
                 val projectTime = startTime + (x - left) / pxPerMs
-                val frame = picture.frames.lastOrNull { it.first <= projectTime + 1 }?.second
+                while (index + 1 < frames.size && frames[index + 1].first <= projectTime + 1) index++
+                val frame = frames.getOrNull(index)?.second
                 val bitmap = frame ?: picture.bitmap
                 drawImage(bitmap, srcOffset = if (frame == null) picture.offset else IntOffset.Zero,
                     srcSize = if (frame == null) picture.size else IntSize(bitmap.width, bitmap.height),

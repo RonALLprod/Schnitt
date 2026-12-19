@@ -6259,6 +6259,21 @@
       "สุ่ม"
      ]
     },
+    "swayChain": {
+     "label": "แกว่งแบบโซ่"
+    },
+    "swayStiffness": {
+     "label": "ความแข็งของโซ่"
+    },
+    "swayDamping": {
+     "label": "การหน่วงของโซ่"
+    },
+    "swayTip": {
+     "label": "น้ำหนักปลาย"
+    },
+    "swayLockRoot": {
+     "label": "ล็อกฐาน"
+    },
     "swayPins": {
      "label": "หมุดที่แกว่ง",
      "options": [

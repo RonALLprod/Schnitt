@@ -66,26 +66,44 @@ fun XmlNode.puppetNumber(name: String, t: Float, fallback: Float, low: Float, hi
     return (when (value) { "true" -> 1f; "false" -> 0f; else -> value?.finiteFloat() } ?: fallback).coerceIn(low, high)
 }
 
-fun XmlNode.puppetOffset(pin: PuppetPin, t: Float, timeMs: Int): Pt {
-    // Sway only moves position pins; front pins order the picture and
-    // bend/free pins turn around their own spot.
-    if (pin.mode != PuppetPin.MOVE && pin.mode != PuppetPin.STIFF) return Pt(0f, 0f)
-    if (puppetNumber("sway", t, 0f, 0f, 1f) < 0.5f) return Pt(0f, 0f)
-    if (puppetNumber("swayPins", t, 0f, 0f, 1f) >= 0.5f && puppetNumber("swayPin${pin.number}", t, 0f, 0f, 1f) < 0.5f) return Pt(0f, 0f)
+fun XmlNode.sways(pin: PuppetPin, t: Float): Boolean =
+    (pin.mode == PuppetPin.MOVE || pin.mode == PuppetPin.STIFF) &&
+        puppetNumber("sway", t, 0f, 0f, 1f) >= 0.5f &&
+        (puppetNumber("swayPins", t, 0f, 0f, 1f) < 0.5f || puppetNumber("swayPin${pin.number}", t, 0f, 0f, 1f) >= 0.5f)
+
+fun XmlNode.puppetOffset(pin: PuppetPin, t: Float, timeMs: Int, chain: Int = 0): Pt {
+    if (!sways(pin, t)) return Pt(0f, 0f)
     val amount = puppetNumber("swayAmount", t, 15f, 0f, 500f)
     val speed = puppetNumber("swaySpeed", t, 1f, 0f, 10f)
     val seed = puppetNumber("swaySeed", t, 0f, 0f, 1000f)
-    val phase = (timeMs * 0.001 * speed % 100000.0) * 6.283185307179586 + pin.number * 2.3999632297 + seed
-    val angle = if (puppetNumber("swayDirection", t, 0f, 0f, 1f) >= 0.5f) pin.number * 2.3999632297 + seed * 0.6180339887
-        else (puppetNumber("swayAngle", t, 0f, -3600f, 3600f) * 0.01745329252f).toDouble()
-    val d = amount * kotlin.math.sin(phase).toFloat()
+    // Chain sway: one wave runs down the pins in order. Stiffness shortens the
+    // lag between links, damping shrinks the swing toward the tip, and tip
+    // weight lets the last links swing further. Without it every pin keeps its
+    // own golden-angle phase, the original single-pin sway.
+    val chained = puppetNumber("swayChain", t, 0f, 0f, 1f) >= 0.5f
+    if (chained && puppetNumber("swayLockRoot", t, 1f, 0f, 1f) >= 0.5f && chain == 0) return Pt(0f, 0f)
+    val stiffness = puppetNumber("swayStiffness", t, 0.5f, 0f, 1f)
+    val damping = puppetNumber("swayDamping", t, 0.3f, 0f, 1f)
+    val tip = puppetNumber("swayTip", t, 0.5f, 0f, 1f)
+    val base = (timeMs * 0.001 * speed % 100000.0) * 6.283185307179586 + seed
+    val phase = if (chained) base + chain * ((1 - stiffness) * 1.6 + damping * 2.2) else base + pin.number * 2.3999632297
+    val angle = if (puppetNumber("swayDirection", t, 0f, 0f, 1f) >= 0.5f) {
+        if (chained) seed * 0.6180339887 else pin.number * 2.3999632297 + seed * 0.6180339887
+    } else (puppetNumber("swayAngle", t, 0f, -3600f, 3600f) * 0.01745329252f).toDouble()
+    val reach = if (chained) amount * (1 - damping * 0.45f).pow(chain) * (1 + tip * chain * 0.12f) else amount
+    val d = reach * kotlin.math.sin(phase).toFloat()
     return Pt(d * kotlin.math.cos(angle).toFloat(), d * kotlin.math.sin(angle).toFloat())
 }
 
-fun XmlNode.renderPuppetPins(t: Float, timeMs: Int): List<PuppetPin> = puppetPins(t).map { p ->
-    // Stiff is a rigid region that moves with its pin (Keyflaw's semantics),
-    // not a frozen anchor; only the sway offset is added on top.
-    p.copy(at = p.at + puppetOffset(p, t, timeMs))
+fun XmlNode.renderPuppetPins(t: Float, timeMs: Int): List<PuppetPin> {
+    var chain = 0
+    return puppetPins(t).map { p ->
+        // Stiff is a rigid region that moves with its pin (Keyflaw's semantics),
+        // not a frozen anchor; only the sway offset is added on top.
+        val offset = puppetOffset(p, t, timeMs, chain)
+        if (sways(p, t)) chain++
+        p.copy(at = p.at + offset)
+    }
 }
 
 fun puppetMeshSource(pins: List<PuppetPin>, falloff: Float, at: Pt): Pt {

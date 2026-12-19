@@ -8031,5 +8031,10 @@
     <string name="achievement_night_owl">রাতের পেঁচা</string>
     <string name="puppet_front">সামনে</string>
     <string name="puppet_extent">পরিসর</string>
+    <string name="puppet_previous_pin">আগের পিন</string>
+    <string name="puppet_next_pin">পরের পিন</string>
+    <string name="puppet_duplicate_pin">এই পিনটি অনুলিপি করুন</string>
+    <string name="puppet_show_mesh">মেশ দেখান</string>
+    <string name="puppet_auto_key">স্বয়ংক্রিয় কী</string>
 </resources>
 

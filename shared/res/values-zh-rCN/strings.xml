@@ -7945,5 +7945,10 @@
     <string name="achievement_night_owl">夜猫子</string>
     <string name="puppet_front">前面</string>
     <string name="puppet_extent">范围</string>
+    <string name="puppet_previous_pin">上一个图钉</string>
+    <string name="puppet_next_pin">下一个图钉</string>
+    <string name="puppet_duplicate_pin">复制此图钉</string>
+    <string name="puppet_show_mesh">显示网格</string>
+    <string name="puppet_auto_key">自动关键帧</string>
 </resources>
 

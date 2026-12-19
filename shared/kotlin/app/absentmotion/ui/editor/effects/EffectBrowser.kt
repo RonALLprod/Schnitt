@@ -539,7 +539,7 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
                         Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).fillMaxHeight().alpha(if (effect.usable(blocked)) 1f else 0.35f)
                                 .clickable(enabled = effect.usable(blocked)) { add(effect, preset) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Thumbnail(catalog, effect.thumbnail(preset), Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)))
+                                Thumbnail(catalog, effect.thumbnail(preset), Modifier.size(56.dp).clip(RoundedCornerShape(5.dp)), label = effect.name)
                                 Text(preset.name, Modifier.weight(1f).padding(start = 12.dp), color = Am.OnDark, fontSize = 15.sp, maxLines = 1)
                             }
                             FavouriteStar(presetFavourites.contains(effect, preset), { presetFavourites.toggle(effect, preset) }, stringResource(R.string.effectbrowser_favorite_preset), Modifier.size(48.dp))
@@ -941,7 +941,7 @@ private fun EffectTile(catalog: EffectCatalog, effect: EffectDefinition, width: 
     Column(Modifier.width(width.dp).tutorialTarget(target).tutorialGuard().pressScale(press, TilePress).alpha(if (effect.usable(LocalBlockedCategory.current)) 1f else 0.35f).clip(RoundedCornerShape(6.dp)).hoverFill(6.dp, Am.Field).handCursor()
         .rightClick(hold).combinedClickable(press, LocalIndication.current, onClick = onClick, onLongClick = hold).padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            Thumbnail(catalog, preset?.let(effect::thumbnail) ?: effect.thumbnail, Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)))
+            Thumbnail(catalog, preset?.let(effect::thumbnail) ?: effect.thumbnail, Modifier.size((width - 7).dp).clip(RoundedCornerShape(5.dp)), label = effect.name)
             if (effect.isAdded) {
                 AddedThumbnailBadge()
                 if (importer != null) Presence(menu) {
@@ -1104,19 +1104,25 @@ private fun AureaPackTile(width: Float, onImport: () -> Unit) {
 @Composable
 private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
-    val entries by androidx.compose.runtime.produceState<List<Pair<String, String>>>(emptyList()) {
+    // What the port actually contains, with its picture. The dialog used to
+    // list the raw Aurea inventory from effects.tsv, including effects that
+    // cannot be ported (3D, AI, controls), each drawn as a gradient tile.
+    val entries by androidx.compose.runtime.produceState<List<Pair<EffectDefinition, androidx.compose.ui.graphics.ImageBitmap?>>>(emptyList()) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                context.assets.open("aurea/effects.tsv").bufferedReader().readLines().asSequence()
-                    .filter { it.isNotBlank() && !it.startsWith("#") }
-                    .mapNotNull { line ->
-                        val path = line.substringBefore('\t')
-                        path.takeIf { it.contains('/') }?.let { it.substringBefore('/') to it.substringAfter('/') }
-                    }.toList()
+                val keys = org.json.JSONArray(context.assets.open("aurea-effects/index.json").bufferedReader().use { it.readText() })
+                List(keys.length()) { i ->
+                    val effect = runCatching {
+                        EffectDefinition.parse(org.json.JSONObject(context.assets.open("aurea-effects/${keys.getString(i)}.json").bufferedReader().use { it.readText() }))
+                    }.getOrNull() ?: return@List null
+                    val picture = runCatching { context.assets.open("effects/" + effect.thumbnail).use { it.readBytes() } }.getOrNull()
+                        ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+                    effect to picture
+                }.filterNotNull()
             }.getOrDefault(emptyList())
         }
     }
-    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.first } }
+    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.first.category ?: "other" } }
     val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
@@ -1161,7 +1167,7 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
         Text(stringResource(R.string.community_effects_included), color = Am.Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(380.dp)) {
-            itemsIndexed(entries, key = { index, _ -> "aurea-effect-$index" }) { _, entry ->
+            itemsIndexed(entries, key = { _, entry -> "aurea-effect-${entry.first.key}" }) { _, entry ->
                 AureaEffectTile(entry.first, entry.second)
             }
         }
@@ -1169,19 +1175,22 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     }
 }
 
-/** A drawn thumbnail: the category picks a stable colour, so nothing is decoded. */
+/** One ported Aurea effect: its rendered picture when the pack has one. */
 @Composable
-private fun AureaEffectTile(category: String, name: String) {
-    val hue = (category.hashCode() and 0xFFFF) / 65535f * 360f
-    val top = Color.hsl(hue, 0.45f, 0.46f)
-    val bottom = Color.hsl((hue + 30f) % 360f, 0.5f, 0.28f)
+private fun AureaEffectTile(effect: EffectDefinition, picture: androidx.compose.ui.graphics.ImageBitmap?) {
     Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp))
-            .background(Brush.linearGradient(listOf(top, bottom))), Alignment.Center) {
-            Text(category.take(1).uppercase(), color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(RecommendedBg), Alignment.Center) {
+            if (picture != null) {
+                androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                val hue = (effect.key.hashCode() and 0xFFFF) / 65535f * 360f
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsl(hue, 0.45f, 0.46f), Color.hsl((hue + 30f) % 360f, 0.5f, 0.28f)))), Alignment.Center) {
+                    Text(effect.name.take(1).uppercase(), color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
-        Text(name, Modifier.fillMaxWidth().padding(top = 3.dp), color = Am.Navy, fontSize = 8.sp, lineHeight = 9.sp,
-            textAlign = TextAlign.Center, maxLines = 2)
+        Text(effect.name, Modifier.fillMaxWidth().padding(top = 3.dp), color = Am.Navy, fontSize = 8.sp, lineHeight = 9.sp,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1294,8 +1303,30 @@ private fun EffectHero(catalog: EffectCatalog, effect: EffectDefinition) {
 }
 
 @Composable
-internal fun Thumbnail(catalog: EffectCatalog, path: String?, modifier: Modifier, scale: ContentScale = ContentScale.Fit) {
-    Box(modifier.background(RecommendedBg)) { app.absentmotion.platform.EffectPicture(catalog, path, scale) }
+internal fun Thumbnail(catalog: EffectCatalog, path: String?, modifier: Modifier, scale: ContentScale = ContentScale.Fit, label: String = "") {
+    // A pack entry can have no picture at all (a bare imported effect); the
+    // drawn tile keeps the library readable instead of an empty box.
+    var missing by remember(path, catalog) { mutableStateOf(path == null) }
+    LaunchedEffect(path, catalog) {
+        if (path != null) missing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { catalog.bytes(path) == null }
+    }
+    Box(modifier.background(RecommendedBg)) {
+        if (missing) MissingThumbnail(path.orEmpty(), label, Modifier.fillMaxSize())
+        else app.absentmotion.platform.EffectPicture(catalog, path, scale)
+    }
+}
+
+/** A stable drawn tile for an effect with no picture: colour from its key. */
+@Composable
+private fun MissingThumbnail(seed: String, label: String, modifier: Modifier) {
+    val hue = (seed.hashCode() and 0xFFFF) / 65535f * 360f
+    val top = Color.hsl(hue, 0.42f, 0.44f)
+    val bottom = Color.hsl((hue + 40f) % 360f, 0.5f, 0.26f)
+    Box(modifier.background(Brush.linearGradient(listOf(top, bottom))), Alignment.Center) {
+        if (label.isNotBlank()) {
+            Text(label.take(1).uppercase(), color = Color.White.copy(alpha = 0.6f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 internal object EffectSwipe {

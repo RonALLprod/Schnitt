@@ -8,7 +8,7 @@
  "params": [
   {
    "id": "aurea_ubo_fs0_m0",
-   "label": "aurea ubo fs0 m0",
+   "label": "Control 1 (Color)",
    "type": "color",
    "default": "#80808080"
   }

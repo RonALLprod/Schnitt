@@ -6259,6 +6259,21 @@
       "Random"
      ]
     },
+    "swayChain": {
+     "label": "Pag-indayog ng kadena"
+    },
+    "swayStiffness": {
+     "label": "Tigas ng kadena"
+    },
+    "swayDamping": {
+     "label": "Pagpapahina ng kadena"
+    },
+    "swayTip": {
+     "label": "Timbang ng dulo"
+    },
+    "swayLockRoot": {
+     "label": "I-lock ang ugat"
+    },
     "swayPins": {
      "label": "Mga pin na may sway",
      "options": [

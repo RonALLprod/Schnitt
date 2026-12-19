@@ -39,11 +39,28 @@ Bend gets a transform record; Free skips the four-point falloff ring.
 - Sway: add/delete/previous/next chain, Stiffness, Damping, Tip weight, Lock root, first pin acts
   as a Stiff root.
 
-## State in Schnitt after 5.38.2
+## State in Schnitt
 
-Implemented: five pin types (`PuppetPin.MOVE/BEND/STIFF/FRONT/FREE`, modes 0-4), per-type
-Radius/Extent/Rotation/Scale fields, Stiff as a rigid moving disc, Front excluded from warp,
-Free without falloff, translated labels, tests (`PuppetPinTypesTest`, `PathAndPuppetTest`).
+Implemented:
+- Five pin types (`PuppetPin.MOVE/BEND/STIFF/FRONT/FREE`, modes 0-4) in the editor model, the
+  native mesh and the native rigid solve: Stiff is a rigid moving disc limited by Radius, Front is
+  excluded from the warp, Free has no falloff ring, Bend/Free turn and scale.
+- Per-type Radius/Extent/Rotation/Scale fields with translated labels.
+- Front z-order compositing: the area around a Front pin (reach = Extent) is drawn over the rest
+  with a positive Extent and under it with a negative one. It is a masked composite, not a
+  per-triangle z-buffer.
+- Chain sway (Chain Sway tab switch): one wave down the pins in order, with Chain Stiffness,
+  Damping, Tip Weight and Lock Root. Without it the original per-pin sine sway is unchanged.
+- Auto-key toggle in the pin toolbar: the first drag of a still pin writes a keyframe.
+- Pin toolbar: previous/next pin, duplicate pin, mirror pose, reset pose.
+- Show-mesh overlay in the Pin tab (deformed grid drawn over the preview).
+- Tests: `PuppetPinTypesTest`, `PathAndPuppetTest` (sway + chain), `tools/warp/test_warp.cpp`
+  (pin types, stiff disc, free pin, front exclusion).
 
-Still missing: Front extent actually reordering overlapping pieces, pin constraints, physics sway
-chains, auto-key, duplicate/previous/next pin, mesh overlay.
+Still missing:
+- Pin constraints (`PuppetPinConstraint`): Keyflaw's constraint types are not recoverable from
+  the APK strings without decompilation, so no UI has been invented for them.
+- Multi-select nudge, "hold and drag runs the playhead", pin parenting/nulls, per-pin "in front"
+  ordering of the layer list.
+- A true per-triangle z-buffer for Front.
+
