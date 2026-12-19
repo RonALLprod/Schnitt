@@ -8166,17 +8166,25 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="one">Залишилася %1$d секунда</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="few">Залишилося %1$d секунди</item>
+
+        <item quantity="many">Залишилося %1$d секунд</item>
+
+        <item quantity="other">Залишилося %1$d секунд</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="one">Залишилася %1$d хвилина</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="few">Залишилося %1$d хвилини</item>
+
+        <item quantity="many">Залишилося %1$d хвилин</item>
+
+        <item quantity="other">Залишилося %1$d хвилин</item>
 
     </plurals>
 
