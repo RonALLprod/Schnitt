@@ -1621,6 +1621,9 @@ std::shared_ptr<const GlyphAtlas> AtlasFor(const std::string& characters, float 
     atlas->image = sheet->makeImageSnapshot();
     std::lock_guard<std::mutex> hold(lock);
     if (made.size() >= 48) made.erase(made.begin());
+    // Bound the cache: animated text can mint a new characters/cell key per
+    // frame, and each atlas holds a full glyph sheet image.
+    if (made.size() >= 32) made.erase(made.begin());
     made[key] = atlas;
     return atlas;
 }

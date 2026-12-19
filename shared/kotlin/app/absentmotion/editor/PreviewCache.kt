@@ -220,6 +220,9 @@ class FramePlayer internal constructor(private val store: FrameStore, val width:
     private val handler = Handler(thread.looper)
     private val decoded = HashMap<Int, Decoded>()
     private val recent = ArrayDeque<Int>()
+    // A frame count is the wrong limit: five 4K frames are hundreds of MB,
+    // five 480p ones almost nothing. Hold about 32 MiB of decoded frames.
+    private val pool = (32L * MIB / maxOf(1L, width.toLong() * height * 4)).coerceIn(2L, (POOL + 3).toLong()).toInt()
     @Volatile private var wanted = -1
     @Volatile private var ahead = false
     @Volatile private var closed = false
@@ -289,7 +292,7 @@ class FramePlayer internal constructor(private val store: FrameStore, val width:
     }
 
     private fun victim(): Bitmap? {
-        if (decoded.size < POOL) return null
+        if (decoded.size < pool) return null
         val target = wanted
         val frame = decoded.keys.filter { it !in recent && it !in target..target + AHEAD }.maxByOrNull { abs(it - target) } ?: return null
         val removed = decoded.remove(frame) ?: return null
@@ -681,6 +684,9 @@ object PreviewCache {
             return
         }
         if (level == RUNNING_LOW) {
+            // Keep the background builder quiet for a while after a trim
+            // instead of racing the system for memory again immediately.
+            slowUntilNs = maxOf(slowUntilNs, System.nanoTime() + 20_000_000_000L)
             if (phase == Phase.Rendering && building?.onDisk != true) {
                 memoryStopped = true
                 cancel()

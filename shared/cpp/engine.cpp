@@ -301,7 +301,7 @@ private:
         fx.wraps = [this](const Layer& layer) { return fEffects.wraps(layer); };
         fx.steady = [this](const Layer& layer, float from, float to) { return fEffects.steady(layer, from, to); };
         fx.turn = [this](const Layer& layer, double time, SkPoint* corners) { return fEffects.turnCorners(layer, time, corners); };
-        if (++fDraws % kUploadIdle == 0) std::erase_if(fUploads, [&](const auto& kept) { return kept.second.seen + kUploadIdle < fDraws; });
+        if (++fDraws % kUploadIdle == 0) this->sweepUploads(fDraws, true);
         fx.upload = [this](const sk_sp<SkImage>& image, bool mipmapped) { return this->upload(image, mipmapped); };
         fx.past = [this](const std::string& uri, int64_t id, int copy, float gain) { return fTrails.at(uri, id, copy, gain); };
         fx.slice = [this](const std::string& uri, int64_t id, int slice, int slices) { return fTrails.slice(uri, id, slice, slices); };
@@ -390,10 +390,15 @@ private:
         uint64_t seen = 0;
     };
     static constexpr uint64_t kUploadIdle = 32;
+    // Count alone is a poor cap: a few 4K uploads outweigh hundreds of small
+    // ones. Keep at most 64 MiB of uploaded images.
+    static constexpr uint64_t kUploadBytes = 64ull << 20;
     static constexpr uint64_t kEncoderWaitNs = 5'000'000'000ull;
     std::map<std::pair<uint32_t, bool>, Uploaded> fUploads;
+    uint64_t fUploadBytes = 0;
     uint64_t fDraws = 0;
     sk_sp<SkImage> upload(const sk_sp<SkImage>& image, bool mipmapped);
+    void sweepUploads(uint64_t now, bool idleToo);
     std::map<uint64_t, sk_sp<SkSurface>> fBufferSurfaces;
     SkSurface* bufferSurface(AHardwareBuffer* buffer);
     bool fLoggedFrame = false;
@@ -640,6 +645,7 @@ EngineImpl::~EngineImpl() {
     while (!fTargets.empty()) this->detach(fTargets.back().get());
     fBufferSurfaces.clear();
     fUploads.clear();
+    fUploadBytes = 0;
     fPictures.clear();
     fVideoFrames.clear();
     fMosh.clear();
@@ -1105,7 +1111,9 @@ bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t 
     if (!image) return false;
     auto& slot = fVideoFrames[{uri, layerId}];
     slot.frames[pts] = std::move(image);
-    while (slot.frames.size() > 8) slot.frames.erase(slot.frames.begin());
+    // Four frames is enough history for interpolation; eight 4K frames per
+    // layer could hold hundreds of megabytes.
+    while (slot.frames.size() > 4) slot.frames.erase(slot.frames.begin());
     return true;
 }
 
@@ -1116,8 +1124,36 @@ sk_sp<SkImage> EngineImpl::upload(const sk_sp<SkImage>& image, bool mipmapped) {
     kept.seen = fDraws;
     if (kept.image) return kept.image;
     sk_sp<SkImage> made = SkImages::TextureFromImage(fRecorder.get(), image.get(), {mipmapped});
-    if (again) kept.image = made;
+    if (again && made) {
+        kept.image = made;
+        fUploadBytes += (uint64_t)made->width() * made->height() * 4;
+        this->sweepUploads(fDraws, false);
+    }
     return made;
+}
+
+// Drops idle uploads and keeps the total under kUploadBytes. Entries seen at
+// [now] belong to the draw in flight and are never evicted.
+void EngineImpl::sweepUploads(uint64_t now, bool idleToo) {
+    for (auto it = fUploads.begin(); it != fUploads.end();) {
+        const auto& kept = it->second;
+        if (kept.seen != now && idleToo && kept.seen + kUploadIdle < now) {
+            if (kept.image) fUploadBytes -= std::min<uint64_t>(fUploadBytes, (uint64_t)kept.image->width() * kept.image->height() * 4);
+            it = fUploads.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    while (fUploadBytes > kUploadBytes) {
+        auto oldest = fUploads.end();
+        for (auto it = fUploads.begin(); it != fUploads.end(); ++it) {
+            if (it->second.seen == now || !it->second.image) continue;
+            if (oldest == fUploads.end() || it->second.seen < oldest->second.seen) oldest = it;
+        }
+        if (oldest == fUploads.end()) break;
+        fUploadBytes -= std::min<uint64_t>(fUploadBytes, (uint64_t)oldest->second.image->width() * oldest->second.image->height() * 4);
+        fUploads.erase(oldest);
+    }
 }
 
 Trails::Shrink EngineImpl::shrink() {
@@ -1476,6 +1512,7 @@ void EngineImpl::trim() {
     fEffects.forgetHeld();
     fEffects.forgetStatics();
     fUploads.clear();
+    fUploadBytes = 0;
     while (!fImported.empty()) this->forgetImported(fImported.begin()->first);
     this->syncPipelines();
     if (fGanesh && !fGpuFailed) {

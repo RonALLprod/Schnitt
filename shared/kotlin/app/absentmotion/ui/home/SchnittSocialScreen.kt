@@ -101,7 +101,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.absentmotion.R
 import app.absentmotion.engine.EngineThread
+import app.absentmotion.library.AchievementReward
+import app.absentmotion.library.Achievements
 import app.absentmotion.platform.Context
+import app.absentmotion.social.DecodedGif
+import app.absentmotion.social.Gif
 import app.absentmotion.social.SchnittAnnouncement
 import app.absentmotion.social.SchnittAsset
 import app.absentmotion.social.SchnittAuthApi
@@ -118,6 +122,7 @@ import app.absentmotion.social.SchnittSocialException
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.enterFade
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -300,6 +305,16 @@ private fun decodeSampled(file: File, maxSide: Int): android.graphics.Bitmap? {
     return BitmapFactory.decodeFile(file.absolutePath, options)
 }
 
+private suspend fun socialAssetFile(context: Context, asset: SchnittAsset): File {
+    val file = File(socialCacheDir(context), "asset-${asset.id}")
+    if (!file.exists() || file.length() == 0L) {
+        val api = SchnittCommunityApi(SchnittSession.token)
+        if (asset.isMedia) api.downloadMediaToFile(asset.id, file, if (asset.kind == "video") SchnittServices.VIDEO_MAX_BYTES else SchnittServices.IMAGE_MAX_BYTES)
+        else api.downloadAsset(asset.id, file, SchnittServices.PROJECT_MAX_BYTES)
+    }
+    return file
+}
+
 @Composable
 private fun rememberSocialBitmap(asset: SchnittAsset?, videoThumb: Boolean = false, maxSide: Int = 1080): androidx.compose.ui.graphics.ImageBitmap? {
     val context = LocalContext.current
@@ -309,13 +324,7 @@ private fun rememberSocialBitmap(asset: SchnittAsset?, videoThumb: Boolean = fal
         val a = asset ?: return@LaunchedEffect
         state = withContext(Dispatchers.IO) {
             runCatching {
-                val dir = socialCacheDir(context)
-                val file = File(dir, "asset-${a.id}")
-                if (!file.exists() || file.length() == 0L) {
-                    val api = SchnittCommunityApi(token)
-                    if (a.isMedia) api.downloadMediaToFile(a.id, file, if (a.kind == "video") SchnittServices.VIDEO_MAX_BYTES else SchnittServices.IMAGE_MAX_BYTES)
-                    else api.downloadAsset(a.id, file, SchnittServices.PROJECT_MAX_BYTES)
-                }
+                val file = socialAssetFile(context, a)
                 if (videoThumb) {
                     val retriever = MediaMetadataRetriever()
                     try {
@@ -336,19 +345,74 @@ private fun rememberSocialBitmap(asset: SchnittAsset?, videoThumb: Boolean = fal
 
 @Composable
 private fun Avatar(profile: SchnittProfile?, size: androidx.compose.ui.unit.Dp = 44.dp, onClick: (() -> Unit)? = null) {
+    val animated = profile?.avatar != null && (profile.avatarAnimated || profile.avatar.isGif)
     val bitmap = rememberSocialBitmap(profile?.avatar, maxSide = 256)
     val shown = if (onClick != null) Modifier.clickable { onClick() } else Modifier
     Box(
         shown.size(size).clip(CircleShape).background(Am.Card)
-            .then(if (bitmap == null) Modifier.border(1.dp, Am.HomeLine, CircleShape) else Modifier),
+            .then(if (bitmap == null && !animated) Modifier.border(1.dp, Am.HomeLine, CircleShape) else Modifier),
         Alignment.Center,
     ) {
-        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (animated) SocialImage(profile.avatar, animated = true, maxSide = 256, modifier = Modifier.fillMaxSize())
+        else if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(
             (profile?.name?.firstOrNull() ?: profile?.username?.firstOrNull() ?: '?').uppercaseChar().toString(),
             color = Am.Accent, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold,
         )
     }
+}
+
+/**
+ * Draws an asset, playing animated GIFs frame by frame. Static images and
+ * GIFs the decoder cannot read fall back to the normal bitmap loader.
+ */
+@Composable
+private fun SocialImage(
+    asset: SchnittAsset?,
+    animated: Boolean,
+    maxSide: Int,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    if (asset == null) return
+    if (!animated) {
+        val bitmap = rememberSocialBitmap(asset, maxSide = maxSide)
+        if (bitmap != null) Image(bitmap, null, modifier, contentScale = contentScale)
+        return
+    }
+    val context = LocalContext.current
+    val gif by produceState<DecodedGif?>(null, asset.id, SchnittSession.token, maxSide) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = socialAssetFile(context, asset)
+                // Stored pixels are capped: a long banner GIF must not
+                // hold every full-size frame in memory at once.
+                Gif.decode(file.readBytes(), targetSide = maxSide, maxPixels = if (maxSide <= 256) 24_000_000 else 40_000_000)
+            }.getOrNull()
+        }
+    }
+    var frame by remember(gif) { mutableIntStateOf(0) }
+    LaunchedEffect(gif) {
+        val frames = gif?.frames ?: return@LaunchedEffect
+        if (frames.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(frames[frame % frames.size].delayMillis.toLong().coerceIn(40, 500))
+            frame = (frame + 1) % frames.size
+        }
+    }
+    val g = gif
+    if (g == null) {
+        val bitmap = rememberSocialBitmap(asset, maxSide = maxSide)
+        if (bitmap != null) Image(bitmap, null, modifier, contentScale = contentScale)
+        return
+    }
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, g, frame) {
+        value = withContext(Dispatchers.Default) {
+            val f = g.frames[frame % g.frames.size]
+            android.graphics.Bitmap.createBitmap(f.pixels, g.width, g.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        }
+    }
+    bitmap?.let { Image(it, null, modifier, contentScale = contentScale) }
 }
 
 private fun announcementPrefs(context: Context) = context.getSharedPreferences("schnitt.avisos", Context.MODE_PRIVATE)
@@ -1833,6 +1897,12 @@ private fun ProfileDialog(
             if (current == null) {
                 Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator(color = Am.Accent) }
             } else {
+                if (current.banner != null) {
+                    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)).background(Am.HomePanel)) {
+                        SocialImage(current.banner, animated = true, maxSide = 720, modifier = Modifier.fillMaxSize())
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                     Avatar(current, 72.dp)
                     Spacer(Modifier.width(14.dp))
@@ -2036,19 +2106,39 @@ private fun ProfileEditForm(current: SchnittProfile, onSaved: () -> Unit) {
     var name by remember(current.id) { mutableStateOf(current.name) }
     var bio by remember(current.id) { mutableStateOf(current.bio) }
     var avatarFile by remember { mutableStateOf<File?>(null) }
+    var bannerFile by remember { mutableStateOf<File?>(null) }
+    var removeBanner by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // The banner is a staff perk, or the 100-hour achievement reward.
+    val canBanner = current.staff || Achievements.rewardUnlocked(context, AchievementReward.Banner)
     val avatarBitmap = produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, avatarFile) {
         val f = avatarFile
         value = if (f == null) null else withContext(Dispatchers.IO) { runCatching { decodeSampled(f, 384) }.getOrNull()?.asImageBitmap() }
     }
+    // Keep the real extension: a GIF avatar must stay a GIF to animate.
+    fun cachePicked(uri: Uri, prefix: String): File {
+        val mime = runCatching { context.contentResolver?.getType(uri) }.getOrNull().orEmpty()
+        val extension = when {
+            mime.contains("gif") -> "gif"
+            mime.contains("png") -> "png"
+            mime.contains("webp") -> "webp"
+            else -> "jpg"
+        }
+        val dest = File(socialCacheDir(context), "$prefix-pick.$extension")
+        context.contentResolver?.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
+        return dest
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
-                runCatching {
-                    val dest = File(socialCacheDir(context), "avatar-pick.jpg")
-                    context.contentResolver?.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
-                    dest
-                }.onSuccess { avatarFile = it }
+                runCatching { cachePicked(uri, "avatar") }.onSuccess { avatarFile = it }
+            }
+        }
+    }
+    val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { cachePicked(uri, "banner") }.onSuccess { bannerFile = it; removeBanner = false }
             }
         }
     }
@@ -2061,6 +2151,25 @@ private fun ProfileEditForm(current: SchnittProfile, onSaved: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             SocialPill("Avatar", Am.HomeBg, Am.HomeInk) { picker.launch(arrayOf("image/*")) }
+        }
+        if (canBanner) {
+            val pickedPreview = produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, bannerFile) {
+                val f = bannerFile
+                value = if (f == null) null else withContext(Dispatchers.IO) { runCatching { decodeSampled(f, 320) }.getOrNull()?.asImageBitmap() }
+            }
+            val preview = pickedPreview.value ?: rememberSocialBitmap(current.banner?.takeIf { !removeBanner }, maxSide = 240)
+            val hasBanner = bannerFile != null || (current.banner != null && !removeBanner)
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(96.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background(Am.HomeBg), Alignment.Center) {
+                    if (preview != null) Image(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
+                Spacer(Modifier.width(12.dp))
+                SocialPill("Banner", Am.HomeBg, Am.HomeInk) { bannerPicker.launch(arrayOf("image/*")) }
+                if (hasBanner) {
+                    Spacer(Modifier.width(8.dp))
+                    SocialPill("✕", Am.HomeBg, Am.HomeInk) { bannerFile = null; removeBanner = true }
+                }
+            }
         }
         SocialField(stringResource(R.string.social_username), username) { username = it }
         Text(stringResource(R.string.social_username_hint), color = Am.HomeMid, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
@@ -2075,18 +2184,25 @@ private fun ProfileEditForm(current: SchnittProfile, onSaved: () -> Unit) {
                     val client = SchnittCommunityApi(SchnittSession.token)
                     var avatarId: String? = current.avatar?.id
                     avatarFile?.let { file ->
-                        val small = File(socialCacheDir(context), "avatar-small.jpg")
-                        val bmp = decodeSampled(file, 384)
-                        if (bmp != null) {
-                            small.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
-                            avatarId = client.uploadAsset(small, "avatar").id
-                        } else {
-                            // Formats BitmapFactory can't decode here (some HEIC/WebP):
-                            // upload the picked file as-is; the server enforces 512 KB.
+                        // GIFs must go up untouched to keep animating; other
+                        // formats are shrunk to a small JPEG first.
+                        if (file.extension.equals("gif", ignoreCase = true)) {
                             avatarId = client.uploadAsset(file, "avatar").id
+                        } else {
+                            val small = File(socialCacheDir(context), "avatar-small.jpg")
+                            val bmp = decodeSampled(file, 384)
+                            if (bmp != null) {
+                                small.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                                avatarId = client.uploadAsset(small, "avatar").id
+                            } else {
+                                // Formats BitmapFactory can't decode here (some HEIC/WebP):
+                                // upload the picked file as-is; the server enforces 512 KB.
+                                avatarId = client.uploadAsset(file, "avatar").id
+                            }
                         }
                     }
-                    client.saveProfile(username.trim().lowercase(), name.trim(), bio.trim(), avatarId)
+                    val bannerId = bannerFile?.let { client.uploadAsset(it, "banner").id }
+                    client.saveProfile(username.trim().lowercase(), name.trim(), bio.trim(), avatarId, bannerId, clearBanner = removeBanner && bannerFile == null)
                 }.onSuccess {
                     withContext(Dispatchers.Main) { busy = false; toast(context, "Saved"); onSaved() }
                 }.onFailure { e ->

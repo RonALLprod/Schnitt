@@ -31,6 +31,7 @@ open class PackageManager {
         const val GET_SIGNATURES = 64
         const val GET_SIGNING_CERTIFICATES = 134217728
         const val GET_ACTIVITIES = 1
+        const val MATCH_DISABLED_COMPONENTS = 0x00000200
         const val COMPONENT_ENABLED_STATE_DEFAULT = 0
         const val COMPONENT_ENABLED_STATE_ENABLED = 1
         const val COMPONENT_ENABLED_STATE_DISABLED = 2

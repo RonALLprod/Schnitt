@@ -100,20 +100,24 @@ object DeskWindow {
         else -> Mode.System
     }
 
-    val icons: List<Image> by lazy {
-        runCatching {
-            val bytes = DeskWindow::class.java.getResourceAsStream("/Schnitt.ico")!!.use { it.readBytes() }
-            val head = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            (0 until head.getShort(4).toInt()).mapNotNull { i -> ImageIO.read(ByteArrayInputStream(bytes, head.getInt(18 + 16 * i), head.getInt(14 + 16 * i))) }
-        }.getOrDefault(emptyList())
-    }
+    val icons: List<Image> by lazy { readIcons("/Schnitt.ico") }
+    private val christmasIcons: List<Image> by lazy { readIcons("/SchnittChristmas.ico") }
+
+    private fun readIcons(resource: String): List<Image> = runCatching {
+        val bytes = DeskWindow::class.java.getResourceAsStream(resource)!!.use { it.readBytes() }
+        val head = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        (0 until head.getShort(4).toInt()).mapNotNull { i -> ImageIO.read(ByteArrayInputStream(bytes, head.getInt(18 + 16 * i), head.getInt(14 + 16 * i))) }
+    }.getOrDefault(emptyList())
 
     private fun opened(window: Window, block: () -> Unit) {
         if (window.isShowing) block()
         window.addWindowListener(object : WindowAdapter() { override fun windowOpened(e: WindowEvent) = block() })
     }
 
-    fun decorate(window: Window) = opened(window) { if (icons.isNotEmpty()) window.iconImages = icons }
+    fun decorate(window: Window) = opened(window) {
+        val chosen = if (app.absentmotion.ui.theme.Am.palette.christmas) christmasIcons else icons
+        if (chosen.isNotEmpty()) window.iconImages = chosen
+    }
 
     fun secondary(window: androidx.compose.ui.awt.ComposeWindow) {
         decorate(window)

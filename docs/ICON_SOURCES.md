@@ -27,7 +27,10 @@ own viewport (for example a 32 dp speaker). The path strings themselves live in 
 
 The launcher icon is an own drawing, made by `tools/icon/make_icon.py` (source of the mark: `tools/icon/mark.svg`). The same
 script draws the rounded app icons (corners at 22% of the size, like the logo inside the app) for Windows, the site, the store
-listing and the README; the macOS and Linux icons keep their own padded frame.
+listing and the README; the macOS and Linux icons keep their own padded frame. The themed launcher variants (vanilla,
+Christmas, Sakura, Ocean) are built from the cat mark (`docs/schnitt-icon.png`) by `tools/gen_cat_icons.py`, which colours
+each one from its theme's palette; the Christmas one is the frozen cat with a Santa hat. The Alya variant is the supplied
+portrait artwork.
 
 ## Counts
 

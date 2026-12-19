@@ -343,7 +343,7 @@ tasks.test {
 }
 
 tasks.named<Jar>("jar") { from(runtimeStandins.output) }
-tasks.processResources { from("../windows/Schnitt.ico") }
+tasks.processResources { from("../windows/Schnitt.ico"); from("../windows/SchnittChristmas.ico") }
 
 tasks.register("installMac") {
     onlyIf { isMac }

@@ -369,8 +369,14 @@ class MainActivity : ComponentActivity() {
             whatsNew = app.absentmotion.ui.home.WhatsNewNotes.pending(this@MainActivity, settings)
             app.absentmotion.ui.home.WhatsNewNotes.currentName(this@MainActivity)
         }
-        // Never launch with zero enabled launcher aliases (icon gone).
-        lifecycleScope.launch(Dispatchers.IO) { runCatching { app.absentmotion.ui.home.AppIconSwitcher.ensureOneEnabled(applicationContext, settings) } }
+        // Never launch with zero enabled launcher aliases (icon gone), and keep
+        // the icon in step with the saved theme.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                app.absentmotion.ui.home.AppIconSwitcher.ensureOneEnabled(applicationContext, settings)
+                app.absentmotion.ui.home.AppIconSwitcher.followTheme(applicationContext, settings, settings.theme)
+            }
+        }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Am.HomeBg.toArgb()))
         importShared()
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receiveAlightLink(intent)

@@ -13,8 +13,9 @@ import java.util.Locale
 /** Server error carrying the worker's {"error":"<code>"} contract. */
 class SchnittSocialException(val code: String) : IOException(code)
 
-data class SchnittAsset(val id: String, val kind: String, val name: String, val bytes: Long) {
+data class SchnittAsset(val id: String, val kind: String, val name: String, val bytes: Long, val mime: String = "") {
     val isMedia: Boolean get() = kind == "image" || kind == "video"
+    val isGif: Boolean get() = mime.equals("image/gif", ignoreCase = true) || name.endsWith(".gif", ignoreCase = true)
 }
 
 data class SchnittProfile(
@@ -23,6 +24,8 @@ data class SchnittProfile(
     val name: String = "",
     val bio: String = "",
     val avatar: SchnittAsset? = null,
+    val avatarAnimated: Boolean = false,
+    val banner: SchnittAsset? = null,
     val verification: String = "",
     val followers: Int = 0,
     val following: Int = 0,
@@ -115,7 +118,7 @@ object SchnittJson {
         if (json == null || json.isNull("id")) return null
         val id = json.optString("id")
         if (id.isBlank()) return null
-        return SchnittAsset(id, json.optString("kind"), json.optString("name"), json.optLong("bytes"))
+        return SchnittAsset(id, json.optString("kind"), json.optString("name"), json.optLong("bytes"), json.optString("mime"))
     }
 
     fun profile(json: JSONObject?): SchnittProfile? {
@@ -129,6 +132,8 @@ object SchnittJson {
             bio = json.optString("bio"),
             avatar = asset(json.optJSONObject("avatar"))
                 ?: json.optString("avatar").takeIf { it.isNotBlank() && it != "null" }?.let { SchnittAsset(it, "avatar", "", 0) },
+            avatarAnimated = json.optBoolean("avatarAnimated"),
+            banner = asset(json.optJSONObject("banner")),
             verification = json.optString("verification"),
             followers = json.optInt("followers"),
             following = json.optInt("following"),
@@ -321,12 +326,14 @@ class SchnittCommunityApi(private val token: String = "") {
         )
     }
 
-    fun saveProfile(username: String, name: String, bio: String, avatarAssetId: String?): SchnittProfile {
+    fun saveProfile(username: String, name: String, bio: String, avatarAssetId: String?, bannerAssetId: String? = null, clearBanner: Boolean = false): SchnittProfile {
         val body = JSONObject()
             .put("username", username).put("name", name).put("bio", bio)
         // Omit the field entirely when no new avatar was picked — sending
         // null here used to clear the existing avatar on every save.
         if (avatarAssetId != null) body.put("avatar", avatarAssetId)
+        if (bannerAssetId != null) body.put("banner", bannerAssetId)
+        else if (clearBanner) body.put("banner", JSONObject.NULL)
         val root = request("PUT", "${SchnittServices.COMMUNITY_API}/me", body)
         return SchnittJson.profile(root.optJSONObject("profile")) ?: throw SchnittSocialException("invalid_response")
     }
@@ -529,8 +536,18 @@ class SchnittCommunityApi(private val token: String = "") {
         return upload("${SchnittServices.COMMUNITY_API}/media?kind=$kind&name=${encode(file.name)}", file, mime)
     }
 
-    fun uploadAsset(file: File, kind: String): SchnittAsset =
-        upload("${SchnittServices.COMMUNITY_API}/assets?kind=${encode(kind)}&name=${encode(file.name)}", file, "application/octet-stream")
+    fun uploadAsset(file: File, kind: String): SchnittAsset {
+        // The worker sniffs profile images from the bytes; sending the real
+        // type keeps GIFs identifiable in the stored asset metadata.
+        val mime = when {
+            kind != "avatar" && kind != "badge" && kind != "banner" -> "application/octet-stream"
+            file.name.endsWith(".gif", ignoreCase = true) -> "image/gif"
+            file.name.endsWith(".png", ignoreCase = true) -> "image/png"
+            file.name.endsWith(".webp", ignoreCase = true) -> "image/webp"
+            else -> "image/jpeg"
+        }
+        return upload("${SchnittServices.COMMUNITY_API}/assets?kind=${encode(kind)}&name=${encode(file.name)}", file, mime)
+    }
 
     fun deleteMedia(id: String) { request("DELETE", "${SchnittServices.COMMUNITY_API}/media/$id") }
 

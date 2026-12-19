@@ -32,6 +32,24 @@ function mime(name) {
   return "application/octet-stream";
 }
 
+// Profile images arrive as application/octet-stream, so trust the first bytes
+// instead of the header. Returns the real type, or null when it is not an image.
+function sniffImage(buffer) {
+  const b = new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength));
+  if (b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return "image/gif";
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  // HEIC/AVIF share the ISO base media header; BitmapFactory can decode them
+  // on newer Android versions, so keep accepting them.
+  if (b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
+    const brand = String.fromCharCode(b[8], b[9], b[10], b[11]);
+    if (["avif", "avis"].includes(brand)) return "image/avif";
+    if (["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) return "image/heic";
+  }
+  return null;
+}
+
 function isAdmin(request, env) {
   const token = request.headers.get(ADMIN_HEADER) || "";
   return Boolean(env.ADMIN_TOKEN) && timingSafeEqual(token, `Bearer ${env.ADMIN_TOKEN}`);
@@ -395,9 +413,12 @@ async function publicProfile(env, profile, viewerId = null, light = false, postC
     const postIds = (await kvGet(env, "posts:index", [])) || [];
     for (const id of postIds) { const p = await kvGet(env, `post:${id}`); if (p && p.author === profile.id && (p.status !== "pending" || viewerId === profile.id)) posts++; }
   }
+  const avatar = profile.avatar ? await kvGet(env, `asset:${profile.avatar}`) : null;
   return {
     id: profile.id, username: profile.username, name: profile.name || "", bio: profile.bio || "",
-    avatar: profile.avatar ? publicAsset(await kvGet(env, `asset:${profile.avatar}`)) : null, verification: profile.verification || "",
+    avatar: publicAsset(avatar), avatarAnimated: Boolean(avatar && /^image\/gif/.test(avatar.mime || "")),
+    banner: profile.banner ? publicAsset(await kvGet(env, `asset:${profile.banner}`)) : null,
+    verification: profile.verification || "",
     staff: isStaff(env, owner), badges: (profile.badges || []).filter(b => BADGE_KEYS.has(b)),
     customBadge: profile.customBadge ? publicAsset(await kvGet(env, `asset:${profile.customBadge}`)) : null,
     followers: follow.followers.length, following: follow.following.length, posts,
@@ -408,7 +429,7 @@ async function publicProfile(env, profile, viewerId = null, light = false, postC
 async function authorOf(env, post, viewerId) { return publicProfile(env, await getProfile(env, post.author), viewerId); }
 function publicAsset(asset) {
   if (!asset) return null;
-  return { id: asset.id, kind: asset.kind, name: asset.name, bytes: asset.bytes };
+  return { id: asset.id, kind: asset.kind, name: asset.name, bytes: asset.bytes, mime: asset.mime || "" };
 }
 async function publicPost(env, post, viewerId, author) {
   const comments = (await kvGet(env, `comments:${post.id}`, [])) || [];
@@ -689,8 +710,13 @@ async function uploadBlob(request, env, url, kind, maxBytes) {
   }
   const buffer = await request.arrayBuffer();
   if (buffer.byteLength !== length) return { error: err("invalid_file") };
+  let type = request.headers.get("Content-Type") || "application/octet-stream";
+  if (kind === "avatar" || kind === "badge" || kind === "banner") {
+    type = sniffImage(buffer);
+    if (!type) return { error: err("invalid_file") };
+  }
   const id = crypto.randomUUID();
-  const asset = { id, kind, name, bytes: buffer.byteLength, mime: request.headers.get("Content-Type") || "application/octet-stream", owner: user.id, createdAt: Date.now() };
+  const asset = { id, kind, name, bytes: buffer.byteLength, mime: type, owner: user.id, createdAt: Date.now() };
   await blobPut(env, id, buffer);
   await kvPut(env, `asset:${id}`, asset);
   return { asset: publicAsset(asset) };
@@ -772,8 +798,8 @@ async function communityApi(request, env, url) {
   }
   if (parts[0] === "assets" && !parts[1] && method === "POST") {
     const kind = clean(url.searchParams.get("kind") || "project", 16).toLowerCase();
-    if (!["badge", "avatar", "preset", "project"].includes(kind)) return err("invalid_file");
-    const max = kind === "badge" ? 256 * 1024 : kind === "avatar" ? 512 * 1024 : kind === "preset" ? 1024 * 1024 : 50 * 1024 * 1024;
+    if (!["badge", "avatar", "banner", "preset", "project"].includes(kind)) return err("invalid_file");
+    const max = kind === "badge" ? 256 * 1024 : kind === "avatar" ? 512 * 1024 : kind === "banner" ? 2 * 1024 * 1024 : kind === "preset" ? 1024 * 1024 : 50 * 1024 * 1024;
     const r = await uploadBlob(request, env, url, kind, max);
     return r.error || json(r.asset);
   }
@@ -819,8 +845,16 @@ async function communityApi(request, env, url) {
         if (!asset || asset.kind !== "avatar" || asset.owner !== user.id) return err("invalid_profile");
       }
     }
+    let banner = null;
+    if (body.banner !== undefined) {
+      banner = body.banner || null;
+      if (banner) {
+        const asset = await kvGet(env, `asset:${banner}`);
+        if (!asset || asset.kind !== "banner" || asset.owner !== user.id) return err("invalid_profile");
+      }
+    }
     if (!profile) {
-      profile = { id: crypto.randomUUID(), userId: user.id, username, name, bio, avatar, verification: "", createdAt: Date.now() };
+      profile = { id: crypto.randomUUID(), userId: user.id, username, name, bio, avatar, banner, verification: "", createdAt: Date.now() };
       const index = (await kvGet(env, "profiles:index", [])) || [];
       index.unshift(profile.id);
       await kvPut(env, "profiles:index", index.slice(0, 5000));
@@ -829,6 +863,7 @@ async function communityApi(request, env, url) {
       if (profile.username !== username) await env.COMMUNITY_KV.delete(`uname:${profile.username}`);
       profile.username = username; profile.name = name; profile.bio = bio;
       if (body.avatar !== undefined) profile.avatar = avatar;
+      if (body.banner !== undefined) profile.banner = banner;
     }
     await env.COMMUNITY_KV.put(`uname:${username}`, profile.id);
     await kvPut(env, `profile:${profile.id}`, profile);

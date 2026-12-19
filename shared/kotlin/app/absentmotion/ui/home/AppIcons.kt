@@ -65,6 +65,10 @@ internal val AppIconVariants = listOf(
     AppIconVariant("ocean", "IconOcean", R.mipmap.ic_launcher_ocean, R.string.app_icon_ocean),
 )
 
+/** The icon key a theme selects by name (Christmas picks the Christmas cat), or null. */
+fun iconKeyForTheme(theme: String): String? =
+    AppIconVariants.firstOrNull { it.key != "original" && it.key.equals(theme.trim(), ignoreCase = true) }?.key
+
 internal object AppIconSwitcher {
     /**
      * Finds the manifest activity-alias component for [alias]. The aliases are
@@ -75,31 +79,32 @@ internal object AppIconSwitcher {
      * activity list. Returns null when the alias truly is not declared.
      */
     private fun aliasComponent(pm: PackageManager, pkg: String, alias: String): ComponentName? {
+        // Disabled aliases are invisible to a plain getActivityInfo.
+        val flags = PackageManager.MATCH_DISABLED_COMPONENTS
         for (cls in listOf("app.absentmotion.$alias", "$pkg.$alias")) {
             val candidate = ComponentName(pkg, cls)
-            if (runCatching { pm.getActivityInfo(candidate, 0); true }.getOrDefault(false)) return candidate
+            if (runCatching { pm.getActivityInfo(candidate, flags); true }.getOrDefault(false)) return candidate
         }
         val infos = runCatching {
             @Suppress("DEPRECATION")
-            pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES).activities
+            pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES or flags).activities
         }.getOrNull() ?: return null
         val found = infos.firstOrNull { it.name.endsWith(".$alias") } ?: return null
         return ComponentName(pkg, found.name)
     }
 
-    /** Enables exactly one launcher alias, persists the choice, restarts.
-     *  The chosen alias is enabled FIRST and the others disabled only after
-     *  that succeeds, so there is never a moment with no launcher icon
-     *  (the base activity has no LAUNCHER entry of its own). If the chosen
-     *  alias cannot be resolved/enabled, nothing changes at all. Every
-     *  PackageManager call is guarded: failures degrade silently. */
-    fun apply(context: Context, settings: AppSettings, variant: AppIconVariant) {
+    /** Enables exactly one launcher alias. The chosen alias is enabled FIRST
+     *  and the others disabled only after that succeeds, so there is never a
+     *  moment with no launcher icon (the base activity has no LAUNCHER entry).
+     *  Returns false when the alias cannot be resolved or enabled, in which
+     *  case nothing changed. */
+    private fun select(context: Context, variant: AppIconVariant): Boolean {
         val pm = context.packageManager
         val pkg = context.packageName
         val components = AppIconVariants.mapNotNull { candidate ->
             aliasComponent(pm, pkg, candidate.alias)?.let { candidate to it }
         }
-        val chosen = components.firstOrNull { it.first.key == variant.key } ?: return
+        val chosen = components.firstOrNull { it.first.key == variant.key } ?: return false
         val enabled = runCatching {
             pm.setComponentEnabledSetting(
                 chosen.second,
@@ -108,7 +113,7 @@ internal object AppIconSwitcher {
             )
             true
         }.getOrDefault(false)
-        if (!enabled) return
+        if (!enabled) return false
         for ((candidate, component) in components) {
             if (candidate.key == variant.key) continue
             runCatching {
@@ -119,12 +124,42 @@ internal object AppIconSwitcher {
                 )
             }
         }
+        return true
+    }
+
+    /** Enables exactly one launcher alias, persists the choice, restarts. */
+    fun apply(context: Context, settings: AppSettings, variant: AppIconVariant) {
+        if (!select(context, variant)) return
         settings.appIconVariant = variant.key
-        val launch = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()?.apply {
+        settings.appIconAuto = false
+        val pm = context.packageManager
+        val launch = runCatching { pm.getLaunchIntentForPackage(context.packageName) }.getOrNull()?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         } ?: return
         runCatching { context.startActivity(launch) }
         Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 350)
+    }
+
+    /**
+     * Follows the selected theme without restarting: a theme named after an
+     * icon variant (Christmas, Sakura, Ocean, Vanilla) selects it, and leaving
+     * it goes back to the original only if the icon was chosen automatically.
+     * A manual pick is never overwritten until the next theme change.
+     */
+    fun followTheme(context: Context, settings: AppSettings, theme: String) {
+        if (app.absentmotion.platform.PlatformFeatures.desktop) return
+        val matchedKey = iconKeyForTheme(theme)
+        val matched = matchedKey?.let { key -> AppIconVariants.firstOrNull { it.key == key } }
+        val current = AppIconVariants.firstOrNull { it.key == settings.appIconVariant } ?: AppIconVariants.first()
+        val target = when {
+            matched != null -> matched
+            settings.appIconAuto -> AppIconVariants.first()
+            else -> return
+        }
+        if (target.key == current.key) return
+        if (!select(context, target)) return
+        settings.appIconVariant = target.key
+        settings.appIconAuto = matched != null
     }
 
     /**

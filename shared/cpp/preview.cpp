@@ -6,6 +6,7 @@
 #include "include/core/SkPathBuilder.h"
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 namespace am {
 static bool PreviewQuad(const Scene& scene, int64_t id, double time, float xy[8], const LayerEffects* effects) {
     const SceneScope scope(scene);
@@ -176,6 +177,29 @@ static void DrawSnapGuides(SkCanvas* canvas, const SkISize& size, const std::vec
     }
 }
 
+// Reuses the low-resolution buffer that pixel-mode preview paints into.
+// Raster only, for the same ordering reason as the group surfaces: on GPU a
+// snapshot can still alias the surface texture.
+// shortcut: raster-only reuse; extend to GPU once reuse is provably ordered.
+struct PixelBufferSlot {
+    SkISize size = {0, 0};
+    sk_sp<SkSurface> surface;
+};
+std::mutex gPixelBufferLock;
+PixelBufferSlot gPixelBuffer;
+
+sk_sp<SkSurface> PixelBuffer(SkCanvas* canvas, SkISize size) {
+    if (canvas->recordingContext() || canvas->recorder()) {
+        return canvas->makeSurface(canvas->imageInfo().makeWH(size.width(), size.height()));
+    }
+    std::lock_guard<std::mutex> guard(gPixelBufferLock);
+    if (!gPixelBuffer.surface || gPixelBuffer.size != size) {
+        gPixelBuffer.surface = canvas->makeSurface(canvas->imageInfo().makeWH(size.width(), size.height()));
+        gPixelBuffer.size = size;
+    }
+    return gPixelBuffer.surface;
+}
+
 void RenderPreview(SkCanvas* canvas, int width, int height, const Scene& scene, double timeMs,
     float scale, float dx, float dy, uint32_t background, int64_t selectedId, int handles,
     const PreviewOptions& view, bool camera, const MediaPictures& pictures, const LayerEffects& effects) {
@@ -248,7 +272,7 @@ void RenderPreview(SkCanvas* canvas, int width, int height, const Scene& scene, 
         const LayerEffects& fx = effects;
         sk_sp<SkSurface> buffer;
         if (pixelArt) {
-            buffer = canvas->makeSurface(canvas->imageInfo().makeWH(bufferW, bufferH));
+            buffer = PixelBuffer(canvas, SkISize::Make(bufferW, bufferH));
         }
         if (buffer) {
             const float kx = (float)bufferW / width, ky = (float)bufferH / height;

@@ -1,8 +1,8 @@
-"""Generates launcher icon variants (PNG mipmaps) + refreshed original vectors.
+"""Generates the alya launcher icon variant (the anime portrait artwork).
 
-Variants: vanilla, christmas, alya (anime portrait badge), sakura, ocean.
-The original (ic_launcher) stays an adaptive vector icon; variants ship as
-classic density PNGs. Run: python tools/gen_app_icons.py
+The vanilla, Christmas, Sakura and Ocean icons are cat icons made by
+tools/gen_cat_icons.py; only the Alya portrait stays here.
+Run: python tools/gen_app_icons.py
 """
 import pathlib
 
@@ -133,7 +133,7 @@ def base_variant(name):
 
 
 def main():
-    for variant in ("vanilla", "christmas", "alya", "sakura", "ocean"):
+    for variant in ("alya",):  # the other variants are cat icons: tools/gen_cat_icons.py
         master = base_variant(variant)
         for density, px in DENSITIES.items():
             folder = RES / f"mipmap-{density}"

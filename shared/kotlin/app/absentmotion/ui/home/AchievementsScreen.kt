@@ -1,5 +1,8 @@
 package app.absentmotion.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
@@ -20,9 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import app.absentmotion.R
 import app.absentmotion.library.Achievement
 import app.absentmotion.library.Achievements
@@ -59,43 +63,75 @@ private fun achievementLabel(achievement: Achievement, shown: Boolean): String =
     else -> achievement.id
 }
 
+/** One achievement tile: label, progress bar and percentage, matching the home cards. */
+@Composable
+private fun AchievementTile(achievement: Achievement, value: Long, done: Boolean, shown: Boolean, modifier: Modifier = Modifier) {
+    val fraction = if (shown) Achievements.fraction(value, achievement.goal) else 0f
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier.fillMaxWidth()
+            .clip(shape)
+            .background(if (done) Am.Accent.copy(alpha = 0.08f) else Am.HomePanel)
+            .border(if (done) 1.dp else 0.5.dp, if (done) Am.Accent else Am.HomeLine, shape)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
+    ) {
+        Text(
+            achievementLabel(achievement, shown),
+            color = if (done) Am.Accent else Am.HomeInk,
+            fontSize = 13.sp,
+            fontWeight = if (done) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(9.dp))
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+            color = Am.Accent,
+            trackColor = Am.HomeLine.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (!shown) "?" else "${(fraction * 100).toInt()}%",
+            color = if (done) Am.Accent else Am.HomeMid,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
 @Composable
 internal fun AchievementsScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val total = Achievement.entries.size
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.achievements), color = Am.Navy) },
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.achievements), Modifier.weight(1f), color = Am.HomeInk)
+                Text(
+                    "${Achievements.unlockedCount(context)} / $total",
+                    color = Am.HomeMid, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                )
+            }
+        },
         text = {
             key(Achievements.revision) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        "${Achievements.unlockedCount(context)} / $total", Modifier.padding(bottom = 10.dp),
-                        color = Am.HomeMid, fontSize = 13.sp,
-                    )
-                    Achievement.entries.forEach { achievement ->
-                        val value = Achievements.progress(context, achievement.counter)
-                        val done = value >= achievement.goal
-                        val shown = Achievements.visible(achievement, done)
-                        val fraction = if (shown) Achievements.fraction(value, achievement.goal) else 0f
-                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    achievementLabel(achievement, shown),
-                                    color = if (done) Am.Accent else Am.Navy, fontSize = 14.sp, fontWeight = if (done) FontWeight.Bold else FontWeight.Normal,
-                                )
-                                Spacer(Modifier.height(5.dp))
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                    color = Am.Accent, trackColor = Am.Navy.copy(alpha = 0.1f),
+                    Achievement.entries.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            row.forEach { achievement ->
+                                val value = Achievements.progress(context, achievement.counter)
+                                val done = value >= achievement.goal
+                                AchievementTile(
+                                    achievement, value, done,
+                                    shown = Achievements.visible(achievement, done),
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
-                            Text(
-                                if (!shown) "?" else "${(fraction * 100).toInt()}%",
-                                Modifier.padding(start = 10.dp), color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                            )
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
+                        Spacer(Modifier.height(9.dp))
                     }
                 }
             }

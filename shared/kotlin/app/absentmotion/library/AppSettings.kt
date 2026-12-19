@@ -333,6 +333,11 @@ class AppSettings(private val context: Context) {
         get() = appIconVariantState
         set(value) { appIconVariantState = value; prefs.edit().putString("appIconVariant", value).apply() }
 
+    /** True when [appIconVariant] was chosen by the theme, not by the user. */
+    var appIconAuto: Boolean
+        get() = prefs.getBoolean("appIconAuto", false)
+        set(value) { prefs.edit().putBoolean("appIconAuto", value).apply() }
+
     private var collabNameState by mutableStateOf(prefs.getString("collabName", "") ?: "")
 
     var collabName: String
@@ -726,6 +731,7 @@ class AppSettings(private val context: Context) {
             prefs.edit().putString("theme", value).apply()
             if (value == Themes.SYSTEM) systemDarkState = app.absentmotion.platform.systemDark(context)
             Am.palette = look()
+            runCatching { app.absentmotion.ui.home.AppIconSwitcher.followTheme(context, this, value) }
         }
 
     var systemDark: Boolean
