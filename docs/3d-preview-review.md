@@ -567,3 +567,38 @@ capture ordering, per-frame buffer allocation, stripe bounds and meter loops.
 
 **Not done:** no Gradle build, no source modification, no runtime execution of the
 UM VIP APK, no signature authenticity claim.
+
+## 8. State after the 3D/effects pass (2026-12-19)
+
+Implemented and covered by the Android unit suite:
+
+- 3D layer tool is always available in layer tools (any non-audio layer), and the 3D panel
+  says when a layer is already drawn in 3D by its Z, tilt or model.
+- Tilt numeric entry accepts +-180 (the slider keeps its +-89 soft range), so a camera can be
+  exactly axis-aligned.
+- Camera view presets in the 3D panel: Custom view, Active camera, Front, Back, Top, Bottom,
+  Left, Right. The axis buttons write the camera's Rotation/Tilt as one undoable edit; Custom
+  and Active camera switch `EditorState.cameraMode`.
+- Depth sorting is skipped when depth ordering is off: painter's order is the layer stack.
+- `SeeLayers` reuses thread-local layer storage instead of allocating a vector of Layer copies
+  per 3D frame.
+- `previewDirtyRanges` compares nodes recursively without building two mirrored trees, and
+  dirty cached frames are removed against merged ranges with a binary search.
+- Capture restores the text time before clearing `capturing`, so it no longer pays a warm-up
+  render per captured frame.
+- Media-strip frame lookup walks a monotonic index instead of rescanning the frame list per
+  tile.
+- The complexity divisor memo keeps two scenes, so switching between the root and a group
+  no longer re-walks the tree.
+- The full-resolution offscreen surface used for accurate blur, grabbing and encoding is
+  cached per target instead of allocated every frame.
+
+Still open, and why:
+
+- GPU group-precompose and pixel-buffer surface reuse (P1, P7): a snapshot may alias the
+  surface texture, and the plan itself flags the ordering as unproven. Reusing them without a
+  device-verified ordering could corrupt frames, so they stay allocated per frame.
+- The meter frame loops (no idle exit without a restart signal) and themeable layer stripes:
+  UI/theme work, not covered by this pass.
+- An orbit gesture and a true editor viewport camera: the presets orient a real camera layer;
+  a free-fly viewport is a separate feature.
