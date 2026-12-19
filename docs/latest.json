@@ -1,33 +1,33 @@
 {
-  "tag": "v5.38.2",
-  "name": "Schnitt 5.38.2",
-  "published": "2026-12-19T00:50:45Z",
-  "notes": "# What's new in 5.38.2\n\nProfile banners, animated GIF avatars and banners, a redesigned Achievements screen and more memory savings across the app.\n\n## Community profiles\n\n- **Profile banners**: a banner image now sits behind the header of a community profile, on your own profile and on everyone else's.\n- **GIF avatars and banners**: avatars and banners can be animated GIFs. They play in the app on Android and on Windows.\n- **Editing**: Edit profile has a Banner picker for staff and for anyone who unlocked the 100-hour achievement, with a button to remove it. Picking a GIF avatar keeps it animated instead of flattening it to a JPEG.\n- The server checks that avatar, badge and banner uploads are really images (PNG, JPEG, GIF or WebP) and caps a banner at 2 MB.\n\n## Achievements\n\n- **A new Achievements screen** from Settings > Updates: a grid of cards, each with its progress bar and percentage. Locked secret achievements show a question mark.\n\n## App icons\n\n- **Themed cat icons**: the Vanilla, Christmas, Sakura and Ocean launcher icons are now the Schnitt cat in each theme's colours. Christmas is a frozen cat with a Santa hat, soft textured snow and icicles.\n- **The icon follows the theme** on Android: choosing the Christmas theme also selects the Christmas icon, and leaving it restores the original unless you picked an icon yourself. On Windows the window icon follows the saved theme.\n\n## Performance\n\n- **Pixel preview reuses its low-resolution buffer** instead of allocating a surface every frame.\n- **The glyph atlas cache is capped**, so animated text effects cannot grow it without bound.\n- **The preview cache backs off after a memory trim** instead of restarting the background builder immediately, and its decoded frames are capped by bytes, not by a fixed count.\n- **Uploaded effect images are capped by bytes**, and each video layer keeps a shorter ring of decoded frames.\n\n## Fixes\n\n- The community thumbnail cache no longer crashes on a missing thumbnail.\n",
+  "tag": "v5.38.3",
+  "name": "Schnitt 5.38.3",
+  "published": "2026-12-19T07:26:11Z",
+  "notes": "# What's new in 5.38.3\n\nA faster timeline, layer stripes you can shape, and several controls that had gone missing are back.\n\n## Timeline\n\n- **Faster with many keyframes**: the timeline draws only the keyframes on screen, so long animations no longer slow it down.\n- **Layer stripes you can shape**: Settings > Editor > Layer stripes chooses Frames (stripes follow the zoom, the old look) or Fixed, with stripe width and gap from 1 to 16 dp.\n- **Previous and next keyframe buttons** are on the timeline ruler again.\n\n## Back where they belong\n\n- **Project preview after import**: importing a project shows its preview before you open it.\n- **Linked values show their number**: a value driven by a value link shows the linked result in the transform and effect panels instead of the stored value.\n- **Animate path points**: the point editor has its path controller dialog again.\n- **Flex layout** for several selected layers is in the multi-selection bar.\n- **Transform recording** has its record button in the transform panel.\n- **Debug log** is in Settings > Advanced.\n\n## Fixes\n\n- **Caption model choice**: the precision model is only offered when the device has the memory to run it.\n- **Translations**: the new stripe settings exist in every language, and more languages show the import time estimate.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 160453217,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.2/app-arm64-v8a.apk"
+      "size": 161138141,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 155598432,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.2/app-armeabi-v7a.apk"
+      "size": 156281392,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 143594285,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.2/app-compatible-arm64-v8a.apk"
+      "size": 144276737,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 138694240,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.2/app-compatible-armeabi-v7a.apk"
+      "size": 139374608,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 181999660,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.2/app-universal.apk"
+      "size": 182688064,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-universal.apk"
     }
   ]
 }
