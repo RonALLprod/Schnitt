@@ -118,6 +118,8 @@ fun flattenOnChecker(rgba: ByteArray, width: Int, height: Int, cell: Float): Boo
 class FrameStore(val first: Int, val budget: Long, private val file: java.io.File? = null, val raw: Boolean = false) : java.io.Closeable {
     private data class Record(val data: ByteArray?, val offset: Long, val size: Int)
     private val records = java.util.TreeMap<Int, Record>()
+    // The timeline asks for the runs on every redraw; rebuild only after a change.
+    private var runsCache: List<IntRange>? = null
     private val disk = file?.let { java.io.RandomAccessFile(it, "rw").apply { setLength(0) } }
     private var end = 0L
     private var closed = false
@@ -141,6 +143,7 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
         }
         bytes -= records[index]?.size ?: 0
         records[index] = Record(if (target == null) frame else null, offset, frame.size)
+        runsCache = null
         bytes += frame.size
         count = records.size
         return true
@@ -152,6 +155,7 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
             val record = iterator.next()
             if (remove(record.key)) { bytes -= record.value.size; iterator.remove() }
         }
+        runsCache = null
         count = records.size
     }
 
@@ -161,11 +165,13 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
         val victim = if (distance(records.firstKey()) >= distance(records.lastKey())) records.firstKey() else records.lastKey()
         if (distance(victim) <= distance(frame)) return false
         bytes -= records.remove(victim)!!.size
+        runsCache = null
         count = records.size
         return true
     }
 
     @Synchronized fun runs(): List<IntRange> {
+        runsCache?.let { return it }
         val out = ArrayList<IntRange>()
         var start = -1
         var end = -2
@@ -174,6 +180,7 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
             end = k
         }
         if (start >= 0) out += start..end
+        runsCache = out
         return out
     }
 
@@ -193,6 +200,7 @@ class FrameStore(val first: Int, val budget: Long, private val file: java.io.Fil
         closed = true
         runCatching { disk?.close() }
         records.clear()
+        runsCache = null
         bytes = 0L
         count = 0
         file?.delete()

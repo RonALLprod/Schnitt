@@ -440,10 +440,14 @@ float DepthPerPixel(const Layer& l, double timeMs) {
 bool SeeLayers(const std::vector<Layer>& layers, int width, int height, bool top, int fps, double timeMs, bool depthOrder, std::vector<Layer>* seen,
                bool pieces) {
     const Layer* camera = top && gCameraView ? ActiveCamera(layers, timeMs) : nullptr;
+    // One parent map for the whole pass instead of a sibling scan per layer.
+    LayerParents parents;
+    parents.reserve(layers.size());
+    for (const Layer& l : layers) parents.emplace(l.id, &l);
     if (!camera) {
         bool flat = true;
         for (const Layer& l : layers) {
-            const Placement p = EffectivePlacement(layers, l, timeMs);
+            const Placement p = EffectivePlacement(layers, l, timeMs, &parents);
             flat = p.z == 0 && !Solid(l, p) && !(pieces && Spatial(l, p, timeMs));
             if (!flat) break;
         }
@@ -465,7 +469,7 @@ bool SeeLayers(const std::vector<Layer>& layers, int width, int height, bool top
     spatial.clear();
     copies.reserve(layers.size());
     for (const Layer& l : layers) {
-        const Placement p = EffectivePlacement(layers, l, timeMs);
+        const Placement p = EffectivePlacement(layers, l, timeMs, &parents);
         Layer copy = l;
         copy.parent = 0;
         copy.placed = true;
@@ -486,7 +490,7 @@ bool SeeLayers(const std::vector<Layer>& layers, int width, int height, bool top
             if (camera) {
                 SkPoint was = s.location;
                 if (smears) {
-                    const Seen earlier = Look(before, EffectivePlacement(layers, l, beforeMs));
+                    const Seen earlier = Look(before, EffectivePlacement(layers, l, beforeMs, &parents));
                     if (earlier.visible) was = earlier.location;
                 }
                 AddCameraEffects(*camera, timeMs, d, was, s.location, &copy);

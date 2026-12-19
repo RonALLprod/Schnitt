@@ -279,18 +279,25 @@ const Layer* PathSource(const std::vector<Layer>& siblings, const Layer& l) {
     return nullptr;
 }
 
-Placement Effective(const std::vector<Layer>& siblings, const Layer& l, double timeMs, int depth, bool followPath = true) {
+Placement Effective(const std::vector<Layer>& siblings, const Layer& l, double timeMs, int depth, bool followPath = true, const LayerParents* parents = nullptr) {
+    // Resolve parents through one map per pass: scanning the sibling list for
+    // every layer made a deeply parented scene quadratic per frame.
+    LayerParents local;
+    if (!parents) {
+        local.reserve(siblings.size());
+        for (const Layer& s : siblings) local.emplace(s.id, &s);
+        parents = &local;
+    }
     Placement own = Own(l, timeMs);
     if (depth >= kMaxParentDepth) return own;
     const Layer* parent = nullptr;
     if (l.parent != 0) {
-        for (const Layer& s : siblings) {
-            if (s.id == l.parent && &s != &l) { parent = &s; break; }
-        }
+        const auto found = parents->find(l.parent);
+        if (found != parents->end() && found->second != &l) parent = found->second;
     }
     Placement p{};
     if (parent) {
-        p = Effective(siblings, *parent, timeMs, depth + 1);
+        p = Effective(siblings, *parent, timeMs, depth + 1, true, parents);
         const SkV4 offset = Turn(p.rotation) * p.tilt * SkV4{own.location.fX * p.scale.fX, own.location.fY * p.scale.fY, own.z, 0};
         own.location = p.location + SkVector{offset.x, offset.y};
         SkPoint followScale;
@@ -309,7 +316,7 @@ Placement Effective(const std::vector<Layer>& siblings, const Layer& l, double t
     const float t = below.localTime(timeMs);
     const SkPath path = below.text ? TextGlyphPath(below, t, Fps()) : Cropped(below, t, ShapePath(below, t));
     const bool legacy = UsesLegacyPathCoordinates(l, timeMs);
-    const Placement guide = parent == &below && !legacy ? p : Effective(siblings, below, timeMs, depth + 1, !legacy);
+    const Placement guide = parent == &below && !legacy ? p : Effective(siblings, below, timeMs, depth + 1, !legacy, parents);
     FollowPath(l, timeMs, PathFromTop(l, timeMs, path).makeTransform(MatrixOf(guide, below, t)), &own);
     return own;
 }
@@ -2502,8 +2509,8 @@ bool SelectionQuad(const Scene& scene, const Layer& layer, double timeMs, SkPoin
     return std::all_of(corners, corners + 4, [](const SkPoint& c) { return c.isFinite(); });
 }
 
-Placement EffectivePlacement(const std::vector<Layer>& siblings, const Layer& layer, double timeMs) {
-    return Effective(siblings, layer, timeMs, 0);
+Placement EffectivePlacement(const std::vector<Layer>& siblings, const Layer& layer, double timeMs, const LayerParents* parents) {
+    return Effective(siblings, layer, timeMs, 0, true, parents);
 }
 
 namespace {

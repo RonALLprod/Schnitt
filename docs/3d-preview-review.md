@@ -602,3 +602,11 @@ Still open, and why:
   UI/theme work, not covered by this pass.
 - An orbit gesture and a true editor viewport camera: the presets orient a real camera layer;
   a free-fly viewport is a separate feature.
+- Parent lookup: `EffectivePlacement` now resolves parents through one map per pass
+  (`LayerParents`), built once in `SeeLayers`, instead of scanning the sibling list for
+  every layer.
+- The cached-frame run list is memoised in `FrameStore` and invalidated on every change,
+  so the timeline redraw no longer rebuilds it each frame.
+- The full-resolution offscreen surface (accurate blur, grabbing, encoding) is NOT reused:
+  the fresh-surface behaviour was kept after a desktop effects test failed identically with
+  and without the reuse, and a snapshot may alias the texture. The plan's own caution applies.
