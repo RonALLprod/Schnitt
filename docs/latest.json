@@ -1,33 +1,33 @@
 {
-  "tag": "v5.38.3",
-  "name": "Schnitt 5.38.3",
-  "published": "2026-12-19T07:26:11Z",
-  "notes": "# What's new in 5.38.3\n\nA faster timeline, layer stripes you can shape, and several controls that had gone missing are back.\n\n## Timeline\n\n- **Faster with many keyframes**: the timeline draws only the keyframes on screen, so long animations no longer slow it down.\n- **Layer stripes you can shape**: Settings > Editor > Layer stripes chooses Frames (stripes follow the zoom, the old look) or Fixed, with stripe width and gap from 1 to 16 dp.\n- **Previous and next keyframe buttons** are on the timeline ruler again.\n\n## Back where they belong\n\n- **Project preview after import**: importing a project shows its preview before you open it.\n- **Linked values show their number**: a value driven by a value link shows the linked result in the transform and effect panels instead of the stored value.\n- **Animate path points**: the point editor has its path controller dialog again.\n- **Flex layout** for several selected layers is in the multi-selection bar.\n- **Transform recording** has its record button in the transform panel.\n- **Debug log** is in Settings > Advanced.\n\n## Fixes\n\n- **Caption model choice**: the precision model is only offered when the device has the memory to run it.\n- **Translations**: the new stripe settings exist in every language, and more languages show the import time estimate.\n",
+  "tag": "v5.38.4",
+  "name": "Schnitt 5.38.4",
+  "published": "2026-12-19T17:04:50Z",
+  "notes": "# What's new in 5.38.4\n\nA smarter TikTok optimizer and Android 7 support in the compatible builds.\n\n## TikTok optimizer\n\n- **Container preparation**: the upload optimizer now writes a FastStart MP4 (the index before the media data), normalizes the file brands and strips leftover metadata, while the video frames themselves stay byte-identical - nothing is re-encoded.\n- **Server-driven**: the optimizer server can turn each of these steps on or off from its profile, so changes reach the app without an update.\n\n## Android 7\n\n- **Compatible builds on older phones**: the compatible and compatible 32-bit builds now install on Android 7.0 and newer, down from Android 8.0.\n- Some media features still rely on newer Android APIs, so on Android 7 they may be limited.\n\n## Fixes\n\n- The 32-bit compatible test variant now finishes its test run instead of timing out, and all three distribution variants build and test cleanly.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 161138141,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-arm64-v8a.apk"
+      "size": 160045204,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.4/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 156281392,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-armeabi-v7a.apk"
+      "size": 155189307,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.4/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 144276737,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-compatible-arm64-v8a.apk"
+      "size": 143361550,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.4/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 139374608,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-compatible-armeabi-v7a.apk"
+      "size": 138458701,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.4/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 182688064,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.3/app-universal.apk"
+      "size": 181595975,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.38.4/app-universal.apk"
     }
   ]
 }
