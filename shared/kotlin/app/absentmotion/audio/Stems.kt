@@ -113,9 +113,19 @@ object Stems {
         var start = 0L
         var tailVocals: FloatArray? = null
         var tailInstrumental: FloatArray? = null
+        // Overall progress across the whole song: one bar that only moves forward,
+        // instead of one full sweep per 24-second segment.
+        var shown = 0f
+        fun report(processed: Double, totalFrames: Double) {
+            val value = stemProgress(processed, totalFrames)
+            if (value > shown) {
+                shown = value
+                progress(value)
+            }
+        }
         try {
             PcmDecoder(context, uri).use { decoder ->
-                val total = decoder.durationUs.coerceAtLeast(1)
+                val totalFrames = if (decoder.durationUs > 0) decoder.durationUs * RATE / 1_000_000.0 else 0.0
                 var ended = false
                 while (true) {
                     if (samples.frames < segment && !ended) {
@@ -125,8 +135,8 @@ object Stems {
                             resampler.finish { frame -> samples.add(frame[0], frame[1]) }
                         } else {
                             resampler.feed(next.pcm, next.frames, next.rate) { frame -> samples.add(frame[0], frame[1]) }
-                            progress(0.1f * (next.ptsUs.toFloat() / total).coerceIn(0f, 1f))
                         }
+                        report((start + samples.frames).toDouble(), totalFrames)
                         continue
                     }
                     val take = minOf(segment, samples.frames)
@@ -135,7 +145,7 @@ object Stems {
                     app.absentmotion.platform.Log.i("AMStems", "segment at ${start / RATE}s, $take frames, chunk $chunk")
                     val out = StemsNative.nativeProcess(handle, block, chunk, passes, IntConsumer { value ->
                         if (!alive.isActive) StemsNative.nativeCancel(handle)
-                        progress(0.1f + 0.9f * value / 1000f)
+                        report(start + take * value / 1000.0, totalFrames)
                     })
                     if (out == null) {
                         if (!alive.isActive) throw kotlinx.coroutines.CancellationException()
@@ -182,6 +192,15 @@ object Stems {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Overall progress of the model split in 0..0.98, where 1 is reserved for the
+     * end. With a known length it is processed frames over total frames; without
+     * one it eases towards the cap so the bar still moves with the work done.
+     */
+    internal fun stemProgress(processed: Double, total: Double): Float =
+        if (total > 0) (processed / total).toFloat().coerceIn(0f, 0.98f)
+        else (1.0 - kotlin.math.exp(-processed / (RATE * 120.0))).toFloat().coerceIn(0f, 0.98f)
 
     /** A growable stereo interleaved float buffer. */
     private class Samples {
