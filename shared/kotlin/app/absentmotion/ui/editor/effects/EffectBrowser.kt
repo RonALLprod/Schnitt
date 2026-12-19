@@ -1104,25 +1104,23 @@ private fun AureaPackTile(width: Float, onImport: () -> Unit) {
 @Composable
 private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
-    // What the port actually contains, with its picture. The dialog used to
-    // list the raw Aurea inventory from effects.tsv, including effects that
-    // cannot be ported (3D, AI, controls), each drawn as a gradient tile.
-    val entries by androidx.compose.runtime.produceState<List<Pair<EffectDefinition, androidx.compose.ui.graphics.ImageBitmap?>>>(emptyList()) {
+    // What the port actually contains. The dialog used to list the raw Aurea
+    // inventory from effects.tsv, including effects that cannot be ported
+    // (3D, AI, controls), each drawn as a gradient tile. Pictures are loaded
+    // per tile so opening the sheet never decodes hundreds of images at once.
+    val entries by androidx.compose.runtime.produceState<List<EffectDefinition>>(emptyList()) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val keys = org.json.JSONArray(context.assets.open("aurea-effects/index.json").bufferedReader().use { it.readText() })
                 List(keys.length()) { i ->
-                    val effect = runCatching {
+                    runCatching {
                         EffectDefinition.parse(org.json.JSONObject(context.assets.open("aurea-effects/${keys.getString(i)}.json").bufferedReader().use { it.readText() }))
-                    }.getOrNull() ?: return@List null
-                    val picture = runCatching { context.assets.open("effects/" + effect.thumbnail).use { it.readBytes() } }.getOrNull()
-                        ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-                    effect to picture
+                    }.getOrNull()
                 }.filterNotNull()
             }.getOrDefault(emptyList())
         }
     }
-    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.first.category ?: "other" } }
+    val categories = remember(entries) { entries.mapTo(LinkedHashSet()) { it.category ?: "other" } }
     val logo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { context.assets.open("effect-packs/aurea.png").use { it.readBytes() } }.getOrNull()
@@ -1167,8 +1165,8 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
         Text(stringResource(R.string.community_effects_included), color = Am.Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(380.dp)) {
-            itemsIndexed(entries, key = { _, entry -> "aurea-effect-${entry.first.key}" }) { _, entry ->
-                AureaEffectTile(entry.first, entry.second)
+            itemsIndexed(entries, key = { _, effect -> "aurea-effect-${effect.key}" }) { _, effect ->
+                AureaEffectTile(effect)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -1177,11 +1175,19 @@ private fun AureaDialog(onClose: () -> Unit, onImport: () -> Unit) {
 
 /** One ported Aurea effect: its rendered picture when the pack has one. */
 @Composable
-private fun AureaEffectTile(effect: EffectDefinition, picture: androidx.compose.ui.graphics.ImageBitmap?) {
+private fun AureaEffectTile(effect: EffectDefinition) {
+    val context = LocalContext.current
+    val picture by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, effect.key) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open("effects/" + effect.thumbnail).use { it.readBytes() } }.getOrNull()
+                ?.let { runCatching { app.absentmotion.platform.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+        }
+    }
     Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(RecommendedBg), Alignment.Center) {
-            if (picture != null) {
-                androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val shown = picture
+            if (shown != null) {
+                androidx.compose.foundation.Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
                 val hue = (effect.key.hashCode() and 0xFFFF) / 65535f * 360f
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsl(hue, 0.45f, 0.46f), Color.hsl((hue + 30f) % 360f, 0.5f, 0.28f)))), Alignment.Center) {
@@ -1308,7 +1314,7 @@ internal fun Thumbnail(catalog: EffectCatalog, path: String?, modifier: Modifier
     // drawn tile keeps the library readable instead of an empty box.
     var missing by remember(path, catalog) { mutableStateOf(path == null) }
     LaunchedEffect(path, catalog) {
-        if (path != null) missing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { catalog.bytes(path) == null }
+        if (path != null) missing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { !catalog.has(path) }
     }
     Box(modifier.background(RecommendedBg)) {
         if (missing) MissingThumbnail(path.orEmpty(), label, Modifier.fillMaxSize())

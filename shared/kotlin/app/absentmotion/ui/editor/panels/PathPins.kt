@@ -36,7 +36,6 @@ import app.absentmotion.model.Layer
 import app.absentmotion.model.MAX_PINS
 import app.absentmotion.model.Pt
 import app.absentmotion.model.Scene
-import app.absentmotion.model.PuppetBend
 import app.absentmotion.model.PuppetPin
 import app.absentmotion.model.XmlNode
 import app.absentmotion.model.effectProperty
@@ -45,14 +44,12 @@ import app.absentmotion.model.finiteFloat
 import app.absentmotion.model.formatFloats
 import app.absentmotion.model.isKeyframed
 import app.absentmotion.model.withKeyframeToggled
-import app.absentmotion.model.puppetFalloff
 import app.absentmotion.model.allPuppetPins
 import app.absentmotion.model.puppetPins
 import app.absentmotion.model.renderPuppetPins
+import app.absentmotion.model.puppetSource
 import app.absentmotion.model.puppetOffset
 import app.absentmotion.model.sways
-import app.absentmotion.model.puppetNumber
-import app.absentmotion.model.puppetMeshSource
 import app.absentmotion.model.withPuppetPin
 import app.absentmotion.model.valueAt
 import app.absentmotion.model.withEffect
@@ -168,9 +165,7 @@ internal fun puppetPoints(state: EditorState, layer: Layer, index: Int, instance
                           onPin: (String?) -> Unit, onFull: () -> Unit): LayerPoints {
     val t = layer.at(state.timeMs, state.scene.fps).t
     val pins = instance.renderPuppetPins(t, state.timeMs)
-    val mesh = instance.puppetNumber("density", t, 0f, 0f, 48f) > 0 || instance.puppetNumber("expansion", t, 0f, 0f, 500f) > 0 || pins.any { it.mode != 0 }
-    val source: (Pt) -> Pt = if (mesh) { at -> puppetMeshSource(pins, instance.puppetFalloff(t), at) }
-        else PuppetBend(pins, instance.puppetFalloff(t))::source
+    val source = instance.puppetSource(t, state.timeMs)
     val add: ((Pt) -> Unit)? = if (!adding) null else { at ->
         if (instance.allPuppetPins(layer.t).size >= MAX_PINS) onFull()
         else {

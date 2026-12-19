@@ -779,8 +779,12 @@ object AmEffectImporter {
         var out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
             .replace(s) { m ->
                 val varName = m.groupValues[1]
-                if (Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
-                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int(${m.groupValues[3]} / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+                val bound = m.groupValues[3].toIntOrNull() ?: 0
+                // Only real quality loops shrink with the preview; a 2x2 or
+                // 3x3 tap must keep every sample or the picture changes, not
+                // just its sharpness.
+                if (bound < 8 || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
+                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
             }
         out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
             .replace(out) { m ->

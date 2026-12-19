@@ -12,9 +12,11 @@ import javax.imageio.ImageIO
 /**
  * Renders the ported Aurea effects into build/aurea-thumbs as PNGs, so
  * tools/aurea_thumbs.py can turn them into the library's webp thumbnails.
- * Opt-in (AM_AUREA_THUMBS=1) because it renders every effect:
+ * Opt-in because it renders every effect; a running Gradle daemon keeps its
+ * old environment, so a marker file is the reliable switch:
  *
- *   cd pc && AM_AUREA_THUMBS=1 ../gradlew test --tests app.absentmotion.pc.AureaThumbsTest
+ *   New-Item build/render-aurea-thumbs
+ *   cd pc && ../gradlew test --tests app.absentmotion.pc.AureaThumbsTest
  *   python tools/aurea_thumbs.py
  */
 class AureaThumbsTest {

@@ -55,8 +55,16 @@ fun XmlNode.withPuppetPin(at: Pt, rest: Pt): XmlNode {
         XmlNode("property", linkedMapOf("name" to "pin$number", "type" to "vec2", "value" to value(at))))
 }
 
-fun XmlNode.withPuppetPinAt(at: Pt, t: Float): XmlNode? =
-    if (allPuppetPins(t).size >= MAX_PINS) null else withPuppetPin(at, PuppetBend(puppetPins(t), puppetFalloff(t)).source(at))
+fun XmlNode.withPuppetPinAt(at: Pt, t: Float, timeMs: Int = 0): XmlNode? =
+    if (allPuppetPins(t).size >= MAX_PINS) null else withPuppetPin(at, puppetSource(t, timeMs)(at))
+
+/** The warp the editor and the renderer agree on: the mesh when the effect uses one, the rigid solve otherwise. */
+fun XmlNode.puppetSource(t: Float, timeMs: Int = 0): (Pt) -> Pt {
+    val pins = renderPuppetPins(t, timeMs)
+    val mesh = puppetNumber("density", t, 0f, 0f, 48f) > 0 || puppetNumber("expansion", t, 0f, 0f, 500f) > 0 || pins.any { it.mode != 0 }
+    val falloff = puppetFalloff(t)
+    return if (mesh) { at -> puppetMeshSource(pins, falloff, at) } else PuppetBend(pins, falloff)::source
+}
 
 fun XmlNode.withoutPuppetPin(number: Int): XmlNode =
     copy(children = children.filterNot { it.name == "property" && it["name"] in setOf("pin$number", "rest$number", "swayPin$number", "pinMode$number", "pinRotation$number", "pinScale$number", "pinRadius$number", "pinExtent$number") })

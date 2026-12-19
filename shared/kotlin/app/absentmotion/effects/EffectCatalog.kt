@@ -218,6 +218,14 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
         return bytes
     }
 
+    /** Whether a picture path exists, without reading the whole file. */
+    fun has(path: String?): Boolean {
+        if (path == null) return false
+        if (addedPictures.containsKey(path)) return true
+        val source = open ?: return false
+        return runCatching { source(path).close(); true }.getOrDefault(false)
+    }
+
     fun drawable(path: String?): Drawable? = bytes(path)?.let { bytes ->
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 28) {

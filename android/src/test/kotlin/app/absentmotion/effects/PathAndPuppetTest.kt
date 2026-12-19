@@ -14,6 +14,7 @@ import app.absentmotion.model.onTextPath
 import app.absentmotion.model.pinnedPath
 import app.absentmotion.model.puppetFalloff
 import app.absentmotion.model.puppetPins
+import app.absentmotion.model.puppetSource
 import app.absentmotion.model.puppetOffset
 import app.absentmotion.model.renderPuppetPins
 import app.absentmotion.model.puppetMeshSource
@@ -263,11 +264,23 @@ class PathAndPuppetTest {
         for (falloff in listOf(0.1f, 1f, 4f)) {
             var effect = puppet.instance().withEffectProperty("falloff", "float", "$falloff", 0f, 0f..0f)
             for (p in pins(0f, 0f, 0f, 0f, 150f, 30f, 100f, 0f, 50f, 120f, 40f, 100f)) effect = effect.withPuppetPin(p.at, p.rest)
-            val before = app.absentmotion.model.PuppetBend(effect.puppetPins(0f), effect.puppetFalloff(0f))
-            effect = effect.withPuppetPinAt(Pt(70f, 40f), 0f)!!
-            val after = app.absentmotion.model.PuppetBend(effect.puppetPins(0f), effect.puppetFalloff(0f))
-            assertEquals(4, effect.puppetPins(0f).size)
-            for (x in -100..300 step 20) for (y in -100..300 step 20) near(before.source(Pt(x.toFloat(), y.toFloat())), after.source(Pt(x.toFloat(), y.toFloat())), 1e-3f)
+            // The rigid solve: a pin added where the warp already put the
+            // picture changes nothing anywhere.
+            val rigid = effect.withEffectProperty("density", "float", "0", 0f, 0f..0f)
+            val before = rigid.puppetSource(0f)
+            val added = rigid.withPuppetPinAt(Pt(70f, 40f), 0f)!!
+            val after = added.puppetSource(0f)
+            assertEquals(4, added.puppetPins(0f).size)
+            for (x in -100..300 step 20) for (y in -100..300 step 20) {
+                near(before(Pt(x.toFloat(), y.toFloat())), after(Pt(x.toFloat(), y.toFloat())), 1e-3f)
+            }
+            // The mesh: the picture under the new pin stays exactly where it
+            // was, because a pin at its own spot returns its rest position.
+            val meshed = effect.withEffectProperty("density", "float", "24", 0f, 0f..0f)
+            val meshBefore = meshed.puppetSource(0f)
+            val meshAdded = meshed.withPuppetPinAt(Pt(70f, 40f), 0f)!!
+            val meshAfter = meshAdded.puppetSource(0f)
+            near(meshBefore(Pt(70f, 40f)), meshAfter(Pt(70f, 40f)), 1e-3f)
         }
     }
 
