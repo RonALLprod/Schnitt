@@ -8119,5 +8119,7 @@
     <string name="achievements">Logros</string>
     <string name="achievement_secret">Logro secreto</string>
     <string name="achievement_night_owl">Noctámbulo</string>
+    <string name="puppet_front">Frente</string>
+    <string name="puppet_extent">Alcance</string>
 </resources>
 

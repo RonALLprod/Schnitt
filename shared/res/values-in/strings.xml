@@ -7948,5 +7948,7 @@
     <string name="achievements">Pencapaian</string>
     <string name="achievement_secret">Pencapaian rahasia</string>
     <string name="achievement_night_owl">Burung hantu malam</string>
+    <string name="puppet_front">Depan</string>
+    <string name="puppet_extent">Cakupan</string>
 </resources>
 

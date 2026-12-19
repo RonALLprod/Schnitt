@@ -7939,5 +7939,7 @@
     <string name="achievements">Thành tựu</string>
     <string name="achievement_secret">Thành tựu bí mật</string>
     <string name="achievement_night_owl">Cú đêm</string>
+    <string name="puppet_front">Phía trước</string>
+    <string name="puppet_extent">Phạm vi</string>
 </resources>
 

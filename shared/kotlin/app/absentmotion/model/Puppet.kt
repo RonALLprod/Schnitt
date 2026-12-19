@@ -3,9 +3,20 @@ package app.absentmotion.model
 import kotlin.math.abs
 import kotlin.math.pow
 
-data class PuppetPin(val number: Int, val at: Pt, val rest: Pt, val mode: Int = 0, val rotation: Float = 0f, val scale: Float = 1f) {
+data class PuppetPin(val number: Int, val at: Pt, val rest: Pt, val mode: Int = 0, val rotation: Float = 0f, val scale: Float = 1f,
+                     val radius: Float = 40f, val extent: Float = 0f) {
     val name: String get() = "pin$number"
     val restName: String get() = "rest$number"
+
+    companion object {
+        // Pin types, in on-disk order (old projects keep their meaning):
+        // 0 Move, 1 Bend, 2 Stiff, 3 Front, 4 Free.
+        const val MOVE = 0
+        const val BEND = 1
+        const val STIFF = 2
+        const val FRONT = 3
+        const val FREE = 4
+    }
 }
 
 const val MAX_PINS = 32
@@ -28,8 +39,9 @@ fun XmlNode.allPuppetPins(t: Float): List<PuppetPin> = children.mapNotNull { p -
     val rest = effectProperty("rest$number") ?: return@mapNotNull null
     val at = point(p.valueAt(t)) ?: return@mapNotNull null
     PuppetPin(number, at, point(rest.valueAt(t)) ?: return@mapNotNull null,
-        kotlin.math.round(puppetNumber("pinMode$number", t, 0f, 0f, 2f)).toInt(), puppetNumber("pinRotation$number", t, 0f, -3600f, 3600f),
-        puppetNumber("pinScale$number", t, 1f, 0.05f, 10f))
+        kotlin.math.round(puppetNumber("pinMode$number", t, 0f, 0f, 4f)).toInt(), puppetNumber("pinRotation$number", t, 0f, -3600f, 3600f),
+        puppetNumber("pinScale$number", t, 1f, 0.05f, 10f),
+        puppetNumber("pinRadius$number", t, 40f, 0f, 500f), puppetNumber("pinExtent$number", t, 0f, -500f, 500f))
 }
 
 fun XmlNode.puppetPins(t: Float): List<PuppetPin> = allPuppetPins(t).take(MAX_PINS)
@@ -47,7 +59,7 @@ fun XmlNode.withPuppetPinAt(at: Pt, t: Float): XmlNode? =
     if (allPuppetPins(t).size >= MAX_PINS) null else withPuppetPin(at, PuppetBend(puppetPins(t), puppetFalloff(t)).source(at))
 
 fun XmlNode.withoutPuppetPin(number: Int): XmlNode =
-    copy(children = children.filterNot { it.name == "property" && it["name"] in setOf("pin$number", "rest$number", "swayPin$number", "pinMode$number", "pinRotation$number", "pinScale$number") })
+    copy(children = children.filterNot { it.name == "property" && it["name"] in setOf("pin$number", "rest$number", "swayPin$number", "pinMode$number", "pinRotation$number", "pinScale$number", "pinRadius$number", "pinExtent$number") })
 
 fun XmlNode.puppetNumber(name: String, t: Float, fallback: Float, low: Float, high: Float): Float {
     val value = effectProperty(name)?.valueAt(t)
@@ -55,7 +67,10 @@ fun XmlNode.puppetNumber(name: String, t: Float, fallback: Float, low: Float, hi
 }
 
 fun XmlNode.puppetOffset(pin: PuppetPin, t: Float, timeMs: Int): Pt {
-    if (pin.mode == 2 || puppetNumber("sway", t, 0f, 0f, 1f) < 0.5f) return Pt(0f, 0f)
+    // Sway only moves position pins; front pins order the picture and
+    // bend/free pins turn around their own spot.
+    if (pin.mode != PuppetPin.MOVE && pin.mode != PuppetPin.STIFF) return Pt(0f, 0f)
+    if (puppetNumber("sway", t, 0f, 0f, 1f) < 0.5f) return Pt(0f, 0f)
     if (puppetNumber("swayPins", t, 0f, 0f, 1f) >= 0.5f && puppetNumber("swayPin${pin.number}", t, 0f, 0f, 1f) < 0.5f) return Pt(0f, 0f)
     val amount = puppetNumber("swayAmount", t, 15f, 0f, 500f)
     val speed = puppetNumber("swaySpeed", t, 1f, 0f, 10f)
@@ -68,7 +83,9 @@ fun XmlNode.puppetOffset(pin: PuppetPin, t: Float, timeMs: Int): Pt {
 }
 
 fun XmlNode.renderPuppetPins(t: Float, timeMs: Int): List<PuppetPin> = puppetPins(t).map { p ->
-    p.copy(at = if (p.mode == 2) p.rest else p.at + puppetOffset(p, t, timeMs))
+    // Stiff is a rigid region that moves with its pin (Keyflaw's semantics),
+    // not a frozen anchor; only the sway offset is added on top.
+    p.copy(at = p.at + puppetOffset(p, t, timeMs))
 }
 
 fun puppetMeshSource(pins: List<PuppetPin>, falloff: Float, at: Pt): Pt {
@@ -76,18 +93,30 @@ fun puppetMeshSource(pins: List<PuppetPin>, falloff: Float, at: Pt): Pt {
     val power = falloff.coerceIn(0.1f, 4f) * 0.5 + 0.75
     var sx = 0.0; var sy = 0.0; var sum = 0.0
     for (p in pins) {
+        // Front pins only order the picture; they never warp it.
+        if (p.mode == PuppetPin.FRONT) continue
         val dx = (at.x - p.at.x).toDouble(); val dy = (at.y - p.at.y).toDouble(); val r = dx * dx + dy * dy
         if (r < 1e-12) return p.rest
-        var angle = if (p.mode == 1) -p.rotation * 0.01745329252 else 0.0
-        if (p.mode == 0 && p.at.distanceTo(p.rest) >= 1e-4f) {
-            val q = pins.filter { it !== p && it.rest.distanceTo(p.rest) > 0.01f && it.at.distanceTo(p.at) > 0.01f }.minByOrNull { it.rest.distanceTo(p.rest) }
+        val turning = p.mode == PuppetPin.BEND || p.mode == PuppetPin.FREE
+        var angle = if (turning) -p.rotation * 0.01745329252 else 0.0
+        if (p.mode == PuppetPin.MOVE && p.at.distanceTo(p.rest) >= 1e-4f) {
+            val q = pins.filter { it.mode != PuppetPin.FRONT && it !== p && it.rest.distanceTo(p.rest) > 0.01f && it.at.distanceTo(p.at) > 0.01f }.minByOrNull { it.rest.distanceTo(p.rest) }
             if (q != null) angle = kotlin.math.atan2((q.rest.y - p.rest.y).toDouble(), (q.rest.x - p.rest.x).toDouble()) -
                 kotlin.math.atan2((q.at.y - p.at.y).toDouble(), (q.at.x - p.at.x).toDouble())
         }
-        val w = 1 / r.pow(power); val c = kotlin.math.cos(angle); val s = kotlin.math.sin(angle)
-        val scale = if (p.mode == 1) 1.0 / p.scale else 1.0
+        val w = when (p.mode) {
+            // Free pins build no falloff ring: they act everywhere.
+            PuppetPin.FREE -> 1.0
+            // Stiff moves a rigid disc with its pin and ignores what is outside it.
+            PuppetPin.STIFF -> if (kotlin.math.sqrt(r) > p.radius) 0.0 else 1 / r.pow(power)
+            else -> 1 / r.pow(power)
+        }
+        if (w == 0.0) continue
+        val c = kotlin.math.cos(angle); val s = kotlin.math.sin(angle)
+        val scale = if (turning) 1.0 / p.scale else 1.0
         sx += w * (p.rest.x + scale * (c * dx - s * dy)); sy += w * (p.rest.y + scale * (s * dx + c * dy)); sum += w
     }
+    if (sum == 0.0) return at
     return Pt((sx / sum).toFloat(), (sy / sum).toFloat())
 }
 
@@ -114,6 +143,8 @@ class PuppetBend(pins: List<PuppetPin>, falloff: Float) {
         }
         val groups = ArrayList<Group>()
         for (p in pins.take(MAX_PINS)) {
+            // Front pins are z-order only; they are not mesh constraints.
+            if (p.mode == PuppetPin.FRONT) continue
             val px = p.at.x.toDouble()
             val py = p.at.y.toDouble()
             val g = groups.firstOrNull { (px - it.firstX).let { dx -> (py - it.firstY).let { dy -> dx * dx + dy * dy } } < MERGE_DISTANCE * MERGE_DISTANCE }

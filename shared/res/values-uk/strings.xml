@@ -8209,5 +8209,7 @@
     <string name="achievements">Досягнення</string>
     <string name="achievement_secret">Секретне досягнення</string>
     <string name="achievement_night_owl">Нічний птах</string>
+    <string name="puppet_front">Спереду</string>
+    <string name="puppet_extent">Обсяг</string>
 </resources>
 

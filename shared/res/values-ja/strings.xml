@@ -7939,5 +7939,7 @@
     <string name="achievements">実績</string>
     <string name="achievement_secret">シークレット実績</string>
     <string name="achievement_night_owl">夜更かし</string>
+    <string name="puppet_front">前面</string>
+    <string name="puppet_extent">範囲</string>
 </resources>
 

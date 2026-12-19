@@ -162,7 +162,10 @@ class PathAndPuppetTest {
             .withEffectProperty("swayPin2", "float", "1", 0f, 0f..0f)
             .withEffectProperty("pinMode2", "float", "2", 0f, 0f..0f)
         near(Pt(0f, 0f), effect.renderPuppetPins(0f, 250)[0].at)
-        near(Pt(80f, 0f), effect.renderPuppetPins(0f, 250)[1].at)
+        // Stiff is a rigid region that follows its pin (and sways with it), not a frozen anchor.
+        val stiff = effect.puppetPins(0f)[1]
+        assertEquals(2, stiff.mode)
+        near(stiff.at + effect.puppetOffset(stiff, 0f, 250), effect.renderPuppetPins(0f, 250)[1].at)
         effect = effect.withEffectProperty("pinMode2", "float", "1", 0f, 0f..0f)
             .withEffectProperty("pinRotation2", "float", "45", 0f, 0f..0f)
             .withEffectProperty("pinScale2", "float", "1.5", 0f, 0f..0f)

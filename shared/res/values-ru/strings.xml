@@ -8209,5 +8209,7 @@
     <string name="achievements">Достижения</string>
     <string name="achievement_secret">Секретное достижение</string>
     <string name="achievement_night_owl">Полуночник</string>
+    <string name="puppet_front">Впереди</string>
+    <string name="puppet_extent">Охват</string>
 </resources>
 

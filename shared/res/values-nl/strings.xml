@@ -8029,5 +8029,7 @@
     <string name="achievements">Prestaties</string>
     <string name="achievement_secret">Geheime prestatie</string>
     <string name="achievement_night_owl">Nachtuil</string>
+    <string name="puppet_front">Voor</string>
+    <string name="puppet_extent">Bereik</string>
 </resources>
 

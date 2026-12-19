@@ -8029,5 +8029,7 @@
     <string name="achievements">Başarımlar</string>
     <string name="achievement_secret">Gizli başarım</string>
     <string name="achievement_night_owl">Gece kuşu</string>
+    <string name="puppet_front">Ön</string>
+    <string name="puppet_extent">Kapsam</string>
 </resources>
 

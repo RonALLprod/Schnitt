@@ -8570,5 +8570,7 @@
     <string name="achievements">Achievements</string>
     <string name="achievement_secret">Secret achievement</string>
     <string name="achievement_night_owl">Night Owl</string>
+    <string name="puppet_front">Front</string>
+    <string name="puppet_extent">Extent</string>
 </resources>
 

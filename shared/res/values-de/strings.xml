@@ -8029,5 +8029,7 @@
     <string name="achievements">Erfolge</string>
     <string name="achievement_secret">Geheimer Erfolg</string>
     <string name="achievement_night_owl">Nachteule</string>
+    <string name="puppet_front">Vorne</string>
+    <string name="puppet_extent">Ausdehnung</string>
 </resources>
 

@@ -8209,5 +8209,7 @@
     <string name="achievements">Osiągnięcia</string>
     <string name="achievement_secret">Sekretne osiągnięcie</string>
     <string name="achievement_night_owl">Nocny marek</string>
+    <string name="puppet_front">Przód</string>
+    <string name="puppet_extent">Zasięg</string>
 </resources>
 

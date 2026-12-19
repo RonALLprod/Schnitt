@@ -8029,5 +8029,7 @@
     <string name="achievements">অর্জন</string>
     <string name="achievement_secret">গোপন অর্জন</string>
     <string name="achievement_night_owl">রাতের পেঁচা</string>
+    <string name="puppet_front">সামনে</string>
+    <string name="puppet_extent">পরিসর</string>
 </resources>
 

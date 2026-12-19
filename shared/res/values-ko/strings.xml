@@ -7939,5 +7939,7 @@
     <string name="achievements">업적</string>
     <string name="achievement_secret">비밀 업적</string>
     <string name="achievement_night_owl">올빼미족</string>
+    <string name="puppet_front">앞</string>
+    <string name="puppet_extent">범위</string>
 </resources>
 

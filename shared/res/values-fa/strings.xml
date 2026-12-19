@@ -8029,5 +8029,7 @@
     <string name="achievements">دستاوردها</string>
     <string name="achievement_secret">دستاورد پنهان</string>
     <string name="achievement_night_owl">جغد شب</string>
+    <string name="puppet_front">جلو</string>
+    <string name="puppet_extent">میزان</string>
 </resources>
 

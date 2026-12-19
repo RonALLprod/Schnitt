@@ -7939,5 +7939,7 @@
     <string name="achievements">ความสำเร็จ</string>
     <string name="achievement_secret">ความสำเร็จลับ</string>
     <string name="achievement_night_owl">นกฮูกกลางคืน</string>
+    <string name="puppet_front">ด้านหน้า</string>
+    <string name="puppet_extent">ขอบเขต</string>
 </resources>
 

@@ -7943,5 +7943,7 @@
     <string name="achievements">成就</string>
     <string name="achievement_secret">隐藏成就</string>
     <string name="achievement_night_owl">夜猫子</string>
+    <string name="puppet_front">前面</string>
+    <string name="puppet_extent">范围</string>
 </resources>
 

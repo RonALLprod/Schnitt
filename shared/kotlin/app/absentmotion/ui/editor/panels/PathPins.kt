@@ -149,7 +149,7 @@ internal fun puppetPoints(state: EditorState, layer: Layer, index: Int, instance
         }
     }
     return LayerPoints(pins.map { it.at }, pins.indexOfFirst { it.name == pin }, pick = { onPin(pins[it].name) }, tap = add, source = source) { i, to ->
-        pins.getOrNull(i)?.takeIf { it.mode != 2 }?.let { p ->
+        pins.getOrNull(i)?.let { p ->
             val offset = instance.puppetOffset(p, t, state.timeMs)
             state.movePin(index, p, to - offset, "puppet-$index-${p.name}")
         }
@@ -215,7 +215,13 @@ internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instanc
             }
         }
         if (chosen) {
-            val modes = listOf(stringResource(R.string.puppet_position), stringResource(R.string.puppet_bend), stringResource(R.string.puppet_stiff))
+            val modes = listOf(
+                stringResource(R.string.puppet_position),
+                stringResource(R.string.puppet_bend),
+                stringResource(R.string.puppet_stiff),
+                stringResource(R.string.puppet_front),
+                stringResource(R.string.crop_free),
+            )
             Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.puppet_mode), Modifier.width(75.dp), color = Am.OnDark, fontSize = 12.sp)
                 modes.forEachIndexed { mode, label ->
@@ -225,23 +231,28 @@ internal fun PuppetSection(state: EditorState, layer: Layer, index: Int, instanc
                         } }
                         onField("position")
                     }, contentAlignment = Alignment.Center) {
-                        Text(label, color = if (p.mode == mode) Am.Accent else Am.OnDark, fontSize = 12.sp)
+                        Text(label, color = if (p.mode == mode) Am.Accent else Am.OnDark, fontSize = 12.sp, maxLines = 1)
                     }
                 }
             }
-            if (p.mode == 1) {
-                val numbers = listOf(
-                    EffectParam("pinRotation${p.number}", stringResource(R.string.puppet_rotation), "angle", "0", -3600f, 3600f, 0.1f),
-                    EffectParam("pinScale${p.number}", stringResource(R.string.puppet_scale), "float", "1", 0.05f, 10f, 0.01f, percent = true),
-                )
-                numbers.forEachIndexed { i, param ->
-                    val name = if (i == 0) "rotation" else "scale"
-                    val raw = instance.effectProperty(param.id)?.valueAt(layer.t) ?: param.default
-                    EffectNumbers(state, param, raw, true, field == name, { onField(name) }) { value, gesture ->
-                        onField(name)
-                        state.editSelected(if (gesture) "puppet-$index-${param.id}" else null) { current ->
-                            current.withEffect(index) { it.withEffectProperty(param.id, "float", value, current.t, current.snap) }
-                        }
+            val params = buildList {
+                if (p.mode == PuppetPin.BEND || p.mode == PuppetPin.FREE) {
+                    add(EffectParam("pinRotation${p.number}", stringResource(R.string.puppet_rotation), "angle", "0", -3600f, 3600f, 0.1f))
+                    add(EffectParam("pinScale${p.number}", stringResource(R.string.puppet_scale), "float", "1", 0.05f, 10f, 0.01f, percent = true))
+                }
+                if (p.mode == PuppetPin.STIFF) {
+                    add(EffectParam("pinRadius${p.number}", stringResource(R.string.shape_param_radius), "float", "40", 0f, 500f, 1f))
+                }
+                if (p.mode == PuppetPin.FRONT) {
+                    add(EffectParam("pinExtent${p.number}", stringResource(R.string.puppet_extent), "float", "0", -500f, 500f, 1f))
+                }
+            }
+            params.forEach { param ->
+                val raw = instance.effectProperty(param.id)?.valueAt(layer.t) ?: param.default
+                EffectNumbers(state, param, raw, true, field == param.id, { onField(param.id) }) { value, gesture ->
+                    onField(param.id)
+                    state.editSelected(if (gesture) "puppet-$index-${param.id}" else null) { current ->
+                        current.withEffect(index) { it.withEffectProperty(param.id, "float", value, current.t, current.snap) }
                     }
                 }
             }

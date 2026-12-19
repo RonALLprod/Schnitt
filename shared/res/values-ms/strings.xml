@@ -7939,5 +7939,7 @@
     <string name="achievements">Pencapaian</string>
     <string name="achievement_secret">Pencapaian rahsia</string>
     <string name="achievement_night_owl">Burung hantu</string>
+    <string name="puppet_front">Depan</string>
+    <string name="puppet_extent">Julat</string>
 </resources>
 

@@ -8119,5 +8119,7 @@
     <string name="achievements">Succès</string>
     <string name="achievement_secret">Succès secret</string>
     <string name="achievement_night_owl">Oiseau de nuit</string>
+    <string name="puppet_front">Avant</string>
+    <string name="puppet_extent">Étendue</string>
 </resources>
 
