@@ -1111,9 +1111,9 @@ bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t 
     if (!image) return false;
     auto& slot = fVideoFrames[{uri, layerId}];
     slot.frames[pts] = std::move(image);
-    // Four frames is enough history for interpolation; eight 4K frames per
-    // layer could hold hundreds of megabytes.
-    while (slot.frames.size() > 4) slot.frames.erase(slot.frames.begin());
+    // Keep a frame of history on each side of the playhead for smooth
+    // interpolation; high frame-rate clips need the whole ring.
+    while (slot.frames.size() > 8) slot.frames.erase(slot.frames.begin());
     return true;
 }
 

@@ -279,16 +279,13 @@ object VideoProxies {
     }
 
     private fun waitWhilePlaying(cancelled: () -> Boolean): Boolean {
-        if (!playing) return false
-        // Keep making progress during playback instead of starving the preview
-        // copy until the user pauses: brief sleeps between frames throttle the
-        // transcode to a background pace that does not fight the preview decoder.
+        // Playback wins: while the preview is playing, the transcode waits
+        // instead of running beside it and stealing CPU/GPU from the decoder.
+        // It resumes as soon as playback stops.
         var waited = false
-        repeat(2) {
-            if (playing && !cancelled()) {
-                waited = true
-                Thread.sleep(30)
-            }
+        while (playing && !cancelled()) {
+            waited = true
+            Thread.sleep(50)
         }
         return waited
     }

@@ -324,6 +324,8 @@ internal fun EditorRows(settings: AppSettings) {
     Divider(16.dp)
     SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
     Divider(16.dp)
+    SwitchRow(stringResource(R.string.beat_snap), settings.beatSnap, enabled = true) { settings.beatSnap = it }
+    Divider(16.dp)
     SwitchRow(stringResource(R.string.settings_legacy_rotation_dial), settings.legacyRotationDial, enabled = true) { settings.legacyRotationDial = it }
     if (!DESK) {
         Divider(16.dp)
@@ -338,7 +340,6 @@ internal fun EditorRows(settings: AppSettings) {
     SwitchRow(stringResource(R.string.settings_packs_in_categories), settings.packsInCategories, enabled = true) { settings.packsInCategories = it }
     SwitchRow(stringResource(R.string.settings_timeline_deck), settings.timelineDeckSwitch, enabled = true) { settings.timelineDeckSwitch = it }
     SwitchRow(stringResource(R.string.settings_show_touches), settings.showTouches, enabled = true) { settings.showTouches = it }
-    SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
     if (DESK && app.absentmotion.platform.PlatformFeatures.dragPastEdge) SwitchRow(stringResource(R.string.settings_drag_past_edge), settings.dragPastEdge, enabled = true) { settings.dragPastEdge = it }
     Divider(10.dp)
     ChoicesBlock(R.string.settings_emoji) {

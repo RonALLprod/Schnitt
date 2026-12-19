@@ -468,17 +468,17 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                 ) {
                     Text(modeLabels[state.settings.trimMode], color = Am.OnDark, fontSize = 11.sp, maxLines = 1)
                 }
-                Box(
+                if (state.settings.beatSnap) Box(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(if (state.settings.beatSnap) Am.Accent else Am.Field)
+                        .background(Am.Accent)
                         .clickable {
                             if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            state.settings.beatSnap = !state.settings.beatSnap
+                            state.settings.beatSnap = false
                         }.padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
                         stringResource(R.string.beat_snap),
-                        color = if (state.settings.beatSnap) Am.OnAccent else Am.OnDark, fontSize = 11.sp, maxLines = 1,
+                        color = Am.OnAccent, fontSize = 11.sp, maxLines = 1,
                     )
                 }
             }

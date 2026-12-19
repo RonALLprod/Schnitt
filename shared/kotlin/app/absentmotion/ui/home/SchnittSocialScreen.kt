@@ -79,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -148,6 +149,37 @@ internal val M3ChatBubble: androidx.compose.ui.graphics.vector.ImageVector by la
             curveTo(21.1f, 18f, 22f, 17.1f, 22f, 16f)
             lineTo(22f, 4f)
             curveTo(22f, 2.9f, 21.1f, 2f, 20f, 2f)
+            close()
+        },
+        fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+    ).build()
+}
+
+/** Material pause glyph (filled): two vertical bars. */
+internal val M3MoreVert: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder(
+        name = "MoreVert",
+        defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).addPath(
+        androidx.compose.ui.graphics.vector.PathData {
+            moveTo(12f, 8f)
+            curveTo(13.1f, 8f, 14f, 7.1f, 14f, 6f)
+            curveTo(14f, 4.9f, 13.1f, 4f, 12f, 4f)
+            curveTo(10.9f, 4f, 10f, 4.9f, 10f, 6f)
+            curveTo(10f, 7.1f, 10.9f, 8f, 12f, 8f)
+            close()
+            moveTo(12f, 10f)
+            curveTo(10.9f, 10f, 10f, 10.9f, 10f, 12f)
+            curveTo(10f, 13.1f, 10.9f, 14f, 12f, 14f)
+            curveTo(13.1f, 14f, 14f, 13.1f, 14f, 12f)
+            curveTo(14f, 10.9f, 13.1f, 10f, 12f, 10f)
+            close()
+            moveTo(12f, 16f)
+            curveTo(10.9f, 16f, 10f, 16.9f, 10f, 18f)
+            curveTo(10f, 19.1f, 10.9f, 20f, 12f, 20f)
+            curveTo(13.1f, 20f, 14f, 19.1f, 14f, 18f)
+            curveTo(14f, 16.9f, 13.1f, 16f, 12f, 16f)
             close()
         },
         fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
@@ -387,7 +419,7 @@ private fun SocialImage(
                 val file = socialAssetFile(context, asset)
                 // Stored pixels are capped: a long banner GIF must not
                 // hold every full-size frame in memory at once.
-                Gif.decode(file.readBytes(), targetSide = maxSide, maxPixels = if (maxSide <= 256) 24_000_000 else 40_000_000)
+                Gif.decode(file.readBytes(), targetSide = maxSide, maxPixels = if (maxSide <= 256) 4_000_000 else 8_000_000)
             }.getOrNull()
         }
     }
@@ -1353,7 +1385,14 @@ private fun PostCard(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(post.author?.name?.takeIf { it.isNotBlank() } ?: post.author?.username ?: "Schnitt", color = Am.HomeInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(enabled = post.author != null) { post.author?.id?.let(onProfile) })
+                    val byline = post.author
+                    val bylineName = byline?.name?.takeIf { it.isNotBlank() } ?: byline?.username ?: "Schnitt"
+                    val bylineClick = Modifier.clickable(enabled = byline != null) { byline?.id?.let(onProfile) }
+                    if (byline != null && (byline.staff || byline.badges.any { it == "schnitt" })) {
+                        AnimatedName(bylineName, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), modifier = bylineClick)
+                    } else {
+                        Text(bylineName, color = Am.HomeInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = bylineClick)
+                    }
                     post.author?.verification?.let { VerificationBadge(it) }
                     post.author?.let { ProfileBadges(it) }
                     if (post.status == "pending") {
@@ -1728,7 +1767,13 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(comment.author?.name?.takeIf { it.isNotBlank() } ?: comment.author?.username ?: "", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.staffAura(comment.author?.staff == true))
+                                    val ca = comment.author
+                                    val cn = ca?.name?.takeIf { it.isNotBlank() } ?: ca?.username ?: ""
+                                    if (ca != null && (ca.staff || ca.badges.any { it == "schnitt" })) {
+                                        AnimatedName(cn, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+                                    } else {
+                                        Text(cn, color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                     comment.author?.verification?.let { VerificationBadge(it) }
                                     comment.author?.let { ProfileBadges(it) }
                                     Text("@" + (comment.author?.username ?: "") + " · " + formatWhen(comment.createdAt), color = Am.HomeMid, fontSize = 11.sp)
@@ -1779,7 +1824,7 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                                 }
                             }
                             Box {
-                                Text("•••", color = Am.HomeMid, fontSize = 15.sp, modifier = Modifier.clickable { menu = true }.padding(6.dp))
+                                Icon(M3MoreVert, null, Modifier.clickable { menu = true }.padding(6.dp).size(17.dp), tint = Am.HomeMid)
                                 androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = Am.Card) {
                                   CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Am.HomeInk) {
                                     if (comment.author?.id == myProfileId) {
@@ -1891,28 +1936,56 @@ private fun ProfileDialog(
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Am.HomeBg).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("✕", color = Am.HomeInk, fontSize = 18.sp, modifier = Modifier.clickable { onClose() }.padding(8.dp))
+                Icon(
+                    Icons.Filled.Close,
+                    stringResource(R.string.action_close),
+                    Modifier.padding(8.dp).size(20.dp).clickable { onClose() },
+                    tint = Am.HomeInk,
+                )
                 Text(current?.username?.let { "@$it" } ?: "", color = Am.HomeInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             if (current == null) {
                 Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator(color = Am.Accent) }
             } else {
-                if (current.banner != null) {
-                    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)).background(Am.HomePanel)) {
-                        SocialImage(current.banner, animated = true, maxSide = 720, modifier = Modifier.fillMaxSize())
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Avatar(current, 72.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(current.name.takeIf { it.isNotBlank() } ?: current.username, color = Am.HomeInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.staffAura(current.staff))
-                            VerificationBadge(current.verification)
-                            ProfileBadges(current)
+                // Banner behind the avatar and name, one card: the scrim fades
+                // the picture into the surface so the text stays readable.
+                val shape = RoundedCornerShape(18.dp)
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(188.dp)) {
+                    Box(Modifier.fillMaxWidth().height(140.dp).clip(shape).background(Am.HomePanel)) {
+                        if (current.banner != null) {
+                            SocialImage(current.banner, animated = true, maxSide = 640, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Box(
+                                Modifier.fillMaxSize().background(
+                                    Brush.linearGradient(listOf(Am.Accent.copy(alpha = 0.45f), Am.Cool.copy(alpha = 0.35f), Am.HomePanel)),
+                                ),
+                            )
                         }
-                        Text("@" + current.username, color = Am.HomeMid, fontSize = 14.sp)
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(listOf(Color.Transparent, Am.HomeBg.copy(alpha = 0.55f), Am.HomeBg)),
+                            ),
+                        )
+                    }
+                    Row(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(Modifier.size(88.dp).background(Am.HomeBg, CircleShape).padding(2.dp)) { Avatar(current, 84.dp) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val display = current.name.takeIf { it.isNotBlank() } ?: current.username
+                                if (current.staff || current.badges.any { it == "schnitt" }) {
+                                    AnimatedName(display, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold))
+                                } else {
+                                    Text(display, color = Am.HomeInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                VerificationBadge(current.verification)
+                                ProfileBadges(current)
+                            }
+                            Text("@" + current.username, color = Am.HomeMid, fontSize = 14.sp)
+                        }
                     }
                 }
                 if (current.bio.isNotBlank()) {
