@@ -531,7 +531,6 @@ fun LayerPanel(state: EditorState, modifier: Modifier = Modifier) {
     val selected = state.selected ?: return
     val panel = state.panel
     app.absentmotion.ui.editor.panels.BorderShadowLifetime(state, selected.id, panel)
-    val layer = selected
     if (panel == EditorPanel.Effects) {
         key(selected.id) { app.absentmotion.ui.editor.panels.EffectsPanel(state, modifier) }
         return
@@ -540,6 +539,7 @@ fun LayerPanel(state: EditorState, modifier: Modifier = Modifier) {
         app.absentmotion.ui.editor.panels.CropPanel(state, modifier)
         return
     }
+    val layer = selected.copy(displayNumbers = linkedNumbers(state, selected, listOf(PropRef.Location, PropRef.Scale, PropRef.Rotation, PropRef.Pivot, PropRef.Opacity, PropRef.Tilt, PropRef.Skew)))
     val move = panel == EditorPanel.MoveTransform
     val desk = deskLayout
     var tab by remember(selected.kind) { mutableIntStateOf(0) }

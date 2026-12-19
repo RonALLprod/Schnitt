@@ -450,9 +450,11 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
         HeaderPictures(view) { drawLifted(view, measurer, styles, eye, eyeOff, locks, outline, mediaPictures, appear.value) }
         RowSemantics(view)
         TimingStrip(view)
+        KeyNav(view, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
         if (view.timingId == null && !state.lookOnly) {
             Row(
-                Modifier.align(Alignment.TopEnd).zIndex(3f).padding(6.dp),
+                Modifier.align(Alignment.TopEnd).zIndex(3f)
+                    .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = if (!deskLayout && view.layers.isNotEmpty()) KeyNavWidth + 10.dp else 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -500,7 +502,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
 @Composable
 private fun BoxScope.KeyNav(view: TimelineView, locale: java.util.Locale) {
     val state = view.state
-    if (view.layers.isEmpty() || state.lookOnly) return
+    if (view.layers.isEmpty() || state.lookOnly || view.timingId != null) return
     val keys by remember(view) { derivedStateOf { DeskJump.keyFrames(state) } }
     val back by remember(view) { derivedStateOf { keys.any { it < state.frame } } }
     val ahead by remember(view) { derivedStateOf { keys.any { it > state.frame } } }
@@ -741,6 +743,10 @@ internal object TimelineMath {
 
     fun frameTimeMs(frame: Int, fps: Int): Float = frame * 1000f / fps
 
+    /** Stripe width and gap in pixels: mode 1 uses fixed dp width and gap, mode 0 mirrors the zoomed frame pairing. */
+    fun stripeSpan(mode: Int, frameStripe: Float, widthDp: Int, gapDp: Int, density: Float): FloatArray =
+        if (mode == 1) floatArrayOf(widthDp * density, gapDp * density) else floatArrayOf(frameStripe, frameStripe)
+
     fun nearestFrame(timeMs: Float, fps: Int): Int = (timeMs * fps / 1000f).roundToInt()
 
     fun timecode(frame: Int, fps: Int): String {
@@ -761,6 +767,31 @@ internal object TimelineMath {
 
     fun visibleRows(rows: Int, rowH: Float, top: Float, bottom: Float, scroll: Float): IntRange =
         max(0, floor(scroll / rowH).toInt())..min(rows - 1, ceil((bottom - top + scroll) / rowH).toInt() - 1)
+
+    /** First stripe start that is at or overlaps [from], for stripes [width] wide every width+gap from [left]. */
+    fun stripeStart(left: Float, from: Float, width: Float, gap: Float): Float {
+        val pitch = width + gap
+        var x = left + gap + pitch * floor((from - left - gap) / pitch)
+        if (x + width <= from) x += pitch
+        return x
+    }
+
+    /** Indices of the time-sorted [frames] whose x falls in [minX, maxX]; binary search. */
+    fun visibleFrames(frames: List<Int>, x: (Int) -> Float, minX: Float, maxX: Float): IntRange {
+        var lo = 0
+        var hi = frames.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (x(frames[mid]) < minX) lo = mid + 1 else hi = mid
+        }
+        val first = lo
+        hi = frames.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (x(frames[mid]) <= maxX) lo = mid + 1 else hi = mid
+        }
+        return first until lo
+    }
 
     fun released(end: PointerInputChange?): Boolean = end == null || !end.isConsumed
 
@@ -2373,10 +2404,11 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
         if (view.layers.isNotEmpty() && (state.scene.isElement || state.inGroup)) drawRetimeMarks(state.scene, time)
     }
     if (view.layers.isNotEmpty() && !state.inGroup) drawCacheBar(state, time, fps, if (desktop) view.headerWidth else 0f, view.rulerH)
-    val stripe = TimelineMath.frameTimeMs(2 * step, fps) * time.pxPerMs
+    val settings = state.settings
+    val stripe = TimelineMath.stripeSpan(settings.stripeMode, TimelineMath.frameTimeMs(2 * step, fps) * time.pxPerMs, settings.stripeWidthDp, settings.stripeGapDp, density)
     fun paint(row: Int, layer: Layer) {
         val rowTime = view.timeFor(layer.id, time)
-        drawRow(layer, layer.id == state.selectedId, view.shownTop(row, layer.id), rowTime, stripe, measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[layer.id], view.keyFrames(layer), appear, view.keyFrame.takeIf { layer.id == view.keyId }, view.limits[layer.id], view.headerWidth, layer.id == view.hoveredId, view.hoveredKey?.takeIf { it.first == layer.id }?.second, view.otherKeyFrames(layer), state.sourcePick?.let { layer.id in it.usable }, layer.usesMissing(state.missingMedia))
+        drawRow(layer, layer.id == state.selectedId, view.shownTop(row, layer.id), rowTime, stripe[0], stripe[1], measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[layer.id], view.keyFrames(layer), appear, view.keyFrame.takeIf { layer.id == view.keyId }, view.limits[layer.id], view.headerWidth, layer.id == view.hoveredId, view.hoveredKey?.takeIf { it.first == layer.id }?.second, view.otherKeyFrames(layer), state.sourcePick?.let { layer.id in it.usable }, layer.usesMissing(state.missingMedia))
         layer.mediaFill?.takeIf { it.video }?.uri?.let { uri ->
             val done = proxies[uri]
             if (done != null) drawProxyProgress(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id), done, styles.accent)
@@ -2489,8 +2521,10 @@ private fun DrawScope.drawLifted(view: TimelineView, measurer: TextMeasurer, sty
     val row = view.rowOf(id) ?: return
     val layer = view.layerAt(row) ?: return
     val state = view.state
+    val settings = state.settings
     val time = view.timeScale()
-    val stripe = TimelineMath.frameTimeMs(2 * TimelineMath.tickStep(view.fps, view.dpPerSecond), view.fps) * time.pxPerMs
+    val frameStripe = TimelineMath.frameTimeMs(2 * TimelineMath.tickStep(view.fps, view.dpPerSecond), view.fps) * time.pxPerMs
+    val stripe = TimelineMath.stripeSpan(settings.stripeMode, frameStripe, settings.stripeWidthDp, settings.stripeGapDp, density)
     val amount = view.liftAmount
     val rowH = view.rowH
     drawRect(Am.TimelineBg, alpha = LIFT_DIM * amount)
@@ -2501,7 +2535,7 @@ private fun DrawScope.drawLifted(view: TimelineView, measurer: TextMeasurer, sty
             val step = LiftShadowStep.toPx()
             for (i in 1..4) drawRect(Color.Black, Offset(-i * step, top - i * step + step), Size(size.width + 2 * i * step, rowH + 2 * i * step), alpha = LIFT_SHADOW_ALPHA * amount)
             drawRect(Am.TimelineBg, Offset(0f, top), Size(size.width, rowH), alpha = amount)
-            drawRow(layer, id == state.selectedId, top, view.timeFor(id, time), stripe, measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[id], view.keyFrames(layer), appear, headerWidth = view.headerWidth, hovered = id == view.hoveredId, usable = state.sourcePick?.let { id in it.usable }, missing = layer.usesMissing(state.missingMedia))
+            drawRow(layer, id == state.selectedId, top, view.timeFor(id, time), stripe[0], stripe[1], measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[id], view.keyFrames(layer), appear, headerWidth = view.headerWidth, hovered = id == view.hoveredId, usable = state.sourcePick?.let { id in it.usable }, missing = layer.usesMissing(state.missingMedia))
         }
     }
 }
@@ -2614,7 +2648,7 @@ private fun DrawScope.drawRetimeMarks(scene: Scene, time: TimeScale) {
 }
 
 private fun DrawScope.drawRow(
-    layer: Layer, selected: Boolean, top: Float, time: TimeScale, stripe: Float,
+    layer: Layer, selected: Boolean, top: Float, time: TimeScale, stripeWidth: Float, stripeGap: Float,
     measurer: TextMeasurer, styles: TimelineStyles, eye: Painter, lock: Painter, outline: Path, scene: Scene, frame: Int, picture: StripPicture?, keyFrames: List<Int>, appear: Float = 1f, held: Int? = null, limit: Boolean? = null, headerWidth: Float = 0f, hovered: Boolean = false, hoverKey: Int? = null, otherKeys: List<Int> = emptyList(), usable: Boolean? = null, missing: Boolean = false,
 ) {
     val barTop = top + BarInset.toPx()
@@ -2626,7 +2660,7 @@ private fun DrawScope.drawRow(
     if (layer.kind == "camera" && layer.id == scene.defaultCameraId) drawRect(CameraBar.copy(alpha = 0.1f), Offset(0f, top), Size(size.width, RowHeight.toPx()))
     if (deskLayout && (selected || layer.id in MultiSelect.ids)) drawRect(Color.Black, Offset(headerWidth, top), Size(size.width - headerWidth, RowHeight.toPx()), alpha = SelectedRowShade)
     if (layer.kind == "audio") drawAudioBar(outline, layer, left, right, barTop, barBottom, time.pxPerMs)
-    else drawBar(outline, left, right, barTop, barBottom, stripe, picture, layer.startTime, time.pxPerMs, layer.kind == "text", layer.kind == "camera")
+    else drawBar(outline, left, right, barTop, barBottom, stripeWidth, stripeGap, picture, layer.startTime, time.pxPerMs, layer.kind == "text", layer.kind == "camera")
     layer.labelColour?.let { drawTagCorner(outline, left, barTop, (barBottom - barTop) / 2, Color(it.start)) }
     val mediaLabel = deskLayout && picture != null
     val labelStyle = if (mediaLabel || missing) styles.mediaLabel else if (layer.kind == "audio") styles.audioLabel else styles.label
@@ -2715,7 +2749,7 @@ internal fun DrawScope.drawNoEntry(c: Offset, r: Float) {
     drawLine(Color.White, Offset(c.x - r * 1.2f, c.y + r * 1.2f), Offset(c.x + r * 1.2f, c.y - r * 1.2f), w, StrokeCap.Round)
 }
 
-private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Float, bottom: Float, stripe: Float, picture: StripPicture?, startTime: Int, pxPerMs: Float, text: Boolean = false, camera: Boolean = false) {
+private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Float, bottom: Float, stripeWidth: Float, stripeGap: Float, picture: StripPicture?, startTime: Int, pxPerMs: Float, text: Boolean = false, camera: Boolean = false) {
     val radius = BarRadius.toPx()
     val from = max(left, -2 * radius)
     val to = min(right, size.width + 2 * radius)
@@ -2744,10 +2778,13 @@ private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Flo
                 x += tileWidth
             }
         } else {
-            var x = left + stripe * (2 * floor((from - left) / (2 * stripe)) + 1)
-            while (x < to) {
-                drawRect(if (camera) CameraStripe else if (text) TextStripe else BarStripe, Offset(x, top), Size(stripe, bottom - top))
-                x += 2 * stripe
+            if (stripeWidth > 0f && stripeWidth + stripeGap > 0f) {
+                val pitch = stripeWidth + stripeGap
+                var x = TimelineMath.stripeStart(left, from, stripeWidth, stripeGap)
+                while (x < to) {
+                    drawRect(if (camera) CameraStripe else if (text) TextStripe else BarStripe, Offset(x, top), Size(stripeWidth, bottom - top))
+                    x += pitch
+                }
             }
         }
     }
@@ -2756,8 +2793,12 @@ private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Flo
 private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: Boolean, frame: Int, time: TimeScale, left: Float, right: Float, centre: Float, outline: Path, accent: androidx.compose.ui.graphics.Color, appear: Float = 1f, held: Int? = null, hoverKey: Int? = null) {
     if (frames.isEmpty()) return
     val grabbed = held?.let { h -> frames.minByOrNull { abs(it - h) } }
+    // Frames are ordered and x grows with time, so only the on-screen slice is walked.
+    val pad = maxOf(KeyHere.width, KeyOther.width, KeyFaint.width).toPx() * 1.25f + 2.dp.toPx()
+    val visible = TimelineMath.visibleFrames(frames, { time.x(scene.frameStart(it).toFloat()) }, -pad, size.width + pad)
     clipRect(left = max(left, 0f), right = min(right, size.width)) {
-        for (keyFrame in frames) {
+        for (i in visible) {
+            val keyFrame = frames[i]
             val x = time.x(scene.frameStart(keyFrame).toFloat())
             if (x < -KeyHere.width.toPx() || x > size.width + KeyHere.width.toPx()) continue
             val here = selected && (keyFrame == frame || keyFrame == grabbed)
@@ -2784,7 +2825,9 @@ private fun DrawScope.drawOtherKeys(frames: List<Int>, scene: Scene, time: TimeS
     if (frames.isEmpty()) return
     val half = Offset(KeyFaint.width.toPx() / 2, KeyFaint.height.toPx() / 2)
     clipRect(left = max(left, 0f), right = min(right, size.width)) {
-        for (keyFrame in frames) {
+        val visible = TimelineMath.visibleFrames(frames, { time.x(scene.frameStart(it).toFloat()) }, -half.x, size.width + half.x)
+        for (i in visible) {
+            val keyFrame = frames[i]
             val x = time.x(scene.frameStart(keyFrame).toFloat())
             if (x < -half.x || x > size.width + half.x) continue
             outline.rewind()

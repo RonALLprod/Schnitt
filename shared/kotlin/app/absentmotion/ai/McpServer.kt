@@ -142,17 +142,6 @@ object McpServer {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    internal fun startLocal(port: Int, token: String) {
-        this.port = port
-        this.token = token
-        secure = false
-        runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress("127.0.0.1", port)) } }
-            .getOrNull()?.let { socket ->
-                server = socket
-                thread(isDaemon = true, name = "Schnitt MCP test") { acceptLoop(socket) }
-            }
-    }
-
     private fun start(port: Int, token: String) {
         val context = appContext
         val generation = epoch.incrementAndGet()

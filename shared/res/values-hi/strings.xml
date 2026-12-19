@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">इस पिन को डुप्लिकेट करें</string>
     <string name="puppet_show_mesh">मेश दिखाएं</string>
     <string name="puppet_auto_key">ऑटो-की</string>
+    <string name="settings_layer_stripes">लेयर धारियाँ</string>
+    <string name="settings_stripes_frames">फ़्रेम</string>
+    <string name="settings_stripes_fixed">स्थिर</string>
+    <string name="settings_stripes_width">धारी की चौड़ाई</string>
+    <string name="settings_stripes_gap">धारी का अंतर</string>
 </resources>
 

@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">Deze pin dupliceren</string>
     <string name="puppet_show_mesh">Mesh tonen</string>
     <string name="puppet_auto_key">Automatische sleutel</string>
+    <string name="settings_layer_stripes">Laagstrepen</string>
+    <string name="settings_stripes_frames">Frames</string>
+    <string name="settings_stripes_fixed">Vast</string>
+    <string name="settings_stripes_width">Streepbreedte</string>
+    <string name="settings_stripes_gap">Streepafstand</string>
 </resources>
 

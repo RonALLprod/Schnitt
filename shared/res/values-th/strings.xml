@@ -7946,5 +7946,10 @@
     <string name="puppet_duplicate_pin">ทำสำเนาหมุดนี้</string>
     <string name="puppet_show_mesh">แสดงเมช</string>
     <string name="puppet_auto_key">คีย์อัตโนมัติ</string>
+    <string name="settings_layer_stripes">ลายแถบเลเยอร์</string>
+    <string name="settings_stripes_frames">เฟรม</string>
+    <string name="settings_stripes_fixed">คงที่</string>
+    <string name="settings_stripes_width">ความกว้างลาย</string>
+    <string name="settings_stripes_gap">ระยะห่างลาย</string>
 </resources>
 

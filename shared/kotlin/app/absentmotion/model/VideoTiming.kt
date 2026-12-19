@@ -138,8 +138,6 @@ private val timings = object : LinkedHashMap<NodeKey, VideoTiming>(64, 0.75f, tr
 val Layer.videoTiming: VideoTiming
     get() = NodeKey(node).let { key -> synchronized(timings) { timings[key] } ?: VideoTiming(this).also { made -> synchronized(timings) { timings[key] = made } } }
 
-fun Layer.mediaTimeMs(timeMs: Double): Double = videoTiming.mediaMs(timeMs - startTime)
-
 fun Layer.steppedMs(timeMs: Double): Double {
     val effect = effects.firstOrNull { it["id"] == "absent.timequant" && it["hidden"] != "true" } ?: return timeMs
     if (endTime <= startTime) return timeMs

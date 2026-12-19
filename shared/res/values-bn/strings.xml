@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">এই পিনটি অনুলিপি করুন</string>
     <string name="puppet_show_mesh">মেশ দেখান</string>
     <string name="puppet_auto_key">স্বয়ংক্রিয় কী</string>
+    <string name="settings_layer_stripes">স্তরের ডোরা</string>
+    <string name="settings_stripes_frames">ফ্রেম</string>
+    <string name="settings_stripes_fixed">স্থির</string>
+    <string name="settings_stripes_width">ডোরার প্রস্থ</string>
+    <string name="settings_stripes_gap">ডোরার ফাঁক</string>
 </resources>
 

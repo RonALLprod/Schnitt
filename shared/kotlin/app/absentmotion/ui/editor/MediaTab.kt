@@ -476,20 +476,6 @@ private fun MediaTile(modifier: Modifier, icon: ImageVector, label: String, acti
     }
 }
 @Composable
-private fun ColumnScope.MediaSquare(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
-    val tint = animatedColor(if (active) Am.Accent else Am.OnDark)
-    val press = remember { MutableInteractionSource() }
-    Column(
-        Modifier.fillMaxWidth().weight(1f).pressScale(press, TilePress).animatedBackground(if (active) Am.Accent.copy(alpha = 0.16f) else Am.Well)
-            .clickable(press, LocalIndication.current, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = tint)
-        Text(label, Modifier.padding(horizontal = 4.dp), color = tint, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
-
-@Composable
 internal fun EditorCamera(state: EditorState, scope: kotlinx.coroutines.CoroutineScope) {
     val context = LocalContext.current
     CameraScreen(state.scene.width.toFloat() / state.scene.height, onClose = { state.cameraOpen = false }) { uri, video ->

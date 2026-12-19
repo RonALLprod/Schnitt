@@ -91,34 +91,6 @@ fun AdaptiveWindow(maxCardWidth: Dp, maxCardHeight: Dp, heightRatio: Float? = nu
     }
 }
 
-@Composable
-fun AdaptivePanes(
-    modifier: Modifier = Modifier,
-    sideWeight: Float = 0.42f,
-    side: @Composable ColumnScope.() -> Unit,
-    main: @Composable ColumnScope.() -> Unit,
-) {
-    val space = LocalAdaptiveSpace.current
-    if (space != null && space.wide) Row(modifier, horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        Column(Modifier.weight(1f - sideWeight).fillMaxHeight(), content = main)
-        Column(Modifier.weight(sideWeight).fillMaxHeight(), content = side)
-    } else Column(modifier) {
-        main()
-        side()
-    }
-}
-
-@Composable
-fun AdaptiveSections(sections: List<@Composable ColumnScope.() -> Unit>, modifier: Modifier = Modifier) {
-    val columns = LocalAdaptiveSpace.current?.columns ?: 1
-    if (columns <= 1 || sections.size <= 1) Column(modifier) { sections.forEach { it() } }
-    else Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        val perColumn = (sections.size + columns - 1) / columns
-        sections.chunked(perColumn).forEach { part -> Column(Modifier.weight(1f)) { part.forEach { it() } } }
-        repeat(columns - (sections.size + perColumn - 1) / perColumn) { Box(Modifier.weight(1f)) }
-    }
-}
-
 private val LogoBack = Color(0xFF171B20)
 
 @Composable

@@ -7946,5 +7946,10 @@
     <string name="puppet_duplicate_pin">このピンを複製</string>
     <string name="puppet_show_mesh">メッシュを表示</string>
     <string name="puppet_auto_key">自動キー</string>
+    <string name="settings_layer_stripes">レイヤーの縞模様</string>
+    <string name="settings_stripes_frames">フレーム</string>
+    <string name="settings_stripes_fixed">固定</string>
+    <string name="settings_stripes_width">縞の幅</string>
+    <string name="settings_stripes_gap">縞の間隔</string>
 </resources>
 

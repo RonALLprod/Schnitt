@@ -7946,5 +7946,10 @@
     <string name="puppet_duplicate_pin">이 핀 복제</string>
     <string name="puppet_show_mesh">메시 표시</string>
     <string name="puppet_auto_key">자동 키</string>
+    <string name="settings_layer_stripes">레이어 줄무늬</string>
+    <string name="settings_stripes_frames">프레임</string>
+    <string name="settings_stripes_fixed">고정</string>
+    <string name="settings_stripes_width">줄무늬 너비</string>
+    <string name="settings_stripes_gap">줄무늬 간격</string>
 </resources>
 

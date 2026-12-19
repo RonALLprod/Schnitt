@@ -7955,5 +7955,10 @@
     <string name="puppet_duplicate_pin">Duplikat pin ini</string>
     <string name="puppet_show_mesh">Tampilkan mesh</string>
     <string name="puppet_auto_key">Kunci otomatis</string>
+    <string name="settings_layer_stripes">Garis lapisan</string>
+    <string name="settings_stripes_frames">Frame</string>
+    <string name="settings_stripes_fixed">Tetap</string>
+    <string name="settings_stripes_width">Lebar garis</string>
+    <string name="settings_stripes_gap">Jarak garis</string>
 </resources>
 

@@ -79,6 +79,7 @@ import app.absentmotion.effects.EffectParam
 import app.absentmotion.effects.PalettePreset
 import app.absentmotion.effects.Palettes
 import app.absentmotion.model.*
+import app.absentmotion.ui.editor.linkedNumbers
 import app.absentmotion.platform.readAtMost
 import app.absentmotion.platform.rememberDocumentPicker
 import app.absentmotion.ui.editor.pickBlipSound
@@ -110,6 +111,7 @@ import kotlinx.coroutines.withContext
 internal fun EffectSettings(state: EditorState, layer: Layer, instance: XmlNode, definition: EffectDefinition,
                             active: EffectParam?, select: (EffectParam?) -> Unit, scroll: ScrollState? = null) {
     val index = state.effectIndex
+    val displayed = linkedNumbers(state, layer, definition.params.map { PropRef.effect(index, it.id) })
     val detectScope = androidx.compose.runtime.rememberCoroutineScope()
     val enabled = definition.available
     val turn = effectTurn(definition, state.effectIndex)
@@ -154,7 +156,8 @@ internal fun EffectSettings(state: EditorState, layer: Layer, instance: XmlNode,
     val mix = definition.key in PieceEffects && (definition.key != "particles" || instance.effectProperty("depth")?.valueAt(layer.t) == "true")
     if (mix && !deskLayout) MixPiecesRow(state, layer, enabled)
     fun raw(param: EffectParam): String =
-        instance.effectProperty(param.id)?.valueAt(layer.t) ?: param.missingDefault
+        displayed[PropRef.effect(index, param.id)]?.take(param.default.split(',').size)?.joinToString(",")
+            ?: instance.effectProperty(param.id)?.valueAt(layer.t) ?: param.missingDefault
     fun set(param: EffectParam, text: String, gesture: Boolean = false) {
         if (state.selectedId != layer.id || state.effectIndex != index || state.selected?.effects?.getOrNull(index)?.get("id") != instance["id"]) return
         select(param)

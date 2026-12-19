@@ -8166,17 +8166,25 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="one">Została około %1$d sekunda</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="few">Zostały około %1$d sekundy</item>
+
+        <item quantity="many">Zostało około %1$d sekund</item>
+
+        <item quantity="other">Zostało około %1$d sekundy</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="one">Została około %1$d minuta</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="few">Zostały około %1$d minuty</item>
+
+        <item quantity="many">Zostało około %1$d minut</item>
+
+        <item quantity="other">Zostało około %1$d minuty</item>
 
     </plurals>
 
@@ -8216,5 +8224,10 @@
     <string name="puppet_duplicate_pin">Zduplikuj ten pin</string>
     <string name="puppet_show_mesh">Pokaż siatkę</string>
     <string name="puppet_auto_key">Automatyczny klucz</string>
+    <string name="settings_layer_stripes">Prążki warstw</string>
+    <string name="settings_stripes_frames">Klatki</string>
+    <string name="settings_stripes_fixed">Stałe</string>
+    <string name="settings_stripes_width">Szerokość prążka</string>
+    <string name="settings_stripes_gap">Odstęp prążków</string>
 </resources>
 

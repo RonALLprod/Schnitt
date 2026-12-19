@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
     private var cameFromEditor = false
     private var exportingFromList by mutableStateOf<Scene?>(null)
     private var imported by mutableStateOf<List<ImportReport>>(emptyList())
+    private var importPreview by mutableStateOf<ImportReport?>(null)
     private var sharedMedia by mutableStateOf<List<SharedMedia>>(emptyList())
     private var editingTemplate by mutableStateOf<String?>(null)
     private var firstRun by mutableStateOf<FirstRun?>(null)
@@ -196,7 +197,7 @@ class MainActivity : ComponentActivity() {
     private val deskMenu = object : app.absentmotion.desk.DeskMenuHost {
         override val context: Context get() = this@MainActivity
         override val editor: EditorState? get() = this@MainActivity.editor
-        override val canStartProject: Boolean get() = editor == null && editingTemplate == null && exportingFromList == null && deskSheet == null && app.absentmotion.ui.home.DeskModals.open == 0
+        override val canStartProject: Boolean get() = editor == null && editingTemplate == null && exportingFromList == null && importPreview == null && deskSheet == null && app.absentmotion.ui.home.DeskModals.open == 0
         override val canImportLink: Boolean get() = canStartProject && !opening && !openingProject && projectLinkInput == null
         override val linkedFolders: List<Pair<String, () -> Unit>> get() = app.absentmotion.platform.LinkedMediaTrees.saved(this@MainActivity).map { raw ->
             val tree = Uri.parse(raw)
@@ -426,7 +427,7 @@ class MainActivity : ComponentActivity() {
                                             onHistory = { historyFor = Triple(it.id, it.title, it.damaged) }, onSettings = deskMenu::openSettings, changes = projectsChanged,
                                             newTick = deskNewTick, onCollect = ::collectMedia, engine = { engine },
                                             onImportLink = { if (!opening && !openingProject) projectLinkInput = "" },
-                                            dropEnabled = projectLinkInput == null && editingTemplate == null && exportingFromList == null && !opening && deskSheet == null,
+                                            dropEnabled = projectLinkInput == null && editingTemplate == null && exportingFromList == null && importPreview == null && !opening && deskSheet == null,
                                         )
                                     }
                                 }
@@ -437,13 +438,24 @@ class MainActivity : ComponentActivity() {
                                 onTemplate = ::openTemplate, onTemplateProject = ::projectFromTemplate,
                                 onHistory = { historyFor = Triple(it.id, it.title, it.damaged) }, onCollect = ::collectMedia, changes = projectsChanged, engine = { engine },
                                 onImportLink = { if (!opening && !openingProject) projectLinkInput = "" },
-                                dropEnabled = projectLinkInput == null && editingTemplate == null && exportingFromList == null && !opening,
+                                dropEnabled = projectLinkInput == null && editingTemplate == null && exportingFromList == null && importPreview == null && !opening,
                             )
                         }
                         editingTemplate?.let { id ->
                             CompositionLocalProvider(LocalDensity provides dense) { TemplateEditor(id, engine, settings, onClose = { editingTemplate = null }, onContinue = ::projectFromTemplate) }
                         }
                         exportingFromList?.let { ExportScreen(it, 0, engine, settings, fromProjectList = true, outdated) { exportingFromList = null } }
+                        importPreview?.let { report ->
+                            CompositionLocalProvider(LocalDensity provides dense) {
+                                Box(Modifier.fillMaxSize().enterFade()) {
+                                    app.absentmotion.ui.home.ProjectPreviewScreen(
+                                        store, engine, report.id,
+                                        onOpen = { id -> importPreview = null; projectsChanged++; open(id) },
+                                        onClose = { importPreview = null; projectsChanged++ },
+                                    )
+                                }
+                            }
+                        }
                         app.absentmotion.ui.export.PresetSharing.preset?.let { app.absentmotion.ui.export.PresetShareScreen(it, engine, settings) { app.absentmotion.ui.export.PresetSharing.preset = null } }
                         LowMemoryNotice()
                     }
@@ -535,7 +547,7 @@ class MainActivity : ComponentActivity() {
                     VersionHistory(store, id, title, engine, onRestore = { restoreVersion(id, it) }, onDelete = if (damaged) { { deleteDamaged(id) } } else null) { historyFor = null }
                 }
                 val offer = recovered
-                val homeFree = open == null && first == null && !opening && editingTemplate == null && exportingFromList == null && app.absentmotion.ui.export.PresetSharing.preset == null && offer == null && crashed == null && !problemShown && imported.isEmpty() && whatsNew == null
+                val homeFree = open == null && first == null && !opening && editingTemplate == null && exportingFromList == null && importPreview == null && app.absentmotion.ui.export.PresetSharing.preset == null && offer == null && crashed == null && !problemShown && imported.isEmpty() && whatsNew == null
                 if (Updater.fromNotification && !Updater.hidden && Updater.busy) UpdateDialog()
                 else if (problemShown) Unit
                 else if (open == null && !opening && app.absentmotion.platform.SafeMode.offered) SafeModeDialog(
@@ -548,7 +560,7 @@ class MainActivity : ComponentActivity() {
                     onRestore = { seenCrash(outdated != null); offer?.let { answerRecovery(it, true) } },
                     onDiscard = { seenCrash(outdated != null); offer?.let { answerRecovery(it, false) } },
                     onClose = { seenCrash(outdated != null) },
-                ) else if (open == null && first == null && !opening && editingTemplate == null && exportingFromList == null && app.absentmotion.ui.export.PresetSharing.preset == null) {
+                ) else if (open == null && first == null && !opening && editingTemplate == null && exportingFromList == null && importPreview == null && app.absentmotion.ui.export.PresetSharing.preset == null) {
                     val notes = whatsNew
                     if (notes != null) app.absentmotion.ui.home.WhatsNewDialog(notes) { whatsNew = null; app.absentmotion.ui.home.WhatsNewNotes.seen(this, settings) }
                     else if (homeFree && !openingProject && openFailed == null && importFailed == null && historyFor == null && sharedMedia.isNotEmpty()) {
@@ -754,7 +766,14 @@ class MainActivity : ComponentActivity() {
             }
             if (!fromLink && !quiet) failure?.let { importFailed = it }
             if (presetsAdded > 0) Toast.makeText(this@MainActivity, getString(R.string.community_added_preset), Toast.LENGTH_SHORT).show()
-            if (reports.isNotEmpty() && !quiet && homeBatch == null) imported = if (fromLink) imported + reports else reports
+            val preview = reports.firstOrNull { !it.template && !it.element }
+            val plain = reports.none { it.sections.isNotEmpty() || it.community != null }
+            if (reports.isNotEmpty() && !quiet && homeBatch == null) {
+                if (preview != null && plain) {
+                    importPreview = preview
+                    imported = emptyList()
+                } else imported = if (fromLink) imported + reports else reports
+            }
             var drawn = false
             for (report in reports) if (!report.template) {
                 val scene = withContext(Dispatchers.IO) { store.load(report.id)?.also { engine.fonts?.fetchMissing(it) } } ?: continue

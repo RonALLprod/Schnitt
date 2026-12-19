@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">Bu iğneyi çoğalt</string>
     <string name="puppet_show_mesh">Ağı göster</string>
     <string name="puppet_auto_key">Otomatik anahtar</string>
+    <string name="settings_layer_stripes">Katman şeritleri</string>
+    <string name="settings_stripes_frames">Kareler</string>
+    <string name="settings_stripes_fixed">Sabit</string>
+    <string name="settings_stripes_width">Şerit genişliği</string>
+    <string name="settings_stripes_gap">Şerit aralığı</string>
 </resources>
 

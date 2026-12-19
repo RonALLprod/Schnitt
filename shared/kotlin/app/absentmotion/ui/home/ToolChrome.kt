@@ -78,18 +78,6 @@ internal fun ToolCaption(text: String, icon: ImageVector? = null) {
     }
 }
 
-@Composable
-internal fun ToolRow(title: String, value: String? = null, onClick: (() -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 15.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), color = Am.HomeInk, fontSize = 13.sp)
-        if (value != null) Text(value, color = Am.HomeMid, fontSize = 13.sp, maxLines = 1)
-    }
-}
-
 /** Single-choice row with the settings' radio dot on the right. */
 @Composable
 internal fun ToolRadioRow(title: String, about: String? = null, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {

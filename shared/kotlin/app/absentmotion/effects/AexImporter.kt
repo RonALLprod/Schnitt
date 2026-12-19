@@ -185,15 +185,6 @@ object AexImporter {
         return catalog.copy(definitions = catalog.definitions + extra.filter { def -> catalog.definitions.none { it.id == def.id } }, categoryNames = catalog.categoryNames + ("custom" to "Imported"))
     }
 
-    private fun mapToBuiltin(context: Context, info: Info): EffectDefinition {
-        val catalog = EffectCatalog.read(context)
-        val found = catalog.definitions.firstOrNull { it.id in KEYS[info.category].orEmpty() }
-            ?: catalog.definitions.firstOrNull { it.id == "contourlines" }
-            ?: catalog.definitions.firstOrNull { it.id == "glow" }
-            ?: catalog.definitions.first()
-        return found
-    }
-
     private fun pipl(bytes: ByteArray): String = piplData(bytes).toString(Charsets.ISO_8859_1)
 
     private fun piplData(bytes: ByteArray): ByteArray = runCatching {
@@ -310,13 +301,4 @@ object AexImporter {
 
     private fun digest(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    private val KEYS = mapOf(
-        "trace" to listOf("contourlines", "contourgradient", "edgeglow", "glow"),
-        "glow" to listOf("glow", "lightglow", "deepglow", "edgeglow"),
-        "blur" to listOf("blur", "innerblur", "lensblur"),
-        "color" to listOf("huesaturation", "colorize", "gradientmap", "duotone"),
-        "distort" to listOf("turbulentdisplace", "ripple", "wavewarp", "twirl"),
-        "effect" to listOf("glow", "contourlines", "huesaturation", "blur"),
-    )
 }

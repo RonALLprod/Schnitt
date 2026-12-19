@@ -7950,5 +7950,10 @@
     <string name="puppet_duplicate_pin">复制此图钉</string>
     <string name="puppet_show_mesh">显示网格</string>
     <string name="puppet_auto_key">自动关键帧</string>
+    <string name="settings_layer_stripes">图层条纹</string>
+    <string name="settings_stripes_frames">帧</string>
+    <string name="settings_stripes_fixed">固定</string>
+    <string name="settings_stripes_width">条纹宽度</string>
+    <string name="settings_stripes_gap">条纹间距</string>
 </resources>
 

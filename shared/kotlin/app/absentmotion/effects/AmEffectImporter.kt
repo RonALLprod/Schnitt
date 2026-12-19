@@ -143,11 +143,6 @@ object AmEffectImporter {
         return if (extra.isEmpty()) catalog else catalog.copy(definitions = catalog.definitions + extra)
     }
 
-    internal fun duplicateOfNative(def: EffectDefinition, catalog: EffectCatalog): Boolean =
-        catalog.definitions.any {
-            !it.key.startsWith("am-") && !it.external && effectName(it.name) == effectName(def.name)
-        }
-
     internal fun effectName(value: String) = value.lowercase().replace(NonAlphanumeric, "")
 
     private fun EffectDefinition.withImages(context: Context): EffectDefinition {
@@ -655,8 +650,6 @@ object AmEffectImporter {
         s = s.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
         return header(params, textures, twins, cycles) + s
     }
-
-    private fun identityShader(): String = "uniform shader image;\nhalf4 main(float2 coord) { return image.eval(coord); }\n"
 
     private fun textureIds(source: String): Set<String> =
         Regex("""<texture\s+([^>]*)/?>""").findAll(source).mapNotNull { m ->

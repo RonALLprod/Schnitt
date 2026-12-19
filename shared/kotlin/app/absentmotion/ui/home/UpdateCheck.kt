@@ -195,20 +195,6 @@ private fun abiPreference(abi: String?): List<String> {
     }
 }
 
-/** Release assets are published as app-<abi>.apk; keep the old names as a fallback for older tags. */
-internal fun apkCandidates(version: String, flavour: String, abi: String? = null): List<String> {
-    val legacy = apkName(version, flavour, abi)
-    if (flavour == "desktop") return listOf(legacy)
-    return buildList {
-        add(legacy)
-        for (each in abiPreference(abi)) {
-            add("app-$each.apk")
-            add("app-compatible-$each.apk")
-        }
-        add("app-universal.apk")
-    }.distinct()
-}
-
 /** Every published build, this device's ABI first. All builds share one package
  *  and signer, so the user picks any of them; the platform installer is the
  *  final guard. */
@@ -244,9 +230,6 @@ private fun apkAssetsOf(release: JSONObject, tag: String, version: String, flavo
     }
     return picked
 }
-
-private fun apkOf(release: JSONObject, tag: String, version: String, flavour: String, source: UpdateSource, abi: String?): ApkAsset? =
-    apkAssetsOf(release, tag, version, flavour, source, abi).firstOrNull()
 
 private const val SUMS = "SHA256SUMS.txt"
 private const val MANIFEST = "update-manifest.json"

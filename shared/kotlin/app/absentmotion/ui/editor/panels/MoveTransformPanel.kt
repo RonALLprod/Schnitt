@@ -68,6 +68,7 @@ import app.absentmotion.editor.place
 import app.absentmotion.editor.LayerPoints
 import app.absentmotion.editor.setPivot
 import app.absentmotion.editor.PIVOT_LIMIT
+import app.absentmotion.editor.toggleTransformRecord
 import app.absentmotion.editor.map
 import app.absentmotion.model.Pt
 import app.absentmotion.model.PropRef
@@ -189,6 +190,14 @@ internal fun MoveTransformPanel(
                     .clickable { state.openExpression(fxRef, fxLabel, fxValues) },
                 Alignment.Center,
             ) { Text("fx", color = Am.Accent, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        }
+        if (state.selectedId == layer.id) Box(
+            Modifier.align(Alignment.TopEnd).padding(end = 50.dp, top = 10.dp).size(34.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (state.recordingTransform) Color(0xFF8B2E2E) else Am.Button)
+                .clickable { state.toggleTransformRecord() },
+            Alignment.Center,
+        ) {
+            Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (state.recordingTransform) Color(0xFFFF5A5A) else Am.OnDarkDim))
         }
     }
 }

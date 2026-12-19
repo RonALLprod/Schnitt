@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">Kopyahin ang pin na ito</string>
     <string name="puppet_show_mesh">Ipakita ang mesh</string>
     <string name="puppet_auto_key">Auto-key</string>
+    <string name="settings_layer_stripes">Mga guhit ng layer</string>
+    <string name="settings_stripes_frames">Mga frame</string>
+    <string name="settings_stripes_fixed">Nakapirming</string>
+    <string name="settings_stripes_width">Lapad ng guhit</string>
+    <string name="settings_stripes_gap">Agwat ng guhit</string>
 </resources>
 

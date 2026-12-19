@@ -7946,5 +7946,10 @@
     <string name="puppet_duplicate_pin">Nhân bản ghim này</string>
     <string name="puppet_show_mesh">Hiện lưới</string>
     <string name="puppet_auto_key">Tự động đặt khóa</string>
+    <string name="settings_layer_stripes">Sọc lớp</string>
+    <string name="settings_stripes_frames">Khung hình</string>
+    <string name="settings_stripes_fixed">Cố định</string>
+    <string name="settings_stripes_width">Độ rộng sọc</string>
+    <string name="settings_stripes_gap">Khoảng cách sọc</string>
 </resources>
 

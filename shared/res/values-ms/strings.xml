@@ -7946,5 +7946,10 @@
     <string name="puppet_duplicate_pin">Duplikasi pin ini</string>
     <string name="puppet_show_mesh">Tunjuk mesh</string>
     <string name="puppet_auto_key">Kunci automatik</string>
+    <string name="settings_layer_stripes">Jalur lapisan</string>
+    <string name="settings_stripes_frames">Bingkai</string>
+    <string name="settings_stripes_fixed">Tetap</string>
+    <string name="settings_stripes_width">Lebar jalur</string>
+    <string name="settings_stripes_gap">Jarak jalur</string>
 </resources>
 

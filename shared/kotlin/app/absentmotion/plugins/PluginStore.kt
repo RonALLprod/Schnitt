@@ -372,16 +372,3 @@ class PluginStore(private val context: Context) {
         }
     }
 }
-
-internal fun InputStream.readCapped(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    var total = 0
-    while (total < limit) {
-        val read = read(buffer)
-        if (read <= 0) break
-        total += read
-        out.write(buffer, 0, read)
-    }
-    return out.toByteArray()
-}

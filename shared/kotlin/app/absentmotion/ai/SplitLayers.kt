@@ -467,15 +467,6 @@ internal class SplitEditSession private constructor(
             else -> u to v
         }
 
-        fun forPreview(preview: SplitPreview, partIndex: Int, partCount: Int, backgroundPart: Int, rotation: Int = 0): SplitEditSession {
-            val w = preview.width
-            val h = preview.height
-            val source = IntArray(w * h) { i -> (0xFF shl 24) or (preview.source[i] and 0x00FFFFFF) }
-            val owner = preview.partIndex.copyOf()
-            val alpha = ByteArray(w * h) { i -> if (owner[i] >= 0) ((preview.source[i] ushr 24).takeIf { it > 0 } ?: 255).toByte() else 0 }
-            return create(null, partIndex, partCount, backgroundPart, rotation, w, h, source, owner, alpha)
-        }
-
         fun open(result: SplitResult, rotation: Int, partIndex: Int): SplitEditSession {
             val preview = result.preview
             val cachedSource = result.source

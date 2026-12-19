@@ -81,16 +81,6 @@ internal data class FaceGuide(
     val faceHeight: Float get() = (chinY - foreheadY).coerceAtLeast(0.001f)
     val neckY: Float get() = (chinY + faceHeight * 0.18f).coerceIn(0f, 1f)
     val shoulderY: Float get() = (chinY + faceHeight * 0.75f).coerceIn(0f, 1f)
-
-    /** Hair Flow guide: root on the crown, tip past the chin, width of the hair mass. */
-    fun hairRoot() = hairRootX to hairRootY
-    fun hairTip() = hairTipX to hairTipY
-
-    fun withHair(rootX: Float, rootY: Float, tipX: Float, tipY: Float, width: Float) = copy(
-        hairRootX = rootX.coerceIn(0f, 1f), hairRootY = rootY.coerceIn(0f, 1f),
-        hairTipX = tipX.coerceIn(0f, 1f), hairTipY = tipY.coerceIn(0f, 1f),
-        hairWidth = width.coerceIn(0.01f, 1f),
-    )
 }
 
 /** Fills an Eye Blink / Hair Flow effect instance from this guide. Params that
@@ -394,5 +384,3 @@ internal object FaceGuides {
         return best
     }
 }
-
-internal fun faceGuideOrNull(context: Context, bitmap: Bitmap): FaceGuide? = FaceGuides.detectBitmap(context, bitmap)

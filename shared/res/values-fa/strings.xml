@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">کپی این پین</string>
     <string name="puppet_show_mesh">نمایش شبکه</string>
     <string name="puppet_auto_key">کلید خودکار</string>
+    <string name="settings_layer_stripes">خطوط لایه‌ها</string>
+    <string name="settings_stripes_frames">فریم‌ها</string>
+    <string name="settings_stripes_fixed">ثابت</string>
+    <string name="settings_stripes_width">عرض خط</string>
+    <string name="settings_stripes_gap">فاصله خطوط</string>
 </resources>
 

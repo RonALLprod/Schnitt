@@ -8076,17 +8076,21 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="one">Queda aproximadamente %1$d segundo</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="many">Quedan aproximadamente %1$d segundos</item>
+
+        <item quantity="other">Quedan aproximadamente %1$d segundos</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="one">Queda aproximadamente %1$d minuto</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="many">Quedan aproximadamente %1$d minutos</item>
+
+        <item quantity="other">Quedan aproximadamente %1$d minutos</item>
 
     </plurals>
 
@@ -8126,5 +8130,10 @@
     <string name="puppet_duplicate_pin">Duplicar este pin</string>
     <string name="puppet_show_mesh">Mostrar malla</string>
     <string name="puppet_auto_key">Clave automática</string>
+    <string name="settings_layer_stripes">Franjas de capas</string>
+    <string name="settings_stripes_frames">Fotogramas</string>
+    <string name="settings_stripes_fixed">Fijo</string>
+    <string name="settings_stripes_width">Ancho de franja</string>
+    <string name="settings_stripes_gap">Separación de franjas</string>
 </resources>
 

@@ -8076,17 +8076,21 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="one">Encore environ %1$d seconde</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="many">Encore environ %1$d secondes</item>
+
+        <item quantity="other">Encore environ %1$d secondes</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="one">Encore environ %1$d minute</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="many">Encore environ %1$d minutes</item>
+
+        <item quantity="other">Encore environ %1$d minutes</item>
 
     </plurals>
 
@@ -8126,5 +8130,10 @@
     <string name="puppet_duplicate_pin">Dupliquer cette épingle</string>
     <string name="puppet_show_mesh">Afficher le maillage</string>
     <string name="puppet_auto_key">Clé automatique</string>
+    <string name="settings_layer_stripes">Rayures des calques</string>
+    <string name="settings_stripes_frames">Images</string>
+    <string name="settings_stripes_fixed">Fixe</string>
+    <string name="settings_stripes_width">Largeur des rayures</string>
+    <string name="settings_stripes_gap">Espacement des rayures</string>
 </resources>
 

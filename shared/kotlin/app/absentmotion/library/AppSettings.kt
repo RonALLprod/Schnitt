@@ -298,6 +298,22 @@ class AppSettings(private val context: Context) {
         get() = timelineSnapState
         set(value) { timelineSnapState = value; prefs.edit().putBoolean("timelineSnap", value).apply() }
 
+    // Layer bar stripes: 0 follows the zoom (one stripe per frame pair), 1 uses fixed width and gap.
+    private var stripeModeState by mutableIntStateOf(prefs.getInt("stripeMode", 0).coerceIn(0, 1))
+    var stripeMode: Int
+        get() = stripeModeState
+        set(value) { stripeModeState = value.coerceIn(0, 1); prefs.edit().putInt("stripeMode", stripeModeState).apply() }
+
+    private var stripeWidthState by mutableIntStateOf(prefs.getInt("stripeWidthDp", 3).coerceIn(1, 16))
+    var stripeWidthDp: Int
+        get() = stripeWidthState
+        set(value) { stripeWidthState = value.coerceIn(1, 16); prefs.edit().putInt("stripeWidthDp", stripeWidthState).apply() }
+
+    private var stripeGapState by mutableIntStateOf(prefs.getInt("stripeGapDp", 3).coerceIn(1, 16))
+    var stripeGapDp: Int
+        get() = stripeGapState
+        set(value) { stripeGapState = value.coerceIn(1, 16); prefs.edit().putInt("stripeGapDp", stripeGapState).apply() }
+
     private var transitionInPreviewState by mutableStateOf(prefs.getBoolean("transitionInPreview", false))
 
     var transitionInPreview: Boolean

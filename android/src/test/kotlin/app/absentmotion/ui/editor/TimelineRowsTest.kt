@@ -3,6 +3,7 @@ package app.absentmotion.ui.editor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,6 +58,39 @@ class TimelineRowsTest {
                 assertEquals("scroll $scroll row $row", shows, row in shown)
             }
         }
+    }
+
+    @Test fun visibleFramesMatchTheLinearScan() {
+        val frames = (0..200).toList()
+        val x = { f: Int -> f * 2f - 100f }
+        val slices = listOf(-20f to 130f, -500f to -300f, 250f to 1000f, -200f to 500f, -100f to -100f, 300f to 300f)
+        for ((minX, maxX) in slices) {
+            val shown = TimelineMath.visibleFrames(frames, x, minX, maxX)
+            val expected = frames.indices.filter { x(frames[it]) in minX..maxX }
+            assertEquals("window $minX..$maxX", expected, shown.toList())
+        }
+        assertTrue(TimelineMath.visibleFrames(emptyList(), x, -1f, 1f).isEmpty())
+        // Non-decreasing x (two frames at the same x) never drops a frame.
+        val flat = listOf(0, 1, 2, 3)
+        val same = TimelineMath.visibleFrames(flat, { 5f }, -10f, 10f)
+        assertEquals(listOf(0, 1, 2, 3), same.toList())
+    }
+
+    @Test fun stripeSpanFollowsMode() {
+        assertArrayEquals(floatArrayOf(6f, 6f), TimelineMath.stripeSpan(0, 6f, 3, 4, 2f), 0.001f)
+        assertArrayEquals(floatArrayOf(6f, 8f), TimelineMath.stripeSpan(1, 5f, 3, 4, 2f), 0.001f)
+    }
+
+    @Test fun stripeStartKeepsTheOldFramePairingAndFixedSpans() {
+        // width == gap reproduces the former frame-pair stripes: gap, stripe, gap, ...
+        val frame = listOf(-5f, 0f, 5.9f, 6f, 10f, 12f, 17.9f, 18f).map { TimelineMath.stripeStart(0f, it, 6f, 6f) }
+        assertEquals(listOf(-6f, 6f, 6f, 6f, 6f, 18f, 18f, 18f), frame)
+        // Fixed width and gap: stripes at 8..12, 20..24, so a view starting at 13 shows 20 next.
+        assertEquals(20f, TimelineMath.stripeStart(0f, 13f, 4f, 8f), 0f)
+        assertEquals(20f, TimelineMath.stripeStart(0f, 21f, 4f, 8f), 0f)
+        assertEquals(8f, TimelineMath.stripeStart(0f, 7f, 4f, 8f), 0f)
+        // A stripe that starts left of the bar still shows its visible part.
+        assertEquals(-6f, TimelineMath.stripeStart(0f, -5f, 6f, 6f), 0f)
     }
 
     private fun up(consumed: Boolean) = PointerInputChange(

@@ -8166,17 +8166,25 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="one">Осталась примерно %1$d секунда</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="few">Осталось примерно %1$d секунды</item>
+
+        <item quantity="many">Осталось примерно %1$d секунд</item>
+
+        <item quantity="other">Осталось примерно %1$d секунды</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="one">Осталась примерно %1$d минута</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="few">Осталось примерно %1$d минуты</item>
+
+        <item quantity="many">Осталось примерно %1$d минут</item>
+
+        <item quantity="other">Осталось примерно %1$d минуты</item>
 
     </plurals>
 
@@ -8216,5 +8224,10 @@
     <string name="puppet_duplicate_pin">Дублировать этот пин</string>
     <string name="puppet_show_mesh">Показать сетку</string>
     <string name="puppet_auto_key">Автоключ</string>
+    <string name="settings_layer_stripes">Полосы слоёв</string>
+    <string name="settings_stripes_frames">Кадры</string>
+    <string name="settings_stripes_fixed">Фиксированные</string>
+    <string name="settings_stripes_width">Ширина штриха</string>
+    <string name="settings_stripes_gap">Интервал штрихов</string>
 </resources>
 

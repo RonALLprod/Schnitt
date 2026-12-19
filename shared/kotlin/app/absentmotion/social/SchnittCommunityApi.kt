@@ -549,8 +549,6 @@ class SchnittCommunityApi(private val token: String = "") {
         return upload("${SchnittServices.COMMUNITY_API}/assets?kind=${encode(kind)}&name=${encode(file.name)}", file, mime)
     }
 
-    fun deleteMedia(id: String) { request("DELETE", "${SchnittServices.COMMUNITY_API}/media/$id") }
-
     fun mediaUrl(id: String): String = "${SchnittServices.COMMUNITY_API}/media/$id"
     fun assetUrl(id: String): String = "${SchnittServices.COMMUNITY_API}/assets/$id"
 
@@ -582,45 +580,6 @@ class SchnittCommunityApi(private val token: String = "") {
         } finally {
             connection.disconnect()
         }
-    }
-
-    /**
-     * Follows the worker's media redirect only to allowlisted hosts:
-     * the worker itself, or a public R2 bucket (*.r2.dev).
-     */
-    fun openMedia(id: String): ByteArray {
-        var url = mediaUrl(id)
-        var hops = 0
-        while (hops++ < 3) {
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 120_000
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "Schnitt")
-                if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
-            }
-            try {
-                val status = connection.responseCode
-                if (status in 300..399) {
-                    val location = connection.getHeaderField("Location") ?: throw SchnittSocialException("not_found")
-                    val target = URI(url).resolve(location)
-                    val host = target.host?.lowercase(Locale.ROOT) ?: ""
-                    val port = target.port
-                    if (!target.scheme.equals("https", true) || target.userInfo != null || (port != -1 && port != 443) ||
-                        !(host == SchnittServices.HOST || host.endsWith(".r2.dev"))
-                    ) throw SchnittSocialException("invalid_response")
-                    url = target.toString()
-                    continue
-                }
-                if (status !in 200..299) throw SchnittSocialException("not_found")
-                val length = connection.contentLengthLong
-                if (length > SchnittServices.VIDEO_MAX_BYTES) throw SchnittSocialException("file_too_large")
-                return connection.inputStream.use { it.readBytesCapped(SchnittServices.VIDEO_MAX_BYTES) }
-            } finally {
-                connection.disconnect()
-            }
-        }
-        throw SchnittSocialException("invalid_response")
     }
 
     /** Streams a media file (following the allowlisted redirect) to [dest]. */

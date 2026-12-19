@@ -323,6 +323,7 @@ internal fun EditorRows(settings: AppSettings) {
     DurationRow(settings)
     Divider(16.dp)
     SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
+    StripeRows(settings)
     Divider(16.dp)
     SwitchRow(stringResource(R.string.beat_snap), settings.beatSnap, enabled = true) { settings.beatSnap = it }
     Divider(16.dp)
@@ -663,6 +664,35 @@ internal fun AiRows() {
 }
 
 @Composable
+private fun StripeRows(settings: AppSettings) {
+    ChoicesBlock(R.string.settings_layer_stripes) {
+        Choices(listOf(R.string.settings_stripes_frames, R.string.settings_stripes_fixed), settings.stripeMode) { settings.stripeMode = it }
+    }
+    if (settings.stripeMode == 1) {
+        StripeAmountRow(stringResource(R.string.settings_stripes_width), settings.stripeWidthDp) { settings.stripeWidthDp = it }
+        StripeAmountRow(stringResource(R.string.settings_stripes_gap), settings.stripeGapDp) { settings.stripeGapDp = it }
+    }
+}
+
+@Composable
+private fun StripeAmountRow(label: String, value: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Am.HomeInk, fontSize = if (DESK) 14.sp else 12.sp, fontWeight = if (DESK) FontWeight.Normal else FontWeight.Bold)
+        StripeStep("-", value > 1) { onChange(value - 1) }
+        Text("$value dp", Modifier.width(50.dp), color = Am.Navy, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        StripeStep("+", value < 16) { onChange(value + 1) }
+    }
+}
+
+@Composable
+private fun StripeStep(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Am.Card).alpha(if (enabled) 1f else 0.35f).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = Am.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
 private fun ChoicesBlock(@StringRes label: Int, note: (@Composable () -> Unit)? = null, choices: @Composable () -> Unit) {
     if (DESK) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -686,6 +716,13 @@ private fun ChoicesBlock(@StringRes label: Int, note: (@Composable () -> Unit)? 
         note()
     }
     Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+internal fun DebugLogRow() {
+    var open by remember { mutableStateOf(false) }
+    LinkRow("Debug log") { open = true }
+    if (open) DebugLogScreen { open = false }
 }
 
 @Composable

@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">اس پن کی نقل بنائیں</string>
     <string name="puppet_show_mesh">میش دکھائیں</string>
     <string name="puppet_auto_key">خودکار کلید</string>
+    <string name="settings_layer_stripes">لیئر دھاریاں</string>
+    <string name="settings_stripes_frames">فریم</string>
+    <string name="settings_stripes_fixed">مقرر</string>
+    <string name="settings_stripes_width">دھاری کی چوڑائی</string>
+    <string name="settings_stripes_gap">دھاریوں کا فاصلہ</string>
 </resources>
 

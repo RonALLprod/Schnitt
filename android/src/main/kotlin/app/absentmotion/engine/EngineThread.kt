@@ -145,9 +145,6 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     /** Waits until the parsed catalog is published. Effects compile in the background after that. */
     internal suspend fun awaitEffects() { catalogReady.await() }
 
-    /** Waits until every effect shader has been compiled into the native engine. */
-    internal suspend fun awaitEffectsLoaded() { effectJob?.join() }
-
     /** Loads one effect in the background so a new effect shows without blocking the caller. */
     fun loadEffectAsync(definition: EffectDefinition) {
         mediaScope.launch {

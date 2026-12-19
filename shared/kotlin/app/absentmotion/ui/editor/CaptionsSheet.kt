@@ -384,9 +384,11 @@ private fun SetupScreen(
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(stringResource(R.string.caption_model), color = Am.OnDark, fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
+                val precise = CaptionModel.preciseFits(LocalContext.current)
+                val models = if (precise) listOf(0, 1) else listOf(0)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    Choices(listOf(stringResource(R.string.caption_model_standard), stringResource(R.string.caption_model_precision)).mapIndexed { i, text -> if (installed[i]) modelName(text) else text },
-                        if (style.highPrecision) 1 else 0) { onStyle(style.copy(highPrecision = it == 1)) }
+                    Choices(models.map { i -> stringResource(if (i == 0) R.string.caption_model_standard else R.string.caption_model_precision).let { if (installed[i]) modelName(it) else it } },
+                        models.indexOf(if (style.highPrecision) 1 else 0)) { onStyle(style.copy(highPrecision = models[it] == 1)) }
                 }
             }
             Line(stringResource(R.string.caption_appearance), Modifier.clickable { onAppearance(!appearanceOpen) }) {

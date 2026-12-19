@@ -8346,17 +8346,33 @@
 
 <plurals name="import_eta_seconds">
 
-        <item quantity="one">About %1$d second left</item>
+        <item quantity="zero">بقيت حوالي %1$d ثانية</item>
 
-        <item quantity="other">About %1$d seconds left</item>
+        <item quantity="one">بقيت حوالي %1$d ثانية</item>
+
+        <item quantity="two">بقيت حوالي %1$d ثانيتين</item>
+
+        <item quantity="few">بقيت حوالي %1$d ثوانٍ</item>
+
+        <item quantity="many">بقيت حوالي %1$d ثانية</item>
+
+        <item quantity="other">بقيت حوالي %1$d ثانية</item>
 
     </plurals>
 
 <plurals name="import_eta_minutes">
 
-        <item quantity="one">About %1$d minute left</item>
+        <item quantity="zero">بقيت حوالي %1$d دقيقة</item>
 
-        <item quantity="other">About %1$d minutes left</item>
+        <item quantity="one">بقيت حوالي %1$d دقيقة</item>
+
+        <item quantity="two">بقيت حوالي %1$d دقيقتين</item>
+
+        <item quantity="few">بقيت حوالي %1$d دقائق</item>
+
+        <item quantity="many">بقيت حوالي %1$d دقيقة</item>
+
+        <item quantity="other">بقيت حوالي %1$d دقيقة</item>
 
     </plurals>
 
@@ -8396,5 +8412,10 @@
     <string name="puppet_duplicate_pin">نسخ هذا الدبوس</string>
     <string name="puppet_show_mesh">إظهار الشبكة</string>
     <string name="puppet_auto_key">مفتاح تلقائي</string>
+    <string name="settings_layer_stripes">خطوط الطبقات</string>
+    <string name="settings_stripes_frames">الإطارات</string>
+    <string name="settings_stripes_fixed">ثابت</string>
+    <string name="settings_stripes_width">عرض الخط</string>
+    <string name="settings_stripes_gap">المسافة بين الخطوط</string>
 </resources>
 

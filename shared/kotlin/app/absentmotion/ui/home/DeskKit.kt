@@ -286,18 +286,6 @@ internal fun <T> DeskDropdown(
 }
 
 @Composable
-internal fun DeskSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).deskPress(8.dp)
-            .clickable { onChange(!checked) }.padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f), color = Am.HomeInk, fontSize = 14.sp)
-        ThinSwitch(checked, enabled = true, offTrack = Am.SwitchOff, onTrack = Am.HomeAccent.copy(alpha = 0.5f), onThumb = Am.HomeAccent, onChange = onChange)
-    }
-}
-
-@Composable
 internal fun DeskMessage(text: String, onClose: () -> Unit) {
     DeskModal(onClose, 440.dp, onEnter = onClose) {
         Text(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), color = Am.HomeInk, fontSize = 14.sp, lineHeight = 20.sp)

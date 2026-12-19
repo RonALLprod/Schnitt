@@ -50,16 +50,6 @@ object DepthAnything {
     fun file(context: Context, model: Model = Default) = File(context.filesDir, "models/depth/${model.file}")
     fun installed(context: Context, model: Model = Default) = file(context, model).length() == model.bytes
 
-    /** "NNAPI", "XNNPACK" or "CPU"; used by diagnostics and the depth sheet. */
-    fun backendName(context: Context, model: Model = Default): String {
-        open(context, model)
-        return when (backends[model]) {
-            Backend.Nnapi -> "NNAPI"
-            Backend.Xnnpack -> "XNNPACK"
-            else -> "CPU"
-        }
-    }
-
     /** Safe inference parallelism for the selected backend. */
     fun workerCount(context: Context, model: Model = Default): Int {
         open(context, model)

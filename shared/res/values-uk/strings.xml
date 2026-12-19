@@ -8224,5 +8224,10 @@
     <string name="puppet_duplicate_pin">Дублювати цей пін</string>
     <string name="puppet_show_mesh">Показати сітку</string>
     <string name="puppet_auto_key">Автоключ</string>
+    <string name="settings_layer_stripes">Штрихи шарів</string>
+    <string name="settings_stripes_frames">Кадри</string>
+    <string name="settings_stripes_fixed">Фіксовані</string>
+    <string name="settings_stripes_width">Ширина штриха</string>
+    <string name="settings_stripes_gap">Проміжок між штрихами</string>
 </resources>
 

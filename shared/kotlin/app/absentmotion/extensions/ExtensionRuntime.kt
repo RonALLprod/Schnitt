@@ -121,30 +121,6 @@ object ExtensionRuntime {
     }
 
     /**
-     * A settings override declared by an extension. Extensions describe intent
-     * through properties; the app validates every key against its own allow-list
-     * before anything is applied, so a bundle can never reach a property the
-     * manifest does not grant through one of the `settings.write` /
-     * `project.settings` capabilities.
-     */
-    fun settingOverrides(): Map<String, String> {
-        val state = loaded() ?: return emptyMap()
-        val out = LinkedHashMap<String, String>()
-        for (extension in state.installed) {
-            if (!extension.enabled) continue
-            val caps = extension.manifest.capabilities
-            if ("settings.write" !in caps && "project.settings" !in caps) continue
-            for (prop in extension.manifest.properties) {
-                if (!prop.id.startsWith("setting.")) continue
-                val key = prop.id.removePrefix("setting.")
-                if (!key.matches(Regex("[A-Za-z][A-Za-z0-9.]{0,63}"))) continue
-                out[key] = state.values[extension.id to prop.id] ?: prop.default
-            }
-        }
-        return out
-    }
-
-    /**
      * Timeline visual overrides. A bundle may restyle the timeline
      * (`timeline.tracks`) without touching playback logic. Only the accent is
      * exposed: the timeline has no honest consumer for a row count or density.

@@ -75,8 +75,6 @@ object Motion {
     fun <T> enter() = tween<T>(EnterMs, easing = EaseOut)
     fun <T> exit() = tween<T>(ExitMs, easing = EaseIn)
     fun <T> fast() = tween<T>(FastMs, easing = EaseOut)
-    fun <T> menuEnter() = tween<T>(250, easing = Overshoot)
-    fun <T> menuExit() = tween<T>(200, easing = EaseIn)
 }
 
 object Scrims {
@@ -120,13 +118,6 @@ fun rememberWindowFade(onClose: () -> Unit): WindowFade {
 }
 
 fun Modifier.windowFade(fade: WindowFade): Modifier = graphicsLayer { alpha = fade.alpha.value }
-
-@Composable
-fun Modifier.windowFadeIn(): Modifier {
-    val p = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { p.animateTo(1f, tween(WindowFadeMs, easing = Motion.EaseOut)) }
-    return graphicsLayer { alpha = p.value }
-}
 
 @Composable
 fun animatedColor(target: Color): Color = animateColorAsState(target, Motion.fast(), label = "tint").value

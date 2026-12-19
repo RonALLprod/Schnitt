@@ -582,31 +582,37 @@ Implemented and covered by the Android unit suite:
 - Depth sorting is skipped when depth ordering is off: painter's order is the layer stack.
 - `SeeLayers` reuses thread-local layer storage instead of allocating a vector of Layer copies
   per 3D frame.
+- Parent lookup resolves through one map per pass (`LayerParents`, built once in `SeeLayers`)
+  instead of scanning the sibling list for every layer.
 - `previewDirtyRanges` compares nodes recursively without building two mirrored trees, and
   dirty cached frames are removed against merged ranges with a binary search.
+- The cached-frame run list is memoised in `FrameStore` and invalidated on every change, so the
+  timeline redraw no longer rebuilds it each frame.
 - Capture restores the text time before clearing `capturing`, so it no longer pays a warm-up
   render per captured frame.
 - Media-strip frame lookup walks a monotonic index instead of rescanning the frame list per
   tile.
-- The complexity divisor memo keeps two scenes, so switching between the root and a group
-  no longer re-walks the tree.
-- The full-resolution offscreen surface used for accurate blur, grabbing and encoding is
-  cached per target instead of allocated every frame.
+- The complexity divisor memo keeps two scenes, so switching between the root and a group no
+  longer re-walks the tree.
+- Timeline keyframe drawing finds the visible frame range by binary search and iterates only
+  that slice, for keyframes and other keys alike.
+- Layer stripes are themeable in Settings: Frames (follows zoom, the old look) or Fixed, with
+  stripe width and gap from 1 to 16 dp.
+- Previously unwired UI is back: the point path-controllers dialog, the flex layout dialog,
+  the transform record dot, the debug log screen, the project preview after an import, and
+  value-linked numbers in the transform and effect panels.
+- Ukrainian import ETA plurals are translated, and the External effect category exists in
+  every language.
 
 Still open, and why:
 
 - GPU group-precompose and pixel-buffer surface reuse (P1, P7): a snapshot may alias the
   surface texture, and the plan itself flags the ordering as unproven. Reusing them without a
   device-verified ordering could corrupt frames, so they stay allocated per frame.
-- The meter frame loops (no idle exit without a restart signal) and themeable layer stripes:
-  UI/theme work, not covered by this pass.
+- The full-resolution offscreen layer surface (accurate blur, grabbing, encoding) is NOT
+  reused: the fresh-surface behaviour was kept after a desktop effects test failed
+  identically with and without the reuse, and a snapshot may alias the texture.
+- Meter frame loops: `Meters` exits after silence plus settle, but `LevelMeter` still wakes
+  every frame while playing; giving all meters one shared clock is UI work not done here.
 - An orbit gesture and a true editor viewport camera: the presets orient a real camera layer;
   a free-fly viewport is a separate feature.
-- Parent lookup: `EffectivePlacement` now resolves parents through one map per pass
-  (`LayerParents`), built once in `SeeLayers`, instead of scanning the sibling list for
-  every layer.
-- The cached-frame run list is memoised in `FrameStore` and invalidated on every change,
-  so the timeline redraw no longer rebuilds it each frame.
-- The full-resolution offscreen surface (accurate blur, grabbing, encoding) is NOT reused:
-  the fresh-surface behaviour was kept after a desktop effects test failed identically with
-  and without the reuse, and a snapshot may alias the texture. The plan's own caution applies.

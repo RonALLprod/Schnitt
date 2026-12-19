@@ -366,6 +366,7 @@ private fun Page(
                             PlaybackAdvancedRows(settings)
                             DemoModeRow(settings, onDemoMode)
                             AiGpuRow()
+                            DebugLogRow()
                         }
                         SettingsSection.Tools, SettingsSection.Language -> Unit
                     }

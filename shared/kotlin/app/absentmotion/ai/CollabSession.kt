@@ -563,18 +563,6 @@ internal object CollabSession {
             .put("frame", frame).put("sel", selectedId ?: -1).put("sellabel", selectedLabel).toString(), patient = false)
     }
 
-    /** Guest -> host explicit edit operation. The host applies it to its own
-     *  scene (role-checked) and rebroadcasts the resulting patch, so guests
-     *  always converge on host state. Ops: layer.add / layer.set /
-     *  layer.delete / layer.select / scene.change. */
-    fun sendOp(op: String, id: Long = 0, aboveId: Long = -1, xml: String = "", mediaXmls: List<String> = emptyList()) {
-        if (stopped || mode == CollabMode.Off) return
-        val media = JSONArray()
-        mediaXmls.forEach { media.put(it) }
-        emit(hostId, JSONObject().put("t", "op").put("from", selfId).put("op", op)
-            .put("id", id).put("above", aboveId).put("xml", xml).put("media", media).toString())
-    }
-
     /** Asks the host for the current full scene (guest resync). */
     fun requestResync() {
         if (!isHost) emit(hostId, JSONObject().put("t", "info").put("from", selfId).toString())

@@ -15,8 +15,6 @@ import kotlin.coroutines.coroutineContext
 internal class ModelNotReady : Exception(AppText.get(R.string.ai_model_not_ready_foss))
 
 internal const val MODEL_ASSET = "absent_bg.abg"
-internal fun needsCopy(target: File, stamp: File, version: String): Boolean =
-    !target.isFile || !stamp.isFile || stamp.readText() != version
 
 internal object BackgroundRemoval {
     val AVAILABLE: Boolean by lazy {

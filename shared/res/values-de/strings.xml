@@ -8036,5 +8036,10 @@
     <string name="puppet_duplicate_pin">Diesen Pin duplizieren</string>
     <string name="puppet_show_mesh">Netz zeigen</string>
     <string name="puppet_auto_key">Auto-Key</string>
+    <string name="settings_layer_stripes">Ebenenstreifen</string>
+    <string name="settings_stripes_frames">Frames</string>
+    <string name="settings_stripes_fixed">Fest</string>
+    <string name="settings_stripes_width">Streifenbreite</string>
+    <string name="settings_stripes_gap">Streifenabstand</string>
 </resources>
 

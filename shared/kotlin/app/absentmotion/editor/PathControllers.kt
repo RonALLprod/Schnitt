@@ -94,9 +94,7 @@ suspend fun EditorState.setPathControllersParented(layerId: Long, parented: Bool
     if (controllers.isEmpty()) return
     val source = scene.layer(layerId) ?: return
     val m = matrixOf(engine.layerMatrix(layerId, timeMs))
-    val inv = Matrix().also { m.invert(it) }
     fun toWorld(p: Pt): Pt = floatArrayOf(p.x, p.y).also { m.mapPoints(it) }.let { Pt(it[0], it[1]) }
-    fun toLocal(p: Pt): Pt = floatArrayOf(p.x, p.y).also { inv.mapPoints(it) }.let { Pt(it[0], it[1]) }
     edit { s -> controllers.fold(s) { acc, c ->
         val raw = c.node[LOCAL]?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }
         val stored = if (raw != null && raw.size >= 2) Pt(raw[0], raw[1]) else c.locationAt(timeMs)

@@ -81,8 +81,6 @@ internal object PuppetRig {
         return out
     }
 
-    fun hasRig(instance: XmlNode, t: Float): Boolean = point(instance, at(0), t) != null
-
     private fun write(instance: XmlNode, i: Int, t: Float, snap: ClosedFloatingPointRange<Float>,
                       at: Pt? = null, angle: Float? = null, length: Float? = null, parent: Int? = null): XmlNode {
         var out = instance
@@ -125,11 +123,6 @@ internal object PuppetRig {
         }
         return out
     }
-
-    fun bindPin(instance: XmlNode, pin: Int, bone: Int, weight: Float, t: Float,
-                snap: ClosedFloatingPointRange<Float>): XmlNode =
-        instance.withEffectProperty(pinBone(pin), "float", "${bone + 1}", t, snap)
-            .withEffectProperty(pinWeight(pin), "float", "${weight.coerceIn(0f, 1f)}", t, snap)
 
     fun pinBoneOf(instance: XmlNode, pin: Int, t: Float): Int =
         ((number(instance, pinBone(pin), t) ?: 0f).toInt() - 1)
