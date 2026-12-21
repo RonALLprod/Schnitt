@@ -109,6 +109,9 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     var useShots by remember(source.id) { mutableStateOf(true) }
     var building by remember(source.id) { mutableStateOf(false) }
     var notice by remember(source.id) { mutableStateOf("") }
+    var every by remember(source.id) { mutableIntStateOf(1) }
+    var loop by remember(source.id) { mutableStateOf(true) }
+    var shuffle by remember(source.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pickKey = listOf(analysis, mode, band, sensitivity)
     var picked by remember(source.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
@@ -242,6 +245,14 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             BeatTagPill("Planos", selected = useShots) { useShots = !useShots }
         }
         Spacer(Modifier.height(6.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1, 2, 4).forEach { n ->
+                BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n", selected = every == n) { every = n }
+            }
+            BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
+            BeatTagPill("Mezclar orden", selected = shuffle) { shuffle = !shuffle }
+        }
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BeatTagPill(if (building) "Analizando…" else "Crear montaje", selected = true) {
                 val ready = analysis
@@ -254,7 +265,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                             bandsUsed.map { b -> ready.pick(b, BeatMode.Hits, sensitivity).map { it.atMs.roundToInt() } }
                         }
                         val shots = if (useShots) withContext(Dispatchers.IO) { clips.associate { it.id to detectShots(context, it) } } else emptyMap()
-                        val made = state.applyMontage(source.id, drumHits, shots)
+                        val made = state.applyMontage(source.id, drumHits, shots, every, loop, if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0)
                         building = false
                         if (made > 0) onClose() else notice = "Sin cortes: añade videos más largos o sube la sensibilidad"
                     }

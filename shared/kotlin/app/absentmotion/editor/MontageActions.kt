@@ -10,9 +10,16 @@ import app.absentmotion.platform.Context
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Masks depend on layer order, so masks and masked layers are left untouched. */
+private fun Scene.isMaskedOrMask(id: Long): Boolean {
+    val list = layers
+    val i = list.indexOfFirst { it.id == id }
+    return i >= 0 && (list.isMask(i) || (i + 1 < list.size && list.isMask(i + 1)))
+}
+
 /** Video layers the montage may cut up, in timeline order. */
 internal fun Scene.montageClips(audioId: Long): List<Layer> =
-    layers.filter { it.id != audioId && it.kind != "audio" && it.mediaFill?.video == true }
+    layers.filter { it.id != audioId && it.kind != "audio" && it.mediaFill?.video == true && !isMaskedOrMask(it.id) }
         .sortedBy { it.startTime }
 
 /** Replaces [originals] with trimmed copies placed as [pieces] say. */
@@ -31,12 +38,15 @@ private fun Scene.rebuild(originals: List<Layer>, pieces: List<MontagePiece>): S
 }
 
 /** Builds the montage from drum hits (times relative to the audio layer). Returns the piece count. */
-internal fun EditorState.applyMontage(audioId: Long, drumHitsMs: List<List<Int>>, shots: Map<Long, List<Int>>): Int {
+internal fun EditorState.applyMontage(audioId: Long, drumHitsMs: List<List<Int>>, shots: Map<Long, List<Int>>,
+    every: Int = 1, loop: Boolean = true, seed: Int = 0,
+): Int {
     val audio = scene.layer(audioId)?.takeIf { it.soundUri != null } ?: return 0
     val originals = scene.montageClips(audioId)
-    val cuts = mergeCuts(drumHitsMs).map { scene.frameStart(scene.frameAt(audio.startTime + it)) }
-    val clips = originals.map { MontageClip(it.id, it.endTime - it.startTime + 1, shots[it.id].orEmpty()) }
-    val pieces = planMontage(cuts, clips)
+    val cuts = paceCuts(mergeCuts(drumHitsMs), every).map { scene.frameStart(scene.frameAt(audio.startTime + it)) }
+    val ordered = if (seed == 0) originals else originals.shuffled(kotlin.random.Random(seed))
+    val clips = ordered.map { MontageClip(it.id, it.endTime - it.startTime + 1, shots[it.id].orEmpty()) }
+    val pieces = planMontage(cuts, clips, loop = loop)
     if (pieces.isEmpty()) return 0
     edit { it.rebuild(originals, pieces) }
     return pieces.size

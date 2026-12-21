@@ -10,9 +10,10 @@ data class MontagePiece(val clipId: Long, val startMs: Int, val sourceInMs: Int,
  * Magnetic montage: one piece per beat interval, back to back, with no gaps.
  * Clips alternate in the given order. Each clip continues where it left off,
  * jumping to its next shot change when the piece would otherwise straddle one.
- * Clips too short for an interval are skipped; stops when none fits.
+ * Clips too short for an interval are skipped. When none fits, [loop] starts
+ * the material over; without it the montage stops there.
  */
-fun planMontage(beatsMs: List<Int>, clips: List<MontageClip>, minPieceMs: Int = 120): List<MontagePiece> {
+fun planMontage(beatsMs: List<Int>, clips: List<MontageClip>, minPieceMs: Int = 120, loop: Boolean = false): List<MontagePiece> {
     val cuts = ArrayList<Int>()
     for (beat in beatsMs.sorted()) {
         if (beat >= 0 && (cuts.isEmpty() || beat - cuts.last() >= minPieceMs.coerceAtLeast(1))) cuts.add(beat)
@@ -23,8 +24,14 @@ fun planMontage(beatsMs: List<Int>, clips: List<MontageClip>, minPieceMs: Int = 
     var next = 0
     for (i in 0 until cuts.size - 1) {
         val length = cuts[i + 1] - cuts[i]
-        val index = clips.indices.map { (next + it) % clips.size }
-            .firstOrNull { clips[it].durationMs - used[it] >= length } ?: break
+        fun fits() = clips.indices.map { (next + it) % clips.size }
+            .firstOrNull { clips[it].durationMs - used[it] >= length }
+        var found = fits()
+        if (found == null && loop) {
+            used.fill(0)
+            found = fits()
+        }
+        val index = found ?: break
         val clip = clips[index]
         var from = used[index]
         for (shot in clip.shotsMs.sorted()) {
@@ -86,3 +93,6 @@ fun List<MontagePiece>.cutBefore(atMs: Int): List<MontagePiece> {
         else p.copy(sourceInMs = p.sourceInMs + skip, durationMs = p.durationMs - skip)
     }.packed(first().startMs)
 }
+
+/** Keeps one cut out of [every], to slow the pace of the montage. */
+fun paceCuts(cuts: List<Int>, every: Int): List<Int> = cuts.filterIndexed { i, _ -> i % every.coerceAtLeast(1) == 0 }
