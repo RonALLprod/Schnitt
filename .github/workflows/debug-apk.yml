@@ -49,7 +49,12 @@ jobs:
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
       - name: Pruebas y APK
-        run: ./gradlew :app:testFossDebugUnitTest :app:assembleFossDebug -PamAbi=arm64-v8a --no-daemon
+        run: |
+          if ! ./gradlew :app:testFossDebugUnitTest :app:assembleFossDebug -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; then
+            grep -E '^e: |FAILED|AssertionError|error:|What went wrong' -A2 build.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+            echo
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: schnitt-debug-arm64
