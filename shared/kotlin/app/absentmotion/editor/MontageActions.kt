@@ -5,6 +5,7 @@ import app.absentmotion.audio.soundUri
 import app.absentmotion.model.Layer
 import app.absentmotion.model.Scene
 import app.absentmotion.model.VideoTiming
+import app.absentmotion.model.isMask
 import app.absentmotion.model.trimmedTo
 import app.absentmotion.platform.Context
 import kotlin.math.abs
