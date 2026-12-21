@@ -52,6 +52,12 @@ import app.absentmotion.ui.editor.panels.PanelSwitch
 import app.absentmotion.ui.theme.Am
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.absentmotion.editor.applyMontage
+import app.absentmotion.editor.cutVideoBeforePlayhead
+import app.absentmotion.editor.detectShots
+import app.absentmotion.editor.montageClips
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -99,6 +105,11 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         analysis = result.getOrNull()
         if (result.isFailure) error = noSoundText
     }
+    var drums by remember(source.id) { mutableIntStateOf(3) }
+    var useShots by remember(source.id) { mutableStateOf(true) }
+    var building by remember(source.id) { mutableStateOf(false) }
+    var notice by remember(source.id) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val pickKey = listOf(analysis, mode, band, sensitivity)
     var picked by remember(source.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
     LaunchedEffect(pickKey) {
@@ -221,6 +232,39 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             Text(stringResource(R.string.beat_markers), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             PanelSwitch(markers) { markers = it }
         }
+        Spacer(Modifier.height(16.dp))
+        Text("Montaje magnético de clips", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Bombo", "Snare", "Hi-hat").forEachIndexed { i, name ->
+                BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
+            }
+            BeatTagPill("Planos", selected = useShots) { useShots = !useShots }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BeatTagPill(if (building) "Analizando…" else "Crear montaje", selected = true) {
+                val ready = analysis
+                if (ready != null && drums != 0 && !building) {
+                    building = true
+                    scope.launch {
+                        val bandsUsed = listOf(BeatBand.Bass, BeatBand.Mid, BeatBand.High).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
+                        val clips = state.scene.montageClips(source.id)
+                        val drumHits = withContext(Dispatchers.Default) {
+                            bandsUsed.map { b -> ready.pick(b, BeatMode.Hits, sensitivity).map { it.atMs.roundToInt() } }
+                        }
+                        val shots = if (useShots) withContext(Dispatchers.IO) { clips.associate { it.id to detectShots(context, it) } } else emptyMap()
+                        val made = state.applyMontage(source.id, drumHits, shots)
+                        building = false
+                        if (made > 0) onClose() else notice = "Sin cortes: añade videos más largos o sube la sensibilidad"
+                    }
+                }
+            }
+            BeatTagPill("Cortar lo anterior", selected = false) {
+                if (!building && state.cutVideoBeforePlayhead(source.id)) onClose()
+            }
+        }
+        if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
     }, footer = {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
