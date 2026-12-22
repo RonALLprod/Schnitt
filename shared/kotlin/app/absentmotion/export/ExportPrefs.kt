@@ -60,6 +60,6 @@ internal fun settingsFromJson(o: JSONObject, fallback: ExportSettings): ExportSe
         pick("motionBlur", MotionBlur.entries, fallback.motionBlur),
         hardwareInterpolation = o.optBoolean("hardwareInterpolation", fallback.hardwareInterpolation),
         transparent = o.optBoolean("transparent", fallback.transparent),
-        motionBlurScale = o.optDouble("motionBlurScale", fallback.motionBlurScale.toDouble()).toFloat().takeIf { it in 0.25f..8f } ?: fallback.motionBlurScale,
+        motionBlurScale = o.optDouble("motionBlurScale", fallback.motionBlurScale.toDouble()).toFloat().takeIf { it in 0.25f..12f } ?: fallback.motionBlurScale,
     ).fixedFormat(app.absentmotion.platform.platformSdk)
 }
