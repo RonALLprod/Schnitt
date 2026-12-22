@@ -84,7 +84,7 @@ internal fun detectShots(context: Context, layer: Layer, stepMs: Int = 200): Lis
         var last: IntArray? = null
         for (local in 0..(layer.endTime - layer.startTime) step stepMs) {
             val timeUs = timing.mediaMs(local.toDouble()).roundToInt() * 1000L
-            val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST) ?: continue
+            val frame = retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 96, 96) ?: continue
             val histogram = IntArray(16)
             for (y in 0 until 24) for (x in 0 until 24) {
                 val c = frame.getPixel(x * frame.width / 24, y * frame.height / 24)

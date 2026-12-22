@@ -58,6 +58,10 @@ import app.absentmotion.editor.applyMontage
 import app.absentmotion.editor.cutVideoBeforePlayhead
 import app.absentmotion.editor.detectShots
 import app.absentmotion.editor.montageClips
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -264,7 +268,11 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                         val drumHits = withContext(Dispatchers.Default) {
                             bandsUsed.map { b -> ready.pick(b, BeatMode.Hits, sensitivity).map { it.atMs.roundToInt() } }
                         }
-                        val shots = if (useShots) withContext(Dispatchers.IO) { clips.associate { it.id to detectShots(context, it) } } else emptyMap()
+                        val shots = if (useShots) withContext(Dispatchers.IO) {
+                            // Several clips at once, capped so the phone does not run out of video decoders.
+                            val decoders = Semaphore(4)
+                            clips.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
+                        } else emptyMap()
                         val made = state.applyMontage(source.id, drumHits, shots, every, loop, if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0)
                         building = false
                         if (made > 0) onClose() else notice = "Sin cortes: añade videos más largos o sube la sensibilidad"

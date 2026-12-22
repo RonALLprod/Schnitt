@@ -35,9 +35,9 @@ jobs:
       - name: Restore Skia build outputs
         uses: actions/cache@v4
         with:
-          path: third_party/skia/out
-          key: skia-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
-          restore-keys: skia-
+          path: third_party/skia
+          key: skia-full-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
+          restore-keys: skia-full-
       - name: Prepare the source as F-Droid does
         run: |
           rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
