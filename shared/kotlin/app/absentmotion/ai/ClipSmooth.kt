@@ -85,7 +85,7 @@ internal fun smoothPlan(layer: Layer, media: MediaDeclaration, projectFps: Int, 
     val k = min(1.0, MAX_SMOOTH_SIDE.toDouble() / min(w, h))
     fun even(v: Double) = max(2, (v / 2).roundToInt() * 2)
     val seconds = layer.matteSeconds(media)
-    return SmoothPlan(fps, (seconds * fps).toInt() + 1, even(w * k), even(h * k), seconds, (layer.meanSpeed() * fps / projectFps).toFloat(), layer.processFromMs)
+    return SmoothPlan(fps, (seconds * fps).toInt() + 1, even(w * k), even(h * k), seconds, (layer.meanSpeed() * fps / projectFps * smoothing.blurScale.coerceIn(0.25f, 8f)).toFloat(), layer.processFromMs)
 }
 
 internal fun Layer.meanSpeed(): Double {
