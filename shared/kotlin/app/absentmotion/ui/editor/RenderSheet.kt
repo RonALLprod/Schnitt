@@ -52,7 +52,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
     var quality by remember(layer.id) { mutableIntStateOf(1) }
     var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Medium)) }
     val rendered = layer.aiMarks.any { it.kind == AiKind.Smooth }
-    val speed = remember(layer) { VideoTiming(layer).speed(0.0).toFloat() }
+    val speed = remember(layer) { VideoTiming(layer).speed(0.0) }
     val smoothing = when (quality) {
         0 -> Smoothing(FrameInterpolation.Off, SmoothLevel.Medium, MotionBlur.entries[blur])
         1 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.Medium, MotionBlur.entries[blur])
