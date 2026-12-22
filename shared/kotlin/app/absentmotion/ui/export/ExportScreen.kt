@@ -1527,6 +1527,16 @@ private fun SmoothingFields(scene: Scene, s: ExportSettings, w: Int, h: Int, onC
     Field(stringResource(R.string.export_motion_blur), onHelp = onHelp) {
         Segments(MotionBlur.entries.map { Choice(it) }, s.motionBlur, { stringResource(it.label) }, onReason) { onChange(s.copy(motionBlur = it)) }
         Hint(stringResource(R.string.export_motion_blur_hint))
+        if (s.motionBlur != MotionBlur.Off) {
+            val intensity = s.motionBlurScale.coerceIn(0.25f, 8f)
+            Field("Optical-flow blur intensity", "${"%.2f".format(intensity)}×") {
+                ExportSlider(((intensity - 0.25f) / 7.75f).coerceIn(0f, 1f)) {
+                    onChange(s.copy(motionBlurScale = (0.25f + it * 7.75f).coerceIn(0.25f, 8f)))
+                }
+                Ends("0.25×", "8×")
+                Hint("Scales the motion vectors used by the blur. Higher values create much longer trails; extreme values can smear details.")
+            }
+        }
     }
 }
 
