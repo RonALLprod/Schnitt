@@ -198,8 +198,9 @@ data class ExportSettings(
     val bitrateMbps: Int = 50,
     val hardwareInterpolation: Boolean = false,
     val transparent: Boolean = false,
+    val motionBlurScale: Float = 1f,
 ) {
-    val smoothing: Smoothing get() = Smoothing(interpolation, interpolationLevel, motionBlur)
+    val smoothing: Smoothing get() = Smoothing(interpolation, interpolationLevel, motionBlur, motionBlurScale)
     val clear: Boolean get() = transparent && canBeClear(container, codec)
 }
 
