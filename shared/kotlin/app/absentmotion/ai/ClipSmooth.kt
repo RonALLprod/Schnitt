@@ -85,7 +85,7 @@ internal fun smoothPlan(layer: Layer, media: MediaDeclaration, projectFps: Int, 
     val k = min(1.0, MAX_SMOOTH_SIDE.toDouble() / min(w, h))
     fun even(v: Double) = max(2, (v / 2).roundToInt() * 2)
     val seconds = layer.matteSeconds(media)
-    return SmoothPlan(fps, (seconds * fps).toInt() + 1, even(w * k), even(h * k), seconds, (layer.meanSpeed() * fps / projectFps * smoothing.blurScale.coerceIn(0.25f, 8f)).toFloat(), layer.processFromMs)
+    return SmoothPlan(fps, (seconds * fps).toInt() + 1, even(w * k), even(h * k), seconds, (layer.meanSpeed() * fps / projectFps * smoothing.blurScale.coerceIn(0.25f, 12f)).toFloat(), layer.processFromMs)
 }
 
 internal fun Layer.meanSpeed(): Double {
@@ -243,7 +243,7 @@ internal val Smoothing.option: String get() = "${method.name}:${level.name}:${bl
 
 internal fun smoothingOf(option: String?): Smoothing? {
     val parts = option?.split(':') ?: return null
-    val scale = parts.getOrNull(3)?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0.25f..8f } ?: 1f
+    val scale = parts.getOrNull(3)?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0.25f..12f } ?: 1f
     return Smoothing(
         FrameInterpolation.entries.firstOrNull { it.name == parts.getOrNull(0) } ?: return null,
         SmoothLevel.entries.firstOrNull { it.name == parts.getOrNull(1) } ?: return null,
