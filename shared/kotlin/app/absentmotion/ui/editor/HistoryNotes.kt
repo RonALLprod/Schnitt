@@ -84,7 +84,7 @@ internal fun HistoryNotes(state: EditorState, modifier: Modifier = Modifier) {
     // Closes the gaps of the main track once a cut, trim, move or delete has settled.
     LaunchedEffect(state) {
         snapshotFlow { state.scene to state.gestureOpen }.collect { (scene, busy) ->
-            if (!busy) scene.packedMainTrack().let { if (it !== scene) state.amend(it) }
+            if (!busy) scene.packedMainTrack().let { if (it.node !== scene.node) state.amend(it) }
         }
     }
 }
