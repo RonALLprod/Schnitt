@@ -53,7 +53,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
     val hasAi = Tier.has(Feature.AiSmooth)
     var quality by remember(layer.id) { mutableIntStateOf(1) }
     var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Medium)) }
-    var blurStrength by remember(layer.id) { mutableFloatStateOf(2f) }
+    var blurStrength by remember(layer.id) { mutableFloatStateOf(4f) }
     val rendered = layer.aiMarks.any { it.kind == AiKind.Smooth }
     val speed = remember(layer) { VideoTiming(layer).speed(0.0) }
     val smoothing = when (quality) {
@@ -104,7 +104,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             color = Am.OnDarkDim, fontSize = 12.sp,
         )
         Spacer(Modifier.height(10.dp))
-        Text("Motion blur (nítido, con detalle)", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Motion Blur · Optical Flow", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MotionBlur.entries.forEachIndexed { i, level -> BeatTagPill(stringResource(level.label), selected = blur == i) { blur = i } }
@@ -113,16 +113,16 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Intensidad del rastro", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text("${(blurStrength * 100).roundToInt()}%", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${(blurStrength * 10).roundToInt() / 10f}×", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Slider(
                 value = blurStrength,
                 onValueChange = { blurStrength = it },
-                valueRange = 0.25f..8f,
+                valueRange = 0.25f..12f,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("0.25×", color = Am.OnDarkDim, fontSize = 11.sp)
-                Text("8×", color = Am.OnDarkDim, fontSize = 11.sp)
+                Text("12×", color = Am.OnDarkDim, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
