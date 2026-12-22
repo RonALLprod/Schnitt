@@ -76,7 +76,7 @@ class SmoothingTest {
         assertArrayEquals(high, Smoothing(FrameInterpolation.Flow, SmoothLevel.High).flowParams(medium), 0f)
         assertFalse(Smoothing().active)
         assertTrue(Smoothing(blur = MotionBlur.Low).active)
-        assertEquals(listOf(0f, 90f, 180f, 360f), MotionBlur.entries.map { it.shutter })
+        assertEquals(listOf(0f, 90f, 180f, 360f, 720f), MotionBlur.entries.map { it.shutter })
     }
 
     @Test fun mediumPicksTheSameFramesAsBeforeAndOffWithoutBlurLeavesTheFrameAlone() {
