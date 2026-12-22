@@ -1094,7 +1094,7 @@ object AmEffectImporter {
     )
 
     private fun mapCategory(category: String) = when (category) {
-        "blur" -> "blur"; "color" -> "color"; "distort" -> "distort"; "procedural" -> "stylize"; "3d" -> "3d"
+        "blur" -> "blur"; "color", "glow" -> "color"; "distort" -> "distort"; "procedural" -> "stylize"; "3d" -> "3d"
         "text" -> "text"; "repeat" -> "repeat"; "matte" -> "key"; "transform" -> "move"; "opacity" -> "color"
         else -> "other"
     }
