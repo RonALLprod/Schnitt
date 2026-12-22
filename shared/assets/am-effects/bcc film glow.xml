@@ -124,6 +124,23 @@ avg += texture2DCv(tex, clamp(st + oL * texOff, 0.0, 1.0)) * wL;
 }
 return avg / max(cSum, EPS);
 }
+vec4 radialOuterBlur(sampler2D tex, vec2 st, float radiusPx, vec2 texSize) {
+    vec2 texel = 1.0 / max(texSize, vec2(1.0));
+    vec4 sum = texture2DCv(tex, st) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        vec2 direction = vec2(cos(angle), sin(angle));
+        vec2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        vec2 outerOffset = direction * radiusPx * texel;
+        sum += texture2DCv(tex, clamp(st + innerOffset, 0.0, 1.0)) * 0.05;
+        sum += texture2DCv(tex, clamp(st - innerOffset, 0.0, 1.0)) * 0.05;
+        sum += texture2DCv(tex, clamp(st + outerOffset, 0.0, 1.0)) * 0.05;
+        sum += texture2DCv(tex, clamp(st - outerOffset, 0.0, 1.0)) * 0.05;
+        weightSum += 0.2;
+    }
+    return sum / max(weightSum, EPS);
+}
 void main() {
 vec2 uv = acScreenNorm;
 float taps = getTaps(float(quality));
@@ -158,9 +175,8 @@ gl_FragColor = blurPass(glowB.texture, to, uv, ks);
 return;
 }
 if (acPass == 3) {
-vec2 to = vec2(1.0 / glowA.size.x, 0.0);
 float ks = r2 * (taps / 10.0);
-gl_FragColor = blurPass(glowA.texture, to, uv, ks);
+gl_FragColor = radialOuterBlur(glowC.texture, uv, ks, glowC.size);
 return;
 }
 vec4 src = texture2DCv(inputImg.texture, uv);
