@@ -301,6 +301,8 @@ class EditorState(
     var audioFxFocus by mutableStateOf<Int?>(null)
     var beatMarkersOpen by mutableStateOf(false)
     var beatLinkOpen by mutableStateOf(false)
+    var editModeOpen by mutableStateOf(false)
+    var renderOpen by mutableStateOf(false)
     var effectIndex by mutableIntStateOf(-1)
 
     var effectDetail by mutableStateOf<String?>(null)

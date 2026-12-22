@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import app.absentmotion.ai.aiMarks
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -233,6 +234,7 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
                 listOf(
                 listOfNotNull(presets, Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true },
                     Tile(BeatLinkTool, active = links.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true },
+                    Tile(EditModeTool) { state.playing = false; state.editModeOpen = true },
                     if (app.absentmotion.platform.PlatformFeatures.ai) Tile(AiTools) { openEffectBrowser(state, "ai") } else null),
                 // Audio effects and split audio share one row, opened as the
                 // same full rack that used to sit inside the volume panel.
@@ -290,6 +292,8 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
             if (app.absentmotion.platform.PlatformFeatures.ai && video) Tile(ReverseTool, enabled = ai.running == null, active = still.reverseMark != null) { state.playing = false; ai.apply(AiAction.Reverse) } else null,
             if (video) Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true } else null,
             if (video) Tile(BeatLinkTool, active = still.beatLinks.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true } else null,
+            if (video && app.absentmotion.platform.PlatformFeatures.ai) Tile(RenderTool, active = still.aiMarks.any { it.kind == app.absentmotion.ai.AiKind.Smooth }) { state.playing = false; state.renderOpen = true } else null,
+            if (video) Tile(EditModeTool) { state.playing = false; state.editModeOpen = true } else null,
             if (video) Tile(ScreenshotTool, enabled = !shooting) {
                 state.playing = false
                 fun shoot() {
@@ -463,6 +467,8 @@ private val CaptionTools = Tool(R.string.auto_captions, ChromeIcons.Captions, 19
 private val AiTools = Tool(R.string.ai, PanelIcons.Bot, 19.4f)
 private val BeatMarkersTool = Tool(R.string.beat_markers_title, AudioIcons.Beat, 19.4f)
 private val BeatLinkTool = Tool(R.string.beat_link, AudioIcons.Beat, 19.4f)
+private val RenderTool = Tool(R.string.render_tool, PanelIcons.Animate, 18.1f)
+private val EditModeTool = Tool(R.string.edit_mode_tool, PanelIcons.Split, 18.1f)
 private val LoopTool = Tool(R.string.loop, PanelIcons.Animate, 19.4f)
 private val AudioFxTool = Tool(R.string.volume_audio_effects, AudioIcons.Effects, 19.4f)
 private val SplitAudioTool = Tool(R.string.split_audio, AudioIcons.Effects, 19.4f)

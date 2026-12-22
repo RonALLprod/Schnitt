@@ -313,7 +313,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
 }
 
 @Composable
-private fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .height(34.dp)

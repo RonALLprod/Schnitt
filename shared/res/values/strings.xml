@@ -8583,5 +8583,7 @@
     <string name="puppet_show_mesh">Show mesh</string>
     <string name="puppet_auto_key">Auto-key</string>
     <string name="export_level_extreme">Extremo</string>
+    <string name="render_tool">Render</string>
+    <string name="edit_mode_tool">Edit</string>
 </resources>
 

@@ -213,13 +213,22 @@ half4 main(float2 p) {
     if (len > limit) v *= limit / len;
     // About one sample every 1.5 px, so long trails stay continuous.
     float n = clamp(ceil(min(len, limit) / 1.5), 8.0, 96.0);
+    // Sharp look: the samples near the middle of the shutter weigh the most, so the
+    // subject keeps its detail and only a short, fading trail forms around it.
     float4 sum = float4(0);
+    float total = 0.0;
     for (int i = 0; i < 96; i++) {
         if (float(i) >= n) break;
         float s = (float(i) + 0.5) / n - 0.5;
-        sum += float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
+        float w = 0.2 + exp(-18.0 * s * s);
+        sum += w * float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
+        total += w;
     }
-    return half4(sum / n);
+    float4 trail = sum / total;
+    float4 core = float4(image.eval(p));
+    // A quarter of the untouched frame keeps edges and texture crisp; slow areas keep more.
+    float keep = 0.25 + 0.4 * (1.0 - smoothstep(2.0, 24.0, len));
+    return half4(mix(trail, core, keep));
 }
 )";
 

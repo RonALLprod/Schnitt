@@ -24,7 +24,7 @@ internal fun Scene.montageClips(audioId: Long): List<Layer> =
         .sortedBy { it.startTime }
 
 /** Replaces [originals] with trimmed copies placed as [pieces] say. */
-private fun Scene.rebuild(originals: List<Layer>, pieces: List<MontagePiece>): Scene {
+internal fun Scene.rebuild(originals: List<Layer>, pieces: List<MontagePiece>): Scene {
     val byId = originals.associateBy { it.id }
     var out = this
     for (layer in originals) out = out.remove(layer.id)
@@ -40,14 +40,14 @@ private fun Scene.rebuild(originals: List<Layer>, pieces: List<MontagePiece>): S
 
 /** Builds the montage from drum hits (times relative to the audio layer). Returns the piece count. */
 internal fun EditorState.applyMontage(audioId: Long, drumHitsMs: List<List<Int>>, shots: Map<Long, List<Int>>,
-    every: Int = 1, loop: Boolean = true, seed: Int = 0,
+    every: Int = 1, loop: Boolean = true, seed: Int = 0, aligned: Boolean = false, minPieceMs: Int = 120,
 ): Int {
     val audio = scene.layer(audioId)?.takeIf { it.soundUri != null } ?: return 0
     val originals = scene.montageClips(audioId)
-    val cuts = paceCuts(mergeCuts(drumHitsMs), every).map { scene.frameStart(scene.frameAt(audio.startTime + it)) }
+    val cuts = paceCuts(mergeCuts(drumHitsMs, minPieceMs), every).map { scene.frameStart(scene.frameAt(audio.startTime + it)) }
     val ordered = if (seed == 0) originals else originals.shuffled(kotlin.random.Random(seed))
     val clips = ordered.map { MontageClip(it.id, it.endTime - it.startTime + 1, shots[it.id].orEmpty()) }
-    val pieces = planMontage(cuts, clips, loop = loop)
+    val pieces = if (aligned) planShotEdit(cuts, clips, minPieceMs, loop) else planMontage(cuts, clips, minPieceMs, loop)
     if (pieces.isEmpty()) return 0
     edit { it.rebuild(originals, pieces) }
     return pieces.size
@@ -70,35 +70,122 @@ internal fun EditorState.cutVideoBeforePlayhead(audioId: Long): Boolean {
     return true
 }
 
+/** Coarse 24x24 look of a frame: 16 brightness bins plus a 4x4x4 colour grid. */
+private fun lookOf(frame: android.graphics.Bitmap): IntArray {
+    val look = IntArray(16 + 64)
+    for (y in 0 until 24) for (x in 0 until 24) {
+        val c = frame.getPixel(x * frame.width / 24, y * frame.height / 24)
+        val r = c shr 16 and 255
+        val g = c shr 8 and 255
+        val b = c and 255
+        look[((r * 3 + g * 6 + b) / 10) / 16]++
+        look[16 + (r shr 6) * 16 + (g shr 6) * 4 + (b shr 6)]++
+    }
+    return look
+}
+
+private fun lookGap(a: IntArray, b: IntArray): Int = a.indices.sumOf { abs(a[it] - b[it]) }
+
 /**
- * Shot changes of a video layer, in ms from the layer start: samples small frames
- * and marks a cut where the brightness histogram jumps. Blocking; call off the UI thread.
+ * Shot changes of a video layer, in ms from the layer start. Scans small frames every
+ * [stepMs] (brightness and colour), then narrows each cut down to the exact frame.
+ * Blocking; call off the UI thread.
  */
-internal fun detectShots(context: Context, layer: Layer, stepMs: Int = 200): List<Int> {
+internal fun detectShots(context: Context, layer: Layer, stepMs: Int = 120): List<Int> {
     val uri = layer.soundUri ?: return emptyList()
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(context, android.net.Uri.parse(uri))
         val timing = VideoTiming(layer)
-        val out = ArrayList<Int>()
-        var last: IntArray? = null
-        for (local in 0..(layer.endTime - layer.startTime) step stepMs) {
+        val cache = HashMap<Int, IntArray?>()
+        fun look(local: Int): IntArray? = cache.getOrPut(local) {
             val timeUs = timing.mediaMs(local.toDouble()).roundToInt() * 1000L
-            val frame = retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 96, 96) ?: continue
-            val histogram = IntArray(16)
-            for (y in 0 until 24) for (x in 0 until 24) {
-                val c = frame.getPixel(x * frame.width / 24, y * frame.height / 24)
-                val luma = ((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10
-                histogram[luma / 16]++
-            }
-            val before = last
-            if (before != null && histogram.indices.sumOf { abs(histogram[it] - before[it]) } > 24 * 24 * 7 / 10) out.add(local)
-            last = histogram
+            retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 96, 96)?.let { lookOf(it) }
         }
-        out
+        // A cut moves about 70% of the 24x24 samples in both views; fades move far fewer.
+        val limit = 24 * 24 * 2 * 55 / 100
+        fun jumped(a: Int, b: Int): Boolean {
+            val x = look(a) ?: return false
+            val y = look(b) ?: return false
+            return lookGap(x, y) > limit
+        }
+        val length = layer.endTime - layer.startTime
+        val out = ArrayList<Int>()
+        var previous = 0
+        var local = stepMs
+        while (local <= length + stepMs - 1) {
+            val at = minOf(local, length)
+            if (at > previous && jumped(previous, at)) out.add(refineCut(previous, at) { a, b -> jumped(a, b) })
+            previous = at
+            local += stepMs
+        }
+        out.distinct()
     } catch (e: Exception) {
         emptyList()
     } finally {
         retriever.release()
     }
+}
+
+/** Video clips in time order, with their length (end inclusive, like the rest of the montage code). */
+private fun Layer.lengthMs(): Int = endTime - startTime + 1
+
+/**
+ * Magnetic timeline: pulls every video clip back so none leaves a gap, keeping order
+ * and lengths. Returns false when nothing was out of place.
+ */
+internal fun EditorState.closeGaps(audioId: Long = -1L): Boolean {
+    val clips = scene.montageClips(audioId)
+    val origin = clips.firstOrNull()?.startTime ?: return false
+    val starts = packStarts(clips.map { it.lengthMs() }, origin)
+    if (clips.zip(starts).all { (l, s) -> l.startTime == s }) return false
+    edit { scene ->
+        var out = scene
+        for ((layer, start) in clips.zip(starts)) out = out.update(layer.id) { it.withTimes(start, start + layer.lengthMs() - 1) }
+        out
+    }
+    return true
+}
+
+/** Deletes the selected video clip and pulls every later clip back over the hole. */
+internal fun EditorState.rippleDelete(layerId: Long): Boolean {
+    val clips = scene.montageClips(-1L)
+    val target = clips.firstOrNull { it.id == layerId } ?: return false
+    val gone = target.lengthMs()
+    edit { scene ->
+        var out = scene.remove(target.id)
+        for (layer in clips) if (layer.startTime > target.startTime) out = out.update(layer.id) { it.withTimes(layer.startTime - gone, layer.endTime - gone) }
+        out
+    }
+    return true
+}
+
+/** Cuts at the playhead and removes everything after it; the music is untouched. */
+internal fun EditorState.cutVideoAfterPlayhead(audioId: Long): Boolean {
+    val clips = scene.montageClips(audioId)
+    if (clips.isEmpty()) return false
+    val head = scene.frameStart(frame)
+    if (clips.none { it.endTime >= head }) return false
+    val pieces = clips.mapNotNull { l ->
+        val keep = (head - l.startTime).coerceAtMost(l.lengthMs())
+        if (keep <= 0) null else MontagePiece(l.id, l.startTime, 0, keep)
+    }
+    edit { it.rebuild(clips, pieces) }
+    return true
+}
+
+/** Splits every given clip at its shot changes (pieces stay where they were, back to back). Returns the new piece count. */
+internal fun EditorState.splitByShots(shots: Map<Long, List<Int>>, minShotMs: Int = 200): Int {
+    val clips = scene.montageClips(-1L).filter { shots[it.id].orEmpty().isNotEmpty() }
+    val pieces = ArrayList<MontagePiece>()
+    val changed = ArrayList<Layer>()
+    for (layer in clips) {
+        val spans = shotSegments(layer.lengthMs(), shots[layer.id].orEmpty(), minShotMs)
+        if (spans.size < 2) continue
+        changed.add(layer)
+        for (s in spans) pieces.add(MontagePiece(layer.id, layer.startTime + s.start, s.start, s.length))
+    }
+    if (pieces.isEmpty()) return 0
+    edit { it.rebuild(changed, pieces) }
+    return pieces.size
 }

@@ -224,6 +224,12 @@ private fun EditorBody(state: EditorState, onExit: () -> Unit) {
         }
         if (state.beatMarkersOpen) state.selected?.let { BeatMarkerSheet(state, it) { state.beatMarkersOpen = false } }
         if (state.beatLinkOpen) state.selected?.let { BeatLinkSheet(state, it) { state.beatLinkOpen = false } }
+        if (state.editModeOpen) EditModeSheet(state) { state.editModeOpen = false }
+        val renderContext = LocalContext.current
+        val renderScope = rememberCoroutineScope()
+        val renderTools = remember(state) { app.absentmotion.ai.AiTools(renderContext.applicationContext, state, renderScope) }
+        if (state.renderOpen) state.selected?.takeIf { it.mediaFill?.video == true }?.let { RenderSheet(state, it, renderTools) { state.renderOpen = false } }
+        app.absentmotion.ui.editor.effects.AiProgressDialog(renderTools)
     }
 }
 

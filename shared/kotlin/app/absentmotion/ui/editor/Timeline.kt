@@ -152,6 +152,8 @@ import app.absentmotion.editor.duplicateChosen
 import app.absentmotion.editor.pasteLayer
 import app.absentmotion.editor.canPaste
 import app.absentmotion.editor.split
+import app.absentmotion.editor.rippleDelete
+import app.absentmotion.editor.closeGaps
 import app.absentmotion.editor.groupLayersCentred
 import app.absentmotion.editor.chosenLayers
 import app.absentmotion.editor.isPlainGroup
@@ -595,6 +597,8 @@ private fun DesktopTimelineMenu(view: TimelineView) {
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.home_duplicate), fontSize = 14.sp) }, onClick = { close { state.duplicateChosen() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.timeline_split), fontSize = 14.sp) }, onClick = { close { state.split() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.delete), fontSize = 14.sp) }, onClick = { close { state.deleteChosen() } })
+                DropdownMenuItem(colors = menuColors, text = { Text("Borrar y juntar clips", fontSize = 14.sp) }, onClick = { close { id?.let { state.rippleDelete(it) } } })
+                DropdownMenuItem(colors = menuColors, text = { Text("Cerrar huecos", fontSize = 14.sp) }, onClick = { close { state.closeGaps() } })
                 if (MultiSelect.active && MultiSelect.ids.size > 1) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.structure_group), fontSize = 14.sp) }, onClick = { close { scope.launch { state.groupLayersCentred(MultiSelect.ids) } } })
                 if (MultiSelect.active && MultiSelect.ids.size > 1) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.multi_stretch_timing), fontSize = 14.sp) }, enabled = state.chosenLayers.any { it.endTime > it.startTime }, onClick = { close { state.playing = false; stretch = MultiSelect.ids } })
                 if (layer?.isPlainGroup == true && !MultiSelect.active) {
