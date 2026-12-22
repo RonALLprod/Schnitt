@@ -239,14 +239,16 @@ internal fun Layer.withSmoothed(result: String, source: String, option: String, 
     copy(node = node.with("fillVideo", result)).shiftedMedia(-processFromMs)
         .withAiMark(AiKind.Smooth, source, result, option, original, base.processFromMs, facts)
 
-internal val Smoothing.option: String get() = "${method.name}:${level.name}:${blur.name}"
+internal val Smoothing.option: String get() = "${method.name}:${level.name}:${blur.name}:${blurScale}"
 
 internal fun smoothingOf(option: String?): Smoothing? {
     val parts = option?.split(':') ?: return null
+    val scale = parts.getOrNull(3)?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0.25f..8f } ?: 1f
     return Smoothing(
         FrameInterpolation.entries.firstOrNull { it.name == parts.getOrNull(0) } ?: return null,
         SmoothLevel.entries.firstOrNull { it.name == parts.getOrNull(1) } ?: return null,
         MotionBlur.entries.firstOrNull { it.name == parts.getOrNull(2) } ?: return null,
+        scale,
     )
 }
 
