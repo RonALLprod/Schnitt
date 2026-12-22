@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,13 +53,14 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
     val hasAi = Tier.has(Feature.AiSmooth)
     var quality by remember(layer.id) { mutableIntStateOf(1) }
     var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Medium)) }
+    var blurStrength by remember(layer.id) { mutableFloatStateOf(2f) }
     val rendered = layer.aiMarks.any { it.kind == AiKind.Smooth }
     val speed = remember(layer) { VideoTiming(layer).speed(0.0) }
     val smoothing = when (quality) {
-        0 -> Smoothing(FrameInterpolation.Off, SmoothLevel.Medium, MotionBlur.entries[blur])
-        1 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.Medium, MotionBlur.entries[blur])
-        2 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.High, MotionBlur.entries[blur])
-        else -> Smoothing(FrameInterpolation.Ai, SmoothLevel.High, MotionBlur.entries[blur])
+        0 -> Smoothing(FrameInterpolation.Off, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength)
+        1 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength)
+        2 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.High, MotionBlur.entries[blur], blurStrength)
+        else -> Smoothing(FrameInterpolation.Ai, SmoothLevel.High, MotionBlur.entries[blur], blurStrength)
     }
     val previous = layer.aiMarks.firstOrNull { it.kind == AiKind.Smooth }
     val media = previous?.media ?: layer.mediaFill?.uri?.let(state.scene::media)
@@ -105,6 +108,22 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MotionBlur.entries.forEachIndexed { i, level -> BeatTagPill(stringResource(level.label), selected = blur == i) { blur = i } }
+        }
+        if (blur != MotionBlur.entries.indexOf(MotionBlur.Off)) {
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Intensidad del rastro", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("${(blurStrength * 100).roundToInt()}%", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Slider(
+                value = blurStrength,
+                onValueChange = { blurStrength = it },
+                valueRange = 0.25f..8f,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("0.25×", color = Am.OnDarkDim, fontSize = 11.sp)
+                Text("8×", color = Am.OnDarkDim, fontSize = 11.sp)
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(note, color = if (plan == null) Am.Warning else Am.OnDarkDim, fontSize = 12.sp)
