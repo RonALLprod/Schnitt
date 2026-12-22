@@ -133,11 +133,10 @@ vec4 radialOuterBlur(sampler2D tex, vec2 st, float radiusPx, vec2 texSize) {
         vec2 direction = vec2(cos(angle), sin(angle));
         vec2 innerOffset = direction * (radiusPx * 0.5) * texel;
         vec2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
         sum += texture2DCv(tex, clamp(st + innerOffset, 0.0, 1.0)) * 0.05;
-        sum += texture2DCv(tex, clamp(st - innerOffset, 0.0, 1.0)) * 0.05;
         sum += texture2DCv(tex, clamp(st + outerOffset, 0.0, 1.0)) * 0.05;
-        sum += texture2DCv(tex, clamp(st - outerOffset, 0.0, 1.0)) * 0.05;
-        weightSum += 0.2;
+        weightSum += 0.1;
     }
     return sum / max(weightSum, EPS);
 }
