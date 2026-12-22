@@ -8582,5 +8582,6 @@
     <string name="puppet_duplicate_pin">Duplicate this pin</string>
     <string name="puppet_show_mesh">Show mesh</string>
     <string name="puppet_auto_key">Auto-key</string>
+    <string name="export_level_extreme">Extremo</string>
 </resources>
 

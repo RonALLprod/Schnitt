@@ -184,15 +184,42 @@ uniform float t;
 uniform float k;
 uniform float d;
 uniform float2 size;
+float2 motion(float2 q) {
+    float4 f = float4(flow.eval(q));
+    return mix(f.rg, -f.ba, t);
+}
 half4 main(float2 p) {
-    float4 f = float4(flow.eval(p / d));
-    float2 v = mix(f.rg, -f.ba, t) * d * k;
+    float2 q = p / d;
+    float2 c0 = motion(q);
+    float2 c1 = motion(q + float2(3, 0));
+    float2 c2 = motion(q - float2(3, 0));
+    float2 c3 = motion(q + float2(0, 3));
+    float2 c4 = motion(q - float2(0, 3));
+    // Vector median: a lone wrong vector is replaced by what its neighbours agree on.
+    float2 v = c0;
+    float best = distance(c0, c1) + distance(c0, c2) + distance(c0, c3) + distance(c0, c4);
+    float s1 = distance(c1, c0) + distance(c1, c2) + distance(c1, c3) + distance(c1, c4);
+    float s2 = distance(c2, c0) + distance(c2, c1) + distance(c2, c3) + distance(c2, c4);
+    float s3 = distance(c3, c0) + distance(c3, c1) + distance(c3, c2) + distance(c3, c4);
+    float s4 = distance(c4, c0) + distance(c4, c1) + distance(c4, c2) + distance(c4, c3);
+    if (s1 < best) { best = s1; v = c1; }
+    if (s2 < best) { best = s2; v = c2; }
+    if (s3 < best) { best = s3; v = c3; }
+    if (s4 < best) { best = s4; v = c4; }
+    v *= d * k;
+    float len = length(v);
+    if (len < 0.5) return half4(image.eval(p));
+    float limit = 0.25 * max(size.x, size.y);
+    if (len > limit) v *= limit / len;
+    // About one sample every 1.5 px, so long trails stay continuous.
+    float n = clamp(ceil(min(len, limit) / 1.5), 8.0, 96.0);
     float4 sum = float4(0);
-    for (int i = 0; i < 16; i++) {
-        float s = (float(i) + 0.5) / 16.0 - 0.5;
+    for (int i = 0; i < 96; i++) {
+        if (float(i) >= n) break;
+        float s = (float(i) + 0.5) / n - 0.5;
         sum += float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
     }
-    return half4(sum / 16.0);
+    return half4(sum / n);
 }
 )";
 

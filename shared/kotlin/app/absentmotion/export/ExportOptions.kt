@@ -158,7 +158,7 @@ enum class SmoothLevel(@StringRes val label: Int) {
 }
 
 enum class MotionBlur(@StringRes val label: Int, val shutter: Float) {
-    Off(R.string.export_interpolation_off, 0f), Low(R.string.export_level_low, 90f), Medium(R.string.export_level_medium, 180f), High(R.string.export_level_high, 360f)
+    Off(R.string.export_interpolation_off, 0f), Low(R.string.export_level_low, 90f), Medium(R.string.export_level_medium, 180f), High(R.string.export_level_high, 360f), Extreme(R.string.export_level_extreme, 720f)
 }
 
 data class Smoothing(
