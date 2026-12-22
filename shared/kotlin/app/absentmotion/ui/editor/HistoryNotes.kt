@@ -1,5 +1,7 @@
 package app.absentmotion.ui.editor
 
+import androidx.compose.runtime.snapshotFlow
+import app.absentmotion.editor.packedMainTrack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -79,6 +81,12 @@ internal fun HistoryNotes(state: EditorState, modifier: Modifier = Modifier) {
         for (note in state.historyNotes) androidx.compose.runtime.key(note.id) { HistoryNoteRow(state, note) }
     }
     SmoothUpdates(state)
+    // Closes the gaps of the main track once a cut, trim, move or delete has settled.
+    LaunchedEffect(state) {
+        snapshotFlow { state.scene to state.gestureOpen }.collect { (scene, busy) ->
+            if (!busy) scene.packedMainTrack().let { if (it !== scene) state.amend(it) }
+        }
+    }
 }
 
 @Composable
