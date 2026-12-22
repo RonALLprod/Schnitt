@@ -243,7 +243,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         Text("Montaje magnético de clips", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Bombo", "Snare", "Hi-hat").forEachIndexed { i, name ->
+            listOf("808", "Snare").forEachIndexed { i, name ->
                 BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
             }
             BeatTagPill("Planos", selected = useShots) { useShots = !useShots }

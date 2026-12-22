@@ -1,5 +1,10 @@
 package app.absentmotion.ui.editor.panels
 
+import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.absentmotion.model.splitAt
+import app.absentmotion.editor.detectShots
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -373,8 +378,9 @@ private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier:
     val speedLabel = stringResource(R.string.a11y_speed)
     val secondsLabel = stringResource(R.string.speed_seconds)
     val video = layer.mediaFill?.video == true && ai.running == null
-    Column(modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+    Column(modifier.padding(top = 8.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         if (timed) RetimeButtons(state, usable, Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(36.dp))
+        Text("Duración " + formatFixed((layer.endTime - layer.startTime + 1) / 1000f, 1) + "s", Modifier.padding(horizontal = 15.dp), color = Am.OnDarkDim, fontSize = 13.sp)
         Row(Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             EffectRuler(rulerTick(speed).toFloat(), 1f, 1f, SpeedTicks.size.toFloat(), true,
                 { held[0] = state.selected }, { tick -> held[0]?.let { state.setVideoSpeed(tickSpeed(tick.roundToInt()), it) } }, state::endGesture,
@@ -385,12 +391,8 @@ private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier:
         }
         StretchRow(state, layer, Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(34.dp))
         if (timed) Row(Modifier.fillMaxWidth().height(34.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 15.dp), Arrangement.spacedBy(6.dp)) {
-            RampChip(stringResource(R.string.smooth_clip), video, layer.aiMarks.any { it.kind == AiKind.Smooth }) { state.playing = false; ai.apply(AiAction.Smooth) }
             RampChip(stringResource(R.string.speed_reverse), video, layer.reverseMark != null) { state.playing = false; ai.apply(AiAction.Reverse) }
             RampChip(stringResource(R.string.speed_freeze_frame), inside, typed = true) { state.askNumber(secondsLabel, 2f, if (PlatformFeatures.desktop) "s" else "", 0.1f, 30f, confirm = true) { state.freezeFrame(it) } }
-            RampChip(stringResource(R.string.speed_keep_pitch), layer.soundUri != null, layer.keepPitch) {
-                state.editSelected { it.copy(node = it.node.with("keepPitch", if (it.keepPitch) null else "true")) }
-            }
         }
         if (timed && layer.mediaFill?.video == true) HighQualityRow(state, layer, ai)
     }
@@ -415,9 +417,31 @@ private fun HighQualityRow(state: EditorState, layer: Layer, ai: AiTools) {
     fun pending(clip: Layer) = clip.mediaFill?.video == true && clip.mediaTimed && !clip.remapped &&
         clip.meanSpeed() < 0.999 && clip.aiMarks.none { it.kind == AiKind.Smooth }
     val slow = state.scene.layers.filter(::pending)
-    Row(Modifier.padding(horizontal = 15.dp).height(34.dp), Arrangement.spacedBy(6.dp)) {
-        RampChip("Alta calidad", ai.running == null && pending(layer)) { render(listOf(layer.id)) }
-        RampChip("Alta calidad: todos (${slow.size})", ai.running == null && slow.isNotEmpty()) { render(slow.map { it.id }) }
+    val context = LocalContext.current
+    var cutting by remember(layer.id) { mutableStateOf(false) }
+    Row(Modifier.height(34.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 15.dp), Arrangement.spacedBy(6.dp)) {
+        RampChip("Tono", layer.soundUri != null, layer.keepPitch) {
+            state.editSelected { it.copy(node = it.node.with("keepPitch", if (it.keepPitch) null else "true")) }
+        }
+        RampChip("Mayor fluidez", ai.running == null && pending(layer)) { render(listOf(layer.id)) }
+        RampChip("Fluidez en todos (${slow.size})", ai.running == null && slow.isNotEmpty()) { render(slow.map { it.id }) }
+        RampChip(if (cutting) "Buscando planos…" else "Cortar por planos", !cutting) {
+            cutting = true
+            scope.launch {
+                val shots = withContext(Dispatchers.IO) { detectShots(context, layer) }
+                if (shots.isNotEmpty() && state.scene.layer(layer.id)?.node === layer.node) state.edit { start ->
+                    var out = start
+                    var current = layer
+                    for (ms in shots) {
+                        val halves = out.splitAt(current, out.frameAt(layer.startTime + ms), out.freeLayerId()) ?: continue
+                        out = out.update(current.id) { halves.first }.add(halves.second)
+                        current = halves.second
+                    }
+                    out
+                }
+                cutting = false
+            }
+        }
     }
 }
 
