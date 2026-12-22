@@ -1,5 +1,13 @@
 package app.absentmotion.ui.editor.panels
 
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import app.absentmotion.ai.meanSpeed
+import app.absentmotion.export.Smoothing
+import app.absentmotion.export.FrameInterpolation
+import app.absentmotion.export.SmoothLevel
+import app.absentmotion.export.MotionBlur
 import app.absentmotion.audio.keepPitch
 import app.absentmotion.audio.soundUri
 import app.absentmotion.platform.PlatformFeatures
@@ -384,6 +392,32 @@ private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier:
                 state.editSelected { it.copy(node = it.node.with("keepPitch", if (it.keepPitch) null else "true")) }
             }
         }
+        if (timed && layer.mediaFill?.video == true) HighQualityRow(state, layer, ai)
+    }
+}
+
+/** Renders slowed clips with frame interpolation, only the part each clip shows. */
+@Composable
+private fun HighQualityRow(state: EditorState, layer: Layer, ai: AiTools) {
+    val scope = rememberCoroutineScope()
+    fun render(ids: List<Long>) {
+        scope.launch {
+            for (id in ids) {
+                state.playing = false
+                ai.smoothing = Smoothing(FrameInterpolation.Flow, SmoothLevel.High, MotionBlur.Off)
+                ai.apply(AiAction.Smooth, confirmed = true, target = id)
+                // Nothing started: a warning or an error needs the person first.
+                if (ai.running == null) break
+                snapshotFlow { ai.running }.first { it == null }
+            }
+        }
+    }
+    fun pending(clip: Layer) = clip.mediaFill?.video == true && clip.mediaTimed && !clip.remapped &&
+        clip.meanSpeed() < 0.999 && clip.aiMarks.none { it.kind == AiKind.Smooth }
+    val slow = state.scene.layers.filter(::pending)
+    Row(Modifier.padding(horizontal = 15.dp).height(34.dp), Arrangement.spacedBy(6.dp)) {
+        RampChip("Alta calidad", ai.running == null && pending(layer)) { render(listOf(layer.id)) }
+        RampChip("Alta calidad: todos (${slow.size})", ai.running == null && slow.isNotEmpty()) { render(slow.map { it.id }) }
     }
 }
 

@@ -86,23 +86,8 @@ private fun SmoothUpdates(state: EditorState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tools = remember(state, context, scope) { AiTools(context.applicationContext, state, scope) }
-    val keeper = remember(state, tools) { SmoothKeeper(context.applicationContext, state, tools) }
+    val keeper = remember(state, tools) { SmoothKeeper(state, tools) }
     LaunchedEffect(keeper) { keeper.watch() }
-    keeper.asking?.let { change ->
-        AlertDialog(onDismissRequest = { keeper.asking = null },
-            title = { Text(stringResource(R.string.smooth_stale_title), color = Am.OnDark) },
-            text = { Text(stringResource(R.string.smooth_stale_body), color = Am.OnDark, fontSize = 14.sp) },
-            confirmButton = {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DialogPill(stringResource(R.string.smooth_redo)) { keeper.asking = null; keeper.redo(change) }
-                    DialogPill(stringResource(R.string.smooth_remove), primary = false, editor = true) { keeper.asking = null; state.edit { it.withoutAiMark(change.id, AiKind.Smooth) } }
-                    if (state.canUndo) DialogPill(stringResource(R.string.smooth_undo_change), primary = false, editor = true) {
-                        keeper.asking = null; if (state.scene.layer(change.id)?.node === change.node) state.undo()
-                    }
-                }
-            },
-            containerColor = Am.Field)
-    }
     AiProgressDialog(tools)
 }
 

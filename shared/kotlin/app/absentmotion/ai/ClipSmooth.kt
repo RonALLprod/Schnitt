@@ -158,66 +158,30 @@ internal fun AiMark.smoothing(): Smoothing = (smoothingOf(node["option"]) ?: Smo
     if (it.method == FrameInterpolation.Ai && !app.absentmotion.Tier.has(app.absentmotion.Feature.AiSmooth)) it.copy(method = FrameInterpolation.Flow) else it
 }
 
-internal class SmoothKeeper(private val context: Context, private val state: EditorState, private val tools: AiTools) {
-    var asking by mutableStateOf<SmoothChange?>(null)
-    private val asked: MutableSet<XmlNode> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
-    private val failed: MutableSet<XmlNode> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
-
+/**
+ * Never asks and never renders on its own: when an edit leaves a rendered clip
+ * out of date, the clip goes back to its original footage (same speed and cuts),
+ * ready to be rendered once in high quality when the edit is finished.
+ */
+internal class SmoothKeeper(private val state: EditorState, private val tools: AiTools) {
     private class Seen(val busy: Boolean, val scene: Scene, val frame: Int)
 
     suspend fun watch() {
         snapshotFlow { Seen(state.playing || state.exportOpen, state.scene, state.frame) }.collectLatest { seen ->
             if (seen.busy) return@collectLatest
             delay(IDLE_MS)
-            while (state.gestureOpen || tools.running != null || asking != null) delay(WAIT_MS)
+            while (state.gestureOpen || tools.running != null) delay(WAIT_MS)
             val scene = state.scene
-            val change = scene.layers.asSequence().mapNotNull { scene.smoothChange(it) }.firstOrNull { it.node !in asked } ?: return@collectLatest
-            if (change.small && change.node !in failed) update(scene, change)
-            if (!change.small || change.node in failed) {
-                asked += change.node
-                asking = change
-            }
-        }
-    }
-
-    fun redo(change: SmoothChange) {
-        val mark = state.scene.layer(change.id)?.aiMarks?.firstOrNull { it.kind == AiKind.Smooth } ?: return
-        tools.smoothing = mark.smoothing()
-        tools.apply(AiAction.Smooth, confirmed = true, target = change.id)
-    }
-
-    private suspend fun update(scene: Scene, change: SmoothChange) {
-        val layer = scene.layer(change.id) ?: return
-        val mark = layer.aiMarks.firstOrNull { it.kind == AiKind.Smooth } ?: return
-        val base = layer.smoothSource(mark)
-        val source = base.mediaFill?.uri ?: return
-        val media = mark.media ?: scene.media(source) ?: return
-        val smoothing = mark.smoothing()
-        val plan = smoothPlan(base, media, scene.fps, smoothing) ?: return
-        state.hint(R.string.smooth_updating)
-        var made: AiMedia? = null
-        var committed = false
-        try {
-            try { state.engine.awaitVideoFrames(scene, state.timeMs) } catch (e: java.io.IOException) { android.util.Log.i("AMSmooth", "preview frame not ready: ${e.message}") }
-            withContext(Dispatchers.IO) { made = ClipSmooth.run(context, state.engine, base, media, scene.fps, smoothing) { _, _ -> } }
-            val output = made ?: return
-            if (state.scene.node !== scene.node) return
-            state.amend(scene.update(change.id) { it.withSmoothed(output.declaration.uri, source, smoothing.option, media, base, smoothFacts(base, plan, scene.fps)) }
-                .withMedia(output.declaration))
-            committed = true
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed += change.node
-        } catch (_: OutOfMemoryError) {
-            failed += change.node
-        } finally {
-            if (!committed) made?.file?.delete()
+            val stale = scene.layers.firstOrNull { layer ->
+                val mark = layer.aiMarks.firstOrNull { it.kind == AiKind.Smooth }
+                mark != null && layer.mediaFill?.uri == mark.result && scene.smoothChange(layer) != null
+            } ?: return@collectLatest
+            state.amend(scene.withoutAiMark(stale.id, AiKind.Smooth))
         }
     }
 
     private companion object {
-        const val IDLE_MS = 1500L
+        const val IDLE_MS = 400L
         const val WAIT_MS = 250L
     }
 }
