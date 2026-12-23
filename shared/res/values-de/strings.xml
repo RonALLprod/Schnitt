@@ -178,7 +178,7 @@
 
     <string name="export_saving">Wird gespeichert…</string>
 
-    <string name="keep_absentmotion_open_and_your_screen">Lass Schnitt geöffnet und den Bildschirm eingeschaltet, bis der Export abgeschlossen ist.</string>
+    <string name="keep_absentmotion_open_and_your_screen">Lass 4LL Motion geöffnet und den Bildschirm eingeschaltet, bis der Export abgeschlossen ist.</string>
 
     <string name="gif">GIF</string>
 
@@ -192,7 +192,7 @@
 
     <string name="template">Vorlage</string>
 
-    <string name="one_absproj_package_with_the_project">Ein .absproj-Paket mit dem Projekt und den verwendeten Originalmedien, gespeichert in Documents/Schnitt oder deinem Paketordner. Behalte es als Sicherung oder verschiebe das Projekt auf ein anderes Telefon.</string>
+    <string name="one_absproj_package_with_the_project">Ein .absproj-Paket mit dem Projekt und den verwendeten Originalmedien, gespeichert in Documents/4LL Motion oder deinem Paketordner. Behalte es als Sicherung oder verschiebe das Projekt auf ein anderes Telefon.</string>
 
     <string name="project_bundle">Projektpaket</string>
 
@@ -288,7 +288,7 @@
 
     <string name="discard">Verwerfen</string>
 
-    <string name="absentmotion_closed_unexpectedly">Schnitt wurde unerwartet geschlossen</string>
+    <string name="absentmotion_closed_unexpectedly">4LL Motion wurde unerwartet geschlossen</string>
 
     <string name="restore_this_version">Diese Version wiederherstellen?</string>
 
@@ -322,7 +322,7 @@
 
     <string name="settings_media_ffamp">FFamp</string>
 
-    <string name="settings_media_hint">FFamp ist die eigene Engine von Schnitt für Videos und Sounds: schneller, und sie öffnet mehr Dateitypen. Standard nutzt die Decoder des Telefons. Eine Änderung gilt ab dem nächsten Start von Schnitt.</string>
+    <string name="settings_media_hint">FFamp ist die eigene Engine von 4LL Motion für Videos und Sounds: schneller, und sie öffnet mehr Dateitypen. Standard nutzt die Decoder des Telefons. Eine Änderung gilt ab dem nächsten Start von 4LL Motion.</string>
 
     <string name="playback_resampling">Resampling bei Wiedergabe</string>
 
@@ -686,7 +686,7 @@
 
     <string name="update_check_now">Nach Update suchen</string>
 
-    <string name="update_available">Schnitt %1$s ist verfügbar</string>
+    <string name="update_available">4LL Motion %1$s ist verfügbar</string>
 
     <string name="update_download">Herunterladen</string>
 
@@ -726,7 +726,7 @@
 
     <string name="update_checking_download">Update wird geprüft</string>
 
-    <string name="update_permission_title">Updates von Schnitt zulassen</string>
+    <string name="update_permission_title">Updates von 4LL Motion zulassen</string>
 
     <string name="update_permission_body">Android installiert Updates nur von Apps, denen du dies erlaubst. Tippe auf „Einstellungen öffnen“, aktiviere „Aus dieser Quelle zulassen“ und kehre dann zurück. Deine Projekte bleiben erhalten.</string>
 
@@ -740,7 +740,7 @@
 
     <string name="update_notify_channel">App-Updates</string>
 
-    <string name="update_notify_done">Schnitt %1$s ist installiert. Tippe, um es zu öffnen.</string>
+    <string name="update_notify_done">4LL Motion %1$s ist installiert. Tippe, um es zu öffnen.</string>
 
     <string name="update_not_installed">Das Update wurde nicht installiert. Du kannst es jetzt oder später installieren.</string>
 
@@ -758,15 +758,15 @@
 
     <string name="update_err_checksum">Der Download stimmte nicht mit der zur Version veröffentlichten Prüfsumme überein und wurde daher gelöscht.</string>
 
-    <string name="update_err_manifest">Dieses Update hat keine signierte Versionsliste oder braucht ein neueres Update-Programm, daher wurde es nicht heruntergeladen. Hol es dir auf der Website von Schnitt.</string>
+    <string name="update_err_manifest">Dieses Update hat keine signierte Versionsliste oder braucht ein neueres Update-Programm, daher wurde es nicht heruntergeladen. Hol es dir auf der Website von 4LL Motion.</string>
 
     <string name="update_err_no_checksum">Für diese Datei ist in der Version keine Prüfsumme angegeben, daher wurde sie nicht heruntergeladen.</string>
 
-    <string name="update_err_untrusted">Der Download wurde an eine Adresse außerhalb der Schnitt-Veröffentlichungen weitergeleitet und daher gestoppt.</string>
+    <string name="update_err_untrusted">Der Download wurde an eine Adresse außerhalb der 4LL Motion-Veröffentlichungen weitergeleitet und daher gestoppt.</string>
 
     <string name="update_err_signature">Dieses Update ist mit einem anderen Schlüssel als die installierte App signiert und kann sie daher nicht ersetzen. Es wurde nichts geändert.</string>
 
-    <string name="update_err_wrong_app">Die heruntergeladene Datei ist nicht die passende Schnitt-Version für diese App und wurde daher nicht installiert.</string>
+    <string name="update_err_wrong_app">Die heruntergeladene Datei ist nicht die passende 4LL Motion-Version für diese App und wurde daher nicht installiert.</string>
 
     <string name="update_err_not_newer">Die heruntergeladene Datei ist nicht neuer als die installierte App und wurde daher nicht installiert.</string>
 
@@ -778,15 +778,15 @@
 
     <string name="update_err_no_installer">Auf diesem Gerät gibt es kein Installationsprogramm, das das Update installieren kann.</string>
 
-    <string name="update_err_settings">Dieses Gerät kann die Einstellung zum Zulassen von Installationen nicht öffnen. Erlaube Schnitt in den Systemeinstellungen unter „Unbekannte Apps installieren“.</string>
+    <string name="update_err_settings">Dieses Gerät kann die Einstellung zum Zulassen von Installationen nicht öffnen. Erlaube 4LL Motion in den Systemeinstellungen unter „Unbekannte Apps installieren“.</string>
 
     <string name="update_err_removed">Das heruntergeladene Update ist auf diesem Gerät nicht mehr verfügbar, daher wurde nichts installiert. Versuche erneut, es herunterzuladen.</string>
 
-    <string name="update_err_interrupted">Das Update wurde nicht abgeschlossen, weil Schnitt geschlossen wurde. Versuche es erneut, um an der unterbrochenen Stelle fortzufahren.</string>
+    <string name="update_err_interrupted">Das Update wurde nicht abgeschlossen, weil 4LL Motion geschlossen wurde. Versuche es erneut, um an der unterbrochenen Stelle fortzufahren.</string>
 
     <string name="update_reconnecting">Verbindung verloren. Erneuter Versuch…</string>
 
-    <string name="update_external">Diese Kopie stammt nicht aus einer Schnitt-Veröffentlichung auf GitHub und kann sich daher nicht selbst aktualisieren. Beziehe das Update dort, wo du die App installiert hast.</string>
+    <string name="update_external">Diese Kopie stammt nicht aus einer 4LL Motion-Veröffentlichung auf GitHub und kann sich daher nicht selbst aktualisieren. Beziehe das Update dort, wo du die App installiert hast.</string>
 
     <string name="update_metered">Diese Verbindung ist getaktet, zum Beispiel bei mobilen Daten. Der Download kann dein Datenvolumen verbrauchen.</string>
 
@@ -888,7 +888,7 @@
 
     <string name="theme_color_selectionborder">Rahmen des gewählten Clips auf der Zeitleiste (Computer)</string>
 
-    <string name="theme_color_selectionhandle">Schnittgriffe des gewählten Clips (Computer)</string>
+    <string name="theme_color_selectionhandle">4LL Motiongriffe des gewählten Clips (Computer)</string>
 
     <string name="theme_color_keydigit">Zifferntasten</string>
 
@@ -1012,7 +1012,7 @@
 
     <string name="library_err_media_large">Das Paket ist zu groß (mehr als %1$s MB Medien)</string>
 
-    <string name="library_err_not_backup">Diese Datei ist keine Schnitt-Sicherung.</string>
+    <string name="library_err_not_backup">Diese Datei ist keine 4LL Motion-Sicherung.</string>
 
     <string name="library_err_backup_project_large">Ein Projekt in der Sicherung ist zu groß.</string>
 
@@ -1156,7 +1156,7 @@
 
     <string name="home_version_restored">Version wiederhergestellt</string>
 
-    <string name="home_close_save_failed">Deine letzten Änderungen konnten nicht gespeichert werden. Gib Speicherplatz frei und tippe auf „Erneut versuchen“. Wenn du ohne Speichern schließt, bietet Schnitt diese Änderungen beim nächsten Start erneut an.</string>
+    <string name="home_close_save_failed">Deine letzten Änderungen konnten nicht gespeichert werden. Gib Speicherplatz frei und tippe auf „Erneut versuchen“. Wenn du ohne Speichern schließt, bietet 4LL Motion diese Änderungen beim nächsten Start erneut an.</string>
 
     <string name="home_save_failed_retry">Erneut versuchen</string>
 
@@ -1262,7 +1262,7 @@
 
     <string name="community_ask_button">Verbinden</string>
 
-    <string name="community_too_new">Aktualisiere Schnitt, um die Community-Bibliothek zu sehen</string>
+    <string name="community_too_new">Aktualisiere 4LL Motion, um die Community-Bibliothek zu sehen</string>
 
     <string name="community_filter_projects">Projekte</string>
 
@@ -1484,7 +1484,7 @@
 
     <string name="downloader_engine_broken">Die Erweiterung wurde nicht gestartet. Entferne sie in den Einstellungen und lade sie erneut herunter.</string>
 
-    <string name="downloader_restart">Schließe Schnitt und öffne es erneut, um die Einrichtung der Erweiterung abzuschließen.</string>
+    <string name="downloader_restart">Schließe 4LL Motion und öffne es erneut, um die Einrichtung der Erweiterung abzuschließen.</string>
 
     <string name="downloader_engine_unavailable">Für Video-Downloads benötigst du ein Handy mit 64-Bit-Prozessor.</string>
 
@@ -1580,13 +1580,13 @@
 
     <string name="backup_weekly">Wöchentliche automatische Sicherung (nur Projekte)</string>
 
-    <string name="backup_weekly_failed">Die letzte wöchentliche Sicherung konnte nicht gespeichert werden. Gib Speicherplatz frei; beim nächsten Start von Schnitt wird es erneut versucht.</string>
+    <string name="backup_weekly_failed">Die letzte wöchentliche Sicherung konnte nicht gespeichert werden. Gib Speicherplatz frei; beim nächsten Start von 4LL Motion wird es erneut versucht.</string>
 
     <string name="backup_error_generic">Etwas ist schiefgelaufen: %1$s. Prüfe den freien Speicherplatz und versuche es erneut.</string>
 
     <string name="backup_no_space">Nicht genug freier Speicherplatz für die Sicherung. Sie benötigt etwa %1$s.</string>
 
-    <string name="backup_saved">Gespeichert unter Documents/Schnitt/%1$s. Die Datei bleibt auch nach der Deinstallation von Schnitt auf diesem Handy; kopiere sie zur Sicherheit auf einen Computer oder in einen Cloud-Speicher.</string>
+    <string name="backup_saved">Gespeichert unter Documents/4LL Motion/%1$s. Die Datei bleibt auch nach der Deinstallation von 4LL Motion auf diesem Handy; kopiere sie zur Sicherheit auf einen Computer oder in einen Cloud-Speicher.</string>
 
     <string name="backup_restore_no_space">Nicht genug freier Speicherplatz zum Wiederherstellen dieser Sicherung. Es werden etwa %1$s benötigt.</string>
 
@@ -1622,9 +1622,9 @@
 
     <string name="about_licence_line">Kostenlos und quelloffen, lizenziert unter der GNU General Public License v3.0.</string>
 
-    <string name="about_independent_note">Schnitt ist ein unabhängiges Projekt. Es ist mit keinem anderen App-Hersteller verbunden und wird von keinem anderen App-Hersteller unterstützt oder gesponsert; die Namen anderer Produkte gehören ihren jeweiligen Eigentümern.</string>
+    <string name="about_independent_note">4LL Motion ist ein unabhängiges Projekt. Es ist mit keinem anderen App-Hersteller verbunden und wird von keinem anderen App-Hersteller unterstützt oder gesponsert; die Namen anderer Produkte gehören ihren jeweiligen Eigentümern.</string>
 
-    <string name="about_compatibility_note">Schnitt kann aus Alight Motion exportierte Szenen-XML-Dateien und .amproj-Pakete öffnen und exportiert Szenen-XML im selben Format. Eigene Pakete werden als .absproj gespeichert.</string>
+    <string name="about_compatibility_note">4LL Motion kann aus Alight Motion exportierte Szenen-XML-Dateien und .amproj-Pakete öffnen und exportiert Szenen-XML im selben Format. Eigene Pakete werden als .absproj gespeichert.</string>
 
     <string name="about_loading">Wird geladen…</string>
 
@@ -2064,17 +2064,17 @@
 
     <string name="unsupported_title">Dieses Handy kann den Editor nicht ausführen</string>
 
-    <string name="unsupported_old_vulkan">Schnitt zeichnet die Vorschau und den Export über Vulkan 1.1 mit dem Grafikchip. Dieses Handy hat nur eine ältere Vulkan-Version.</string>
+    <string name="unsupported_old_vulkan">4LL Motion zeichnet die Vorschau und den Export über Vulkan 1.1 mit dem Grafikchip. Dieses Handy hat nur eine ältere Vulkan-Version.</string>
 
-    <string name="unsupported_no_vulkan">Der Grafiktreiber des Handys konnte Vulkan nicht starten. Schnitt benötigt es für die Vorschau und den Export.</string>
+    <string name="unsupported_no_vulkan">Der Grafiktreiber des Handys konnte Vulkan nicht starten. 4LL Motion benötigt es für die Vorschau und den Export.</string>
 
-    <string name="unsupported_no_opengl">Schnitt hat auch OpenGL ES 3.0 versucht, aber das konnte ebenfalls nicht gestartet werden.</string>
+    <string name="unsupported_no_opengl">4LL Motion hat auch OpenGL ES 3.0 versucht, aber das konnte ebenfalls nicht gestartet werden.</string>
 
-    <string name="unsupported_driver_features">Dem Grafiktreiber des Handys fehlen Funktionen, die Schnitt für die Vorschau und den Export benötigt.</string>
+    <string name="unsupported_driver_features">Dem Grafiktreiber des Handys fehlen Funktionen, die 4LL Motion für die Vorschau und den Export benötigt.</string>
 
-    <string name="unsupported_skia">Die Zeichen-Engine von Schnitt funktioniert nicht mit dem Grafiktreiber dieses Handys.</string>
+    <string name="unsupported_skia">Die Zeichen-Engine von 4LL Motion funktioniert nicht mit dem Grafiktreiber dieses Handys.</string>
 
-    <string name="unsupported_unknown">Die Zeichen-Engine von Schnitt konnte auf diesem Handy nicht gestartet werden.</string>
+    <string name="unsupported_unknown">Die Zeichen-Engine von 4LL Motion konnte auf diesem Handy nicht gestartet werden.</string>
 
     <string name="unsupported_still_usable">Du kannst deine Projekte, Einstellungen und Absturzprotokolle weiterhin ansehen und deine Projekte sichern. Zum Bearbeiten und Exportieren wird die Zeichen-Engine benötigt.</string>
 
@@ -2120,7 +2120,7 @@
 
     <string name="export_folder_not_folder">%1$s ist kein Ordner.</string>
 
-    <string name="export_error_windows_folder_access">Windows hat den Zugriff auf %1$s verweigert. Möglicherweise blockiert der kontrollierte Ordnerzugriff (Ransomware-Schutz) Schnitt. Wähle Downloads als Exportordner.</string>
+    <string name="export_error_windows_folder_access">Windows hat den Zugriff auf %1$s verweigert. Möglicherweise blockiert der kontrollierte Ordnerzugriff (Ransomware-Schutz) 4LL Motion. Wähle Downloads als Exportordner.</string>
 
     <string name="export_error_write">%1$s kann nicht geschrieben werden</string>
 
@@ -2186,11 +2186,11 @@
 
     <string name="camera_open_settings">Einstellungen öffnen</string>
 
-    <string name="storage_permission_explain">Auf dieser Android-Version benötigt Schnitt Speicherzugriff, um Sicherungen, Exporte und Kameraaufnahmen in deinen Ordnern zu speichern. Versuche es erneut und erlaube den Zugriff oder aktiviere Speicher für Schnitt in den App-Einstellungen.</string>
+    <string name="storage_permission_explain">Auf dieser Android-Version benötigt 4LL Motion Speicherzugriff, um Sicherungen, Exporte und Kameraaufnahmen in deinen Ordnern zu speichern. Versuche es erneut und erlaube den Zugriff oder aktiviere Speicher für 4LL Motion in den App-Einstellungen.</string>
 
-    <string name="camera_permission_blocked">Der Kamerazugriff für Schnitt ist deaktiviert. Aktiviere Kamera und für Ton auch Mikrofon in den App-Einstellungen, um Fotos und Videos aufzunehmen.</string>
+    <string name="camera_permission_blocked">Der Kamerazugriff für 4LL Motion ist deaktiviert. Aktiviere Kamera und für Ton auch Mikrofon in den App-Einstellungen, um Fotos und Videos aufzunehmen.</string>
 
-    <string name="camera_permission_explain">Schnitt verwendet die Kamera, um Fotos und Videos für dein Projekt aufzunehmen, und das Mikrofon für deren Ton. Sie werden in deiner Galerie unter DCIM/Schnitt gespeichert und bleiben auf diesem Gerät.</string>
+    <string name="camera_permission_explain">4LL Motion verwendet die Kamera, um Fotos und Videos für dein Projekt aufzunehmen, und das Mikrofon für deren Ton. Sie werden in deiner Galerie unter DCIM/4LL Motion gespeichert und bleiben auf diesem Gerät.</string>
 
     <string name="camera_error_save_photo">Das Foto konnte nicht gespeichert werden.</string>
 
@@ -2570,9 +2570,9 @@
 
     <string name="menu_stretch_to_canvas">Auf Leinwand strecken</string>
 
-    <string name="menu_release_clipping_mask">Schnittmaske lösen</string>
+    <string name="menu_release_clipping_mask">4LL Motionmaske lösen</string>
 
-    <string name="menu_create_clipping_mask">Schnittmaske erstellen</string>
+    <string name="menu_create_clipping_mask">4LL Motionmaske erstellen</string>
 
     <string name="menu_convert_to_outline">In Kontur umwandeln</string>
 
@@ -2844,7 +2844,7 @@
 
     <string name="ungroup_loses_style">Beim Aufheben der Gruppierung werden die eigenen Effekte, Geschwindigkeit, Deckkraft und der Mischmodus der Gruppe entfernt. Ihre Ebenen behalten ihre Position und ihr Aussehen.</string>
 
-    <string name="ungroup_mask_above">Nach dem Auflösen der Gruppe beschneidet die Schnittmaske über der Gruppe nur noch deren oberste Ebene.</string>
+    <string name="ungroup_mask_above">Nach dem Auflösen der Gruppe beschneidet die 4LL Motionmaske über der Gruppe nur noch deren oberste Ebene.</string>
 
     <string name="layer_tool_camera_options">Kameraoptionen</string>
 
@@ -3496,9 +3496,9 @@
 
     <string name="speed_keep_pitch">Tonhöhe beibehalten</string>
 
-    <string name="gpu_software_fallback">Der letzte Start ist im Grafiktreiber abgestürzt, daher zeichnet Schnitt jetzt ohne Grafikkarte (langsamer). Ein Update des Grafiktreibers kann das beheben.</string>
+    <string name="gpu_software_fallback">Der letzte Start ist im Grafiktreiber abgestürzt, daher zeichnet 4LL Motion jetzt ohne Grafikkarte (langsamer). Ein Update des Grafiktreibers kann das beheben.</string>
 
-    <string name="gpu_lost_software">Die Grafikkarte hat innerhalb einer Minute zweimal nicht mehr reagiert, daher zeichnet Schnitt bis zum nächsten Start ohne sie (langsamer). Ein Update des Grafiktreibers kann das beheben.</string>
+    <string name="gpu_lost_software">Die Grafikkarte hat innerhalb einer Minute zweimal nicht mehr reagiert, daher zeichnet 4LL Motion bis zum nächsten Start ohne sie (langsamer). Ein Update des Grafiktreibers kann das beheben.</string>
 
     <string name="speed_reverse">Umkehren</string>
 
@@ -3926,7 +3926,7 @@
 
     <string name="history_visibility">Ebene ein- oder ausblenden</string>
 
-    <string name="history_mask">Schnittmaske</string>
+    <string name="history_mask">4LL Motionmaske</string>
 
     <string name="history_lock">Ebene sperren oder entsperren</string>
 
@@ -4612,7 +4612,7 @@
 
     <string name="export_audio_hint_silent">Dieses Projekt enthält noch keinen Ton. Diese Einstellungen werden verwendet, sobald du Ton hinzufügst.</string>
 
-    <string name="export_audio_only_hint">Wird unter Music/Schnitt gespeichert. WAV und FLAC erhalten alle Details; M4A, OGG und MP3 sind kleiner.</string>
+    <string name="export_audio_only_hint">Wird unter Music/4LL Motion gespeichert. WAV und FLAC erhalten alle Details; M4A, OGG und MP3 sind kleiner.</string>
 
     <string name="export_running_audio">Audio wird exportiert</string>
 
@@ -4694,7 +4694,7 @@
 
     <string name="transition_needs_visual">Audio-, Kamera- und Nullobjektebenen können keine Übergänge haben.</string>
 
-    <string name="transition_needs_order">Hier gibt es keinen Schnitt: Ein Clip muss später beginnen und enden als der andere.</string>
+    <string name="transition_needs_order">Hier gibt es keinen 4LL Motion: Ein Clip muss später beginnen und enden als der andere.</string>
 
     <string name="transition_clip">Clip</string>
 
@@ -4964,7 +4964,7 @@
 
     <string name="low_memory_title">Wenig Arbeitsspeicher</string>
 
-    <string name="low_memory_body">Dieses Telefon hat %1$s GB Arbeitsspeicher. Schnitt funktioniert am besten mit mindestens 3 GB: Lange Projekte, große Videos und viele Effekte können langsam sein oder die App beenden.</string>
+    <string name="low_memory_body">Dieses Telefon hat %1$s GB Arbeitsspeicher. 4LL Motion funktioniert am besten mit mindestens 3 GB: Lange Projekte, große Videos und viele Effekte können langsam sein oder die App beenden.</string>
 
     <string name="preview_cache_render">Vorschau rendern</string>
 
@@ -5288,7 +5288,7 @@
 
     <string name="multi_stretch_note">Clips, Animationen und Videos werden gemeinsam gestreckt. Videos werden passend langsamer oder schneller abgespielt.</string>
 
-    <string name="multi_no_cut">Keine Schnitte zwischen ausgewählten Ebenen</string>
+    <string name="multi_no_cut">Keine 4LL Motione zwischen ausgewählten Ebenen</string>
 
     <plurals name="multi_applied_count">
 
@@ -5300,9 +5300,9 @@
 
     <plurals name="multi_transition_count">
 
-        <item quantity="one">%1$s Schnitt</item>
+        <item quantity="one">%1$s 4LL Motion</item>
 
-        <item quantity="other">%1$s Schnitte</item>
+        <item quantity="other">%1$s 4LL Motione</item>
 
     </plurals>
 
@@ -5398,13 +5398,13 @@
 
     <string name="desk_language_note">Wähle die Sprache der App.</string>
 
-    <string name="desk_language_restart">Starte Schnitt neu, um die neue Sprache zu verwenden.</string>
+    <string name="desk_language_restart">Starte 4LL Motion neu, um die neue Sprache zu verwenden.</string>
 
     <string name="desk_menu">Menü</string>
 
     <string name="desk_system_title_bar">Systemtitelleiste verwenden</string>
 
-    <string name="desk_system_title_bar_note">Gilt beim nächsten Start von Schnitt.</string>
+    <string name="desk_system_title_bar_note">Gilt beim nächsten Start von 4LL Motion.</string>
 
     <string name="desk_minimize">Minimieren</string>
 
@@ -5472,7 +5472,7 @@
 
     <string name="voice_install_espeak">Keine Stimmen gefunden. Installiere das Paket espeak-ng und öffne dieses Fenster erneut.</string>
 
-    <string name="desk_close_save_failed">Deine letzten Änderungen konnten nicht gespeichert werden. Gib Speicherplatz frei und klicke auf „Erneut versuchen“. Wenn du ohne Speichern schließt, bietet Schnitt diese Änderungen beim nächsten Start erneut an.</string>
+    <string name="desk_close_save_failed">Deine letzten Änderungen konnten nicht gespeichert werden. Gib Speicherplatz frei und klicke auf „Erneut versuchen“. Wenn du ohne Speichern schließt, bietet 4LL Motion diese Änderungen beim nächsten Start erneut an.</string>
 
     <string name="desk_export_busy">Ein anderer Export läuft noch. Warte, bis er abgeschlossen ist, oder brich ihn zuerst ab.</string>
 
@@ -5480,15 +5480,15 @@
 
     <string name="desk_export_no_encoder">Dieser Computer kann %1$s nicht mit %2$s kodieren. Wähle einen anderen Codec oder eine kleinere Größe.</string>
 
-    <string name="desk_gpu_software">Die Grafikkarte konnte nicht verwendet werden. Schnitt nutzt daher den Prozessor zum Zeichnen. Vorschau und Exportieren sind langsamer. Ein Update des Grafiktreibers kann helfen.</string>
+    <string name="desk_gpu_software">Die Grafikkarte konnte nicht verwendet werden. 4LL Motion nutzt daher den Prozessor zum Zeichnen. Vorschau und Exportieren sind langsamer. Ein Update des Grafiktreibers kann helfen.</string>
 
     <string name="desk_use_gpu">Grafikkarte verwenden</string>
 
-    <string name="desk_engine_blocked">Windows konnte %1$s nicht laden, daher kann Schnitt nicht starten.\n\n%2$s\n\nDie intelligente App-Steuerung und manche Antivirenprogramme blockieren Apps ohne Signatur. Um Schnitt zu nutzen, den Ordner im Antivirenprogramm zulassen oder die intelligente App-Steuerung unter Windows-Sicherheit &gt; App- &amp; Browsersteuerung ausschalten.</string>
+    <string name="desk_engine_blocked">Windows konnte %1$s nicht laden, daher kann 4LL Motion nicht starten.\n\n%2$s\n\nDie intelligente App-Steuerung und manche Antivirenprogramme blockieren Apps ohne Signatur. Um 4LL Motion zu nutzen, den Ordner im Antivirenprogramm zulassen oder die intelligente App-Steuerung unter Windows-Sicherheit &gt; App- &amp; Browsersteuerung ausschalten.</string>
 
     <string name="desk_export_hide">Weiterarbeiten</string>
 
-    <string name="desk_export_hide_note">Der Export läuft im Hintergrund weiter. Wenn du das Fenster schließt, fragt Schnitt, ob der Export fortgesetzt werden soll.</string>
+    <string name="desk_export_hide_note">Der Export läuft im Hintergrund weiter. Wenn du das Fenster schließt, fragt 4LL Motion, ob der Export fortgesetzt werden soll.</string>
 
     <string name="desk_export_progress">%1$s %2$d%%</string>
 
@@ -5496,13 +5496,13 @@
 
     <string name="desk_quit_title">Ein Export läuft</string>
 
-    <string name="desk_quit_body">Wenn du Schnitt jetzt schließt, wird der Export abgebrochen. Du kannst ihn auch in einem kleinen Fenster fortsetzen und die App danach beenden.</string>
+    <string name="desk_quit_body">Wenn du 4LL Motion jetzt schließt, wird der Export abgebrochen. Du kannst ihn auch in einem kleinen Fenster fortsetzen und die App danach beenden.</string>
 
     <string name="desk_quit_keep">Export fortsetzen</string>
 
     <string name="desk_quit_stop">Beenden und abbrechen</string>
 
-    <string name="desk_export_open_app">Schnitt anzeigen</string>
+    <string name="desk_export_open_app">4LL Motion anzeigen</string>
 
     <string name="desk_export_quit">Beenden</string>
 
@@ -5516,15 +5516,15 @@
 
     <string name="desk_update_opened_title">Das Installationsprogramm ist geöffnet</string>
 
-    <string name="desk_update_opened_body">Beende Schnitt, damit das Installationsprogramm es ersetzen kann. Dein geöffnetes Projekt wird vorher gespeichert.</string>
+    <string name="desk_update_opened_body">Beende 4LL Motion, damit das Installationsprogramm es ersetzen kann. Dein geöffnetes Projekt wird vorher gespeichert.</string>
 
-    <string name="desk_update_quit">Schnitt beenden</string>
+    <string name="desk_update_quit">4LL Motion beenden</string>
 
-    <string name="desk_update_ready_install_body">Der Download wurde anhand der signierten Versionsliste überprüft. Schnitt speichert dein Projekt, beendet sich, installiert das Update und öffnet sich wieder.</string>
+    <string name="desk_update_ready_install_body">Der Download wurde anhand der signierten Versionsliste überprüft. 4LL Motion speichert dein Projekt, beendet sich, installiert das Update und öffnet sich wieder.</string>
 
     <string name="desk_update_install_restart">Installieren und neu starten</string>
 
-    <string name="desk_update_closing_body">Dein Projekt wird zuerst gespeichert. Schnitt beendet sich, installiert das Update und öffnet sich wieder.</string>
+    <string name="desk_update_closing_body">Dein Projekt wird zuerst gespeichert. 4LL Motion beendet sich, installiert das Update und öffnet sich wieder.</string>
 
     <string name="desk_update_failed_last">Das letzte Update wurde nicht installiert (%1$s). Deine bisherige Version ist weiterhin vorhanden.</string>
 
@@ -5576,7 +5576,7 @@
 
     <string name="desk_tutorial_page_note">Eine kurze Einführung in einem Übungsprojekt. Deine eigenen Projekte bleiben unberührt.</string>
 
-    <string name="desk_welcome_title">Willkommen bei Schnitt</string>
+    <string name="desk_welcome_title">Willkommen bei 4LL Motion</string>
 
     <string name="desk_welcome_body">Ein kostenloser Editor für Bewegungsgrafiken. Wähle zum Einstieg deine Sprache.</string>
 
@@ -5588,7 +5588,7 @@
 
     <string name="desk_camera_none">Keine Kamera gefunden. Schließe eine an und öffne dieses Fenster erneut.</string>
 
-    <string name="desk_camera_failed">Die Kamera konnte nicht geöffnet werden. Schließe andere Apps, die sie verwenden, und prüfe in den Systemeinstellungen, ob Schnitt Kamera und Mikrofon verwenden darf.</string>
+    <string name="desk_camera_failed">Die Kamera konnte nicht geöffnet werden. Schließe andere Apps, die sie verwenden, und prüfe in den Systemeinstellungen, ob 4LL Motion Kamera und Mikrofon verwenden darf.</string>
 
     <string name="desk_camera_no_sound">Kein Ton</string>
 
@@ -5712,11 +5712,11 @@
 
     <string name="tools_trim_exact_about">Schneidet genau an der gewählten Stelle. Dauert länger.</string>
 
-    <string name="tools_finding_cuts">Schnittpunkte werden gesucht…</string>
+    <string name="tools_finding_cuts">4LL Motionpunkte werden gesucht…</string>
 
-    <string name="tools_trim_few_cuts">Dieses Video hat kaum Schnittpunkte. Daher kann „Schnell“ nur am Anfang beginnen. Wähle „Genau“, um an einer beliebigen Stelle zu beginnen.</string>
+    <string name="tools_trim_few_cuts">Dieses Video hat kaum 4LL Motionpunkte. Daher kann „Schnell“ nur am Anfang beginnen. Wähle „Genau“, um an einer beliebigen Stelle zu beginnen.</string>
 
-    <string name="tools_trim_no_fast">Ein schneller Schnitt ist hier nicht möglich. Daher wird genau geschnitten.</string>
+    <string name="tools_trim_no_fast">Ein schneller 4LL Motion ist hier nicht möglich. Daher wird genau geschnitten.</string>
 
     <string name="tools_merge">Zusammenfügen</string>
 
@@ -5828,7 +5828,7 @@
 
     <string name="help_unavailable">Die Hilfe kann nicht angezeigt werden. Prüfe, ob Android System WebView installiert und aktuell ist.</string>
 
-    <string name="update_ready_to_install">Das Update ist bereit. Schnitt wird während der Installation geschlossen.</string>
+    <string name="update_ready_to_install">Das Update ist bereit. 4LL Motion wird während der Installation geschlossen.</string>
 
     <string name="smooth_too_many_frames">Zum Glätten dieses Clips werden mehr als %1$s Frames benötigt. Kürze den Clip oder verwende eine niedrigere Geschwindigkeit.</string>
 
@@ -5910,7 +5910,7 @@
 
     <string name="desk_menu_next_bookmark">Nächstes Lesezeichen</string>
 
-    <string name="desk_menu_help">Schnitt-Hilfe</string>
+    <string name="desk_menu_help">4LL Motion-Hilfe</string>
 
     <string name="desk_menu_crash_logs">Absturzprotokolle</string>
 
@@ -6140,17 +6140,17 @@
 
     <string name="dafont_failed">Schriftarten von DaFont konnten nicht geladen werden. Prüfe deine Internetverbindung oder öffne die Website.</string>
 
-    <string name="update_background_hint">Du kannst Schnitt verlassen. Der Download läuft weiter, und eine Benachrichtigung sagt dir, wann das Update installiert werden kann.</string>
+    <string name="update_background_hint">Du kannst 4LL Motion verlassen. Der Download läuft weiter, und eine Benachrichtigung sagt dir, wann das Update installiert werden kann.</string>
 
-    <string name="update_foreground_hint">Lass Schnitt geöffnet, bis der Download fertig ist.</string>
+    <string name="update_foreground_hint">Lass 4LL Motion geöffnet, bis der Download fertig ist.</string>
 
     <string name="update_hide">Ausblenden</string>
 
     <string name="update_channel">Updates</string>
 
-    <string name="update_notification_downloading">Schnitt %1$s wird heruntergeladen</string>
+    <string name="update_notification_downloading">4LL Motion %1$s wird heruntergeladen</string>
 
-    <string name="update_notification_ready">Schnitt %1$s kann installiert werden</string>
+    <string name="update_notification_ready">4LL Motion %1$s kann installiert werden</string>
 
     <string name="update_notification_install">Tippe, um das Update zu installieren.</string>
 
@@ -6288,7 +6288,7 @@
 
     <string name="added_effect_community_unavailable">Nicht mehr verfügbar</string>
 
-    <string name="added_effect_community_update">Aktualisiere Schnitt, um diesen Effekt zu bekommen</string>
+    <string name="added_effect_community_update">Aktualisiere 4LL Motion, um diesen Effekt zu bekommen</string>
 
     <string name="added_effect_project_needs_update">Dieses Projekt braucht aktualisierte Effekte: %1$s.</string>
 
@@ -6338,7 +6338,7 @@
 
     <string name="project_link_qr_import_count">%1$d importieren</string>
 
-    <string name="project_link_qr_none">Kein Alight-Motion- oder Schnitt-QR-Code in diesem Bild</string>
+    <string name="project_link_qr_none">Kein Alight-Motion- oder 4LL Motion-QR-Code in diesem Bild</string>
 
     <string name="project_link_qr_missed">Kein Alight-Motion- oder AbsentMotion-QR-Code in: %1$s</string>
 
@@ -6386,7 +6386,7 @@
 
     <string name="send_scan_instead">Stattdessen scannen</string>
 
-    <string name="send_scan_with">Mit Schnitt auf dem anderen Gerät scannen: Werkzeuge › %1$s</string>
+    <string name="send_scan_with">Mit 4LL Motion auf dem anderen Gerät scannen: Werkzeuge › %1$s</string>
 
     <string name="send_wifi">Beide Geräte in %1$s</string>
 
@@ -6430,7 +6430,7 @@
 
     <string name="send_expired">Dieser Code ist abgelaufen</string>
 
-    <string name="send_update">Aktualisiere Schnitt auf beiden Geräten und versuche es erneut.</string>
+    <string name="send_update">Aktualisiere 4LL Motion auf beiden Geräten und versuche es erneut.</string>
 
     <string name="send_same_mode">Wähle auf einem Gerät Senden und auf dem anderen Empfangen</string>
 
@@ -6446,23 +6446,23 @@
 
     <string name="send_camera_blocked">Der Kamerazugriff ist aus. Schalte ihn in den Einstellungen ein, um den Code zu scannen.</string>
 
-    <string name="send_nearby">Erlaube „Geräte in der Nähe“, damit Schnitt dein anderes Gerät erreicht.</string>
+    <string name="send_nearby">Erlaube „Geräte in der Nähe“, damit 4LL Motion dein anderes Gerät erreicht.</string>
 
     <string name="send_nearby_blocked">Der Zugriff auf Geräte in der Nähe ist aus. Schalte ihn in den Einstellungen ein.</string>
 
-    <string name="send_mac_title">Schnitt im Netzwerk erlauben</string>
+    <string name="send_mac_title">4LL Motion im Netzwerk erlauben</string>
 
     <string name="send_mac_body">Dein Mac fragt gleich. Wähle „Erlauben“, damit dein Handy diesen Computer erreicht.</string>
 
-    <string name="send_windows_title">Schnitt durch die Firewall lassen</string>
+    <string name="send_windows_title">4LL Motion durch die Firewall lassen</string>
 
     <string name="send_windows_body">Windows fragt gleich. Hake „Private Netzwerke“ an und wähle „Zulassen“, damit dein Handy diesen Computer erreicht.</string>
 
-    <string name="send_help_mac">Schalte Schnitt in Systemeinstellungen › Datenschutz &amp; Sicherheit › Lokales Netzwerk ein.</string>
+    <string name="send_help_mac">Schalte 4LL Motion in Systemeinstellungen › Datenschutz &amp; Sicherheit › Lokales Netzwerk ein.</string>
 
-    <string name="send_help_windows">Hake unter Windows-Sicherheit › Firewall- &amp; Netzwerkschutz › App durch die Firewall zulassen bei Schnitt „Privat“ an.</string>
+    <string name="send_help_windows">Hake unter Windows-Sicherheit › Firewall- &amp; Netzwerkschutz › App durch die Firewall zulassen bei 4LL Motion „Privat“ an.</string>
 
-    <string name="send_help_linux">Achte darauf, dass beide Geräte im selben WLAN sind und keine Firewall Schnitt blockiert.</string>
+    <string name="send_help_linux">Achte darauf, dass beide Geräte im selben WLAN sind und keine Firewall 4LL Motion blockiert.</string>
 
     <string name="send_open_mac">Systemeinstellungen öffnen</string>
 
@@ -7084,7 +7084,7 @@
 
     <string name="preview_no_blur">Kein\nWeichzeichnen</string>
 
-    <string name="desk_menu_about">Über Schnitt</string>
+    <string name="desk_menu_about">Über 4LL Motion</string>
 
     <string name="project_link_qr_importing">%1$s wird importiert</string>
 
@@ -7108,11 +7108,11 @@
 
     <string name="settings_preview_sixteenth">1/16</string>
 
-    <string name="update_notify_available">You have Schnitt %1$s. Tap to download the latest version.</string>
+    <string name="update_notify_available">You have 4LL Motion %1$s. Tap to download the latest version.</string>
 
     <string name="update_notify_download">Download update</string>
 
-    <string name="update_notify_open_app">Open Schnitt</string>
+    <string name="update_notify_open_app">Open 4LL Motion</string>
 
     <string name="import_downloading">Downloading package: %1$s of %2$s</string>
 
@@ -7128,7 +7128,7 @@
 
     <string name="community_coming">Coming in 5.2</string>
 
-    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with Schnitt.</string>
+    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with 4LL Motion.</string>
 
     <string name="project_link_download_failed">The project could not be downloaded. Check the link and try again.</string>
 
@@ -7314,9 +7314,9 @@
 
     <string name="plugins_jsxbin_locked">This binary script is locked and cannot be decoded on this device.</string>
 
-    <string name="plugins_script_note">Script panel runs in a sandbox with access to Schnitt transform and effect commands.</string>
+    <string name="plugins_script_note">Script panel runs in a sandbox with access to 4LL Motion transform and effect commands.</string>
 
-    <string name="plugins_panel_note">CEP panel loaded in the Schnitt plugin sandbox.</string>
+    <string name="plugins_panel_note">CEP panel loaded in the 4LL Motion plugin sandbox.</string>
 
     <string name="plugins_open">Plugins</string>
 
@@ -7388,7 +7388,7 @@
 
     <string name="audio_library_add_failed">This sound could not be added.</string>
 
-    <string name="audio_library_custom_hint">Paste a page URL with free audio. Schnitt reads its playable audio links.</string>
+    <string name="audio_library_custom_hint">Paste a page URL with free audio. 4LL Motion reads its playable audio links.</string>
 
     <string name="audio_library_site">Site URL</string>
 
@@ -7554,7 +7554,7 @@
 
     <string name="image_library_add">Add to timeline</string>
 
-    <string name="theme_amoled">Schnitt AMOLED</string>
+    <string name="theme_amoled">4LL Motion AMOLED</string>
 
     <string name="effect_remap_title">Replace effects</string>
 
@@ -7606,7 +7606,7 @@
 
     <string name="settings_recorder_cancelled">Bildschirmaufnahme abgebrochen.</string>
 
-    <string name="settings_recorder_saved">In Movies/Schnitt gespeichert</string>
+    <string name="settings_recorder_saved">In Movies/4LL Motion gespeichert</string>
 
     <string name="admin_posts_tab">Beiträge</string>
 
@@ -7822,7 +7822,7 @@
 
     <string name="discord_signed_in">Angemeldet als %1$s – tippen Sie, um sich abzumelden</string>
 
-    <string name="discord_signin_hint">Empfohlen für Telefone: Die Anmeldung erfolgt mit der offiziellen OAuth-Zustimmung von Discord (kein manuelles Token erforderlich). In der Schnitt Discord-App unter discord.com/developers/applications muss dieser Umleitungs-URI unter OAuth2 Redirects registriert werden: discord-&lt;ApplicationID&gt;:/oauth/callback – die Schaltfläche „Umleitungs-URI kopieren“ füllt ihn für Sie aus.</string>
+    <string name="discord_signin_hint">Empfohlen für Telefone: Die Anmeldung erfolgt mit der offiziellen OAuth-Zustimmung von Discord (kein manuelles Token erforderlich). In der 4LL Motion Discord-App unter discord.com/developers/applications muss dieser Umleitungs-URI unter OAuth2 Redirects registriert werden: discord-&lt;ApplicationID&gt;:/oauth/callback – die Schaltfläche „Umleitungs-URI kopieren“ füllt ihn für Sie aus.</string>
 
     <string name="discord_signin_need_appid">Geben Sie oben zuerst Ihre Discord-Anwendungs-ID ein und tippen Sie dann erneut auf „Anmelden“.</string>
 
@@ -7978,9 +7978,9 @@
 
     <string name="calibration_apply">Apply</string>
 
-    <string name="calibration_restart">Restart Schnitt</string>
+    <string name="calibration_restart">Restart 4LL Motion</string>
 
-    <string name="calibration_restart_note">Applied. Restart Schnitt to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
 
     <string name="calibration_later">Later</string>
 
@@ -8004,8 +8004,8 @@
     <string name="video_library_today">Heute</string>
     <string name="video_library_week">Diese Woche</string>
     <string name="video_library_year">Dieses Jahr</string>
-    <string name="desk_uninstall">Schnitt deinstallieren</string>
-    <string name="desk_uninstall_ask">Schnitt wird geschlossen, danach wird es von Windows deinstalliert. Das lässt sich nicht rückgängig machen.</string>
+    <string name="desk_uninstall">4LL Motion deinstallieren</string>
+    <string name="desk_uninstall_ask">4LL Motion wird geschlossen, danach wird es von Windows deinstalliert. Das lässt sich nicht rückgängig machen.</string>
     <string name="export_group">Gruppe exportieren</string>
     
     <string name="dont_show_again">Nicht mehr anzeigen</string>
@@ -8025,7 +8025,7 @@
     <string name="presets_load_failed">Die Voreinstellungen konnten aus dieser Datei nicht geladen werden</string>
     
     <string name="settings_keep_alive">Autostart und Akku (%1$s)</string>
-    <string name="settings_keep_alive_note">%1$s-Geräte beenden Hintergrund-Apps früher. Erlaube Schnitt den Autostart und das Arbeiten im Hintergrund, damit Exporte und Vorschauen fertig werden.</string>
+    <string name="settings_keep_alive_note">%1$s-Geräte beenden Hintergrund-Apps früher. Erlaube 4LL Motion den Autostart und das Arbeiten im Hintergrund, damit Exporte und Vorschauen fertig werden.</string>
     <string name="achievements">Erfolge</string>
     <string name="achievement_secret">Geheimer Erfolg</string>
     <string name="achievement_night_owl">Nachteule</string>

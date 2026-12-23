@@ -525,7 +525,7 @@ object AmEffectImporter {
         appendLine("float2 uv = (coord - screen.xy) / max(screen.zw, float2(1.0));")
         appendLine("float2 px = vec2(0.0015) * max(featureSize, 1.0) / 50.0;")
         appendLine("float4 sum = float4(0.0);")
-        appendLine("for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) sum += image.eval((uv + float2(x * px.x, y * px.y)) * screen.zw + screen.xy);")
+        appendLine("for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) sum += image.eval((uv + float2(float(x) * px.x, float(y) * px.y)) * screen.zw + screen.xy);")
         appendLine("return sum / 25.0;")
         appendLine("}")
     }
@@ -784,35 +784,7 @@ object AmEffectImporter {
         for (id in textures) {
             s = s.replace("getTexSize($id.size)", "${id}Size").replace("$id.size", "${id}Size")
         }
-        return promoteColorHalf(scaleLoops(s))
-    }
-
-    /**
-     * Scales per-pixel loop bounds by the preview divisor (the automatic
-     * `amDivisor` uniform), so fractal/octave loops get cheaper exactly when
-     * the preview does. Literal and parameter-driven bounds both shrink;
-     * loops whose index is used as an array index are left alone (shrinking
-     * them would change which elements load). Export/divisor 1 is unchanged.
-     */
-    private fun scaleLoops(s: String): String {
-        var out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
-            .replace(s) { m ->
-                val varName = m.groupValues[1]
-                val bound = m.groupValues[3].toIntOrNull() ?: 0
-                // Only real quality loops shrink with the preview; a 2x2 or
-                // 3x3 tap must keep every sample or the picture changes, not
-                // just its sharpness.
-                if (bound < 8 || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
-                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
-            }
-        out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
-            .replace(out) { m ->
-                val varName = m.groupValues[1]
-                val bound = m.groupValues[3]
-                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(out)) m.value
-                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
-            }
-        return out
+        return promoteColorHalf(s) // loop bounds must stay constant in SkSL
     }
 
     private val coordNameTokens = listOf(

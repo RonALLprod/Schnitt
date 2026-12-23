@@ -286,7 +286,6 @@ private fun DeskHeader(
             DeskTab(stringResource(R.string.home_tab_projects), section == DeskSection.Projects, tight) { onSection(DeskSection.Projects) }
             DeskTab(stringResource(R.string.home_tab_assets), section == DeskSection.Assets, tight) { onSection(DeskSection.Assets) }
             DeskTab(stringResource(R.string.presets), section == DeskSection.Presets, tight) { onSection(DeskSection.Presets) }
-            DeskTab(stringResource(R.string.home_tab_community), section == DeskSection.Community, tight) { onSection(DeskSection.Community) }
             DeskTab(stringResource(R.string.home_tab_templates), section == DeskSection.Templates, tight) { onSection(DeskSection.Templates) }
             DeskTab(stringResource(R.string.home_tab_tools), section == DeskSection.Tools, tight) { onSection(DeskSection.Tools) }
             Spacer(Modifier.weight(1f))

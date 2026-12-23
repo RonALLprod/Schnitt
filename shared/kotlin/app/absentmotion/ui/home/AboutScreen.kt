@@ -120,16 +120,16 @@ private fun AboutPage(onClose: () -> Unit, onLicences: () -> Unit, onWhatsNew: (
                                 ?: Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize().padding(9.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                         }
                         Column(Modifier.padding(start = 14.dp)) {
-                            Text("Schnitt", color = Am.Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("4LL Motion", color = Am.Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text("Motion, made on Android.", Modifier.padding(top = 2.dp), color = Am.HomeMid, fontSize = 14.sp)
                         }
                     }
                     Text(
-                        "A complete mobile motion studio for keyframes, effects, 3D, AI tools, Alight Motion XML and community presets. Built to stay fast on a phone and honest about what each effect can do.",
+                        "A complete mobile motion studio for keyframes, effects, 3D, AI tools and Alight Motion XML.",
                         Modifier.padding(top = 16.dp), color = Am.HomeInk, fontSize = 14.sp, lineHeight = 21.sp,
                     )
                     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AboutPill(if (version.isEmpty()) "Schnitt" else "v$version")
+                        AboutPill(if (version.isEmpty()) "4LL Motion" else "v$version")
                         AboutPill(if (Tier.compatible) "Compatible build" else "Latest build")
                         AboutPill("GPLv3")
                     }
@@ -143,49 +143,11 @@ private fun AboutPage(onClose: () -> Unit, onLicences: () -> Unit, onWhatsNew: (
                 }
             }
             Spacer(Modifier.height(18.dp))
-            AboutHeading("Developer")
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Am.Card).clickable { open(DEVELOPER_PAGE) }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(62.dp).clip(CircleShape).background(Am.Well), Alignment.Center) {
-                    avatar?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text("wall", color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("@fleurdeur", color = Am.HomeAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("Designer and developer of Schnitt.", Modifier.padding(top = 3.dp), color = Am.HomeMid, fontSize = 12.sp)
-                }
-                Icon(HomeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.HomeMid)
-            }
-            Spacer(Modifier.height(18.dp))
-            AboutHeading("What Schnitt does")
-            val features = listOf(
-                "Professional timeline" to "Keyframes, easing, speed curves, bookmarks, beat marks, trimming, grouping and multi-select on a phone or tablet.",
-                "Effects and plug-ins" to "Alight Motion effects, AEX and CEP plug-ins, generated Android shaders, presets and a shape library.",
-                "Import and export" to "Alight Motion XML, .amproj packages, Adobe Animate files, project preview before the timeline and bundle export.",
-                "AI on the device" to "Captions, background removal, noise reduction, smoothing and enhance run offline. No account and no upload.",
-                "Community workflow" to "Templates, assets and presets can be shared, reviewed and published from Schnitt's community site.",
-            )
-            features.forEach { (title, body) -> AboutFeature(title, body) }
-            Spacer(Modifier.height(18.dp))
-            AboutHeading("At a glance")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutStat("Offline", "AI tools")
-                AboutStat("Android", "13 and newer")
-                AboutStat("No ads", "no tracking")
-            }
-            Spacer(Modifier.height(18.dp))
-            AboutHeading("Project")
-            TelegramButton()
-            Spacer(Modifier.height(10.dp))
-            AboutLink("Source code", "github.com/fleurdeur/Schnitt") { open(DEVELOPER_PAGE + "/Schnitt") }
-            AboutLink("Report an issue", "Bugs and feature requests") { open(DEVELOPER_PAGE + "/Schnitt/issues") }
-            AboutLink("Community presets", "Upload or browse approved presets and XML") { open(COMMUNITY_PAGE) }
+            AboutLink("Código fuente", "Basado en Schnitt de fleurdeur · GPL-3.0") { open("https://github.com/RonALLprod/Schnitt") }
             AboutLink(stringResource(R.string.open_source_licences), "Libraries and their licenses", onLicences)
             AboutLink(stringResource(R.string.crash_logs), "Recent crashes, device details and memory", onCrashLogs)
             Spacer(Modifier.height(20.dp))
-            Text("Made with care by wall (@fleurdeur). Thank you for using Schnitt.", Modifier.padding(bottom = 28.dp), color = Am.HomeMid, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("4LL Motion", Modifier.padding(bottom = 28.dp), color = Am.HomeMid, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }

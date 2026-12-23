@@ -178,7 +178,7 @@
 
     <string name="export_saving">Sine-save…</string>
 
-    <string name="keep_absentmotion_open_and_your_screen">Panatilihing bukas ang Schnitt at naka-on ang screen hanggang matapos ang pag-export.</string>
+    <string name="keep_absentmotion_open_and_your_screen">Panatilihing bukas ang 4LL Motion at naka-on ang screen hanggang matapos ang pag-export.</string>
 
     <string name="gif">GIF</string>
 
@@ -192,7 +192,7 @@
 
     <string name="template">Template</string>
 
-    <string name="one_absproj_package_with_the_project">Isang .absproj package na may proyekto at ang orihinal na media na gamit nito, na naka-save sa Documents/Schnitt o sa folder ng mga bundle mo. Itago ito bilang backup o ilipat ang proyekto sa ibang telepono.</string>
+    <string name="one_absproj_package_with_the_project">Isang .absproj package na may proyekto at ang orihinal na media na gamit nito, na naka-save sa Documents/4LL Motion o sa folder ng mga bundle mo. Itago ito bilang backup o ilipat ang proyekto sa ibang telepono.</string>
 
     <string name="project_bundle">Bundle ng proyekto</string>
 
@@ -288,7 +288,7 @@
 
     <string name="discard">Itapon</string>
 
-    <string name="absentmotion_closed_unexpectedly">Biglang nagsara ang Schnitt</string>
+    <string name="absentmotion_closed_unexpectedly">Biglang nagsara ang 4LL Motion</string>
 
     <string name="restore_this_version">I-restore ang bersyong ito?</string>
 
@@ -322,7 +322,7 @@
 
     <string name="settings_media_ffamp">FFamp</string>
 
-    <string name="settings_media_hint">Ang FFamp ay sariling engine ng Schnitt para sa mga bidyo at tunog: mas mabilis, at mas maraming uri ng file ang nabubuksan. Ang Karaniwan ay gumagamit ng sariling decoder ng telepono. Magkakabisa ang pagbabago sa susunod na pagsisimula ng Schnitt.</string>
+    <string name="settings_media_hint">Ang FFamp ay sariling engine ng 4LL Motion para sa mga bidyo at tunog: mas mabilis, at mas maraming uri ng file ang nabubuksan. Ang Karaniwan ay gumagamit ng sariling decoder ng telepono. Magkakabisa ang pagbabago sa susunod na pagsisimula ng 4LL Motion.</string>
 
     <string name="playback_resampling">Resampling ng playback</string>
 
@@ -686,7 +686,7 @@
 
     <string name="update_check_now">Maghanap ng Update</string>
 
-    <string name="update_available">Available na ang Schnitt %1$s</string>
+    <string name="update_available">Available na ang 4LL Motion %1$s</string>
 
     <string name="update_download">I-download</string>
 
@@ -726,7 +726,7 @@
 
     <string name="update_checking_download">Sinusuri ang update</string>
 
-    <string name="update_permission_title">Payagan ang mga update mula sa Schnitt</string>
+    <string name="update_permission_title">Payagan ang mga update mula sa 4LL Motion</string>
 
     <string name="update_permission_body">Nag-i-install lang ang Android ng mga update mula sa mga app na pinapayagan mo. I-tap ang Buksan ang mga setting, i-on ang Payagan mula sa source na ito, at bumalik dito. Mananatili ang mga project mo.</string>
 
@@ -740,7 +740,7 @@
 
     <string name="update_notify_channel">Mga update ng app</string>
 
-    <string name="update_notify_done">Naka-install na ang Schnitt %1$s. I-tap para buksan.</string>
+    <string name="update_notify_done">Naka-install na ang 4LL Motion %1$s. I-tap para buksan.</string>
 
     <string name="update_not_installed">Hindi na-install ang update. Puwede mo itong i-install ngayon o mamaya.</string>
 
@@ -758,15 +758,15 @@
 
     <string name="update_err_checksum">Hindi tumugma ang download sa checksum na kasama ng release, kaya binura ito.</string>
 
-    <string name="update_err_manifest">Walang naka-sign na listahan ng release ang update na ito o kailangan nito ng mas bagong updater, kaya hindi ito na-download. Kunin ito sa website ng Schnitt.</string>
+    <string name="update_err_manifest">Walang naka-sign na listahan ng release ang update na ito o kailangan nito ng mas bagong updater, kaya hindi ito na-download. Kunin ito sa website ng 4LL Motion.</string>
 
     <string name="update_err_no_checksum">Walang checksum ang release para sa file na ito, kaya hindi ito na-download.</string>
 
-    <string name="update_err_untrusted">Na-redirect ang download sa address na wala sa mga release ng Schnitt, kaya itinigil ito.</string>
+    <string name="update_err_untrusted">Na-redirect ang download sa address na wala sa mga release ng 4LL Motion, kaya itinigil ito.</string>
 
     <string name="update_err_signature">Naka-sign ang update na ito gamit ang ibang key kaysa sa naka-install na app, kaya hindi nito mapapalitan iyon. Walang binago.</string>
 
-    <string name="update_err_wrong_app">Ang na-download na file ay hindi ang tamang bersyon ng Schnitt para sa app na ito, kaya hindi ito na-install.</string>
+    <string name="update_err_wrong_app">Ang na-download na file ay hindi ang tamang bersyon ng 4LL Motion para sa app na ito, kaya hindi ito na-install.</string>
 
     <string name="update_err_not_newer">Ang na-download na file ay hindi mas bago kaysa sa naka-install na app, kaya hindi ito na-install.</string>
 
@@ -778,15 +778,15 @@
 
     <string name="update_err_no_installer">Walang installer sa device na ito na makakapag-install ng update.</string>
 
-    <string name="update_err_settings">Hindi mabuksan ng device na ito ang setting para payagan ang pag-install. Payagan ang Schnitt sa Mag-install ng mga hindi kilalang app sa mga setting ng system.</string>
+    <string name="update_err_settings">Hindi mabuksan ng device na ito ang setting para payagan ang pag-install. Payagan ang 4LL Motion sa Mag-install ng mga hindi kilalang app sa mga setting ng system.</string>
 
     <string name="update_err_removed">Wala na sa device na ito ang na-download na update, kaya walang na-install. Subukan muli para i-download ito.</string>
 
-    <string name="update_err_interrupted">Hindi natapos ang update dahil isinara ang Schnitt. Subukan muli para ituloy kung saan ito huminto.</string>
+    <string name="update_err_interrupted">Hindi natapos ang update dahil isinara ang 4LL Motion. Subukan muli para ituloy kung saan ito huminto.</string>
 
     <string name="update_reconnecting">Nawala ang koneksyon. Sinusubukan muli…</string>
 
-    <string name="update_external">Hindi galing sa isang GitHub release ng Schnitt ang kopyang ito, kaya hindi nito maa-update ang sarili. Kunin ang update kung saan mo ito in-install.</string>
+    <string name="update_external">Hindi galing sa isang GitHub release ng 4LL Motion ang kopyang ito, kaya hindi nito maa-update ang sarili. Kunin ang update kung saan mo ito in-install.</string>
 
     <string name="update_metered">May limitasyon ang koneksyong ito, halimbawa mobile data. Maaaring maubos ng download ang iyong data plan.</string>
 
@@ -1012,7 +1012,7 @@
 
     <string name="library_err_media_large">Masyadong malaki ang package (higit sa %1$s MB ng media)</string>
 
-    <string name="library_err_not_backup">Hindi ito backup ng Schnitt.</string>
+    <string name="library_err_not_backup">Hindi ito backup ng 4LL Motion.</string>
 
     <string name="library_err_backup_project_large">Masyadong malaki ang isang proyekto sa backup.</string>
 
@@ -1156,7 +1156,7 @@
 
     <string name="home_version_restored">Naibalik ang bersyon</string>
 
-    <string name="home_close_save_failed">Hindi na-save ang huling mga pagbabago mo. Magbakante ng espasyo sa storage, pagkatapos i-tap ang Subukan Muli. Kung isasara mo nang hindi nagse-save, iaalok muli ng Schnitt ang mga pagbabagong ito sa susunod na pagbubukas nito.</string>
+    <string name="home_close_save_failed">Hindi na-save ang huling mga pagbabago mo. Magbakante ng espasyo sa storage, pagkatapos i-tap ang Subukan Muli. Kung isasara mo nang hindi nagse-save, iaalok muli ng 4LL Motion ang mga pagbabagong ito sa susunod na pagbubukas nito.</string>
 
     <string name="home_save_failed_retry">Subukan Muli</string>
 
@@ -1262,7 +1262,7 @@
 
     <string name="community_ask_button">Kumonekta</string>
 
-    <string name="community_too_new">I-update ang Schnitt para makita ang library ng komunidad</string>
+    <string name="community_too_new">I-update ang 4LL Motion para makita ang library ng komunidad</string>
 
     <string name="community_filter_projects">Mga proyekto</string>
 
@@ -1484,7 +1484,7 @@
 
     <string name="downloader_engine_broken">Hindi nag-start ang add-on. Alisin ito sa mga setting at kunin muli.</string>
 
-    <string name="downloader_restart">Isara ang Schnitt at buksan muli para matapos ang pag-set up ng add-on.</string>
+    <string name="downloader_restart">Isara ang 4LL Motion at buksan muli para matapos ang pag-set up ng add-on.</string>
 
     <string name="downloader_engine_unavailable">Kailangan ng phone na may 64-bit na processor para sa pag-download ng bidyo.</string>
 
@@ -1580,13 +1580,13 @@
 
     <string name="backup_weekly">Lingguhang awtomatikong backup (mga proyekto lang)</string>
 
-    <string name="backup_weekly_failed">Hindi na-save ang huling lingguhang backup. Magbakante ng espasyo sa storage; susubukan itong muli sa susunod na pagbubukas ng Schnitt.</string>
+    <string name="backup_weekly_failed">Hindi na-save ang huling lingguhang backup. Magbakante ng espasyo sa storage; susubukan itong muli sa susunod na pagbubukas ng 4LL Motion.</string>
 
     <string name="backup_error_generic">May naganap na error: %1$s. Tingnan ang libreng storage at subukan ulit.</string>
 
     <string name="backup_no_space">Kulang ang libreng storage para sa backup. Kailangan ng mga %1$s.</string>
 
-    <string name="backup_saved">Na-save sa Documents/Schnitt/%1$s. Mananatili ito sa phone na ito kahit i-uninstall ang Schnitt; kopyahin ito sa computer o cloud storage para mapanatiling ligtas.</string>
+    <string name="backup_saved">Na-save sa Documents/4LL Motion/%1$s. Mananatili ito sa phone na ito kahit i-uninstall ang 4LL Motion; kopyahin ito sa computer o cloud storage para mapanatiling ligtas.</string>
 
     <string name="backup_restore_no_space">Kulang ang libreng storage para maibalik ang backup na ito. Kailangan nito ng mga %1$s.</string>
 
@@ -1622,9 +1622,9 @@
 
     <string name="about_licence_line">Libre at open source, lisensyado sa ilalim ng GNU General Public License v3.0.</string>
 
-    <string name="about_independent_note">Ang Schnitt ay isang independiyenteng proyekto. Wala itong kaugnayan, pag-endorso o pag-sponsor mula sa ibang gumagawa ng app; pag-aari ng mga may-ari nito ang mga pangalan ng ibang produkto.</string>
+    <string name="about_independent_note">Ang 4LL Motion ay isang independiyenteng proyekto. Wala itong kaugnayan, pag-endorso o pag-sponsor mula sa ibang gumagawa ng app; pag-aari ng mga may-ari nito ang mga pangalan ng ibang produkto.</string>
 
-    <string name="about_compatibility_note">Mabubuksan ng Schnitt ang mga scene XML file at .amproj package na na-export mula sa Alight Motion, at nag-e-export ito ng scene XML sa parehong format. Ini-save nito ang sariling mga package bilang .absproj.</string>
+    <string name="about_compatibility_note">Mabubuksan ng 4LL Motion ang mga scene XML file at .amproj package na na-export mula sa Alight Motion, at nag-e-export ito ng scene XML sa parehong format. Ini-save nito ang sariling mga package bilang .absproj.</string>
 
     <string name="about_loading">Naglo-load…</string>
 
@@ -2064,17 +2064,17 @@
 
     <string name="unsupported_title">Hindi kayang patakbuhin ng teleponong ito ang editor</string>
 
-    <string name="unsupported_old_vulkan">Ginagamit ng Schnitt ang graphics chip para iguhit ang preview at ang export sa pamamagitan ng Vulkan 1.1, at mas lumang bersyon lang ng Vulkan ang nasa teleponong ito.</string>
+    <string name="unsupported_old_vulkan">Ginagamit ng 4LL Motion ang graphics chip para iguhit ang preview at ang export sa pamamagitan ng Vulkan 1.1, at mas lumang bersyon lang ng Vulkan ang nasa teleponong ito.</string>
 
-    <string name="unsupported_no_vulkan">Hindi nag-start ang graphics driver ng telepono sa Vulkan, na kailangan ng Schnitt para iguhit ang preview at ang export.</string>
+    <string name="unsupported_no_vulkan">Hindi nag-start ang graphics driver ng telepono sa Vulkan, na kailangan ng 4LL Motion para iguhit ang preview at ang export.</string>
 
-    <string name="unsupported_no_opengl">Sinubukan din ng Schnitt ang OpenGL ES 3.0, pero hindi rin ito gumana.</string>
+    <string name="unsupported_no_opengl">Sinubukan din ng 4LL Motion ang OpenGL ES 3.0, pero hindi rin ito gumana.</string>
 
-    <string name="unsupported_driver_features">Kulang ang graphics driver ng telepono sa mga feature na kailangan ng Schnitt para iguhit ang preview at ang export.</string>
+    <string name="unsupported_driver_features">Kulang ang graphics driver ng telepono sa mga feature na kailangan ng 4LL Motion para iguhit ang preview at ang export.</string>
 
-    <string name="unsupported_skia">Hindi gumagana ang drawing engine ng Schnitt sa graphics driver ng teleponong ito.</string>
+    <string name="unsupported_skia">Hindi gumagana ang drawing engine ng 4LL Motion sa graphics driver ng teleponong ito.</string>
 
-    <string name="unsupported_unknown">Hindi nag-start ang drawing engine ng Schnitt sa teleponong ito.</string>
+    <string name="unsupported_unknown">Hindi nag-start ang drawing engine ng 4LL Motion sa teleponong ito.</string>
 
     <string name="unsupported_still_usable">Makikita mo pa rin ang mga proyekto, setting at crash log, at makakapag-back up ka ng mga proyekto. Kailangan ng drawing engine ang pag-edit at pag-export.</string>
 
@@ -2120,7 +2120,7 @@
 
     <string name="export_folder_not_folder">Hindi folder ang %1$s.</string>
 
-    <string name="export_error_windows_folder_access">Tinanggihan ng Windows ang access sa %1$s. Posibleng hinaharang ng Controlled Folder Access (proteksyon laban sa ransomware) ang Schnitt. Subukang piliin ang Downloads bilang export folder.</string>
+    <string name="export_error_windows_folder_access">Tinanggihan ng Windows ang access sa %1$s. Posibleng hinaharang ng Controlled Folder Access (proteksyon laban sa ransomware) ang 4LL Motion. Subukang piliin ang Downloads bilang export folder.</string>
 
     <string name="export_error_write">Hindi maisulat ang %1$s</string>
 
@@ -2186,11 +2186,11 @@
 
     <string name="camera_open_settings">Buksan ang mga setting</string>
 
-    <string name="storage_permission_explain">Sa Android version na ito, kailangan ng Schnitt ng access sa storage para ma-save ang mga backup, export at kuha ng kamera sa mga folder mo. Subukan muli at payagan ito, o i-on ang Storage para sa Schnitt sa mga setting ng app.</string>
+    <string name="storage_permission_explain">Sa Android version na ito, kailangan ng 4LL Motion ng access sa storage para ma-save ang mga backup, export at kuha ng kamera sa mga folder mo. Subukan muli at payagan ito, o i-on ang Storage para sa 4LL Motion sa mga setting ng app.</string>
 
-    <string name="camera_permission_blocked">Naka-off ang access sa kamera para sa Schnitt. I-on ang Kamera (at Mikropono para sa tunog) sa mga setting ng app para makakuha ng litrato at bidyo.</string>
+    <string name="camera_permission_blocked">Naka-off ang access sa kamera para sa 4LL Motion. I-on ang Kamera (at Mikropono para sa tunog) sa mga setting ng app para makakuha ng litrato at bidyo.</string>
 
-    <string name="camera_permission_explain">Ginagamit ng Schnitt ang kamera para kumuha ng litrato at mag-record ng bidyo para sa proyekto mo, at ang mikropono para i-record ang tunog nila. Naka-save ang mga ito sa gallery mo sa DCIM/Schnitt at nananatili sa device na ito.</string>
+    <string name="camera_permission_explain">Ginagamit ng 4LL Motion ang kamera para kumuha ng litrato at mag-record ng bidyo para sa proyekto mo, at ang mikropono para i-record ang tunog nila. Naka-save ang mga ito sa gallery mo sa DCIM/4LL Motion at nananatili sa device na ito.</string>
 
     <string name="camera_error_save_photo">Hindi na-save ang litrato.</string>
 
@@ -3496,9 +3496,9 @@
 
     <string name="speed_keep_pitch">Panatilihin ang Pitch</string>
 
-    <string name="gpu_software_fallback">Nag-crash sa graphics driver ang huling pagbukas, kaya gumuguhit na ngayon ang Schnitt nang walang graphics card (mas mabagal). Maaaring maayos ito ng pag-update sa graphics driver.</string>
+    <string name="gpu_software_fallback">Nag-crash sa graphics driver ang huling pagbukas, kaya gumuguhit na ngayon ang 4LL Motion nang walang graphics card (mas mabagal). Maaaring maayos ito ng pag-update sa graphics driver.</string>
 
-    <string name="gpu_lost_software">Dalawang beses huminto sa pagtugon ang graphics card sa loob ng isang minuto, kaya gumuguhit ang Schnitt nang wala nito hanggang sa susunod na pagbukas (mas mabagal). Maaaring maayos ito ng pag-update sa graphics driver.</string>
+    <string name="gpu_lost_software">Dalawang beses huminto sa pagtugon ang graphics card sa loob ng isang minuto, kaya gumuguhit ang 4LL Motion nang wala nito hanggang sa susunod na pagbukas (mas mabagal). Maaaring maayos ito ng pag-update sa graphics driver.</string>
 
     <string name="speed_reverse">I-reverse</string>
 
@@ -4612,7 +4612,7 @@
 
     <string name="export_audio_hint_silent">Wala pang audio ang proyektong ito. Gagamitin ang mga setting na ito kapag may idinagdag ka nang audio.</string>
 
-    <string name="export_audio_only_hint">Naka-save sa Music/Schnitt. Ang WAV at FLAC ay may lahat ng detalye; mas maliit ang M4A, OGG, at MP3.</string>
+    <string name="export_audio_only_hint">Naka-save sa Music/4LL Motion. Ang WAV at FLAC ay may lahat ng detalye; mas maliit ang M4A, OGG, at MP3.</string>
 
     <string name="export_running_audio">Nag-e-export ng audio</string>
 
@@ -4964,7 +4964,7 @@
 
     <string name="low_memory_title">Mababang memory</string>
 
-    <string name="low_memory_body">May %1$s GB na memory ang teleponong ito. Gumagana nang pinakamahusay ang Schnitt sa 3 GB o higit pa: sa mahahabang proyekto, malalaking bidyo, at maraming epekto, maaaring bumagal o magsara ang app.</string>
+    <string name="low_memory_body">May %1$s GB na memory ang teleponong ito. Gumagana nang pinakamahusay ang 4LL Motion sa 3 GB o higit pa: sa mahahabang proyekto, malalaking bidyo, at maraming epekto, maaaring bumagal o magsara ang app.</string>
 
     <string name="preview_cache_render">I-render ang preview</string>
 
@@ -5398,13 +5398,13 @@
 
     <string name="desk_language_note">Piliin ang wika ng app.</string>
 
-    <string name="desk_language_restart">I-restart ang Schnitt para magamit ang bagong wika.</string>
+    <string name="desk_language_restart">I-restart ang 4LL Motion para magamit ang bagong wika.</string>
 
     <string name="desk_menu">Menu</string>
 
     <string name="desk_system_title_bar">Gamitin ang title bar ng system</string>
 
-    <string name="desk_system_title_bar_note">Magkakabisa sa susunod na pagbukas ng Schnitt.</string>
+    <string name="desk_system_title_bar_note">Magkakabisa sa susunod na pagbukas ng 4LL Motion.</string>
 
     <string name="desk_minimize">I-minimize</string>
 
@@ -5472,7 +5472,7 @@
 
     <string name="voice_install_espeak">Walang nakitang boses. I-install ang espeak-ng package, tapos buksan muli ang window na ito.</string>
 
-    <string name="desk_close_save_failed">Hindi na-save ang huling mga pagbabago mo. Magbakante ng espasyo sa disk, tapos i-click ang Subukan Muli. Kung isasara mo nang hindi nagse-save, iaalok muli ng Schnitt ang mga pagbabagong ito sa susunod na pagbubukas nito.</string>
+    <string name="desk_close_save_failed">Hindi na-save ang huling mga pagbabago mo. Magbakante ng espasyo sa disk, tapos i-click ang Subukan Muli. Kung isasara mo nang hindi nagse-save, iaalok muli ng 4LL Motion ang mga pagbabagong ito sa susunod na pagbubukas nito.</string>
 
     <string name="desk_export_busy">May iba pang export na tumatakbo. Hintayin itong matapos o kanselahin muna.</string>
 
@@ -5480,15 +5480,15 @@
 
     <string name="desk_export_no_encoder">Hindi ma-encode ng computer na ito ang %1$s sa %2$s. Pumili ng ibang codec o mas maliit na laki.</string>
 
-    <string name="desk_gpu_software">Hindi magamit ang graphics card, kaya ang processor ang ginagamit ng Schnitt sa pagguhit. Mas mabagal ang mga preview at pag-export. Maaaring makatulong ang pag-update ng graphics driver.</string>
+    <string name="desk_gpu_software">Hindi magamit ang graphics card, kaya ang processor ang ginagamit ng 4LL Motion sa pagguhit. Mas mabagal ang mga preview at pag-export. Maaaring makatulong ang pag-update ng graphics driver.</string>
 
     <string name="desk_use_gpu">Gamitin ang graphics card</string>
 
-    <string name="desk_engine_blocked">Hindi ma-load ng Windows ang %1$s, kaya hindi makapagsimula ang Schnitt.\n\n%2$s\n\nHinaharangan ng Smart App Control at ng ilang antivirus ang mga app na walang signature. Para magamit ang Schnitt, payagan ang folder nito sa antivirus o i-off ang Smart App Control sa Windows Security &gt; App &amp; browser control.</string>
+    <string name="desk_engine_blocked">Hindi ma-load ng Windows ang %1$s, kaya hindi makapagsimula ang 4LL Motion.\n\n%2$s\n\nHinaharangan ng Smart App Control at ng ilang antivirus ang mga app na walang signature. Para magamit ang 4LL Motion, payagan ang folder nito sa antivirus o i-off ang Smart App Control sa Windows Security &gt; App &amp; browser control.</string>
 
     <string name="desk_export_hide">Magpatuloy sa pagtatrabaho</string>
 
-    <string name="desk_export_hide_note">Magpapatuloy ang export sa background. Kapag isinara mo ang window, itatanong ng Schnitt kung ipagpapatuloy ang pag-export.</string>
+    <string name="desk_export_hide_note">Magpapatuloy ang export sa background. Kapag isinara mo ang window, itatanong ng 4LL Motion kung ipagpapatuloy ang pag-export.</string>
 
     <string name="desk_export_progress">%1$s %2$d%%</string>
 
@@ -5496,13 +5496,13 @@
 
     <string name="desk_quit_title">May export na tumatakbo</string>
 
-    <string name="desk_quit_body">Ihihinto ang export kapag isinara mo na ang Schnitt. Puwede ka ring magpatuloy sa pag-export sa maliit na window at lumabas kapag tapos na ito.</string>
+    <string name="desk_quit_body">Ihihinto ang export kapag isinara mo na ang 4LL Motion. Puwede ka ring magpatuloy sa pag-export sa maliit na window at lumabas kapag tapos na ito.</string>
 
     <string name="desk_quit_keep">Ituloy ang pag-export</string>
 
     <string name="desk_quit_stop">Lumabas at kanselahin</string>
 
-    <string name="desk_export_open_app">Ipakita ang Schnitt</string>
+    <string name="desk_export_open_app">Ipakita ang 4LL Motion</string>
 
     <string name="desk_export_quit">Lumabas</string>
 
@@ -5516,15 +5516,15 @@
 
     <string name="desk_update_opened_title">Bukas ang installer</string>
 
-    <string name="desk_update_opened_body">Isara ang Schnitt para mapalitan ito ng installer. Sine-save muna ang bukas mong proyekto.</string>
+    <string name="desk_update_opened_body">Isara ang 4LL Motion para mapalitan ito ng installer. Sine-save muna ang bukas mong proyekto.</string>
 
-    <string name="desk_update_quit">Lumabas sa Schnitt</string>
+    <string name="desk_update_quit">Lumabas sa 4LL Motion</string>
 
-    <string name="desk_update_ready_install_body">Sinuri ang download laban sa naka-sign na listahan ng release. Sine-save ng Schnitt ang proyekto mo, nagsasara ito, ini-install ang update, at muling bumubukas.</string>
+    <string name="desk_update_ready_install_body">Sinuri ang download laban sa naka-sign na listahan ng release. Sine-save ng 4LL Motion ang proyekto mo, nagsasara ito, ini-install ang update, at muling bumubukas.</string>
 
     <string name="desk_update_install_restart">I-install at i-restart</string>
 
-    <string name="desk_update_closing_body">Sine-save muna ang proyekto mo. Nagsasara ang Schnitt, ini-install ang update, at muling bumubukas.</string>
+    <string name="desk_update_closing_body">Sine-save muna ang proyekto mo. Nagsasara ang 4LL Motion, ini-install ang update, at muling bumubukas.</string>
 
     <string name="desk_update_failed_last">Hindi na-install ang huling update (%1$s). Nandito pa rin ang bersyong dati mong gamit.</string>
 
@@ -5576,7 +5576,7 @@
 
     <string name="desk_tutorial_page_note">Maikling tour sa isang proyektong pagsasanay. Hindi magagalaw ang sarili mong mga proyekto.</string>
 
-    <string name="desk_welcome_title">Maligayang pagdating sa Schnitt</string>
+    <string name="desk_welcome_title">Maligayang pagdating sa 4LL Motion</string>
 
     <string name="desk_welcome_body">Libreng editor para sa motion graphics. Piliin ang wika mo para makapagsimula.</string>
 
@@ -5588,7 +5588,7 @@
 
     <string name="desk_camera_none">Walang nakitang kamera. Magkonekta ng isa, tapos buksan muli ang window na ito.</string>
 
-    <string name="desk_camera_failed">Hindi mabuksan ang kamera. Isara ang ibang app na gumagamit nito at tiyaking pinapayagan ang Schnitt na gamitin ang kamera at mikropono sa mga setting ng system.</string>
+    <string name="desk_camera_failed">Hindi mabuksan ang kamera. Isara ang ibang app na gumagamit nito at tiyaking pinapayagan ang 4LL Motion na gamitin ang kamera at mikropono sa mga setting ng system.</string>
 
     <string name="desk_camera_no_sound">Walang tunog</string>
 
@@ -5828,7 +5828,7 @@
 
     <string name="help_unavailable">Hindi maipakita ang tulong. Tiyaking naka-install at napapanahon ang Android System WebView.</string>
 
-    <string name="update_ready_to_install">Handa na ang update. Magsasara ang Schnitt habang ini-install ito.</string>
+    <string name="update_ready_to_install">Handa na ang update. Magsasara ang 4LL Motion habang ini-install ito.</string>
 
     <string name="smooth_too_many_frames">Kailangan ng higit sa %1$s frame para ma-smooth ang clip na ito. I-trim ang clip o gumamit ng mas mababang bilis.</string>
 
@@ -5910,7 +5910,7 @@
 
     <string name="desk_menu_next_bookmark">Susunod na Bookmark</string>
 
-    <string name="desk_menu_help">Tulong sa Schnitt</string>
+    <string name="desk_menu_help">Tulong sa 4LL Motion</string>
 
     <string name="desk_menu_crash_logs">Mga Crash Log</string>
 
@@ -6140,17 +6140,17 @@
 
     <string name="dafont_failed">Hindi ma-load ang mga font mula sa DaFont. Tingnan ang iyong internet connection o buksan ang site.</string>
 
-    <string name="update_background_hint">Puwede mong iwan ang Schnitt. Tuloy ang pag-download, at may notification na magsasabi kapag handa na itong i-install.</string>
+    <string name="update_background_hint">Puwede mong iwan ang 4LL Motion. Tuloy ang pag-download, at may notification na magsasabi kapag handa na itong i-install.</string>
 
-    <string name="update_foreground_hint">Panatilihing bukas ang Schnitt hanggang matapos ang pag-download.</string>
+    <string name="update_foreground_hint">Panatilihing bukas ang 4LL Motion hanggang matapos ang pag-download.</string>
 
     <string name="update_hide">Itago</string>
 
     <string name="update_channel">Mga update</string>
 
-    <string name="update_notification_downloading">Dina-download ang Schnitt %1$s</string>
+    <string name="update_notification_downloading">Dina-download ang 4LL Motion %1$s</string>
 
-    <string name="update_notification_ready">Handa nang i-install ang Schnitt %1$s</string>
+    <string name="update_notification_ready">Handa nang i-install ang 4LL Motion %1$s</string>
 
     <string name="update_notification_install">I-tap para i-install ang update.</string>
 
@@ -6288,7 +6288,7 @@
 
     <string name="added_effect_community_unavailable">Hindi na available</string>
 
-    <string name="added_effect_community_update">I-update ang Schnitt para makuha ang effect na ito</string>
+    <string name="added_effect_community_update">I-update ang 4LL Motion para makuha ang effect na ito</string>
 
     <string name="added_effect_project_needs_update">Kailangan ng project na ito ng mga na-update na effect: %1$s.</string>
 
@@ -6338,7 +6338,7 @@
 
     <string name="project_link_qr_import_count">I-import ang %1$d</string>
 
-    <string name="project_link_qr_none">Walang Alight Motion o Schnitt QR code sa larawang ito</string>
+    <string name="project_link_qr_none">Walang Alight Motion o 4LL Motion QR code sa larawang ito</string>
 
     <string name="project_link_qr_missed">Walang Alight Motion o AbsentMotion QR code sa: %1$s</string>
 
@@ -6386,7 +6386,7 @@
 
     <string name="send_scan_instead">Mag-scan na lang</string>
 
-    <string name="send_scan_with">I-scan gamit ang Schnitt sa kabilang device: Tools › %1$s</string>
+    <string name="send_scan_with">I-scan gamit ang 4LL Motion sa kabilang device: Tools › %1$s</string>
 
     <string name="send_wifi">Parehong device sa %1$s</string>
 
@@ -6430,7 +6430,7 @@
 
     <string name="send_expired">Expired na ang code na ito</string>
 
-    <string name="send_update">I-update ang Schnitt sa dalawang device, saka subukan ulit.</string>
+    <string name="send_update">I-update ang 4LL Motion sa dalawang device, saka subukan ulit.</string>
 
     <string name="send_same_mode">Piliin ang Ipadala sa isang device at Tanggapin sa isa pa</string>
 
@@ -6446,23 +6446,23 @@
 
     <string name="send_camera_blocked">Naka-off ang access sa camera. I-on ito sa Settings para ma-scan ang code.</string>
 
-    <string name="send_nearby">Payagan ang \"Mga kalapit na device\" para maabot ng Schnitt ang isa mo pang device.</string>
+    <string name="send_nearby">Payagan ang \"Mga kalapit na device\" para maabot ng 4LL Motion ang isa mo pang device.</string>
 
     <string name="send_nearby_blocked">Naka-off ang access sa mga kalapit na device. I-on ito sa Settings.</string>
 
-    <string name="send_mac_title">Payagan ang Schnitt sa network mo</string>
+    <string name="send_mac_title">Payagan ang 4LL Motion sa network mo</string>
 
     <string name="send_mac_body">Magtatanong na ang Mac mo. Piliin ang Allow para maabot ng phone mo ang computer na ito.</string>
 
-    <string name="send_windows_title">Payagan ang Schnitt sa firewall</string>
+    <string name="send_windows_title">Payagan ang 4LL Motion sa firewall</string>
 
     <string name="send_windows_body">Magtatanong na ang Windows. I-tick ang Private networks at piliin ang Allow para maabot ng phone mo ang computer na ito.</string>
 
-    <string name="send_help_mac">I-on ang Schnitt sa System Settings › Privacy &amp; Security › Local Network.</string>
+    <string name="send_help_mac">I-on ang 4LL Motion sa System Settings › Privacy &amp; Security › Local Network.</string>
 
-    <string name="send_help_windows">Sa Windows Security › Firewall &amp; network protection › Allow an app through firewall, i-tick ang Private para sa Schnitt.</string>
+    <string name="send_help_windows">Sa Windows Security › Firewall &amp; network protection › Allow an app through firewall, i-tick ang Private para sa 4LL Motion.</string>
 
-    <string name="send_help_linux">Tiyaking nasa iisang Wi-Fi ang dalawang device at walang firewall na humaharang sa Schnitt.</string>
+    <string name="send_help_linux">Tiyaking nasa iisang Wi-Fi ang dalawang device at walang firewall na humaharang sa 4LL Motion.</string>
 
     <string name="send_open_mac">Buksan ang System Settings</string>
 
@@ -7084,7 +7084,7 @@
 
     <string name="preview_no_blur">Walang\nBlur</string>
 
-    <string name="desk_menu_about">Tungkol sa Schnitt</string>
+    <string name="desk_menu_about">Tungkol sa 4LL Motion</string>
 
     <string name="project_link_qr_importing">Ini-import ang %1$s</string>
 
@@ -7108,11 +7108,11 @@
 
     <string name="settings_preview_sixteenth">1/16</string>
 
-    <string name="update_notify_available">You have Schnitt %1$s. Tap to download the latest version.</string>
+    <string name="update_notify_available">You have 4LL Motion %1$s. Tap to download the latest version.</string>
 
     <string name="update_notify_download">Download update</string>
 
-    <string name="update_notify_open_app">Open Schnitt</string>
+    <string name="update_notify_open_app">Open 4LL Motion</string>
 
     <string name="import_downloading">Downloading package: %1$s of %2$s</string>
 
@@ -7128,7 +7128,7 @@
 
     <string name="community_coming">Coming in 5.2</string>
 
-    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with Schnitt.</string>
+    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with 4LL Motion.</string>
 
     <string name="project_link_download_failed">The project could not be downloaded. Check the link and try again.</string>
 
@@ -7314,9 +7314,9 @@
 
     <string name="plugins_jsxbin_locked">This binary script is locked and cannot be decoded on this device.</string>
 
-    <string name="plugins_script_note">Script panel runs in a sandbox with access to Schnitt transform and effect commands.</string>
+    <string name="plugins_script_note">Script panel runs in a sandbox with access to 4LL Motion transform and effect commands.</string>
 
-    <string name="plugins_panel_note">CEP panel loaded in the Schnitt plugin sandbox.</string>
+    <string name="plugins_panel_note">CEP panel loaded in the 4LL Motion plugin sandbox.</string>
 
     <string name="plugins_open">Plugins</string>
 
@@ -7388,7 +7388,7 @@
 
     <string name="audio_library_add_failed">This sound could not be added.</string>
 
-    <string name="audio_library_custom_hint">Paste a page URL with free audio. Schnitt reads its playable audio links.</string>
+    <string name="audio_library_custom_hint">Paste a page URL with free audio. 4LL Motion reads its playable audio links.</string>
 
     <string name="audio_library_site">Site URL</string>
 
@@ -7554,7 +7554,7 @@
 
     <string name="image_library_add">Add to timeline</string>
 
-    <string name="theme_amoled">Schnitt AMOLED</string>
+    <string name="theme_amoled">4LL Motion AMOLED</string>
 
     <string name="effect_remap_title">Replace effects</string>
 
@@ -7606,7 +7606,7 @@
 
     <string name="settings_recorder_cancelled">Nakansela ang screen recording.</string>
 
-    <string name="settings_recorder_saved">Na-save sa Movies/Schnitt</string>
+    <string name="settings_recorder_saved">Na-save sa Movies/4LL Motion</string>
 
     <string name="admin_posts_tab">Mga post</string>
 
@@ -7822,7 +7822,7 @@
 
     <string name="discord_signed_in">Naka-sign in bilang %1$s — i-tap para mag-sign out</string>
 
-    <string name="discord_signin_hint">Inirerekomenda para sa mga telepono: ang pag-sign in ay gumagamit ng opisyal na pahintulot ng OAuth ng Discord (hindi kailangan ng manual na token). Sa Schnitt Discord app sa discord.com/developers/applications, ang redirect URI na ito ay dapat na nakarehistro sa ilalim ng OAuth2 Redirects: discord-&lt;ApplicationID&gt;:/oauth/callback — ang Copy redirect URI na button ang pupunan para sa iyo.</string>
+    <string name="discord_signin_hint">Inirerekomenda para sa mga telepono: ang pag-sign in ay gumagamit ng opisyal na pahintulot ng OAuth ng Discord (hindi kailangan ng manual na token). Sa 4LL Motion Discord app sa discord.com/developers/applications, ang redirect URI na ito ay dapat na nakarehistro sa ilalim ng OAuth2 Redirects: discord-&lt;ApplicationID&gt;:/oauth/callback — ang Copy redirect URI na button ang pupunan para sa iyo.</string>
 
     <string name="discord_signin_need_appid">Ilagay muna ang iyong Discord Application ID sa itaas, pagkatapos ay i-tap muli ang Mag-sign in.</string>
 
@@ -7978,9 +7978,9 @@
 
     <string name="calibration_apply">Apply</string>
 
-    <string name="calibration_restart">Restart Schnitt</string>
+    <string name="calibration_restart">Restart 4LL Motion</string>
 
-    <string name="calibration_restart_note">Applied. Restart Schnitt to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
 
     <string name="calibration_later">Later</string>
 
@@ -8004,8 +8004,8 @@
     <string name="video_library_today">Ngayon</string>
     <string name="video_library_week">Ngayong linggo</string>
     <string name="video_library_year">Ngayong taon</string>
-    <string name="desk_uninstall">I-uninstall ang Schnitt</string>
-    <string name="desk_uninstall_ask">Magsasara ang Schnitt, at iu-uninstall ito ng Windows. Hindi na ito maibabalik.</string>
+    <string name="desk_uninstall">I-uninstall ang 4LL Motion</string>
+    <string name="desk_uninstall_ask">Magsasara ang 4LL Motion, at iu-uninstall ito ng Windows. Hindi na ito maibabalik.</string>
     <string name="export_group">I-export ang grupo</string>
     
     <string name="dont_show_again">Huwag nang ipakita</string>
@@ -8025,7 +8025,7 @@
     <string name="presets_load_failed">Hindi ma-load ang mga preset mula sa file na ito</string>
     
     <string name="settings_keep_alive">Autostart at baterya (%1$s)</string>
-    <string name="settings_keep_alive_note">Mas mabilis patayin ng %1$s ang mga app sa background. Payagan ang Schnitt na mag-autostart at tumakbo sa background para matapos ang mga export at preview.</string>
+    <string name="settings_keep_alive_note">Mas mabilis patayin ng %1$s ang mga app sa background. Payagan ang 4LL Motion na mag-autostart at tumakbo sa background para matapos ang mga export at preview.</string>
     <string name="achievements">Mga tagumpay</string>
     <string name="achievement_secret">Lihim na tagumpay</string>
     <string name="achievement_night_owl">Night Owl</string>

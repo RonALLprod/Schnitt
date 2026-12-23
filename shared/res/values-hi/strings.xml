@@ -178,7 +178,7 @@
 
     <string name="export_saving">सेव हो रहा है…</string>
 
-    <string name="keep_absentmotion_open_and_your_screen">एक्सपोर्ट पूरा होने तक Schnitt खुला और स्क्रीन चालू रखें।</string>
+    <string name="keep_absentmotion_open_and_your_screen">एक्सपोर्ट पूरा होने तक 4LL Motion खुला और स्क्रीन चालू रखें।</string>
 
     <string name="gif">GIF</string>
 
@@ -192,7 +192,7 @@
 
     <string name="template">टेम्पलेट</string>
 
-    <string name="one_absproj_package_with_the_project">प्रोजेक्ट और उसमें इस्तेमाल हुए मूल मीडिया वाला एक .absproj पैकेज, जो Documents/Schnitt या आपके बंडल फ़ोल्डर में सेव होता है। इसे बैकअप के रूप में रखें या प्रोजेक्ट को दूसरे फ़ोन में ले जाएँ।</string>
+    <string name="one_absproj_package_with_the_project">प्रोजेक्ट और उसमें इस्तेमाल हुए मूल मीडिया वाला एक .absproj पैकेज, जो Documents/4LL Motion या आपके बंडल फ़ोल्डर में सेव होता है। इसे बैकअप के रूप में रखें या प्रोजेक्ट को दूसरे फ़ोन में ले जाएँ।</string>
 
     <string name="project_bundle">प्रोजेक्ट बंडल</string>
 
@@ -288,7 +288,7 @@
 
     <string name="discard">छोड़ें</string>
 
-    <string name="absentmotion_closed_unexpectedly">Schnitt अचानक बंद हो गया</string>
+    <string name="absentmotion_closed_unexpectedly">4LL Motion अचानक बंद हो गया</string>
 
     <string name="restore_this_version">यह वर्ज़न रिस्टोर करें?</string>
 
@@ -322,7 +322,7 @@
 
     <string name="settings_media_ffamp">FFamp</string>
 
-    <string name="settings_media_hint">FFamp वीडियो और आवाज़ों के लिए Schnitt का अपना इंजन है: यह तेज़ है और ज़्यादा तरह की फ़ाइलें खोलता है। स्टैंडर्ड फ़ोन के अपने डिकोडर इस्तेमाल करता है। बदलाव अगली बार Schnitt शुरू होने पर लागू होता है।</string>
+    <string name="settings_media_hint">FFamp वीडियो और आवाज़ों के लिए 4LL Motion का अपना इंजन है: यह तेज़ है और ज़्यादा तरह की फ़ाइलें खोलता है। स्टैंडर्ड फ़ोन के अपने डिकोडर इस्तेमाल करता है। बदलाव अगली बार 4LL Motion शुरू होने पर लागू होता है।</string>
 
     <string name="playback_resampling">प्लेबैक रीसैंपलिंग</string>
 
@@ -686,7 +686,7 @@
 
     <string name="update_check_now">अपडेट जाँचें</string>
 
-    <string name="update_available">Schnitt %1$s उपलब्ध है</string>
+    <string name="update_available">4LL Motion %1$s उपलब्ध है</string>
 
     <string name="update_download">डाउनलोड</string>
 
@@ -726,7 +726,7 @@
 
     <string name="update_checking_download">अपडेट की जाँच हो रही है</string>
 
-    <string name="update_permission_title">Schnitt से अपडेट की अनुमति दें</string>
+    <string name="update_permission_title">4LL Motion से अपडेट की अनुमति दें</string>
 
     <string name="update_permission_body">Android सिर्फ़ उन्हीं ऐप से अपडेट इंस्टॉल करता है जिन्हें आप अनुमति देते हैं। सेटिंग्स खोलें पर टैप करें, इस स्रोत से अनुमति दें चालू करें, फिर वापस आएँ। आपके प्रोजेक्ट जैसे हैं वैसे ही रहेंगे।</string>
 
@@ -740,7 +740,7 @@
 
     <string name="update_notify_channel">ऐप अपडेट</string>
 
-    <string name="update_notify_done">Schnitt %1$s इंस्टॉल हो गया है। खोलने के लिए टैप करें।</string>
+    <string name="update_notify_done">4LL Motion %1$s इंस्टॉल हो गया है। खोलने के लिए टैप करें।</string>
 
     <string name="update_not_installed">अपडेट इंस्टॉल नहीं हुआ। आप इसे अभी या बाद में इंस्टॉल कर सकते हैं।</string>
 
@@ -758,15 +758,15 @@
 
     <string name="update_err_checksum">डाउनलोड रिलीज़ के साथ प्रकाशित चेकसम से मेल नहीं खाया, इसलिए उसे हटा दिया गया।</string>
 
-    <string name="update_err_manifest">इस अपडेट में हस्ताक्षरित रिलीज़ सूची नहीं है या इसके लिए नए अपडेटर की ज़रूरत है, इसलिए इसे डाउनलोड नहीं किया गया। इसे Schnitt की वेबसाइट से लें।</string>
+    <string name="update_err_manifest">इस अपडेट में हस्ताक्षरित रिलीज़ सूची नहीं है या इसके लिए नए अपडेटर की ज़रूरत है, इसलिए इसे डाउनलोड नहीं किया गया। इसे 4LL Motion की वेबसाइट से लें।</string>
 
     <string name="update_err_no_checksum">रिलीज़ में इस फ़ाइल का चेकसम नहीं है, इसलिए इसे डाउनलोड नहीं किया गया।</string>
 
-    <string name="update_err_untrusted">डाउनलोड को Schnitt रिलीज़ से बाहर के पते पर भेजा गया, इसलिए उसे रोक दिया गया।</string>
+    <string name="update_err_untrusted">डाउनलोड को 4LL Motion रिलीज़ से बाहर के पते पर भेजा गया, इसलिए उसे रोक दिया गया।</string>
 
     <string name="update_err_signature">यह अपडेट इंस्टॉल ऐप से अलग कुंजी से साइन किया गया है, इसलिए यह उसकी जगह नहीं ले सकता। कुछ भी नहीं बदला गया।</string>
 
-    <string name="update_err_wrong_app">डाउनलोड की गई फ़ाइल इस ऐप के लिए सही Schnitt वर्ज़न नहीं है, इसलिए इसे इंस्टॉल नहीं किया गया।</string>
+    <string name="update_err_wrong_app">डाउनलोड की गई फ़ाइल इस ऐप के लिए सही 4LL Motion वर्ज़न नहीं है, इसलिए इसे इंस्टॉल नहीं किया गया।</string>
 
     <string name="update_err_not_newer">डाउनलोड की गई फ़ाइल इंस्टॉल ऐप से नई नहीं है, इसलिए इसे इंस्टॉल नहीं किया गया।</string>
 
@@ -778,15 +778,15 @@
 
     <string name="update_err_no_installer">इस डिवाइस पर अपडेट इंस्टॉल करने वाला कोई इंस्टॉलर नहीं है।</string>
 
-    <string name="update_err_settings">यह डिवाइस इंस्टॉल की अनुमति वाली सेटिंग नहीं खोल सकता। सिस्टम सेटिंग्स में अज्ञात ऐप्लिकेशन इंस्टॉल करें के तहत Schnitt को अनुमति दें।</string>
+    <string name="update_err_settings">यह डिवाइस इंस्टॉल की अनुमति वाली सेटिंग नहीं खोल सकता। सिस्टम सेटिंग्स में अज्ञात ऐप्लिकेशन इंस्टॉल करें के तहत 4LL Motion को अनुमति दें।</string>
 
     <string name="update_err_removed">डाउनलोड किया गया अपडेट अब इस डिवाइस पर उपलब्ध नहीं है, इसलिए कुछ भी इंस्टॉल नहीं हुआ। इसे डाउनलोड करने के लिए फिर से कोशिश करें।</string>
 
-    <string name="update_err_interrupted">Schnitt बंद हो जाने से अपडेट पूरा नहीं हुआ। जहाँ रुका था वहीं से जारी रखने के लिए फिर से कोशिश करें।</string>
+    <string name="update_err_interrupted">4LL Motion बंद हो जाने से अपडेट पूरा नहीं हुआ। जहाँ रुका था वहीं से जारी रखने के लिए फिर से कोशिश करें।</string>
 
     <string name="update_reconnecting">कनेक्शन टूट गया। फिर से कोशिश की जा रही है…</string>
 
-    <string name="update_external">यह कॉपी Schnitt के GitHub रिलीज़ से नहीं आई है, इसलिए यह खुद को अपडेट नहीं कर सकती। अपडेट वहीं से लें जहाँ से आपने इसे इंस्टॉल किया था।</string>
+    <string name="update_external">यह कॉपी 4LL Motion के GitHub रिलीज़ से नहीं आई है, इसलिए यह खुद को अपडेट नहीं कर सकती। अपडेट वहीं से लें जहाँ से आपने इसे इंस्टॉल किया था।</string>
 
     <string name="update_metered">यह कनेक्शन मीटर्ड है, जैसे मोबाइल डेटा। डाउनलोड से आपका डेटा प्लान खर्च हो सकता है।</string>
 
@@ -1012,7 +1012,7 @@
 
     <string name="library_err_media_large">पैकेज बहुत बड़ा है (%1$s MB से ज़्यादा मीडिया)</string>
 
-    <string name="library_err_not_backup">यह फ़ाइल Schnitt बैकअप नहीं है।</string>
+    <string name="library_err_not_backup">यह फ़ाइल 4LL Motion बैकअप नहीं है।</string>
 
     <string name="library_err_backup_project_large">बैकअप में एक प्रोजेक्ट बहुत बड़ा है।</string>
 
@@ -1156,7 +1156,7 @@
 
     <string name="home_version_restored">वर्ज़न बहाल हो गया</string>
 
-    <string name="home_close_save_failed">आपके पिछले बदलाव सेव नहीं हो सके। कुछ स्टोरेज खाली करें, फिर फिर से कोशिश करें पर टैप करें। बिना सेव किए बंद करने पर Schnitt अगली बार खुलने पर ये बदलाव फिर से दिखाएगा।</string>
+    <string name="home_close_save_failed">आपके पिछले बदलाव सेव नहीं हो सके। कुछ स्टोरेज खाली करें, फिर फिर से कोशिश करें पर टैप करें। बिना सेव किए बंद करने पर 4LL Motion अगली बार खुलने पर ये बदलाव फिर से दिखाएगा।</string>
 
     <string name="home_save_failed_retry">फिर से कोशिश करें</string>
 
@@ -1262,7 +1262,7 @@
 
     <string name="community_ask_button">कनेक्ट करें</string>
 
-    <string name="community_too_new">कम्युनिटी लाइब्रेरी देखने के लिए Schnitt अपडेट करें</string>
+    <string name="community_too_new">कम्युनिटी लाइब्रेरी देखने के लिए 4LL Motion अपडेट करें</string>
 
     <string name="community_filter_projects">प्रोजेक्ट</string>
 
@@ -1484,7 +1484,7 @@
 
     <string name="downloader_engine_broken">ऐड-ऑन शुरू नहीं हुआ। इसे सेटिंग्स में हटाएं और दोबारा पाएं।</string>
 
-    <string name="downloader_restart">ऐड-ऑन की सेटिंग पूरी करने के लिए Schnitt बंद करें और फिर से खोलें।</string>
+    <string name="downloader_restart">ऐड-ऑन की सेटिंग पूरी करने के लिए 4LL Motion बंद करें और फिर से खोलें।</string>
 
     <string name="downloader_engine_unavailable">वीडियो डाउनलोड के लिए 64-बिट प्रोसेसर वाला फ़ोन चाहिए।</string>
 
@@ -1580,13 +1580,13 @@
 
     <string name="backup_weekly">साप्ताहिक स्वचालित बैकअप (केवल प्रोजेक्ट)</string>
 
-    <string name="backup_weekly_failed">पिछला साप्ताहिक बैकअप सेव नहीं हो सका। कुछ स्टोरेज खाली करें; Schnitt अगली बार खुलने पर इसे फिर से आज़माएगा।</string>
+    <string name="backup_weekly_failed">पिछला साप्ताहिक बैकअप सेव नहीं हो सका। कुछ स्टोरेज खाली करें; 4LL Motion अगली बार खुलने पर इसे फिर से आज़माएगा।</string>
 
     <string name="backup_error_generic">कुछ गलत हो गया: %1$s। खाली स्टोरेज जांचें और फिर कोशिश करें।</string>
 
     <string name="backup_no_space">बैकअप के लिए पर्याप्त खाली स्टोरेज नहीं है। इसके लिए लगभग %1$s चाहिए।</string>
 
-    <string name="backup_saved">Documents/Schnitt/%1$s के रूप में सेव किया गया। Schnitt अनइंस्टॉल होने पर भी यह इस फ़ोन पर रहेगा; सुरक्षित रखने के लिए इसे कंप्यूटर या क्लाउड स्टोरेज पर कॉपी करें।</string>
+    <string name="backup_saved">Documents/4LL Motion/%1$s के रूप में सेव किया गया। 4LL Motion अनइंस्टॉल होने पर भी यह इस फ़ोन पर रहेगा; सुरक्षित रखने के लिए इसे कंप्यूटर या क्लाउड स्टोरेज पर कॉपी करें।</string>
 
     <string name="backup_restore_no_space">इस बैकअप को रीस्टोर करने के लिए पर्याप्त खाली स्टोरेज नहीं है। इसमें लगभग %1$s चाहिए।</string>
 
@@ -1622,9 +1622,9 @@
 
     <string name="about_licence_line">मुफ़्त और ओपन सोर्स, GNU General Public License v3.0 के तहत लाइसेंस प्राप्त।</string>
 
-    <string name="about_independent_note">Schnitt एक स्वतंत्र प्रोजेक्ट है। इसका किसी अन्य ऐप निर्माता से कोई संबंध नहीं है, न ही वे इसका समर्थन या प्रायोजन करते हैं; अन्य उत्पादों के नाम उनके स्वामियों के हैं।</string>
+    <string name="about_independent_note">4LL Motion एक स्वतंत्र प्रोजेक्ट है। इसका किसी अन्य ऐप निर्माता से कोई संबंध नहीं है, न ही वे इसका समर्थन या प्रायोजन करते हैं; अन्य उत्पादों के नाम उनके स्वामियों के हैं।</string>
 
-    <string name="about_compatibility_note">Schnitt, Alight Motion से एक्सपोर्ट की गई सीन XML फ़ाइलें और .amproj पैकेज खोल सकता है, और सीन XML उसी फ़ॉर्मैट में एक्सपोर्ट करता है। यह अपने पैकेज .absproj के रूप में सेव करता है।</string>
+    <string name="about_compatibility_note">4LL Motion, Alight Motion से एक्सपोर्ट की गई सीन XML फ़ाइलें और .amproj पैकेज खोल सकता है, और सीन XML उसी फ़ॉर्मैट में एक्सपोर्ट करता है। यह अपने पैकेज .absproj के रूप में सेव करता है।</string>
 
     <string name="about_loading">लोड हो रहा है…</string>
 
@@ -2064,17 +2064,17 @@
 
     <string name="unsupported_title">यह फ़ोन एडिटर नहीं चला सकता</string>
 
-    <string name="unsupported_old_vulkan">Schnitt प्रीव्यू और एक्सपोर्ट को ग्राफ़िक्स चिप के ज़रिए Vulkan 1.1 से बनाता है, और इस फ़ोन में सिर्फ़ पुराना Vulkan वर्ज़न है।</string>
+    <string name="unsupported_old_vulkan">4LL Motion प्रीव्यू और एक्सपोर्ट को ग्राफ़िक्स चिप के ज़रिए Vulkan 1.1 से बनाता है, और इस फ़ोन में सिर्फ़ पुराना Vulkan वर्ज़न है।</string>
 
-    <string name="unsupported_no_vulkan">फ़ोन का ग्राफ़िक्स ड्राइवर Vulkan शुरू नहीं कर सका, जिसकी Schnitt को प्रीव्यू और एक्सपोर्ट बनाने के लिए ज़रूरत है।</string>
+    <string name="unsupported_no_vulkan">फ़ोन का ग्राफ़िक्स ड्राइवर Vulkan शुरू नहीं कर सका, जिसकी 4LL Motion को प्रीव्यू और एक्सपोर्ट बनाने के लिए ज़रूरत है।</string>
 
-    <string name="unsupported_no_opengl">Schnitt ने OpenGL ES 3.0 भी आज़माया, लेकिन वह भी शुरू नहीं हुआ।</string>
+    <string name="unsupported_no_opengl">4LL Motion ने OpenGL ES 3.0 भी आज़माया, लेकिन वह भी शुरू नहीं हुआ।</string>
 
-    <string name="unsupported_driver_features">फ़ोन के ग्राफ़िक्स ड्राइवर में Schnitt के प्रीव्यू और एक्सपोर्ट बनाने के लिए ज़रूरी फ़ीचर नहीं हैं।</string>
+    <string name="unsupported_driver_features">फ़ोन के ग्राफ़िक्स ड्राइवर में 4LL Motion के प्रीव्यू और एक्सपोर्ट बनाने के लिए ज़रूरी फ़ीचर नहीं हैं।</string>
 
-    <string name="unsupported_skia">Schnitt का ड्रॉइंग इंजन इस फ़ोन के ग्राफ़िक्स ड्राइवर के साथ काम नहीं करता।</string>
+    <string name="unsupported_skia">4LL Motion का ड्रॉइंग इंजन इस फ़ोन के ग्राफ़िक्स ड्राइवर के साथ काम नहीं करता।</string>
 
-    <string name="unsupported_unknown">Schnitt का ड्रॉइंग इंजन इस फ़ोन पर शुरू नहीं हो सका।</string>
+    <string name="unsupported_unknown">4LL Motion का ड्रॉइंग इंजन इस फ़ोन पर शुरू नहीं हो सका।</string>
 
     <string name="unsupported_still_usable">आप अब भी अपने प्रोजेक्ट, सेटिंग्स और क्रैश लॉग देख सकते हैं, और अपने प्रोजेक्ट का बैकअप ले सकते हैं। एडिटिंग और एक्सपोर्ट के लिए ड्रॉइंग इंजन ज़रूरी है।</string>
 
@@ -2120,7 +2120,7 @@
 
     <string name="export_folder_not_folder">%1$s कोई फ़ोल्डर नहीं है।</string>
 
-    <string name="export_error_windows_folder_access">Windows ने %1$s तक पहुँच रोक दी। हो सकता है Controlled Folder Access (रैनसमवेयर सुरक्षा) Schnitt को रोक रहा हो। एक्सपोर्ट फ़ोल्डर के रूप में Downloads चुनकर देखें।</string>
+    <string name="export_error_windows_folder_access">Windows ने %1$s तक पहुँच रोक दी। हो सकता है Controlled Folder Access (रैनसमवेयर सुरक्षा) 4LL Motion को रोक रहा हो। एक्सपोर्ट फ़ोल्डर के रूप में Downloads चुनकर देखें।</string>
 
     <string name="export_error_write">%1$s नहीं लिख सकते</string>
 
@@ -2186,11 +2186,11 @@
 
     <string name="camera_open_settings">सेटिंग्स खोलें</string>
 
-    <string name="storage_permission_explain">इस Android वर्ज़न पर Schnitt को अपने फ़ोल्डरों में बैकअप, एक्सपोर्ट और कैमरा शॉट्स सेव करने के लिए स्टोरेज एक्सेस चाहिए। फिर से कोशिश करें और अनुमति दें, या ऐप सेटिंग्स में Schnitt के लिए स्टोरेज चालू करें।</string>
+    <string name="storage_permission_explain">इस Android वर्ज़न पर 4LL Motion को अपने फ़ोल्डरों में बैकअप, एक्सपोर्ट और कैमरा शॉट्स सेव करने के लिए स्टोरेज एक्सेस चाहिए। फिर से कोशिश करें और अनुमति दें, या ऐप सेटिंग्स में 4LL Motion के लिए स्टोरेज चालू करें।</string>
 
-    <string name="camera_permission_blocked">Schnitt के लिए कैमरा एक्सेस बंद है। फ़ोटो और वीडियो लेने के लिए ऐप सेटिंग्स में कैमरा (और आवाज़ के लिए माइक्रोफ़ोन) चालू करें।</string>
+    <string name="camera_permission_blocked">4LL Motion के लिए कैमरा एक्सेस बंद है। फ़ोटो और वीडियो लेने के लिए ऐप सेटिंग्स में कैमरा (और आवाज़ के लिए माइक्रोफ़ोन) चालू करें।</string>
 
-    <string name="camera_permission_explain">Schnitt आपके प्रोजेक्ट के लिए फ़ोटो लेने और वीडियो रिकॉर्ड करने के लिए कैमरा और उनकी आवाज़ रिकॉर्ड करने के लिए माइक्रोफ़ोन का उपयोग करता है। ये आपकी गैलरी में DCIM/Schnitt में सेव होते हैं और इसी डिवाइस पर रहते हैं।</string>
+    <string name="camera_permission_explain">4LL Motion आपके प्रोजेक्ट के लिए फ़ोटो लेने और वीडियो रिकॉर्ड करने के लिए कैमरा और उनकी आवाज़ रिकॉर्ड करने के लिए माइक्रोफ़ोन का उपयोग करता है। ये आपकी गैलरी में DCIM/4LL Motion में सेव होते हैं और इसी डिवाइस पर रहते हैं।</string>
 
     <string name="camera_error_save_photo">फ़ोटो सेव नहीं हो सकी।</string>
 
@@ -3496,9 +3496,9 @@
 
     <string name="speed_keep_pitch">पिच बनाए रखें</string>
 
-    <string name="gpu_software_fallback">पिछली बार शुरू होते समय ग्राफ़िक्स ड्राइवर क्रैश हुआ, इसलिए Schnitt अब ग्राफ़िक्स कार्ड के बिना ड्रॉ करता है (धीमा)। ग्राफ़िक्स ड्राइवर अपडेट करने से यह ठीक हो सकता है।</string>
+    <string name="gpu_software_fallback">पिछली बार शुरू होते समय ग्राफ़िक्स ड्राइवर क्रैश हुआ, इसलिए 4LL Motion अब ग्राफ़िक्स कार्ड के बिना ड्रॉ करता है (धीमा)। ग्राफ़िक्स ड्राइवर अपडेट करने से यह ठीक हो सकता है।</string>
 
-    <string name="gpu_lost_software">एक मिनट में दो बार ग्राफ़िक्स कार्ड ने जवाब देना बंद कर दिया, इसलिए अगली बार शुरू होने तक Schnitt उसके बिना चित्र बनाता है (धीमा)। ग्राफ़िक्स ड्राइवर अपडेट करने से यह ठीक हो सकता है।</string>
+    <string name="gpu_lost_software">एक मिनट में दो बार ग्राफ़िक्स कार्ड ने जवाब देना बंद कर दिया, इसलिए अगली बार शुरू होने तक 4LL Motion उसके बिना चित्र बनाता है (धीमा)। ग्राफ़िक्स ड्राइवर अपडेट करने से यह ठीक हो सकता है।</string>
 
     <string name="speed_reverse">रिवर्स</string>
 
@@ -4612,7 +4612,7 @@
 
     <string name="export_audio_hint_silent">इस प्रोजेक्ट में अभी कोई साउंड नहीं है। साउंड जोड़ने पर ये सेटिंग्स लागू होंगी।</string>
 
-    <string name="export_audio_only_hint">Music/Schnitt में सेव होता है। WAV और FLAC हर डिटेल रखते हैं; M4A, OGG और MP3 ज़्यादा छोटे होते हैं।</string>
+    <string name="export_audio_only_hint">Music/4LL Motion में सेव होता है। WAV और FLAC हर डिटेल रखते हैं; M4A, OGG और MP3 ज़्यादा छोटे होते हैं।</string>
 
     <string name="export_running_audio">ऑडियो एक्सपोर्ट हो रहा है</string>
 
@@ -4964,7 +4964,7 @@
 
     <string name="low_memory_title">कम मेमरी</string>
 
-    <string name="low_memory_body">इस फ़ोन में %1$s GB मेमरी है। Schnitt 3 GB या ज़्यादा के साथ सबसे अच्छा काम करता है: लंबे प्रोजेक्ट, बड़े वीडियो और कई इफ़ेक्ट धीमे हो सकते हैं या ऐप बंद कर सकते हैं।</string>
+    <string name="low_memory_body">इस फ़ोन में %1$s GB मेमरी है। 4LL Motion 3 GB या ज़्यादा के साथ सबसे अच्छा काम करता है: लंबे प्रोजेक्ट, बड़े वीडियो और कई इफ़ेक्ट धीमे हो सकते हैं या ऐप बंद कर सकते हैं।</string>
 
     <string name="preview_cache_render">प्रीव्यू रेंडर करें</string>
 
@@ -5398,13 +5398,13 @@
 
     <string name="desk_language_note">ऐप की भाषा चुनें।</string>
 
-    <string name="desk_language_restart">नई भाषा इस्तेमाल करने के लिए Schnitt को फिर से शुरू करें।</string>
+    <string name="desk_language_restart">नई भाषा इस्तेमाल करने के लिए 4LL Motion को फिर से शुरू करें।</string>
 
     <string name="desk_menu">मेन्यू</string>
 
     <string name="desk_system_title_bar">सिस्टम टाइटल बार इस्तेमाल करें</string>
 
-    <string name="desk_system_title_bar_note">Schnitt अगली बार शुरू होने पर लागू होगा।</string>
+    <string name="desk_system_title_bar_note">4LL Motion अगली बार शुरू होने पर लागू होगा।</string>
 
     <string name="desk_minimize">छोटा करें</string>
 
@@ -5472,7 +5472,7 @@
 
     <string name="voice_install_espeak">कोई वॉइस नहीं मिली। espeak-ng पैकेज इंस्टॉल करें, फिर यह विंडो दोबारा खोलें।</string>
 
-    <string name="desk_close_save_failed">आपके पिछले बदलाव सेव नहीं हो सके। डिस्क पर कुछ जगह खाली करें, फिर \"फिर से कोशिश करें\" पर क्लिक करें। बिना सेव किए बंद करने पर Schnitt अगली बार शुरू होने पर ये बदलाव फिर से दिखाएगा।</string>
+    <string name="desk_close_save_failed">आपके पिछले बदलाव सेव नहीं हो सके। डिस्क पर कुछ जगह खाली करें, फिर \"फिर से कोशिश करें\" पर क्लिक करें। बिना सेव किए बंद करने पर 4LL Motion अगली बार शुरू होने पर ये बदलाव फिर से दिखाएगा।</string>
 
     <string name="desk_export_busy">एक और एक्सपोर्ट अभी चल रहा है। उसके पूरा होने तक रुकें या पहले उसे रद्द करें।</string>
 
@@ -5480,15 +5480,15 @@
 
     <string name="desk_export_no_encoder">यह कंप्यूटर %1$s को %2$s पर एनकोड नहीं कर सकता। दूसरा कोडेक या छोटा साइज़ चुनें।</string>
 
-    <string name="desk_gpu_software">ग्राफ़िक्स कार्ड इस्तेमाल नहीं हो सका, इसलिए Schnitt प्रोसेसर से चित्र बनाता है। प्रीव्यू और एक्सपोर्ट धीमे होंगे। ग्राफ़िक्स ड्राइवर अपडेट करने से मदद मिल सकती है।</string>
+    <string name="desk_gpu_software">ग्राफ़िक्स कार्ड इस्तेमाल नहीं हो सका, इसलिए 4LL Motion प्रोसेसर से चित्र बनाता है। प्रीव्यू और एक्सपोर्ट धीमे होंगे। ग्राफ़िक्स ड्राइवर अपडेट करने से मदद मिल सकती है।</string>
 
     <string name="desk_use_gpu">ग्राफ़िक्स कार्ड का उपयोग करें</string>
 
-    <string name="desk_engine_blocked">Windows %1$s लोड नहीं कर सका, इसलिए Schnitt शुरू नहीं हो सकता।\n\n%2$s\n\nस्मार्ट ऐप नियंत्रण और कुछ एंटीवायरस प्रोग्राम बिना हस्ताक्षर वाले ऐप्स को ब्लॉक करते हैं। Schnitt इस्तेमाल करने के लिए, एंटीवायरस में इसके फ़ोल्डर को अनुमति दें या Windows सुरक्षा &gt; ऐप और ब्राउज़र नियंत्रण में स्मार्ट ऐप नियंत्रण बंद करें।</string>
+    <string name="desk_engine_blocked">Windows %1$s लोड नहीं कर सका, इसलिए 4LL Motion शुरू नहीं हो सकता।\n\n%2$s\n\nस्मार्ट ऐप नियंत्रण और कुछ एंटीवायरस प्रोग्राम बिना हस्ताक्षर वाले ऐप्स को ब्लॉक करते हैं। 4LL Motion इस्तेमाल करने के लिए, एंटीवायरस में इसके फ़ोल्डर को अनुमति दें या Windows सुरक्षा &gt; ऐप और ब्राउज़र नियंत्रण में स्मार्ट ऐप नियंत्रण बंद करें।</string>
 
     <string name="desk_export_hide">काम जारी रखें</string>
 
-    <string name="desk_export_hide_note">एक्सपोर्ट बैकग्राउंड में चलता रहता है। विंडो बंद करने पर Schnitt पूछेगा कि एक्सपोर्ट जारी रखना है या नहीं।</string>
+    <string name="desk_export_hide_note">एक्सपोर्ट बैकग्राउंड में चलता रहता है। विंडो बंद करने पर 4LL Motion पूछेगा कि एक्सपोर्ट जारी रखना है या नहीं।</string>
 
     <string name="desk_export_progress">%1$s %2$d%%</string>
 
@@ -5496,13 +5496,13 @@
 
     <string name="desk_quit_title">एक्सपोर्ट चल रहा है</string>
 
-    <string name="desk_quit_body">अभी Schnitt बंद करने पर एक्सपोर्ट रुक जाएगा। आप छोटी विंडो में एक्सपोर्ट जारी रख सकते हैं और पूरा होने पर बाहर निकल सकते हैं।</string>
+    <string name="desk_quit_body">अभी 4LL Motion बंद करने पर एक्सपोर्ट रुक जाएगा। आप छोटी विंडो में एक्सपोर्ट जारी रख सकते हैं और पूरा होने पर बाहर निकल सकते हैं।</string>
 
     <string name="desk_quit_keep">एक्सपोर्ट जारी रखें</string>
 
     <string name="desk_quit_stop">बाहर निकलें और रद्द करें</string>
 
-    <string name="desk_export_open_app">Schnitt दिखाएँ</string>
+    <string name="desk_export_open_app">4LL Motion दिखाएँ</string>
 
     <string name="desk_export_quit">बाहर निकलें</string>
 
@@ -5516,15 +5516,15 @@
 
     <string name="desk_update_opened_title">इंस्टॉलर खुल गया है</string>
 
-    <string name="desk_update_opened_body">इंस्टॉलर Schnitt को बदल सके, इसके लिए Schnitt से बाहर निकलें। आपका खुला प्रोजेक्ट पहले सेव हो जाता है।</string>
+    <string name="desk_update_opened_body">इंस्टॉलर 4LL Motion को बदल सके, इसके लिए 4LL Motion से बाहर निकलें। आपका खुला प्रोजेक्ट पहले सेव हो जाता है।</string>
 
-    <string name="desk_update_quit">Schnitt से बाहर निकलें</string>
+    <string name="desk_update_quit">4LL Motion से बाहर निकलें</string>
 
-    <string name="desk_update_ready_install_body">डाउनलोड को हस्ताक्षरित रिलीज़ सूची से जाँचा गया है। Schnitt आपका प्रोजेक्ट सेव करता है, बंद होता है, अपडेट इंस्टॉल करता है और फिर से खुल जाता है।</string>
+    <string name="desk_update_ready_install_body">डाउनलोड को हस्ताक्षरित रिलीज़ सूची से जाँचा गया है। 4LL Motion आपका प्रोजेक्ट सेव करता है, बंद होता है, अपडेट इंस्टॉल करता है और फिर से खुल जाता है।</string>
 
     <string name="desk_update_install_restart">इंस्टॉल करें और फिर से शुरू करें</string>
 
-    <string name="desk_update_closing_body">आपका प्रोजेक्ट पहले सेव हो जाता है। Schnitt बंद होता है, अपडेट इंस्टॉल करता है और फिर से खुल जाता है।</string>
+    <string name="desk_update_closing_body">आपका प्रोजेक्ट पहले सेव हो जाता है। 4LL Motion बंद होता है, अपडेट इंस्टॉल करता है और फिर से खुल जाता है।</string>
 
     <string name="desk_update_failed_last">पिछला अपडेट इंस्टॉल नहीं हुआ (%1$s)। आपका पहले वाला वर्ज़न अब भी मौजूद है।</string>
 
@@ -5576,7 +5576,7 @@
 
     <string name="desk_tutorial_page_note">प्रैक्टिस प्रोजेक्ट में एक छोटा टूर। आपके अपने प्रोजेक्ट जैसे हैं वैसे ही रहते हैं।</string>
 
-    <string name="desk_welcome_title">Schnitt में आपका स्वागत है</string>
+    <string name="desk_welcome_title">4LL Motion में आपका स्वागत है</string>
 
     <string name="desk_welcome_body">मोशन ग्राफ़िक्स के लिए एक मुफ़्त एडिटर। शुरू करने के लिए अपनी भाषा चुनें।</string>
 
@@ -5588,7 +5588,7 @@
 
     <string name="desk_camera_none">कोई कैमरा नहीं मिला। कोई कैमरा कनेक्ट करें, फिर यह विंडो दोबारा खोलें।</string>
 
-    <string name="desk_camera_failed">कैमरा नहीं खुल सका। इसे इस्तेमाल करने वाले दूसरे ऐप बंद करें और जाँचें कि आपकी सिस्टम सेटिंग्स में Schnitt को कैमरा और माइक्रोफ़ोन इस्तेमाल करने की अनुमति है।</string>
+    <string name="desk_camera_failed">कैमरा नहीं खुल सका। इसे इस्तेमाल करने वाले दूसरे ऐप बंद करें और जाँचें कि आपकी सिस्टम सेटिंग्स में 4LL Motion को कैमरा और माइक्रोफ़ोन इस्तेमाल करने की अनुमति है।</string>
 
     <string name="desk_camera_no_sound">आवाज़ नहीं</string>
 
@@ -5828,7 +5828,7 @@
 
     <string name="help_unavailable">सहायता नहीं दिखाई जा सकती। जाँचें कि Android System WebView इंस्टॉल है और अप-टू-डेट है।</string>
 
-    <string name="update_ready_to_install">अपडेट तैयार है। इंस्टॉल होते समय Schnitt बंद हो जाएगा।</string>
+    <string name="update_ready_to_install">अपडेट तैयार है। इंस्टॉल होते समय 4LL Motion बंद हो जाएगा।</string>
 
     <string name="smooth_too_many_frames">इस क्लिप को स्मूद करने के लिए %1$s से ज़्यादा फ़्रेम चाहिए। क्लिप ट्रिम करें या कम स्पीड चुनें।</string>
 
@@ -5910,7 +5910,7 @@
 
     <string name="desk_menu_next_bookmark">अगला बुकमार्क</string>
 
-    <string name="desk_menu_help">Schnitt सहायता</string>
+    <string name="desk_menu_help">4LL Motion सहायता</string>
 
     <string name="desk_menu_crash_logs">क्रैश लॉग</string>
 
@@ -6140,17 +6140,17 @@
 
     <string name="dafont_failed">DaFont से फ़ॉन्ट लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचें या साइट खोलें।</string>
 
-    <string name="update_background_hint">आप Schnitt से बाहर जा सकते हैं। डाउनलोड चलता रहेगा, और इंस्टॉल के लिए तैयार होने पर एक सूचना आपको बताएगी।</string>
+    <string name="update_background_hint">आप 4LL Motion से बाहर जा सकते हैं। डाउनलोड चलता रहेगा, और इंस्टॉल के लिए तैयार होने पर एक सूचना आपको बताएगी।</string>
 
-    <string name="update_foreground_hint">डाउनलोड पूरा होने तक Schnitt खुला रखें।</string>
+    <string name="update_foreground_hint">डाउनलोड पूरा होने तक 4LL Motion खुला रखें।</string>
 
     <string name="update_hide">छिपाएँ</string>
 
     <string name="update_channel">अपडेट</string>
 
-    <string name="update_notification_downloading">Schnitt %1$s डाउनलोड हो रहा है</string>
+    <string name="update_notification_downloading">4LL Motion %1$s डाउनलोड हो रहा है</string>
 
-    <string name="update_notification_ready">Schnitt %1$s इंस्टॉल के लिए तैयार है</string>
+    <string name="update_notification_ready">4LL Motion %1$s इंस्टॉल के लिए तैयार है</string>
 
     <string name="update_notification_install">अपडेट इंस्टॉल करने के लिए टैप करें।</string>
 
@@ -6288,7 +6288,7 @@
 
     <string name="added_effect_community_unavailable">अब उपलब्ध नहीं है</string>
 
-    <string name="added_effect_community_update">यह इफ़ेक्ट पाने के लिए Schnitt अपडेट करें</string>
+    <string name="added_effect_community_update">यह इफ़ेक्ट पाने के लिए 4LL Motion अपडेट करें</string>
 
     <string name="added_effect_project_needs_update">इस प्रोजेक्ट को अपडेट किए गए इफ़ेक्ट चाहिए: %1$s।</string>
 
@@ -6338,7 +6338,7 @@
 
     <string name="project_link_qr_import_count">%1$d इंपोर्ट करें</string>
 
-    <string name="project_link_qr_none">इस तस्वीर में कोई Alight Motion या Schnitt QR कोड नहीं है</string>
+    <string name="project_link_qr_none">इस तस्वीर में कोई Alight Motion या 4LL Motion QR कोड नहीं है</string>
 
     <string name="project_link_qr_missed">इन तस्वीरों में कोई Alight Motion या AbsentMotion QR कोड नहीं है: %1$s</string>
 
@@ -6386,7 +6386,7 @@
 
     <string name="send_scan_instead">इसके बजाय स्कैन करें</string>
 
-    <string name="send_scan_with">दूसरे डिवाइस पर Schnitt से स्कैन करें: टूल › %1$s</string>
+    <string name="send_scan_with">दूसरे डिवाइस पर 4LL Motion से स्कैन करें: टूल › %1$s</string>
 
     <string name="send_wifi">दोनों डिवाइस %1$s पर</string>
 
@@ -6430,7 +6430,7 @@
 
     <string name="send_expired">इस कोड की समय-सीमा खत्म हो गई</string>
 
-    <string name="send_update">दोनों डिवाइस पर Schnitt अपडेट करें, फिर दोबारा कोशिश करें।</string>
+    <string name="send_update">दोनों डिवाइस पर 4LL Motion अपडेट करें, फिर दोबारा कोशिश करें।</string>
 
     <string name="send_same_mode">एक डिवाइस पर भेजें और दूसरे पर पाएँ चुनें</string>
 
@@ -6446,23 +6446,23 @@
 
     <string name="send_camera_blocked">कैमरा ऐक्सेस बंद है। कोड स्कैन करने के लिए इसे सेटिंग में चालू करें।</string>
 
-    <string name="send_nearby">\"आस-पास के डिवाइस\" की अनुमति दें ताकि Schnitt आपके दूसरे डिवाइस तक पहुँच सके।</string>
+    <string name="send_nearby">\"आस-पास के डिवाइस\" की अनुमति दें ताकि 4LL Motion आपके दूसरे डिवाइस तक पहुँच सके।</string>
 
     <string name="send_nearby_blocked">आस-पास के डिवाइस का ऐक्सेस बंद है। इसे सेटिंग में चालू करें।</string>
 
-    <string name="send_mac_title">अपने नेटवर्क पर Schnitt को अनुमति दें</string>
+    <string name="send_mac_title">अपने नेटवर्क पर 4LL Motion को अनुमति दें</string>
 
     <string name="send_mac_body">आपका Mac अभी पूछेगा। Allow चुनें ताकि आपका फ़ोन इस कंप्यूटर तक पहुँच सके।</string>
 
-    <string name="send_windows_title">फ़ायरवॉल से Schnitt को जाने दें</string>
+    <string name="send_windows_title">फ़ायरवॉल से 4LL Motion को जाने दें</string>
 
     <string name="send_windows_body">Windows अभी पूछेगा। Private networks पर टिक करें और Allow चुनें ताकि आपका फ़ोन इस कंप्यूटर तक पहुँच सके।</string>
 
-    <string name="send_help_mac">System Settings › Privacy &amp; Security › Local Network में Schnitt चालू करें।</string>
+    <string name="send_help_mac">System Settings › Privacy &amp; Security › Local Network में 4LL Motion चालू करें।</string>
 
-    <string name="send_help_windows">Windows Security › Firewall &amp; network protection › Allow an app through firewall में Schnitt के लिए Private पर टिक करें।</string>
+    <string name="send_help_windows">Windows Security › Firewall &amp; network protection › Allow an app through firewall में 4LL Motion के लिए Private पर टिक करें।</string>
 
-    <string name="send_help_linux">पक्का करें कि दोनों डिवाइस एक ही Wi-Fi पर हैं और कोई फ़ायरवॉल Schnitt को नहीं रोक रहा।</string>
+    <string name="send_help_linux">पक्का करें कि दोनों डिवाइस एक ही Wi-Fi पर हैं और कोई फ़ायरवॉल 4LL Motion को नहीं रोक रहा।</string>
 
     <string name="send_open_mac">System Settings खोलें</string>
 
@@ -7084,7 +7084,7 @@
 
     <string name="preview_no_blur">ब्लर\nनहीं</string>
 
-    <string name="desk_menu_about">Schnitt के बारे में</string>
+    <string name="desk_menu_about">4LL Motion के बारे में</string>
 
     <string name="project_link_qr_importing">%1$s इंपोर्ट हो रहा है</string>
 
@@ -7108,11 +7108,11 @@
 
     <string name="settings_preview_sixteenth">1/16</string>
 
-    <string name="update_notify_available">You have Schnitt %1$s. Tap to download the latest version.</string>
+    <string name="update_notify_available">You have 4LL Motion %1$s. Tap to download the latest version.</string>
 
     <string name="update_notify_download">Download update</string>
 
-    <string name="update_notify_open_app">Open Schnitt</string>
+    <string name="update_notify_open_app">Open 4LL Motion</string>
 
     <string name="import_downloading">Downloading package: %1$s of %2$s</string>
 
@@ -7128,7 +7128,7 @@
 
     <string name="community_coming">Coming in 5.2</string>
 
-    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with Schnitt.</string>
+    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with 4LL Motion.</string>
 
     <string name="project_link_download_failed">The project could not be downloaded. Check the link and try again.</string>
 
@@ -7314,9 +7314,9 @@
 
     <string name="plugins_jsxbin_locked">This binary script is locked and cannot be decoded on this device.</string>
 
-    <string name="plugins_script_note">Script panel runs in a sandbox with access to Schnitt transform and effect commands.</string>
+    <string name="plugins_script_note">Script panel runs in a sandbox with access to 4LL Motion transform and effect commands.</string>
 
-    <string name="plugins_panel_note">CEP panel loaded in the Schnitt plugin sandbox.</string>
+    <string name="plugins_panel_note">CEP panel loaded in the 4LL Motion plugin sandbox.</string>
 
     <string name="plugins_open">Plugins</string>
 
@@ -7388,7 +7388,7 @@
 
     <string name="audio_library_add_failed">This sound could not be added.</string>
 
-    <string name="audio_library_custom_hint">Paste a page URL with free audio. Schnitt reads its playable audio links.</string>
+    <string name="audio_library_custom_hint">Paste a page URL with free audio. 4LL Motion reads its playable audio links.</string>
 
     <string name="audio_library_site">Site URL</string>
 
@@ -7554,7 +7554,7 @@
 
     <string name="image_library_add">Add to timeline</string>
 
-    <string name="theme_amoled">Schnitt AMOLED</string>
+    <string name="theme_amoled">4LL Motion AMOLED</string>
 
     <string name="effect_remap_title">Replace effects</string>
 
@@ -7606,7 +7606,7 @@
 
     <string name="settings_recorder_cancelled">स्क्रीन रिकॉर्डिंग रद्द कर दी गई।</string>
 
-    <string name="settings_recorder_saved">Movies/Schnitt में सहेजा गया</string>
+    <string name="settings_recorder_saved">Movies/4LL Motion में सहेजा गया</string>
 
     <string name="admin_posts_tab">पोस्ट</string>
 
@@ -7822,7 +7822,7 @@
 
     <string name="discord_signed_in">%1$s के रूप में साइन इन करें - साइन आउट करने के लिए टैप करें</string>
 
-    <string name="discord_signin_hint">फ़ोन के लिए अनुशंसित: साइन-इन डिस्कॉर्ड की आधिकारिक OAuth सहमति का उपयोग करता है (कोई मैन्युअल टोकन की आवश्यकता नहीं है)। Discord.com/developers/applications पर Schnitt Discord ऐप में, इस रीडायरेक्ट URI को OAuth2 रीडायरेक्ट के तहत पंजीकृत किया जाना चाहिए: discord-&lt;ApplicationID&gt;:/oauth/callback - कॉपी रीडायरेक्ट URI बटन इसे आपके लिए भरता है।</string>
+    <string name="discord_signin_hint">फ़ोन के लिए अनुशंसित: साइन-इन डिस्कॉर्ड की आधिकारिक OAuth सहमति का उपयोग करता है (कोई मैन्युअल टोकन की आवश्यकता नहीं है)। Discord.com/developers/applications पर 4LL Motion Discord ऐप में, इस रीडायरेक्ट URI को OAuth2 रीडायरेक्ट के तहत पंजीकृत किया जाना चाहिए: discord-&lt;ApplicationID&gt;:/oauth/callback - कॉपी रीडायरेक्ट URI बटन इसे आपके लिए भरता है।</string>
 
     <string name="discord_signin_need_appid">पहले ऊपर अपनी डिस्कॉर्ड एप्लिकेशन आईडी दर्ज करें, फिर साइन इन पर दोबारा टैप करें।</string>
 
@@ -7978,9 +7978,9 @@
 
     <string name="calibration_apply">Apply</string>
 
-    <string name="calibration_restart">Restart Schnitt</string>
+    <string name="calibration_restart">Restart 4LL Motion</string>
 
-    <string name="calibration_restart_note">Applied. Restart Schnitt to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
 
     <string name="calibration_later">Later</string>
 
@@ -8004,8 +8004,8 @@
     <string name="video_library_today">आज</string>
     <string name="video_library_week">इस हफ़्ते</string>
     <string name="video_library_year">इस साल</string>
-    <string name="desk_uninstall">Schnitt अनइंस्टॉल करें</string>
-    <string name="desk_uninstall_ask">Schnitt बंद हो जाएगा, फिर Windows इसे अनइंस्टॉल कर देगा। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="desk_uninstall">4LL Motion अनइंस्टॉल करें</string>
+    <string name="desk_uninstall_ask">4LL Motion बंद हो जाएगा, फिर Windows इसे अनइंस्टॉल कर देगा। इसे वापस नहीं लाया जा सकता।</string>
     <string name="export_group">ग्रुप एक्सपोर्ट करें</string>
     
     <string name="dont_show_again">फिर से न दिखाएं</string>
@@ -8025,7 +8025,7 @@
     <string name="presets_load_failed">इस फ़ाइल से प्रीसेट लोड नहीं हो सके</string>
     
     <string name="settings_keep_alive">ऑटोस्टार्ट और बैटरी (%1$s)</string>
-    <string name="settings_keep_alive_note">%1$s फ़ोन बैकग्राउंड ऐप्स को जल्दी बंद कर देते हैं। Schnitt को ऑटोस्टार्ट और बैकग्राउंड में चलने दें ताकि एक्सपोर्ट और प्रीव्यू पूरे हों।</string>
+    <string name="settings_keep_alive_note">%1$s फ़ोन बैकग्राउंड ऐप्स को जल्दी बंद कर देते हैं। 4LL Motion को ऑटोस्टार्ट और बैकग्राउंड में चलने दें ताकि एक्सपोर्ट और प्रीव्यू पूरे हों।</string>
     <string name="achievements">उपलब्धियाँ</string>
     <string name="achievement_secret">गुप्त उपलब्धि</string>
     <string name="achievement_night_owl">नाइट आउल</string>

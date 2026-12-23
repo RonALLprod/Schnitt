@@ -178,7 +178,7 @@
 
     <string name="export_saving">保存中…</string>
 
-    <string name="keep_absentmotion_open_and_your_screen">書き出しが完了するまで、Schnittを開いたまま画面をオンにしてください。</string>
+    <string name="keep_absentmotion_open_and_your_screen">書き出しが完了するまで、4LL Motionを開いたまま画面をオンにしてください。</string>
 
     <string name="gif">GIF</string>
 
@@ -192,7 +192,7 @@
 
     <string name="template">テンプレート</string>
 
-    <string name="one_absproj_package_with_the_project">プロジェクトと使用している元のメディアを含む1つの.absprojパッケージを、Documents/Schnittまたはバンドルフォルダに保存します。バックアップとして保管したり、プロジェクトを別のスマートフォンに移したりできます。</string>
+    <string name="one_absproj_package_with_the_project">プロジェクトと使用している元のメディアを含む1つの.absprojパッケージを、Documents/4LL Motionまたはバンドルフォルダに保存します。バックアップとして保管したり、プロジェクトを別のスマートフォンに移したりできます。</string>
 
     <string name="project_bundle">プロジェクトバンドル</string>
 
@@ -288,7 +288,7 @@
 
     <string name="discard">破棄</string>
 
-    <string name="absentmotion_closed_unexpectedly">Schnittが予期せず終了しました</string>
+    <string name="absentmotion_closed_unexpectedly">4LL Motionが予期せず終了しました</string>
 
     <string name="restore_this_version">このバージョンを復元しますか？</string>
 
@@ -322,7 +322,7 @@
 
     <string name="settings_media_ffamp">FFamp</string>
 
-    <string name="settings_media_hint">FFampは動画と音声のためのSchnitt独自のエンジンです。より高速で、より多くの形式のファイルを開けます。標準は端末に内蔵のデコーダーを使います。変更はSchnittを次に起動したときに反映されます。</string>
+    <string name="settings_media_hint">FFampは動画と音声のための4LL Motion独自のエンジンです。より高速で、より多くの形式のファイルを開けます。標準は端末に内蔵のデコーダーを使います。変更は4LL Motionを次に起動したときに反映されます。</string>
 
     <string name="playback_resampling">再生リサンプリング</string>
 
@@ -684,7 +684,7 @@
 
     <string name="update_check_now">アップデートを確認</string>
 
-    <string name="update_available">Schnitt %1$sが利用可能です</string>
+    <string name="update_available">4LL Motion %1$sが利用可能です</string>
 
     <string name="update_download">ダウンロード</string>
 
@@ -724,7 +724,7 @@
 
     <string name="update_checking_download">アップデートを確認中</string>
 
-    <string name="update_permission_title">Schnittからのアップデートを許可</string>
+    <string name="update_permission_title">4LL Motionからのアップデートを許可</string>
 
     <string name="update_permission_body">Androidがアップデートをインストールできるのは、許可したアプリからのみです。「設定を開く」をタップし、「この提供元を許可」をオンにしてから戻ってください。プロジェクトはそのまま残ります。</string>
 
@@ -738,7 +738,7 @@
 
     <string name="update_notify_channel">アプリのアップデート</string>
 
-    <string name="update_notify_done">Schnitt %1$sをインストールしました。タップして開きます。</string>
+    <string name="update_notify_done">4LL Motion %1$sをインストールしました。タップして開きます。</string>
 
     <string name="update_not_installed">アップデートはインストールされませんでした。今すぐインストールすることも、後で行うこともできます。</string>
 
@@ -756,15 +756,15 @@
 
     <string name="update_err_checksum">ダウンロードしたファイルがリリースで公開されたチェックサムと一致しなかったため、削除しました。</string>
 
-    <string name="update_err_manifest">このアップデートには署名付きのリリース一覧がないか、より新しいアップデーターが必要なため、ダウンロードしませんでした。Schnittのウェブサイトから入手してください。</string>
+    <string name="update_err_manifest">このアップデートには署名付きのリリース一覧がないか、より新しいアップデーターが必要なため、ダウンロードしませんでした。4LL Motionのウェブサイトから入手してください。</string>
 
     <string name="update_err_no_checksum">このファイルのチェックサムがリリースに記載されていないため、ダウンロードしませんでした。</string>
 
-    <string name="update_err_untrusted">ダウンロードがSchnittのリリース以外のアドレスにリダイレクトされたため、停止しました。</string>
+    <string name="update_err_untrusted">ダウンロードが4LL Motionのリリース以外のアドレスにリダイレクトされたため、停止しました。</string>
 
     <string name="update_err_signature">このアップデートはインストール済みのアプリと異なるキーで署名されているため、置き換えできません。変更は行われていません。</string>
 
-    <string name="update_err_wrong_app">ダウンロードしたファイルはこのアプリに適したSchnittのバージョンではないため、インストールしませんでした。</string>
+    <string name="update_err_wrong_app">ダウンロードしたファイルはこのアプリに適した4LL Motionのバージョンではないため、インストールしませんでした。</string>
 
     <string name="update_err_not_newer">ダウンロードしたファイルがインストール済みのアプリより新しくないため、インストールしませんでした。</string>
 
@@ -776,15 +776,15 @@
 
     <string name="update_err_no_installer">このデバイスにはアップデートをインストールできるインストーラーがありません。</string>
 
-    <string name="update_err_settings">このデバイスではインストールを許可する設定を開けません。システム設定の「不明なアプリのインストール」でSchnittを許可してください。</string>
+    <string name="update_err_settings">このデバイスではインストールを許可する設定を開けません。システム設定の「不明なアプリのインストール」で4LL Motionを許可してください。</string>
 
     <string name="update_err_removed">ダウンロードしたアップデートがこのデバイスに残っていないため、何もインストールされませんでした。もう一度ダウンロードしてください。</string>
 
-    <string name="update_err_interrupted">Schnittが閉じられたため、アップデートが完了しませんでした。再試行すると、停止したところから続行します。</string>
+    <string name="update_err_interrupted">4LL Motionが閉じられたため、アップデートが完了しませんでした。再試行すると、停止したところから続行します。</string>
 
     <string name="update_reconnecting">接続が切れました。再試行中…</string>
 
-    <string name="update_external">このコピーはSchnittのGitHubリリースから入手したものではないため、自己更新できません。インストールした場所からアップデートを入手してください。</string>
+    <string name="update_external">このコピーは4LL MotionのGitHubリリースから入手したものではないため、自己更新できません。インストールした場所からアップデートを入手してください。</string>
 
     <string name="update_metered">この接続はモバイルデータなどの従量制です。ダウンロードによりデータ通信量が消費される場合があります。</string>
 
@@ -1010,7 +1010,7 @@
 
     <string name="library_err_media_large">パッケージが大きすぎます（メディアが%1$s MBを超えています）</string>
 
-    <string name="library_err_not_backup">このファイルはSchnittのバックアップではありません。</string>
+    <string name="library_err_not_backup">このファイルは4LL Motionのバックアップではありません。</string>
 
     <string name="library_err_backup_project_large">バックアップ内のプロジェクトが大きすぎます。</string>
 
@@ -1152,7 +1152,7 @@
 
     <string name="home_version_restored">バージョンを復元しました</string>
 
-    <string name="home_close_save_failed">最後の変更を保存できませんでした。ストレージの空き容量を確保してから「再試行」をタップしてください。保存せずに閉じた場合、Schnittは次回起動時にこれらの変更を再度提示します。</string>
+    <string name="home_close_save_failed">最後の変更を保存できませんでした。ストレージの空き容量を確保してから「再試行」をタップしてください。保存せずに閉じた場合、4LL Motionは次回起動時にこれらの変更を再度提示します。</string>
 
     <string name="home_save_failed_retry">再試行</string>
 
@@ -1252,7 +1252,7 @@
 
     <string name="community_ask_button">接続</string>
 
-    <string name="community_too_new">コミュニティライブラリを見るには、Schnittをアップデートしてください</string>
+    <string name="community_too_new">コミュニティライブラリを見るには、4LL Motionをアップデートしてください</string>
 
     <string name="community_filter_projects">プロジェクト</string>
 
@@ -1474,7 +1474,7 @@
 
     <string name="downloader_engine_broken">アドオンが起動しませんでした。設定から削除して、もう一度取得してください。</string>
 
-    <string name="downloader_restart">アドオンの設定を完了するには、Schnitt を閉じてもう一度開いてください。</string>
+    <string name="downloader_restart">アドオンの設定を完了するには、4LL Motion を閉じてもう一度開いてください。</string>
 
     <string name="downloader_engine_unavailable">動画のダウンロードには64ビットプロセッサのスマートフォンが必要です。</string>
 
@@ -1570,13 +1570,13 @@
 
     <string name="backup_weekly">週1回の自動バックアップ（プロジェクトのみ）</string>
 
-    <string name="backup_weekly_failed">前回の週次バックアップを保存できませんでした。空き容量を確保してください。次回Schnittの起動時に再試行します。</string>
+    <string name="backup_weekly_failed">前回の週次バックアップを保存できませんでした。空き容量を確保してください。次回4LL Motionの起動時に再試行します。</string>
 
     <string name="backup_error_generic">エラーが発生しました: %1$s。空き容量を確認して、もう一度お試しください。</string>
 
     <string name="backup_no_space">バックアップに十分な空き容量がありません。約%1$s必要です。</string>
 
-    <string name="backup_saved">Documents/Schnitt/%1$sに保存しました。Schnittをアンインストールしてもこの端末に残ります。安全に保管するには、パソコンやクラウドストレージにコピーしてください。</string>
+    <string name="backup_saved">Documents/4LL Motion/%1$sに保存しました。4LL Motionをアンインストールしてもこの端末に残ります。安全に保管するには、パソコンやクラウドストレージにコピーしてください。</string>
 
     <string name="backup_restore_no_space">このバックアップを復元するのに十分な空き容量がありません。約%1$s必要です。</string>
 
@@ -1606,9 +1606,9 @@
 
     <string name="about_licence_line">無料のオープンソースで、GNU General Public License v3.0に基づいて提供されています。</string>
 
-    <string name="about_independent_note">Schnittは独立したプロジェクトです。他のアプリメーカーとは提携、承認、スポンサー関係にありません。他の製品名はそれぞれの所有者に帰属します。</string>
+    <string name="about_independent_note">4LL Motionは独立したプロジェクトです。他のアプリメーカーとは提携、承認、スポンサー関係にありません。他の製品名はそれぞれの所有者に帰属します。</string>
 
-    <string name="about_compatibility_note">SchnittはAlight Motionから書き出されたシーンXMLファイルと.amprojパッケージを開くことができ、シーンXMLを同じ形式で書き出します。独自のパッケージは.absprojとして保存します。</string>
+    <string name="about_compatibility_note">4LL MotionはAlight Motionから書き出されたシーンXMLファイルと.amprojパッケージを開くことができ、シーンXMLを同じ形式で書き出します。独自のパッケージは.absprojとして保存します。</string>
 
     <string name="about_loading">読み込み中…</string>
 
@@ -2036,17 +2036,17 @@
 
     <string name="unsupported_title">この端末ではエディターを実行できません</string>
 
-    <string name="unsupported_old_vulkan">SchnittはVulkan 1.1経由でグラフィックスチップによりプレビューと書き出しを描画しますが、この端末のVulkanは古いバージョンです。</string>
+    <string name="unsupported_old_vulkan">4LL MotionはVulkan 1.1経由でグラフィックスチップによりプレビューと書き出しを描画しますが、この端末のVulkanは古いバージョンです。</string>
 
-    <string name="unsupported_no_vulkan">端末のグラフィックスドライバーでVulkanを開始できませんでした。Schnittはプレビューと書き出しの描画にVulkanが必要です。</string>
+    <string name="unsupported_no_vulkan">端末のグラフィックスドライバーでVulkanを開始できませんでした。4LL Motionはプレビューと書き出しの描画にVulkanが必要です。</string>
 
-    <string name="unsupported_no_opengl">SchnittはOpenGL ES 3.0も試しましたが、こちらも開始できませんでした。</string>
+    <string name="unsupported_no_opengl">4LL MotionはOpenGL ES 3.0も試しましたが、こちらも開始できませんでした。</string>
 
-    <string name="unsupported_driver_features">端末のグラフィックスドライバーに、Schnittがプレビューと書き出しの描画に必要な機能がありません。</string>
+    <string name="unsupported_driver_features">端末のグラフィックスドライバーに、4LL Motionがプレビューと書き出しの描画に必要な機能がありません。</string>
 
-    <string name="unsupported_skia">Schnittの描画エンジンは、この端末のグラフィックスドライバーでは動作しません。</string>
+    <string name="unsupported_skia">4LL Motionの描画エンジンは、この端末のグラフィックスドライバーでは動作しません。</string>
 
-    <string name="unsupported_unknown">この端末ではSchnittの描画エンジンを開始できませんでした。</string>
+    <string name="unsupported_unknown">この端末では4LL Motionの描画エンジンを開始できませんでした。</string>
 
     <string name="unsupported_still_usable">プロジェクト、設定、クラッシュログの確認と、プロジェクトのバックアップは引き続き可能です。編集と書き出しには描画エンジンが必要です。</string>
 
@@ -2092,7 +2092,7 @@
 
     <string name="export_folder_not_folder">%1$sはフォルダーではありません。</string>
 
-    <string name="export_error_windows_folder_access">Windowsが%1$sへのアクセスを拒否しました。コントロールされたフォルダーアクセス（ランサムウェア対策）がSchnittをブロックしている可能性があります。書き出しフォルダーにダウンロードを選んでみてください。</string>
+    <string name="export_error_windows_folder_access">Windowsが%1$sへのアクセスを拒否しました。コントロールされたフォルダーアクセス（ランサムウェア対策）が4LL Motionをブロックしている可能性があります。書き出しフォルダーにダウンロードを選んでみてください。</string>
 
     <string name="export_error_write">%1$sを書き込めません</string>
 
@@ -2158,11 +2158,11 @@
 
     <string name="camera_open_settings">設定を開く</string>
 
-    <string name="storage_permission_explain">このAndroidバージョンでは、バックアップ、書き出し、カメラ撮影をフォルダに保存するためにストレージへのアクセスが必要です。もう一度お試しして許可するか、アプリの設定でSchnittのストレージをオンにしてください。</string>
+    <string name="storage_permission_explain">このAndroidバージョンでは、バックアップ、書き出し、カメラ撮影をフォルダに保存するためにストレージへのアクセスが必要です。もう一度お試しして許可するか、アプリの設定で4LL Motionのストレージをオンにしてください。</string>
 
-    <string name="camera_permission_blocked">Schnittのカメラアクセスがオフになっています。写真や動画を撮るには、アプリの設定でカメラ（音声にはマイク）をオンにしてください。</string>
+    <string name="camera_permission_blocked">4LL Motionのカメラアクセスがオフになっています。写真や動画を撮るには、アプリの設定でカメラ（音声にはマイク）をオンにしてください。</string>
 
-    <string name="camera_permission_explain">Schnittはプロジェクト用の写真撮影と動画録画にカメラを、その音声の録音にマイクを使用します。撮影したものはDCIM/Schnittのギャラリーに保存され、このデバイスに残ります。</string>
+    <string name="camera_permission_explain">4LL Motionはプロジェクト用の写真撮影と動画録画にカメラを、その音声の録音にマイクを使用します。撮影したものはDCIM/4LL Motionのギャラリーに保存され、このデバイスに残ります。</string>
 
     <string name="camera_error_save_photo">写真を保存できませんでした。</string>
 
@@ -3448,7 +3448,7 @@
 
     <string name="speed_keep_pitch">ピッチを維持</string>
 
-    <string name="gpu_software_fallback">前回の起動時にグラフィックスドライバーがクラッシュしたため、Schnitt はグラフィックスカードを使わずに描画しています（低速）。グラフィックスドライバーを更新すると直る場合があります。</string>
+    <string name="gpu_software_fallback">前回の起動時にグラフィックスドライバーがクラッシュしたため、4LL Motion はグラフィックスカードを使わずに描画しています（低速）。グラフィックスドライバーを更新すると直る場合があります。</string>
 
     <string name="gpu_lost_software">1分間に2回グラフィックカードが応答しなくなったため、次回起動まではグラフィックカードを使わずに描画します（低速）。グラフィックドライバーを更新すると直る場合があります。</string>
 
@@ -4556,7 +4556,7 @@
 
     <string name="export_audio_hint_silent">このプロジェクトにはまだ音声がありません。音声を追加すると、この設定が使われます。</string>
 
-    <string name="export_audio_only_hint">Music/Schnittに保存されます。WAVとFLACはすべての情報を保持し、M4A、OGG、MP3はファイルサイズが小さくなります。</string>
+    <string name="export_audio_only_hint">Music/4LL Motionに保存されます。WAVとFLACはすべての情報を保持し、M4A、OGG、MP3はファイルサイズが小さくなります。</string>
 
     <string name="export_running_audio">音声を書き出し中</string>
 
@@ -4902,7 +4902,7 @@
 
     <string name="low_memory_title">メモリ不足</string>
 
-    <string name="low_memory_body">このスマートフォンのメモリは%1$s GBです。Schnittは3 GB以上の環境での使用を推奨します。長いプロジェクトや大きな動画、多数のエフェクトがあると、動作が遅くなったりアプリが終了したりすることがあります。</string>
+    <string name="low_memory_body">このスマートフォンのメモリは%1$s GBです。4LL Motionは3 GB以上の環境での使用を推奨します。長いプロジェクトや大きな動画、多数のエフェクトがあると、動作が遅くなったりアプリが終了したりすることがあります。</string>
 
     <string name="preview_cache_render">プレビューをレンダリング</string>
 
@@ -5324,13 +5324,13 @@
 
     <string name="desk_language_note">アプリの言語を選択します。</string>
 
-    <string name="desk_language_restart">新しい言語を使うには、Schnittを再起動してください。</string>
+    <string name="desk_language_restart">新しい言語を使うには、4LL Motionを再起動してください。</string>
 
     <string name="desk_menu">メニュー</string>
 
     <string name="desk_system_title_bar">システムのタイトルバーを使用</string>
 
-    <string name="desk_system_title_bar_note">次回Schnittを起動したときに適用されます。</string>
+    <string name="desk_system_title_bar_note">次回4LL Motionを起動したときに適用されます。</string>
 
     <string name="desk_minimize">最小化</string>
 
@@ -5398,7 +5398,7 @@
 
     <string name="voice_install_espeak">音声が見つかりません。espeak-ngパッケージをインストールしてから、このウィンドウをもう一度開いてください。</string>
 
-    <string name="desk_close_save_failed">最後の変更を保存できませんでした。ディスクの空き容量を確保してから「再試行」をクリックしてください。保存せずに閉じた場合、Schnittは次回起動時にこれらの変更を再度提示します。</string>
+    <string name="desk_close_save_failed">最後の変更を保存できませんでした。ディスクの空き容量を確保してから「再試行」をクリックしてください。保存せずに閉じた場合、4LL Motionは次回起動時にこれらの変更を再度提示します。</string>
 
     <string name="desk_export_busy">別の書き出しがまだ実行中です。完了するまで待つか、先にキャンセルしてください。</string>
 
@@ -5406,15 +5406,15 @@
 
     <string name="desk_export_no_encoder">このコンピューターでは%1$sを%2$sでエンコードできません。別のコーデックか、より小さいサイズを選んでください。</string>
 
-    <string name="desk_gpu_software">グラフィックカードを使用できなかったため、Schnittはプロセッサーで描画します。プレビューと書き出しが遅くなります。グラフィックドライバーを更新すると改善する場合があります。</string>
+    <string name="desk_gpu_software">グラフィックカードを使用できなかったため、4LL Motionはプロセッサーで描画します。プレビューと書き出しが遅くなります。グラフィックドライバーを更新すると改善する場合があります。</string>
 
     <string name="desk_use_gpu">グラフィックカードを使用する</string>
 
-    <string name="desk_engine_blocked">Windows が %1$s を読み込めなかったため、Schnitt を起動できません。\n\n%2$s\n\nスマート アプリ コントロールや一部のウイルス対策ソフトは、署名のないアプリをブロックします。Schnitt を使うには、ウイルス対策ソフトでフォルダーを許可するか、Windows セキュリティ &gt; アプリとブラウザー コントロール でスマート アプリ コントロールをオフにしてください。</string>
+    <string name="desk_engine_blocked">Windows が %1$s を読み込めなかったため、4LL Motion を起動できません。\n\n%2$s\n\nスマート アプリ コントロールや一部のウイルス対策ソフトは、署名のないアプリをブロックします。4LL Motion を使うには、ウイルス対策ソフトでフォルダーを許可するか、Windows セキュリティ &gt; アプリとブラウザー コントロール でスマート アプリ コントロールをオフにしてください。</string>
 
     <string name="desk_export_hide">作業を続ける</string>
 
-    <string name="desk_export_hide_note">書き出しはバックグラウンドで続行されます。ウィンドウを閉じると、Schnittが書き出しを続けるかどうかを確認します。</string>
+    <string name="desk_export_hide_note">書き出しはバックグラウンドで続行されます。ウィンドウを閉じると、4LL Motionが書き出しを続けるかどうかを確認します。</string>
 
     <string name="desk_export_progress">%1$s %2$d%%</string>
 
@@ -5422,13 +5422,13 @@
 
     <string name="desk_quit_title">書き出し中です</string>
 
-    <string name="desk_quit_body">今Schnittを終了すると、書き出しが停止します。小さなウィンドウで書き出しを続け、完了してから終了することもできます。</string>
+    <string name="desk_quit_body">今4LL Motionを終了すると、書き出しが停止します。小さなウィンドウで書き出しを続け、完了してから終了することもできます。</string>
 
     <string name="desk_quit_keep">書き出しを続ける</string>
 
     <string name="desk_quit_stop">終了してキャンセル</string>
 
-    <string name="desk_export_open_app">Schnittを表示</string>
+    <string name="desk_export_open_app">4LL Motionを表示</string>
 
     <string name="desk_export_quit">終了</string>
 
@@ -5442,15 +5442,15 @@
 
     <string name="desk_update_opened_title">インストーラーが開きました</string>
 
-    <string name="desk_update_opened_body">インストーラーが置き換えられるよう、Schnittを終了してください。開いているプロジェクトは先に保存されます。</string>
+    <string name="desk_update_opened_body">インストーラーが置き換えられるよう、4LL Motionを終了してください。開いているプロジェクトは先に保存されます。</string>
 
-    <string name="desk_update_quit">Schnittを終了</string>
+    <string name="desk_update_quit">4LL Motionを終了</string>
 
-    <string name="desk_update_ready_install_body">ダウンロードしたファイルは、署名付きのリリース一覧で確認済みです。Schnittはプロジェクトを保存して終了し、アップデートをインストールして、もう一度開きます。</string>
+    <string name="desk_update_ready_install_body">ダウンロードしたファイルは、署名付きのリリース一覧で確認済みです。4LL Motionはプロジェクトを保存して終了し、アップデートをインストールして、もう一度開きます。</string>
 
     <string name="desk_update_install_restart">インストールして再起動</string>
 
-    <string name="desk_update_closing_body">先にプロジェクトを保存します。Schnittは終了し、アップデートをインストールして、もう一度開きます。</string>
+    <string name="desk_update_closing_body">先にプロジェクトを保存します。4LL Motionは終了し、アップデートをインストールして、もう一度開きます。</string>
 
     <string name="desk_update_failed_last">前回のアップデートはインストールされませんでした（%1$s）。これまでのバージョンはそのまま残っています。</string>
 
@@ -5502,7 +5502,7 @@
 
     <string name="desk_tutorial_page_note">練習用プロジェクトでの短いツアーです。ご自身のプロジェクトには影響しません。</string>
 
-    <string name="desk_welcome_title">Schnittへようこそ</string>
+    <string name="desk_welcome_title">4LL Motionへようこそ</string>
 
     <string name="desk_welcome_body">モーショングラフィックス向けの無料エディターです。言語を選んで始めましょう。</string>
 
@@ -5514,7 +5514,7 @@
 
     <string name="desk_camera_none">カメラが見つかりません。接続してから、このウィンドウをもう一度開いてください。</string>
 
-    <string name="desk_camera_failed">カメラを開けませんでした。カメラを使用している他のアプリを閉じ、システム設定でSchnittにカメラとマイクの使用が許可されているか確認してください。</string>
+    <string name="desk_camera_failed">カメラを開けませんでした。カメラを使用している他のアプリを閉じ、システム設定で4LL Motionにカメラとマイクの使用が許可されているか確認してください。</string>
 
     <string name="desk_camera_no_sound">音声なし</string>
 
@@ -5754,7 +5754,7 @@
 
     <string name="help_unavailable">ヘルプを表示できません。Android System WebViewがインストールされ、最新であることを確認してください。</string>
 
-    <string name="update_ready_to_install">アップデートの準備ができました。インストール中はSchnittが終了します。</string>
+    <string name="update_ready_to_install">アップデートの準備ができました。インストール中は4LL Motionが終了します。</string>
 
     <string name="smooth_too_many_frames">このクリップをスムーズ化するには、%1$sフレームを超えるフレームが必要です。クリップをトリミングするか、速度を下げてください。</string>
 
@@ -5836,7 +5836,7 @@
 
     <string name="desk_menu_next_bookmark">次のブックマーク</string>
 
-    <string name="desk_menu_help">Schnittヘルプ</string>
+    <string name="desk_menu_help">4LL Motionヘルプ</string>
 
     <string name="desk_menu_crash_logs">クラッシュログ</string>
 
@@ -6066,17 +6066,17 @@
 
     <string name="dafont_failed">DaFontからフォントを読み込めませんでした。インターネット接続を確認するか、サイトを開いてください。</string>
 
-    <string name="update_background_hint">Schnitt を閉じても大丈夫です。ダウンロードは続き、インストールの準備ができたら通知でお知らせします。</string>
+    <string name="update_background_hint">4LL Motion を閉じても大丈夫です。ダウンロードは続き、インストールの準備ができたら通知でお知らせします。</string>
 
-    <string name="update_foreground_hint">ダウンロードが終わるまで Schnitt を開いたままにしてください。</string>
+    <string name="update_foreground_hint">ダウンロードが終わるまで 4LL Motion を開いたままにしてください。</string>
 
     <string name="update_hide">隠す</string>
 
     <string name="update_channel">アップデート</string>
 
-    <string name="update_notification_downloading">Schnitt %1$s をダウンロード中</string>
+    <string name="update_notification_downloading">4LL Motion %1$s をダウンロード中</string>
 
-    <string name="update_notification_ready">Schnitt %1$s をインストールできます</string>
+    <string name="update_notification_ready">4LL Motion %1$s をインストールできます</string>
 
     <string name="update_notification_install">タップしてアップデートをインストール</string>
 
@@ -6206,7 +6206,7 @@
 
     <string name="added_effect_community_unavailable">現在は入手できません</string>
 
-    <string name="added_effect_community_update">このエフェクトを入手するには Schnitt を更新してください</string>
+    <string name="added_effect_community_update">このエフェクトを入手するには 4LL Motion を更新してください</string>
 
     <string name="added_effect_project_needs_update">このプロジェクトには更新されたエフェクトが必要です：%1$s。</string>
 
@@ -6252,7 +6252,7 @@
 
     <string name="project_link_qr_import_count">%1$d 件を読み込む</string>
 
-    <string name="project_link_qr_none">この画像には Alight Motion または Schnitt の QR コードがありません</string>
+    <string name="project_link_qr_none">この画像には Alight Motion または 4LL Motion の QR コードがありません</string>
 
     <string name="project_link_qr_missed">次の画像には Alight Motion または AbsentMotion の QR コードがありません: %1$s</string>
 
@@ -6300,7 +6300,7 @@
 
     <string name="send_scan_instead">スキャンする</string>
 
-    <string name="send_scan_with">もう一方のデバイスの Schnitt でスキャン: ツール › %1$s</string>
+    <string name="send_scan_with">もう一方のデバイスの 4LL Motion でスキャン: ツール › %1$s</string>
 
     <string name="send_wifi">両方のデバイスが %1$s に接続</string>
 
@@ -6342,7 +6342,7 @@
 
     <string name="send_expired">このコードは期限切れです</string>
 
-    <string name="send_update">両方のデバイスで Schnitt を更新してから、もう一度お試しください。</string>
+    <string name="send_update">両方のデバイスで 4LL Motion を更新してから、もう一度お試しください。</string>
 
     <string name="send_same_mode">片方のデバイスで送信、もう片方で受信を選んでください</string>
 
@@ -6358,23 +6358,23 @@
 
     <string name="send_camera_blocked">カメラへのアクセスがオフです。コードをスキャンするには設定でオンにしてください。</string>
 
-    <string name="send_nearby">Schnitt が別のデバイスに接続できるよう「付近のデバイス」を許可してください。</string>
+    <string name="send_nearby">4LL Motion が別のデバイスに接続できるよう「付近のデバイス」を許可してください。</string>
 
     <string name="send_nearby_blocked">付近のデバイスへのアクセスがオフです。設定でオンにしてください。</string>
 
-    <string name="send_mac_title">ネットワークで Schnitt を許可</string>
+    <string name="send_mac_title">ネットワークで 4LL Motion を許可</string>
 
     <string name="send_mac_body">このあと Mac が確認します。スマホがこのパソコンに接続できるよう「許可」を選んでください。</string>
 
-    <string name="send_windows_title">ファイアウォールで Schnitt を許可</string>
+    <string name="send_windows_title">ファイアウォールで 4LL Motion を許可</string>
 
     <string name="send_windows_body">このあと Windows が確認します。「プライベート ネットワーク」にチェックを入れて「許可」を選ぶと、スマホがこのパソコンに接続できます。</string>
 
-    <string name="send_help_mac">システム設定 › プライバシーとセキュリティ › ローカルネットワーク で Schnitt をオンにしてください。</string>
+    <string name="send_help_mac">システム設定 › プライバシーとセキュリティ › ローカルネットワーク で 4LL Motion をオンにしてください。</string>
 
-    <string name="send_help_windows">Windows セキュリティ › ファイアウォールとネットワーク保護 › ファイアウォールによるアプリケーションの許可 で、Schnitt の「プライベート」にチェックを入れてください。</string>
+    <string name="send_help_windows">Windows セキュリティ › ファイアウォールとネットワーク保護 › ファイアウォールによるアプリケーションの許可 で、4LL Motion の「プライベート」にチェックを入れてください。</string>
 
-    <string name="send_help_linux">両方のデバイスが同じ Wi-Fi にあり、ファイアウォールが Schnitt をブロックしていないことを確認してください。</string>
+    <string name="send_help_linux">両方のデバイスが同じ Wi-Fi にあり、ファイアウォールが 4LL Motion をブロックしていないことを確認してください。</string>
 
     <string name="send_open_mac">システム設定を開く</string>
 
@@ -6994,7 +6994,7 @@
 
     <string name="preview_no_blur">ブラー\nなし</string>
 
-    <string name="desk_menu_about">Schnittについて</string>
+    <string name="desk_menu_about">4LL Motionについて</string>
 
     <string name="project_link_qr_importing">%1$s を読み込み中</string>
 
@@ -7018,11 +7018,11 @@
 
     <string name="settings_preview_sixteenth">1/16</string>
 
-    <string name="update_notify_available">You have Schnitt %1$s. Tap to download the latest version.</string>
+    <string name="update_notify_available">You have 4LL Motion %1$s. Tap to download the latest version.</string>
 
     <string name="update_notify_download">Download update</string>
 
-    <string name="update_notify_open_app">Open Schnitt</string>
+    <string name="update_notify_open_app">Open 4LL Motion</string>
 
     <string name="import_downloading">Downloading package: %1$s of %2$s</string>
 
@@ -7038,7 +7038,7 @@
 
     <string name="community_coming">Coming in 5.2</string>
 
-    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with Schnitt.</string>
+    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with 4LL Motion.</string>
 
     <string name="project_link_download_failed">The project could not be downloaded. Check the link and try again.</string>
 
@@ -7224,9 +7224,9 @@
 
     <string name="plugins_jsxbin_locked">This binary script is locked and cannot be decoded on this device.</string>
 
-    <string name="plugins_script_note">Script panel runs in a sandbox with access to Schnitt transform and effect commands.</string>
+    <string name="plugins_script_note">Script panel runs in a sandbox with access to 4LL Motion transform and effect commands.</string>
 
-    <string name="plugins_panel_note">CEP panel loaded in the Schnitt plugin sandbox.</string>
+    <string name="plugins_panel_note">CEP panel loaded in the 4LL Motion plugin sandbox.</string>
 
     <string name="plugins_open">Plugins</string>
 
@@ -7298,7 +7298,7 @@
 
     <string name="audio_library_add_failed">This sound could not be added.</string>
 
-    <string name="audio_library_custom_hint">Paste a page URL with free audio. Schnitt reads its playable audio links.</string>
+    <string name="audio_library_custom_hint">Paste a page URL with free audio. 4LL Motion reads its playable audio links.</string>
 
     <string name="audio_library_site">Site URL</string>
 
@@ -7464,7 +7464,7 @@
 
     <string name="image_library_add">Add to timeline</string>
 
-    <string name="theme_amoled">Schnitt AMOLED</string>
+    <string name="theme_amoled">4LL Motion AMOLED</string>
 
     <string name="effect_remap_title">Replace effects</string>
 
@@ -7516,7 +7516,7 @@
 
     <string name="settings_recorder_cancelled">画面録画がキャンセルされました。</string>
 
-    <string name="settings_recorder_saved">Movies/Schnitt に保存されました</string>
+    <string name="settings_recorder_saved">Movies/4LL Motion に保存されました</string>
 
     <string name="admin_posts_tab">投稿</string>
 
@@ -7732,7 +7732,7 @@
 
     <string name="discord_signed_in">%1$s としてサインインしています — タップしてサインアウトします</string>
 
-    <string name="discord_signin_hint">電話に推奨: サインインには Discord の公式 OAuth 同意が使用されます (手動トークンは必要ありません)。 Schnitt Discord アプリ (discord.com/developers/applications) では、このリダイレクト URI を OAuth2 リダイレクトの下に登録する必要があります: discord-&lt;ApplicationID&gt;:/oauth/callback — [リダイレクト URI をコピー] ボタンをクリックすると入力されます。</string>
+    <string name="discord_signin_hint">電話に推奨: サインインには Discord の公式 OAuth 同意が使用されます (手動トークンは必要ありません)。 4LL Motion Discord アプリ (discord.com/developers/applications) では、このリダイレクト URI を OAuth2 リダイレクトの下に登録する必要があります: discord-&lt;ApplicationID&gt;:/oauth/callback — [リダイレクト URI をコピー] ボタンをクリックすると入力されます。</string>
 
     <string name="discord_signin_need_appid">まず上記の Discord アプリケーション ID を入力し、もう一度 [サインイン] をタップします。</string>
 
@@ -7888,9 +7888,9 @@
 
     <string name="calibration_apply">Apply</string>
 
-    <string name="calibration_restart">Restart Schnitt</string>
+    <string name="calibration_restart">Restart 4LL Motion</string>
 
-    <string name="calibration_restart_note">Applied. Restart Schnitt to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
 
     <string name="calibration_later">Later</string>
 
@@ -7914,8 +7914,8 @@
     <string name="video_library_today">今日</string>
     <string name="video_library_week">今週</string>
     <string name="video_library_year">今年</string>
-    <string name="desk_uninstall">Schnitt をアンインストール</string>
-    <string name="desk_uninstall_ask">Schnitt を終了すると、Windows がアンインストールします。この操作は元に戻せません。</string>
+    <string name="desk_uninstall">4LL Motion をアンインストール</string>
+    <string name="desk_uninstall_ask">4LL Motion を終了すると、Windows がアンインストールします。この操作は元に戻せません。</string>
     <string name="export_group">グループを書き出し</string>
     
     <string name="dont_show_again">今後表示しない</string>
@@ -7935,7 +7935,7 @@
     <string name="presets_load_failed">このファイルからプリセットを読み込めませんでした</string>
     
     <string name="settings_keep_alive">自動起動とバッテリー (%1$s)</string>
-    <string name="settings_keep_alive_note">%1$s の端末はバックグラウンドのアプリを早く停止します。Schnitt の自動起動とバックグラウンド実行を許可すると、書き出しとプレビューが完了します。</string>
+    <string name="settings_keep_alive_note">%1$s の端末はバックグラウンドのアプリを早く停止します。4LL Motion の自動起動とバックグラウンド実行を許可すると、書き出しとプレビューが完了します。</string>
     <string name="achievements">実績</string>
     <string name="achievement_secret">シークレット実績</string>
     <string name="achievement_night_owl">夜更かし</string>
