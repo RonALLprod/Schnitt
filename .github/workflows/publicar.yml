@@ -1,0 +1,18 @@
+name: Publicar APK
+on:
+  push:
+    branches: [publicar-apk]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download 51391057708 -n schnitt-debug-arm64 -D out
+          mv out/*.apk 4LL-Motion.apk
+          gh release create 4ll-motion-1 4LL-Motion.apk --target montaje-magnetico --title "4LL Motion (prueba 1)" --notes "APK de depuración arm64. Basado en Schnitt de fleurdeur, GPL-3.0. Código en la rama montaje-magnetico."
