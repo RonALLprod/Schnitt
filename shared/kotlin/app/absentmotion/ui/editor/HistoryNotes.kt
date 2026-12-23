@@ -84,7 +84,17 @@ internal fun HistoryNotes(state: EditorState, modifier: Modifier = Modifier) {
     // Closes the gaps of the main track once a cut, trim, move or delete has settled.
     LaunchedEffect(state) {
         snapshotFlow { state.scene to state.gestureOpen }.collect { (scene, busy) ->
-            if (!busy) scene.packedMainTrack().let { if (it.node !== scene.node) state.amend(it) }
+            if (!busy) scene.packedMainTrack().let { packed ->
+                if (packed.node === scene.node) return@let
+                // The playhead travels with the clip it was on, or lands where a cut just closed.
+                val at = scene.frameStart(state.frame)
+                val main = scene.layers.filter { it.node["mainTrack"] == "true" }
+                val under = main.firstOrNull { at in it.startTime..it.endTime }
+                    ?: main.filter { it.startTime >= at }.minByOrNull { it.startTime }
+                state.amend(packed)
+                val moved = under?.let { packed.layer(it.id) } ?: return@let
+                state.frame = packed.frameAt(moved.startTime + (at - under.startTime).coerceAtLeast(0))
+            }
         }
     }
 }

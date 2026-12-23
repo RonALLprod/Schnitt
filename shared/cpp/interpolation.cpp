@@ -219,8 +219,9 @@ half4 main(float2 p) {
     float total = 0.0;
     for (int i = 0; i < 96; i++) {
         if (float(i) >= n) break;
-        float s = (float(i) + 0.5) / n - 0.5;
-        float w = 0.2 + exp(-18.0 * s * s);
+        // Only one side of the pixel: the trail stays behind the moving object.
+        float s = (float(i) + 0.5) / n;
+        float w = 0.1 + exp(-4.0 * s * s);
         sum += w * float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
         total += w;
     }

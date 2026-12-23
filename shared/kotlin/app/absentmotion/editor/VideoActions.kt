@@ -63,9 +63,12 @@ fun EditorState.stretchEndToPlayhead() {
     edit { it.update(layer.id) { current -> current.timeStretchedTo(end) } }
 }
 
+private val SpeedStops = floatArrayOf(0.1f, 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.6f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 8f, 10f, 20f, 50f, 100f).toList()
+
 fun EditorState.setVideoSpeed(value: Float, original: Layer) {
     if (selectedId != original.id || value.isNaN() || original.remapped) return
-    val speed = value.coerceIn(SLOWEST_SPEED, FASTEST_SPEED)
+    // Magnetic: the slider lands on the usual speeds only.
+    val speed = SpeedStops.minBy { kotlin.math.abs(kotlin.math.ln(it / value.coerceAtLeast(0.01f))) }.coerceIn(SLOWEST_SPEED, FASTEST_SPEED)
     val changed = if (original.mediaTimed) original.withNormalSpeed(speed) else original.withLayerSpeed(speed)
     if (!scene.showsAnyFrame(changed.startTime, changed.endTime)) return
     edit("video-speed") { it.update(original.id) { changed } }
