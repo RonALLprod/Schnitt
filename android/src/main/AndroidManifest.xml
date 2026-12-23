@@ -30,7 +30,7 @@
     </queries>
 
     <application
-        android:label="Schnitt"
+        android:label="4LL Motion"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:allowBackup="true"
@@ -84,7 +84,7 @@
             android:exported="true"
             android:enabled="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -96,7 +96,7 @@
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_vanilla"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -108,7 +108,7 @@
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_christmas"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -120,7 +120,7 @@
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_alya"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -132,7 +132,7 @@
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_sakura"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -144,7 +144,7 @@
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_ocean"
-            android:label="Schnitt">
+            android:label="4LL Motion">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

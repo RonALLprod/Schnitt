@@ -33,7 +33,7 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = "com.arch.schnitt"
+        applicationId = "com.ronall.fourllmotion"
         minSdk = 33
         targetSdk = 37
         versionCode = appVersion.getProperty("versionCode").toInt()
