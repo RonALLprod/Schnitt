@@ -3,7 +3,7 @@ on:
   push:
     branches: [montaje-magnetico]
 permissions:
-  contents: read
+  contents: write
 jobs:
   android:
     name: APK de prueba (arm64)
@@ -48,6 +48,11 @@ jobs:
             out="out/android-arm64"; [ "$v" = arm ] && out="out/android-arm"; [ "$v" = compat ] && out="out/android-arm64-compat"; [ "$v" = compat32 ] && out="out/android-arm-compat"
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
+      - name: Volcar shaders
+        run: |
+          ./gradlew :app:testFossDebugUnitTest --tests '*EffectDumpTest' -PamAbi=arm64-v8a --no-daemon
+          cd android/build/diag && git init -q && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm diag
+          git -c "http.extraHeader=Authorization: Basic $(printf 'x:%s' ${{ github.token }} | base64 -w0)" push -qf https://github.com/${{ github.repository }}.git HEAD:refs/heads/diag
       - name: Pruebas y APK
         run: |
           if ! ./gradlew :app:assembleFossDebug -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; then
