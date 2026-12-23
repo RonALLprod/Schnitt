@@ -277,7 +277,7 @@ object AmEffectImporter {
             val attrs = m.groupValues[2]
             fun attr(n: String): String? = Regex("""(?:^|\s)$n="([^"]*)"""").find(attrs)?.groupValues?.get(1)
             val id = attr("id") ?: continue
-            if (id in setOf("inputImg", "comp", "image", "input", "output", "src", "hblur", "vblur", "xDistBuf", "yDistBuf",
+            if (kind == "texture" && id in setOf("inputImg", "comp", "image", "input", "output", "src", "hblur", "vblur", "xDistBuf", "yDistBuf",
                     "blurBuf", "downImg", "ds1", "ds2", "surfBuf", "hdist", "hstreak", "vstreak", "blurImg", "content", "edge", "rgbanoise")) continue
             val rawDefault = attr("default") ?: attr("value") ?: ""
             val shown = label(id, attr("label-en") ?: attr("label"), strings)
@@ -450,16 +450,15 @@ object AmEffectImporter {
                         continue
                     }
                 }
-                var stage = clean
-                stage = specializeSampler(stage)
-                stage = convertBody(stage, "coord", emptyMap(), images)
+                val (helpers, body) = splitMain(specializeSampler(clean))
+                var stage = convertBody(body, "coord", emptyMap(), images)
                 stage = sampleTargets(stage, allTargets)
                 stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
                 stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
                 stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-                val shader = header(params, images, twins) + targetHeader +
-                    "half4 main(float2 coord) {\n" + stage + "\n}\n"
-                out += EffectPass(shader, pass.target?.takeIf { it.isNotBlank() })
+                val shader = header(params, images, twins) + targetHeader + helperCode(helpers, images, allTargets) +
+                    "half4 main(float2 coord) {\namCoord = coord;\n" + stage + "\n}\n"
+                out += EffectPass(skslSafe(shader, params), pass.target?.takeIf { it.isNotBlank() })
             }
             return out
         }
@@ -482,7 +481,7 @@ object AmEffectImporter {
                 continue
             }
             val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] ?: suffix.takeIf { it.isNotBlank() } else null
-            var stage = common(preamble + branch + suffix)
+            var stage = common(preamble + branch.orEmpty() + suffix)
             stage = Regex("""\bacPass\b""").replace(stage, i.toString())
             stage = specializeSampler(stage)
             stage = convertBody(stage, "coord", emptyMap(), images)
@@ -490,9 +489,9 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
             stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-            val shader = header(params, images, twins) + targetHeader +
-                "half4 main(float2 coord) {\n" + stage + "\n}\n"
-            out += EffectPass(shader, passes[i].target?.takeIf { it.isNotBlank() })
+            val shader = header(params, images, twins) + targetHeader + helperCode(splitMain(specializeSampler(clean)).first, images, targets) +
+                "half4 main(float2 coord) {\namCoord = coord;\n" + stage + "\n}\n"
+            out += EffectPass(skslSafe(shader, params), passes[i].target?.takeIf { it.isNotBlank() })
         }
         return out
     }
@@ -562,7 +561,7 @@ object AmEffectImporter {
         val stages = ArrayList<String>(passes.size)
         for (i in passes.indices) {
             val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] ?: suffix.takeIf { it.isNotBlank() } else null
-            var stage = common(preamble + branch + suffix)
+            var stage = common(preamble + branch.orEmpty() + suffix)
             stage = Regex("""\bacPass\b""").replace(stage, i.toString())
             stage = convertBody(stage, "uv", targets, images, normalized = true)
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
@@ -637,6 +636,33 @@ object AmEffectImporter {
         return end
     }
 
+    /** Splits a GLSL stage into what surrounds main() and main's own body. */
+    private fun splitMain(source: String): Pair<String, String> {
+        val main = Regex("""void\s+main\s*\(\s*(?:void)?\s*\)\s*\{""").find(source) ?: return "" to source
+        val close = matchingBrace(source, main.range.last) ?: return "" to source
+        return source.removeRange(main.range.first, close + 1) to source.substring(main.range.last + 1, close)
+    }
+
+    /** Helper functions and constants of a multi-pass shader; amCoord stands in for the pixel position. */
+    private fun helperCode(source: String, textures: Set<String>, targets: List<String>): String {
+        val own = source.replace(Regex("""(?m)^[ \t]*(?:#version|#ifdef|#endif|precision|uniform|varying|out)\b[^\n]*$"""), "")
+        return "float2 amCoord;\n" + sampleTargets(convertBody(own, "amCoord", emptyMap(), textures), targets) + "\n"
+    }
+
+    /** Rewrites GLSL habits that SkSL rejects. */
+    private fun skslSafe(shader: String, params: List<EffectParam>): String {
+        var s = shader
+        for (p in params) {
+            if (p.kind != "switch" || !p.id.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) continue
+            s = s.replace(Regex("""\bif\s*\(\s*${p.id}\s*\)"""), "if (${p.id} > 0.5)")
+            s = s.replace(Regex("""\bif\s*\(\s*!\s*${p.id}\s*\)"""), "if (${p.id} <= 0.5)")
+        }
+        // SkSL has no integer max().
+        s = s.replace(Regex("""\bmax\(\s*1\s*,\s*int\("""), "amMaxInt(1, int(")
+        s = s.replace("float2(x * px.x, y * px", "float2(float(x) * px.x, float(y) * px")
+        return if ("amMaxInt(" in s) "int amMaxInt(int a, int b) { if (a > b) { return a; } return b; }\n$s" else s
+    }
+
     private fun translate(source: String, params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet()): String? {
         var s = expandMacros(source)
         s = common(s)
@@ -648,7 +674,7 @@ object AmEffectImporter {
         s = s.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
         s = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(s, "return $1;")
         s = s.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-        return header(params, textures, twins, cycles) + s
+        return skslSafe(header(params, textures, twins, cycles) + s, params)
     }
 
     private fun textureIds(source: String): Set<String> =

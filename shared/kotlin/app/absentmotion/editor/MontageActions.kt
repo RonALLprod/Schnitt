@@ -1,6 +1,8 @@
 package app.absentmotion.editor
 
-import android.media.MediaMetadataRetriever
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import app.absentmotion.audio.soundUri
 import app.absentmotion.model.Layer
 import app.absentmotion.model.Scene
@@ -87,105 +89,84 @@ private fun lookOf(frame: android.graphics.Bitmap): IntArray {
 private fun lookGap(a: IntArray, b: IntArray): Int = a.indices.sumOf { abs(a[it] - b[it]) }
 
 /**
- * Shot changes of a video layer, in ms from the layer start. Scans small frames every
- * [stepMs] (brightness and colour), then narrows each cut down to the exact frame.
- * Blocking; call off the UI thread.
+ * Shot changes of a video layer, in ms from the layer start. Decodes the trimmed
+ * part once, front to back, and compares the brightness of a small grid about
+ * ten times a second. Blocking; call off the UI thread.
  */
-internal fun detectShots(context: Context, layer: Layer, stepMs: Int = 120): List<Int> {
+internal fun detectShots(context: Context, layer: Layer): List<Int> {
     val uri = layer.soundUri ?: return emptyList()
-    val retriever = MediaMetadataRetriever()
-    return try {
-        retriever.setDataSource(context, android.net.Uri.parse(uri))
-        val timing = VideoTiming(layer)
-        val cache = HashMap<Int, IntArray?>()
-        fun look(local: Int): IntArray? = cache.getOrPut(local) {
-            val timeUs = timing.mediaMs(local.toDouble()).roundToInt() * 1000L
-            retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 96, 96)?.let { lookOf(it) }
+    val timing = VideoTiming(layer)
+    val length = layer.endTime - layer.startTime
+    val fromUs = timing.mediaMs(0.0).roundToInt() * 1000L
+    val toUs = timing.mediaMs(length.toDouble()).roundToInt() * 1000L
+    val extractor = MediaExtractor()
+    var codec: MediaCodec? = null
+    val out = ArrayList<Int>()
+    try {
+        extractor.setDataSource(context, android.net.Uri.parse(uri), null)
+        val track = (0 until extractor.trackCount).firstOrNull {
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+        } ?: return out
+        extractor.selectTrack(track)
+        extractor.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val format = extractor.getTrackFormat(track)
+        val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        codec = decoder
+        decoder.configure(format, null, null, 0)
+        decoder.start()
+        val info = MediaCodec.BufferInfo()
+        var fed = false
+        var last: IntArray? = null
+        var nextUs = fromUs
+        var idle = 0
+        while (idle < 500) {
+            if (!fed) {
+                val index = decoder.dequeueInputBuffer(2000)
+                if (index >= 0) {
+                    val size = extractor.readSampleData(decoder.getInputBuffer(index)!!, 0)
+                    if (size < 0 || extractor.sampleTime > toUs + 500_000) {
+                        decoder.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        fed = true
+                    } else {
+                        decoder.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
+                        extractor.advance()
+                    }
+                }
+            }
+            val index = decoder.dequeueOutputBuffer(info, 2000)
+            if (index < 0) {
+                idle++
+                continue
+            }
+            idle = 0
+            val time = info.presentationTimeUs
+            if (time >= nextUs && time <= toUs && info.size > 0) {
+                decoder.getOutputImage(index)?.use { image ->
+                    val plane = image.planes[0]
+                    val histogram = IntArray(16)
+                    for (y in 0 until 24) for (x in 0 until 24) {
+                        val at = (y * image.height / 24) * plane.rowStride + (x * image.width / 24) * plane.pixelStride
+                        // 10-bit video keeps the high byte second.
+                        val luma = plane.buffer.get(at + if (plane.pixelStride == 2) 1 else 0).toInt() and 255
+                        histogram[luma / 16]++
+                    }
+                    val before = last
+                    if (before != null && histogram.indices.sumOf { abs(histogram[it] - before[it]) } > 24 * 24 * 7 / 10) {
+                        out.add(timing.localMs(time / 1000.0).roundToInt().coerceIn(0, length))
+                    }
+                    last = histogram
+                }
+                nextUs = time + 100_000
+            }
+            decoder.releaseOutputBuffer(index, false)
+            if (time >= toUs || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
         }
-        // A cut moves about 70% of the 24x24 samples in both views; fades move far fewer.
-        val limit = 24 * 24 * 2 * 55 / 100
-        fun jumped(a: Int, b: Int): Boolean {
-            val x = look(a) ?: return false
-            val y = look(b) ?: return false
-            return lookGap(x, y) > limit
-        }
-        val length = layer.endTime - layer.startTime
-        val out = ArrayList<Int>()
-        var previous = 0
-        var local = stepMs
-        while (local <= length + stepMs - 1) {
-            val at = minOf(local, length)
-            if (at > previous && jumped(previous, at)) out.add(refineCut(previous, at) { a, b -> jumped(a, b) })
-            previous = at
-            local += stepMs
-        }
-        out.distinct()
     } catch (e: Exception) {
-        emptyList()
+        android.util.Log.i("AMShots", "shot detection stopped: ${e.message}")
     } finally {
-        retriever.release()
+        runCatching { codec?.stop() }
+        codec?.release()
+        extractor.release()
     }
-}
-
-/** Video clips in time order, with their length (end inclusive, like the rest of the montage code). */
-private fun Layer.lengthMs(): Int = endTime - startTime + 1
-
-/**
- * Magnetic timeline: pulls every video clip back so none leaves a gap, keeping order
- * and lengths. Returns false when nothing was out of place.
- */
-internal fun EditorState.closeGaps(audioId: Long = -1L): Boolean {
-    val clips = scene.montageClips(audioId)
-    val origin = clips.firstOrNull()?.startTime ?: return false
-    val starts = packStarts(clips.map { it.lengthMs() }, origin)
-    if (clips.zip(starts).all { (l, s) -> l.startTime == s }) return false
-    edit { scene ->
-        var out = scene
-        for ((layer, start) in clips.zip(starts)) out = out.update(layer.id) { it.withTimes(start, start + layer.lengthMs() - 1) }
-        out
-    }
-    return true
-}
-
-/** Deletes the selected video clip and pulls every later clip back over the hole. */
-internal fun EditorState.rippleDelete(layerId: Long): Boolean {
-    val clips = scene.montageClips(-1L)
-    val target = clips.firstOrNull { it.id == layerId } ?: return false
-    val gone = target.lengthMs()
-    edit { scene ->
-        var out = scene.remove(target.id)
-        for (layer in clips) if (layer.startTime > target.startTime) out = out.update(layer.id) { it.withTimes(layer.startTime - gone, layer.endTime - gone) }
-        out
-    }
-    return true
-}
-
-/** Cuts at the playhead and removes everything after it; the music is untouched. */
-internal fun EditorState.cutVideoAfterPlayhead(audioId: Long): Boolean {
-    val clips = scene.montageClips(audioId)
-    if (clips.isEmpty()) return false
-    val head = scene.frameStart(frame)
-    if (clips.none { it.endTime >= head }) return false
-    val pieces = clips.mapNotNull { l ->
-        val keep = (head - l.startTime).coerceAtMost(l.lengthMs())
-        if (keep <= 0) null else MontagePiece(l.id, l.startTime, 0, keep)
-    }
-    edit { it.rebuild(clips, pieces) }
-    return true
-}
-
-/** Splits every given clip at its shot changes (pieces stay where they were, back to back). Returns the new piece count. */
-internal fun EditorState.splitByShots(shots: Map<Long, List<Int>>, minShotMs: Int = 200): Int {
-    val clips = scene.montageClips(-1L).filter { shots[it.id].orEmpty().isNotEmpty() }
-    val pieces = ArrayList<MontagePiece>()
-    val changed = ArrayList<Layer>()
-    for (layer in clips) {
-        val spans = shotSegments(layer.lengthMs(), shots[layer.id].orEmpty(), minShotMs)
-        if (spans.size < 2) continue
-        changed.add(layer)
-        for (s in spans) pieces.add(MontagePiece(layer.id, layer.startTime + s.start, s.start, s.length))
-    }
-    if (pieces.isEmpty()) return 0
-    edit { it.rebuild(changed, pieces) }
-    return pieces.size
+    return out
 }
