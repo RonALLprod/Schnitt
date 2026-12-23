@@ -67,7 +67,7 @@ private const val MAX_SMOOTH_STEPS = 16
 private const val MAX_SMOOTH_SIDE = 1080
 
 internal data class SmoothPlan(val fps: Int, val frames: Int, val width: Int, val height: Int, val seconds: Double, val blurScale: Float, val fromMs: Int) {
-    val bitrate: Int get() = (width.toLong() * height * fps / 5).coerceIn(2_000_000, 120_000_000).toInt()
+    val bitrate: Int get() = (width.toLong() * height * fps / 3).coerceIn(2_000_000, 120_000_000).toInt()
     val bytes: Long get() = (bitrate / 8.0 * seconds).roundToLong() + 1_000_000
 }
 
@@ -80,7 +80,7 @@ internal fun smoothPlan(layer: Layer, media: MediaDeclaration, projectFps: Int, 
     val slowest = ((0..64).map { length * it / 64.0 } + keys).minOf { timing.speed(it).toDouble() }.coerceAtLeast(0.01)
     val steps = if (smoothing.method == FrameInterpolation.Off) 1 else ceil(projectFps / slowest / source - 0.01).toInt().coerceIn(1, MAX_SMOOTH_STEPS)
     if (steps == 1 && smoothing.blur == MotionBlur.Off) return null
-    val fps = (source * steps).roundToInt().coerceIn(1, 240)
+    val fps = (if (steps == 1) source.toDouble() else projectFps / slowest).roundToInt().coerceIn(1, 240)
     val (w, h) = media.width to media.height
     val k = min(1.0, MAX_SMOOTH_SIDE.toDouble() / min(w, h))
     fun even(v: Double) = max(2, (v / 2).roundToInt() * 2)
