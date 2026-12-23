@@ -306,7 +306,7 @@ data class Palette(
             AccentGlow = Color(0xFFE0E0E0),
             AccentDeep = Color(0xFF232323),
             OnAccent = Color(0xFF0B0B0B),
-            Cool = Color(0xFFE3415A),
+            Cool = Color(0xFFF0506A),
             CoolDeep = Color(0xFF313131),
             Gold = Color(0xFFE8C979),
             Favorite = Color(0xFFE8C979),

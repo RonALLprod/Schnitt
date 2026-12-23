@@ -280,7 +280,7 @@ fun HomeScreen(
         scrimColor = Color.Black.copy(alpha = 0.94f),
         gesturesEnabled = drawer.isOpen,
     ) {
-        Box(Modifier.fillMaxSize().background(Am.HomeBg).paint(painterResource(R.drawable.all_backdrop), contentScale = ContentScale.Crop).toolBackdrop().swipeOpens(page != 3 && !creating && !settingsOpen, rtl) { scope.launch { drawer.open() } }) {
+        Box(Modifier.fillMaxSize().background(Am.HomeBg).toolBackdrop().swipeOpens(page != 3 && !creating && !settingsOpen, rtl) { scope.launch { drawer.open() } }) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.captionBar))) {
                 val picked = shown.filter { it.id in chosen }
                 if (chosen.isNotEmpty() && page == 0) SelectionBar(
