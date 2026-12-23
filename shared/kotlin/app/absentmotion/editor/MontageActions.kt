@@ -170,3 +170,66 @@ internal fun detectShots(context: Context, layer: Layer): List<Int> {
     }
     return out
 }
+
+/** Video clips in time order, with their length (end inclusive, like the rest of the montage code). */
+private fun Layer.lengthMs(): Int = endTime - startTime + 1
+
+/**
+ * Magnetic timeline: pulls every video clip back so none leaves a gap, keeping order
+ * and lengths. Returns false when nothing was out of place.
+ */
+internal fun EditorState.closeGaps(audioId: Long = -1L): Boolean {
+    val clips = scene.montageClips(audioId)
+    val origin = clips.firstOrNull()?.startTime ?: return false
+    val starts = packStarts(clips.map { it.lengthMs() }, origin)
+    if (clips.zip(starts).all { (l, s) -> l.startTime == s }) return false
+    edit { scene ->
+        var out = scene
+        for ((layer, start) in clips.zip(starts)) out = out.update(layer.id) { it.withTimes(start, start + layer.lengthMs() - 1) }
+        out
+    }
+    return true
+}
+
+/** Deletes the selected video clip and pulls every later clip back over the hole. */
+internal fun EditorState.rippleDelete(layerId: Long): Boolean {
+    val clips = scene.montageClips(-1L)
+    val target = clips.firstOrNull { it.id == layerId } ?: return false
+    val gone = target.lengthMs()
+    edit { scene ->
+        var out = scene.remove(target.id)
+        for (layer in clips) if (layer.startTime > target.startTime) out = out.update(layer.id) { it.withTimes(layer.startTime - gone, layer.endTime - gone) }
+        out
+    }
+    return true
+}
+
+/** Cuts at the playhead and removes everything after it; the music is untouched. */
+internal fun EditorState.cutVideoAfterPlayhead(audioId: Long): Boolean {
+    val clips = scene.montageClips(audioId)
+    if (clips.isEmpty()) return false
+    val head = scene.frameStart(frame)
+    if (clips.none { it.endTime >= head }) return false
+    val pieces = clips.mapNotNull { l ->
+        val keep = (head - l.startTime).coerceAtMost(l.lengthMs())
+        if (keep <= 0) null else MontagePiece(l.id, l.startTime, 0, keep)
+    }
+    edit { it.rebuild(clips, pieces) }
+    return true
+}
+
+/** Splits every given clip at its shot changes (pieces stay where they were, back to back). Returns the new piece count. */
+internal fun EditorState.splitByShots(shots: Map<Long, List<Int>>, minShotMs: Int = 200): Int {
+    val clips = scene.montageClips(-1L).filter { shots[it.id].orEmpty().isNotEmpty() }
+    val pieces = ArrayList<MontagePiece>()
+    val changed = ArrayList<Layer>()
+    for (layer in clips) {
+        val spans = shotSegments(layer.lengthMs(), shots[layer.id].orEmpty(), minShotMs)
+        if (spans.size < 2) continue
+        changed.add(layer)
+        for (s in spans) pieces.add(MontagePiece(layer.id, layer.startTime + s.start, s.start, s.length))
+    }
+    if (pieces.isEmpty()) return 0
+    edit { it.rebuild(changed, pieces) }
+    return pieces.size
+}
