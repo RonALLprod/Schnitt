@@ -39,6 +39,7 @@ import app.absentmotion.audio.BeatAnalysis
 import app.absentmotion.audio.BeatBand
 import app.absentmotion.audio.BeatHit
 import app.absentmotion.audio.BeatMode
+import app.absentmotion.audio.soundUri
 import app.absentmotion.editor.BeatProperty
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.analyzeLayerBeats
@@ -72,54 +73,62 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     val candidates = remember(state.scene) {
         state.scene.layers.filter { it.kind != "audio" && it.kind != "camera" && it.kind != "light" }
     }
+    // Beat Sync can read either a dedicated audio layer or the soundtrack embedded
+    // in a video clip. Keep the source independent from the visual target.
+    val audioSources = remember(state.scene) { state.scene.layers.filter { it.soundUri != null && !it.hidden } }
+    var sourceId by remember(state.scene, reference.id) { mutableStateOf(reference.id) }
+    val reference = audioSources.firstOrNull { it.id == sourceId }
+        ?: audioSources.firstOrNull { it.id == reference.id }
+        ?: source
     val modes = listOf(BeatMode.Beats, BeatMode.Hits)
     val bands = listOf(BeatBand.All, BeatBand.Bass, BeatBand.Mid, BeatBand.High)
     val properties = listOf(BeatProperty.Scale, BeatProperty.Position, BeatProperty.Rotation, BeatProperty.Opacity)
-    val links = source.beatLinks
-    val firstLink = remember(source.id) { links.firstOrNull() }
-    var targetId by remember(source.id) { mutableStateOf(firstLink?.targetId) }
+    val links = reference.beatLinks
+    val firstLink = remember(reference.id) { links.firstOrNull() }
+    var targetId by remember(reference.id) { mutableStateOf(firstLink?.targetId) }
     val target = candidates.firstOrNull { it.id == targetId }
-        ?: candidates.firstOrNull { it.id == source.id }
+        ?: candidates.firstOrNull { it.id == reference.id }
         ?: candidates.lastOrNull()
-    var property by remember(source.id) {
+    var property by remember(reference.id) {
         mutableIntStateOf(firstLink?.let { properties.indexOf(it.property) }?.coerceAtLeast(0) ?: 0)
     }
-    var mode by remember(source.id) {
+    var mode by remember(reference.id) {
         mutableIntStateOf(firstLink?.let { modes.indexOf(it.mode) }?.coerceAtLeast(0) ?: 0)
     }
-    var band by remember(source.id) {
+    var band by remember(reference.id) {
         mutableIntStateOf(firstLink?.let { bands.indexOf(it.band) }?.coerceAtLeast(0) ?: 0)
     }
-    var sensitivity by remember(source.id) {
+    var sensitivity by remember(reference.id) {
         mutableFloatStateOf(firstLink?.sensitivity ?: 0.5f)
     }
-    var strength by remember(source.id) {
+    var strength by remember(reference.id) {
         mutableFloatStateOf((firstLink?.strength ?: 0.6f).coerceIn(0.1f, 2f))
     }
-    var markers by remember(source.id) { mutableStateOf(firstLink?.markers ?: true) }
-    var analysis by remember(source.id) { mutableStateOf<BeatAnalysis?>(null) }
-    var error by remember(source.id) { mutableStateOf<String?>(null) }
+    var markers by remember(reference.id) { mutableStateOf(firstLink?.markers ?: true) }
+    var analysis by remember(reference.id) { mutableStateOf<BeatAnalysis?>(null) }
+    var error by remember(reference.id) { mutableStateOf<String?>(null) }
     val noSoundText = stringResource(R.string.menu_beats_not_found)
-    val audioKey = remember(source.node) { beatAudioKey(source) }
-    LaunchedEffect(audioKey) {
+    val audioKey = remember(reference.node) { beatAudioKey(reference) }
+    LaunchedEffect(reference.id, audioKey) {
         analysis = null
         error = null
-        val result = runCatching { analyzeLayerBeats(context, state.scene, source) }
+        val result = runCatching { analyzeLayerBeats(context, state.scene, reference) }
         (result.exceptionOrNull() as? CancellationException)?.let { throw it }
         analysis = result.getOrNull()
         if (result.isFailure) error = noSoundText
     }
-    var drums by remember(source.id) { mutableIntStateOf(3) }
-    var useShots by remember(source.id) { mutableStateOf(true) }
-    var building by remember(source.id) { mutableStateOf(false) }
-    var notice by remember(source.id) { mutableStateOf("") }
-    var tab by remember(source.id) { mutableIntStateOf(0) }
-    var every by remember(source.id) { mutableIntStateOf(1) }
-    var loop by remember(source.id) { mutableStateOf(true) }
-    var shuffle by remember(source.id) { mutableStateOf(false) }
+    var drums by remember(reference.id) { mutableIntStateOf(3) }
+    var useShots by remember(reference.id) { mutableStateOf(true) }
+    var building by remember(reference.id) { mutableStateOf(false) }
+    var notice by remember(reference.id) { mutableStateOf("") }
+    var tab by remember(reference.id) { mutableIntStateOf(0) }
+    var every by remember(reference.id) { mutableIntStateOf(1) }
+    var loop by remember(reference.id) { mutableStateOf(false) }
+    var shuffle by remember(reference.id) { mutableStateOf(false) }
+    var advanced by remember(reference.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pickKey = listOf(analysis, mode, band, sensitivity)
-    var picked by remember(source.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
+    var picked by remember(reference.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
     LaunchedEffect(pickKey) {
         val ready = analysis
         if (ready == null) {
@@ -147,11 +156,22 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     BeatSheetShell(onClose, content = {
         BeatSheetHeader(
             title = stringResource(R.string.beat_link),
-            subtitle = source.shownName(),
+            subtitle = reference.shownName(),
             status = status,
             onClose = onClose,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("Audio de referencia", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (item in audioSources) {
+                BeatTagPill(
+                    label = item.shownName(),
+                    selected = item.id == reference.id,
+                ) { sourceId = item.id }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         BeatWaveformPreview(analysis, hits, error, height = 58.dp)
         Spacer(Modifier.height(12.dp))
         BeatSegmentedRow(listOf("Montaje de clips", "Animar capa"), selected = tab, onSelect = { tab = it })
@@ -163,7 +183,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 if (links.size > 1) {
                     Text(
                         stringResource(R.string.beat_unlink_all),
-                        Modifier.clickable { state.unlinkAllBeatLinks(source.id) },
+                        Modifier.clickable { state.unlinkAllBeatLinks(reference.id) },
                         color = Am.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -176,7 +196,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                     val name = candidates.firstOrNull { it.id == record.targetId }?.shownName() ?: "#${record.targetId}"
                     val propIdx = properties.indexOf(record.property).coerceAtLeast(0)
                     BeatTagPill("$name · ${propLabels[propIdx]}  ×", selected = true) {
-                        state.unlinkBeatLink(source.id, record)
+                        state.unlinkBeatLink(reference.id, record)
                     }
                 }
             }
@@ -245,21 +265,27 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         }
         } else {
         Spacer(Modifier.height(16.dp))
-        Text("Montaje magnético de clips", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Cortes al ritmo", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("808", "Snare").forEachIndexed { i, name ->
+            listOf("Bombo", "Caja").forEachIndexed { i, name ->
                 BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
             }
             BeatTagPill("Planos", selected = useShots) { useShots = !useShots }
         }
         Spacer(Modifier.height(6.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1, 2, 4).forEach { n ->
-                BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n", selected = every == n) { every = n }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BeatTagPill("Más opciones", selected = advanced) { advanced = !advanced }
+        }
+        if (advanced) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1, 2, 4).forEach { n ->
+                    BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n golpes", selected = every == n) { every = n }
+                }
+                BeatTagPill("Repetir", selected = loop) { loop = !loop }
+                BeatTagPill("Orden aleatorio", selected = shuffle) { shuffle = !shuffle }
             }
-            BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
-            BeatTagPill("Mezclar orden", selected = shuffle) { shuffle = !shuffle }
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -269,7 +295,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                     building = true
                     scope.launch {
                         val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
-                        val clips = state.scene.montageClips(source.id)
+                        val clips = state.scene.montageClips(reference.id)
                         val drumHits = withContext(Dispatchers.Default) {
                             kinds.map { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
                         }
@@ -278,7 +304,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                             val decoders = Semaphore(4)
                             clips.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
                         } else emptyMap()
-                        val made = state.applyMontage(source.id, drumHits, shots, every, loop, if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0)
+                        val made = state.applyMontage(reference.id, drumHits, shots, every, loop, if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0)
                         building = false
                         if (made > 0) onClose() else notice = "Sin cortes: añade videos más largos o sube la sensibilidad"
                     }
@@ -289,7 +315,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 if (ready != null && drums != 0 && !building) {
                     val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
                     val times = kinds.flatMap { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
-                    val marks = sceneMarks(times, source.startTime, source.endTime)
+                    val marks = sceneMarks(times, reference.startTime, reference.endTime)
                     if (marks.isEmpty()) notice = "No encontré golpes: sube la sensibilidad"
                     else {
                         state.edit { it.withBookmarks(marks, beat = true) }
@@ -298,7 +324,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 }
             }
             BeatTagPill("Cortar lo anterior", selected = false) {
-                if (!building && state.cutVideoBeforePlayhead(source.id)) onClose()
+                if (!building && state.cutVideoBeforePlayhead(reference.id)) onClose()
             }
         }
         if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
@@ -315,7 +341,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             ) {
                 val chosen = target ?: return@Action
                 state.applyBeatLinkHits(
-                    sourceId = source.id,
+                    sourceId = reference.id,
                     targetId = chosen.id,
                     hits = hits,
                     band = bands[band],
