@@ -342,12 +342,12 @@ object AmEffectImporter {
     }
 
     private fun choices(block: String, strings: Map<String, String>): List<String> =
-        Regex("""<choice[^>]*label="([^"]*)""" + "\"").findAll(block)
+        Regex("""<(?:choice|option)\b[^>]*label="([^"]*)""" + "\"").findAll(block)
             .map { label(it.groupValues[1].substringAfterLast('/'), it.groupValues[1], strings) }
             .filter { it.isNotBlank() }.toList()
 
     private fun choiceValues(block: String): List<Float> =
-        Regex("""<choice[^>]*value="([^"]*)""" + "\"").findAll(block)
+        Regex("""<(?:choice|option)\b[^>]*value="([^"]*)""" + "\"").findAll(block)
             .mapNotNull { it.groupValues[1].trim().toFloatOrNull() }.toList()
 
     private fun fallback(name: String, category: String, params: List<EffectParam>): String {
@@ -466,8 +466,8 @@ object AmEffectImporter {
     }
 
     private fun nativePasses(id: String, source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): List<Stage>? {
-        val clean = common(expandMacros(source))
-        if (clean.contains("acLayerToScreen")) { /* handled by header uniforms */ }
+        // Helpers that take a sampler2D are specialised once, so every pass sees the same renamed copies.
+        val clean = specializeSampler(common(expandMacros(source)))
         val allTargets = passes.mapNotNull { it.target?.takeIf { t -> t.isNotBlank() && t != "image" && t != "comp" } }.distinct()
         if (!clean.contains("acPass")) {
             val images = textures - allTargets.toSet()
@@ -518,8 +518,8 @@ object AmEffectImporter {
                 out += Stage(blurShader(), passes[i].target?.takeIf { it.isNotBlank() })
                 continue
             }
-            val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] ?: suffix.takeIf { it.isNotBlank() } else null
-            var stage = common(preamble + branch.orEmpty() + suffix)
+            val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] else null
+            var stage = common(passCode(branches[i], branch, preamble, suffix))
             stage = Regex("""\bacPass\b""").replace(stage, i.toString())
             stage = specializeSampler(stage)
             stage = convertBody(stage, "coord", emptyMap(), images)
@@ -598,8 +598,8 @@ object AmEffectImporter {
         val images = textures - targets.keys
         val stages = ArrayList<String>(passes.size)
         for (i in passes.indices) {
-            val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] ?: suffix.takeIf { it.isNotBlank() } else null
-            var stage = common(preamble + branch.orEmpty() + suffix)
+            val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] else null
+            var stage = common(passCode(branches[i], branch, preamble, suffix))
             stage = Regex("""\bacPass\b""").replace(stage, i.toString())
             stage = convertBody(stage, "uv", targets, images, normalized = true)
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
@@ -616,6 +616,13 @@ object AmEffectImporter {
         out.append("half4 main(float2 coord) {\nreturn pass").append(passes.lastIndex).append("(AcScreenNorm(coord));\n}\n")
         return out.toString()
     }
+
+    /**
+     * A pass that has its own branch ends in a return, so the shared code that follows the branches
+     * (the final composite) belongs only to passes without one.
+     */
+    private fun passCode(own: String?, branch: String?, preamble: String, suffix: String): String =
+        if (own != null && Regex("""\breturn\b""").containsMatchIn(own)) preamble + own else preamble + branch.orEmpty() + suffix
 
     private fun matchingBrace(text: String, open: Int): Int? {
         var depth = 0
@@ -690,9 +697,11 @@ object AmEffectImporter {
     /** Rewrites GLSL habits that SkSL rejects. */
     private val Intrinsics = setOf("abs", "acos", "all", "any", "asin", "atan", "ceil", "clamp", "cos", "cross", "degrees", "distance", "dot", "exp",
         "exp2", "floor", "fract", "inversesqrt", "length", "log", "log2", "max", "min", "mix", "mod", "normalize", "pow", "radians", "reflect",
-        "refract", "saturate", "sign", "sin", "smoothstep", "sqrt", "step", "tan", "half", "float", "int", "bool", "sample", "shader")
+        "refract", "saturate", "sign", "sin", "smoothstep", "sqrt", "step", "tan", "half", "float", "int", "bool", "sample", "shader",
+        // names the engine reads as shader inputs, so a float param may not use them
+        "bright", "blurred", "thresholds", "palette", "glyphs", "extent", "below")
 
-    private val IntrinsicNames = setOf("distance", "mix", "refract", "length", "saturate", "reflect", "normalize", "dot", "cross", "clamp", "step", "smoothstep")
+    private val IntrinsicNames = setOf("distance", "mix", "refract", "length", "saturate", "reflect", "normalize", "dot", "cross", "clamp", "step", "smoothstep", "inverse", "transpose", "determinant")
 
     /** Last cleanups on a finished SkSL shader: GLSL leftovers, unit-less aliases and boolean uses of float switches. */
     private fun polish(shader: String, params: List<EffectParam>, source: String = ""): String {
@@ -709,7 +718,8 @@ object AmEffectImporter {
             s = s.replace("\u0001", keep)
             typed += p.id
         }
-        s = s.replace(Regex("""\bprecision\s+(?:lowp|mediump|highp)\s+\w+\s*;"""), "")
+        s = s.replace(Regex("""\bprecision\s+(?:(?:lowp|mediump|highp)\s+)?\w+\s*;"""), "")
+        s = s.replace(Regex("""\b(?:float4|half4)\s+return\b"""), "return")
         s = s.replace(Regex("""\b(varying|attribute)\s+(?=\w)"""), "")
         // GLSL multiplies a row vector by a matrix; the engine hands over 3x3 matrices.
         s = rowTimesMatrix(s)
@@ -738,9 +748,25 @@ object AmEffectImporter {
         }
         // A user function that redefines an intrinsic is renamed together with its calls.
         for (name in IntrinsicNames) {
-            if (Regex("""(?m)^\s*(?:float\d?|half\d?|int)\s+$name\s*\(""").containsMatchIn(s)) s = s.replace(Regex("""\b$name\s*\("""), "am_$name(")
+            if (Regex("""(?m)^\s*(?:float\d?(?:x\d)?|half\d?(?:x\d)?|int)\s+$name\s*\(""").containsMatchIn(s)) s = s.replace(Regex("""\b$name\s*\("""), "am_$name(")
         }
         s = intMath(s)
+        if (Regex("""\bis(inf|nan)\s*\(""").containsMatchIn(s)) {
+            s = s.replace(Regex("""\bisinf\s*\("""), "amIsInf(").replace(Regex("""\bisnan\s*\("""), "amIsNan(")
+            val defs = buildString {
+                for (t in listOf("float", "float2", "float3", "float4")) {
+                    val b = if (t == "float") "bool" else "bool" + t.last()
+                    if (t == "float") { appendLine("bool amIsInf(float x) { return abs(x) > 3.0e38; }"); appendLine("bool amIsNan(float x) { return !(x == x); }") }
+                    else {
+                        appendLine("$b amIsInf($t x) { return greaterThan(abs(x), $t(3.0e38)); }")
+                        appendLine("$b amIsNan($t x) { return notEqual(x, x); }")
+                    }
+                }
+            }
+            val firstUse = Regex("""\bamIs(?:Inf|Nan)\(""").find(s)!!.range.first
+            s = defs + s
+        }
+        s = s.replace(Regex("""\bdiscard\s*;"""), "return half4(0.0);")
         // A shader input has no .size in SkSL; the layer is the nearest honest answer.
         for (name in Regex("""uniform\s+shader\s+(\w+)\s*;""").findAll(s).map { it.groupValues[1] }.toList())
             s = s.replace(Regex("""\b$name\.size\b"""), "screen.zw")
@@ -769,6 +795,7 @@ object AmEffectImporter {
         if (ints.isEmpty() && !shader.contains("ivec2(") && !shader.contains("int2(") && !shader.contains("int(")) return shader
         fun floaty(a: String) = Regex("""\d\.\d*|\.\d|\bfloat|\bhalf|\bvec|\bfloat2|\bfloat3|\bfloat4|\bacLayerSize\b|\bscreen\b""").containsMatchIn(a.replace(Regex("""\b(?:ivec2|int2|int)\s*\("""), "("))
         fun intish(a: String): Boolean {
+            if (a.contains('[')) return false
             if (Regex("""^\s*-?\d+\s*$""").matches(a)) return true
             if (Regex("""^\s*(?:ivec2|int2|int)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*$""").matches(a)) return true
             if (Regex("""\b(?:ivec2|int2|int)\s*\(""").containsMatchIn(a)) return !Regex("""\bfloat\s*\(|\d\.\d""").containsMatchIn(a.replace(Regex("""\b(?:ivec2|int2|int)\s*\((?:[^()]|\([^()]*\))*\)"""), "0")) 
@@ -852,6 +879,7 @@ object AmEffectImporter {
             val vector = when {
                 args.size == 4 -> "float3(${args[0]}, ${args[1]}, ${args[3]})"
                 args.size == 3 && args[1].matches(Regex("0\\.?0*")) && args[2].matches(Regex("1\\.?0*")) -> "float3(${args[0]}, 1.0)"
+                args.size == 3 && args[1].matches(Regex("0\\.?0*")) && args[2].matches(Regex("0\\.?0*")) -> "float3(${args[0]}, 0.0)"
                 else -> null
             }
             if (vector == null) { at = p; continue }
@@ -905,9 +933,16 @@ object AmEffectImporter {
         return s
     }
 
+    private fun inMain(shader: String, change: (String) -> String): String {
+        val main = Regex("""half4 main\(float2 coord\)\s*\{""").find(shader) ?: return shader
+        val open = main.range.last
+        val close = matchingBrace(shader, open) ?: return shader
+        return shader.substring(0, open + 1) + change(shader.substring(open + 1, close)) + shader.substring(close)
+    }
+
     private val Aliases = listOf(
         "acTamanhoDaTela" to "acScreenSize", "acTamanhoDaCamada" to "acLayerSize", "acCamadaParaTela" to "acLayerToScreen",
-        "acTelaParaCamada" to "acScreenToLayer", "acTexelSize" to "(float2(1.0) / max(acLayerSize, float2(1.0)))",
+        "acTelaParaCamada" to "acScreenToLayer", "acParaTela" to "acLayerToScreen", "acCentroDaCamadaPx" to "acLayerCenter", "acCentroDaCamada" to "acLayerCenterNorm", "acTexelSize" to "(float2(1.0) / max(acLayerSize, float2(1.0)))",
         "acFrameDuration" to "(1.0 / 30.0)", "acCamada" to "float2(1.0)",
     )
 
@@ -955,9 +990,12 @@ object AmEffectImporter {
         s = convertBody(s, "coord", emptyMap(), textures)
         s = s.replace(Regex("""void\s+main\s*\(\s*\)"""), "half4 main(float2 coord)")
         if (!s.contains("half4 main")) return null
-        s = s.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
-        s = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(s, "return $1;")
-        s = s.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
+        // Only main's own assignments become returns; helpers keep their `out` parameters and void returns.
+        s = inMain(s) { body ->
+            var b = body.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
+            b = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(b, "return $1;")
+            b.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
+        }
         return skslSafe(header(params, textures, twins, cycles) + s, params)
     }
 
@@ -1132,7 +1170,7 @@ object AmEffectImporter {
             var rewritten = tail
             for (buffer in sources) {
                 rewritten = Regex("""\b${Regex.escape(helper)}\s*\(\s*${Regex.escape(buffer)}\.texture\s*(,\s*)?""")
-                    .replace(rewritten) { m -> helper + "_" + buffer + "(" + m.groupValues[1] }
+                    .replace(rewritten) { m -> helper + "_" + buffer + "(" }
             }
             s = s.substring(0, match.range.first) + defs + rewritten
         }
