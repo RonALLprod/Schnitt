@@ -535,26 +535,45 @@ internal fun AiProgressDialog(tools: AiTools) {
         }
         return
     }
-    AlertDialog(onDismissRequest = { if (action == null) tools.dismiss() },
-        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = action == null),
-        title = { Text((action ?: tools.last)?.let { stringResource(it.title) } ?: stringResource(R.string.ai), color = Am.OnDark) },
+    val retry = tools.retry
+    AlertDialog(
+        onDismissRequest = tools::dismiss,
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = true),
+        title = { Text(tools.last?.let { stringResource(it.title) } ?: stringResource(R.string.ai), color = Am.OnDark) },
         text = {
-            Column(if (action != null) Modifier.keepScreenOn() else Modifier) {
+            Column {
                 Text(tools.message, color = Am.OnDark, fontSize = 14.sp)
-                if (action == null && tools.retry != null) DialogPill(stringResource(R.string.report_button), Modifier.padding(top = 12.dp), primary = false, editor = true) { reporting = true }
-                if (action != null) {
-                    Spacer(Modifier.height(16.dp))
-                    LinearProgressIndicator(progress = { tools.progress }, Modifier.fillMaxWidth(), color = Am.Accent)
+                if (retry != null) {
+                    DialogPill(
+                        stringResource(R.string.report_button),
+                        Modifier.padding(top = 12.dp),
+                        primary = false,
+                        editor = true,
+                    ) { reporting = true }
                 }
             }
         },
         confirmButton = {
-            DialogPill(stringResource(if (action != null) R.string.cancel else if (tools.retry != null) R.string.aibrowser_retry else R.string.ok), primary = action == null, editor = true) {
-                if (action != null) tools.cancel() else tools.retry?.let(tools::apply) ?: tools.dismiss()
+            DialogPill(
+                stringResource(if (retry != null) R.string.aibrowser_retry else R.string.ok),
+                primary = true,
+                editor = true,
+            ) {
+                retry?.let(tools::apply) ?: tools.dismiss()
             }
         },
-        dismissButton = { if (action == null && tools.retry != null) DialogPill(stringResource(R.string.cancel), primary = false, editor = true, onClick = tools::dismiss) },
-        containerColor = Am.Field)
+        dismissButton = {
+            if (retry != null) {
+                DialogPill(
+                    stringResource(R.string.cancel),
+                    primary = false,
+                    editor = true,
+                    onClick = tools::dismiss,
+                )
+            }
+        },
+        containerColor = Am.Field,
+    )
 }
 
 @Composable
