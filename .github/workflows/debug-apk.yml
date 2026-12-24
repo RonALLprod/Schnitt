@@ -1,4 +1,4 @@
-name: APK de prueba
+name: APK 4LL Motion
 on:
   push:
     branches: [montaje-magnetico]
@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   android:
-    name: APK de prueba (arm64)
+    name: APK optimizada (arm64)
     runs-on: ubuntu-latest
     timeout-minutes: 300
     container: debian:trixie
@@ -48,27 +48,61 @@ jobs:
             out="out/android-arm64"; [ "$v" = arm ] && out="out/android-arm"; [ "$v" = compat ] && out="out/android-arm64-compat"; [ "$v" = compat32 ] && out="out/android-arm-compat"
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
-      - name: Volcar shaders
+      - name: Firma fija
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          if ! ./gradlew :app:testFossDebugUnitTest --tests '*EffectDumpTest' -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; then
-            grep -E '^e: |error:|What went wrong' -A2 build.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
-            echo
-            exit 1
-          fi
-          cd android/build/diag && git init -q && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm diag
-          git -c "http.extraHeader=Authorization: Basic $(printf 'x:%s' ${{ github.token }} | base64 -w0)" push -qf https://github.com/${{ github.repository }}.git HEAD:refs/heads/diag
-      - name: Pruebas y APK
+          test -n "$KEYSTORE_B64" || { echo "::error::Falta el secreto SIGNING_KEYSTORE_B64"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > release.p12
+          printf 'storeFile=release.p12\nstorePassword=%s\nkeyAlias=4llmotion\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > signing.properties
+      - name: APK optimizada
         run: |
-          if ! ./gradlew :app:assembleFossDebug -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; then
-            grep -E '^e: |FAILED|AssertionError|error:|What went wrong' -A2 build.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+          build() { ./gradlew :app:assembleFossRelease -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; }
+          # A second try covers a plugin download that failed.
+          if ! build && ! build; then
+            grep -E '^e: |FAILED|error:|What went wrong' -A2 build.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
             echo
             exit 1
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: schnitt-debug-arm64
-          path: android/build/outputs/apk/foss/debug/*.apk
+          name: 4ll-motion-arm64
+          path: android/build/outputs/apk/foss/release/*.apk
           if-no-files-found: error
       - name: Pruebas (no bloquean el APK)
         continue-on-error: true
-        run: ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon
+        run: ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1
+      - name: Resumen de pruebas
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total, bad = 0, []
+          for f in glob.glob('android/build/test-results/testFossDebugUnitTest/*.xml'):
+              for case in ET.parse(f).getroot().iter('testcase'):
+                  total += 1
+                  for x in case.findall('failure') + case.findall('error'):
+                      name = case.get('classname').rsplit('.', 1)[-1] + '.' + case.get('name')
+                      bad.append(name + ': ' + (x.get('message') or '').split('\n')[0][:160])
+          print('::notice title=Pruebas::%d ejecutadas, %d fallan' % (total, len(bad)))
+          for i in range(0, len(bad), 25):
+              print('::warning title=Fallos::' + '%0A'.join(b.replace('%', '%25') for b in bad[i:i + 25]))
+          PY
+
+  publicar:
+    needs: android
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: 4ll-motion-arm64
+          path: out
+      - run: |
+          mv out/*.apk 4LL-Motion.apk
+          gh release create "4ll-motion-r${{ github.run_number }}" 4LL-Motion.apk --target "${{ github.sha }}" \
+            --title "4LL Motion (compilación ${{ github.run_number }})" \
+            --notes "APK optimizada arm64. Basado en Schnitt de fleurdeur, GPL-3.0."

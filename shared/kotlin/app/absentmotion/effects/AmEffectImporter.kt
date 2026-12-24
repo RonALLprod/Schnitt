@@ -116,11 +116,11 @@ object AmEffectImporter {
         val builtIn = bundled ?: run {
             // The bundled XMLs ship in the APK and cannot change within a version,
             // so the parsed list is cached on disk between cold starts.
-            val cacheFile = File(context.cacheDir, "effect-cache/am-bundled-${app.absentmotion.BuildConfig.VERSION_CODE}.bin")
+            val cacheFile = File(context.cacheDir, "effect-cache/am-checked-${app.absentmotion.BuildConfig.VERSION_CODE}.bin")
             val cached = (EffectCache.read(cacheFile) as? ArrayList<*>)?.filterIsInstance<EffectDefinition>()
             (cached?.takeIf { it.isNotEmpty() } ?: runCatching {
                 parallelEffectMap(context.assets.list("am-effects").orEmpty().filter { it.endsWith(".xml") }) { name ->
-                    runCatching { context.assets.open("am-effects/$name").bufferedReader().use { parse(it.readText(), words) } }.getOrNull()
+                    runCatching { context.assets.open("am-effects/$name").bufferedReader().use { parse(it.readText(), words) } }.getOrNull()?.takeIf { it.builds() }
                 }.filterNotNull().map { it.withImages(context) }
             }.getOrDefault(emptyList()).also { parsed ->
                 if (parsed.isNotEmpty()) EffectCache.writeAsync(cacheFile, ArrayList(parsed))
@@ -142,6 +142,9 @@ object AmEffectImporter {
         }.distinctBy { it.key }.map { it.withImages(context) }
         return if (extra.isEmpty()) catalog else catalog.copy(definitions = catalog.definitions + extra)
     }
+
+    /** Every shader of the effect builds on this phone; the rest would sit in the list and do nothing. */
+    private fun EffectDefinition.builds() = (listOfNotNull(sksl) + passes.mapNotNull { it.sksl }).all(app.absentmotion.engine.NativeEngine::shaderCompiles)
 
     internal fun effectName(value: String) = value.lowercase().replace(NonAlphanumeric, "")
 

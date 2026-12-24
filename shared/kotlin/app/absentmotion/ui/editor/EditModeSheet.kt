@@ -86,14 +86,14 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
     var shuffle by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    val bands = listOf(BeatBand.Bass, BeatBand.Mid, BeatBand.High)
-    val chosen = bands.filterIndexed { i, _ -> drums and (1 shl i) != 0 }
+    // Bits of [drums]: 808 / kick, snare, hi-hat.
+    val chosen = (0..2).filter { drums and (1 shl it) != 0 }
     var hits by remember { mutableStateOf<List<BeatHit>>(emptyList()) }
     LaunchedEffect(analysis, drums, sensitivity) {
         val ready = analysis
         if (ready == null || chosen.isEmpty()) { hits = emptyList(); return@LaunchedEffect }
         delay(120)
-        hits = withContext(Dispatchers.Default) { chosen.flatMap { ready.pick(it, BeatMode.Hits, sensitivity) }.sortedBy { it.atMs } }
+        hits = withContext(Dispatchers.Default) { chosen.flatMap { if (it == 2) ready.pick(BeatBand.High, BeatMode.Hits, sensitivity) else ready.drums(it == 1, sensitivity) }.sortedBy { it.atMs } }
     }
     val clipCount = remember(state.scene, song?.id) { state.scene.montageClips(song?.id ?: -1L).size }
     val status = when {
@@ -135,7 +135,7 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
         Text("Golpes", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Bombo", "Snare", "Hi-hat").forEachIndexed { i, name ->
+            listOf("808", "Snare", "Hi-hat").forEachIndexed { i, name ->
                 BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
             }
         }

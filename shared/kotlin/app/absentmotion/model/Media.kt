@@ -130,6 +130,11 @@ fun Scene.replaceMedia(old: String, with: MediaDeclaration, dropMarks: Boolean =
         .mapMediaUris { if (it == old) with.uri else it }
         .let { if (with.type.isEmpty()) it else it.withFillKind(with.uri, with.type.startsWith("video/"), (with.duration / 1000).takeIf { d -> d > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())) }).withMedia(with)
 
+/** Points one layer's own picture or video at [with], starting from its beginning; other layers keep [old]. */
+internal fun XmlNode.withReplacedFill(old: String, with: MediaDeclaration): XmlNode =
+    mapMediaUris { if (it == old) with.uri else it }.with("inTime", null)
+        .withFillKind(with.uri, with.type.startsWith("video/"), (with.duration / 1000).takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong()))
+
 private fun XmlNode.withFillKind(uri: String, video: Boolean, endMs: Long?): XmlNode {
     val self = when {
         video && this["fillImage"] == uri -> with("fillImage", null).with("fillVideo", uri).with("inTime", null).with("outTime", endMs?.let { "$it" })

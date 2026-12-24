@@ -268,10 +268,10 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 if (ready != null && drums != 0 && !building) {
                     building = true
                     scope.launch {
-                        val bandsUsed = listOf(BeatBand.Bass, BeatBand.Mid, BeatBand.High).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
+                        val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
                         val clips = state.scene.montageClips(source.id)
                         val drumHits = withContext(Dispatchers.Default) {
-                            bandsUsed.map { b -> ready.pick(b, BeatMode.Hits, sensitivity).map { it.atMs.roundToInt() } }
+                            kinds.map { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
                         }
                         val shots = if (useShots) withContext(Dispatchers.IO) {
                             // Several clips at once, capped so the phone does not run out of video decoders.

@@ -166,6 +166,10 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeSetSceneFile(engine: Long, path: ByteArray, keepHeld: Boolean): String?
         @JvmStatic private external fun nativeLoadEffect(engine: Long, xml: ByteArray): String
         @JvmStatic private external fun nativeForgetHeld(engine: Long)
+        @JvmStatic private external fun nativeShaderCompiles(sksl: ByteArray): Boolean
+
+        /** Whether the engine can build this shader. True where there is no engine to ask (host tests). */
+        fun shaderCompiles(sksl: String): Boolean = try { nativeShaderCompiles(sksl.toByteArray()) } catch (e: LinkageError) { true }
         @JvmStatic private external fun nativeMaxPictureSize(engine: Long): Int
         @JvmStatic private external fun nativeSetPicture(engine: Long, uri: ByteArray, layerId: Long,
                                                         bitmap: Bitmap?, buffer: HardwareBuffer?, opaque: Boolean, standard: Int, range: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean

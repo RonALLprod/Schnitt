@@ -339,7 +339,8 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                         // No deck bar here: the switch is in the preview-mode
                         // panel, and open Color/Audio decks carry their own
                         // close button (showBar=false -> showClose=true).
-                        TimelineDeckContent(state, Modifier.fillMaxSize(), showBar = false) { Timeline(state, Modifier.fillMaxSize()) }
+                        val room = Modifier.fillMaxSize().padding(bottom = if (dockShown(state)) DockHeight else 0.dp)
+                        TimelineDeckContent(state, room, showBar = false) { Timeline(state, Modifier.fillMaxSize()) }
                         LowerPanels(state, addLibrary)
                     }
                 }
@@ -539,7 +540,8 @@ internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolea
             state.settings.timelineDeckSwitch && state.timelineDeck != 0 -> Box(Modifier.fillMaxSize())
             state.selectedId == null -> {
                 if (transitionHere && !state.settings.transitionInPreview) TransitionButton(state, Modifier.align(Alignment.BottomEnd).padding(bottom = 58.dp).tutorialTarget("transition"), fromEnd = true)
-                AddButton(state, Modifier.align(Alignment.BottomEnd).tutorialTarget("add"))
+                if (top) AddButton(state, Modifier.align(Alignment.BottomEnd).tutorialTarget("add"))
+                else EditorDock(state, Modifier.align(Alignment.BottomCenter))
             }
             state.volumeOpen && state.panel == EditorPanel.Tools -> key(state.selectedId) { app.absentmotion.ui.editor.panels.PhoneFit((if (top) lower.fillMaxHeight() else lower.height(PanelHeight)).tutorialTarget("panel")) { VolumePanel(state, Modifier.fillMaxSize()) } }
             state.panel == EditorPanel.Tools -> LayerTools(state, (if (top) lower else lower.height(PanelHeight)).tutorialTarget("tools"), side = top)

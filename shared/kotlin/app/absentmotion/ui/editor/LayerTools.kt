@@ -1,10 +1,7 @@
 package app.absentmotion.ui.editor
 
-import app.absentmotion.editor.deleteSelected
-import app.absentmotion.editor.duplicateSelected
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.alpha
-import androidx.compose.foundation.horizontalScroll
 import app.absentmotion.ui.theme.pressShape
 import app.absentmotion.ui.adaptive.deskLayout
 import app.absentmotion.ui.tutorial.tutorialTarget
@@ -194,17 +191,8 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
         return
     }
     Column(modifier.background(Am.Panel).deskVerticalScroll().padding(start = 62.px, top = 42.px, end = 62.px)) {
-        // The usual cuts, named, while the playhead is on the clip; otherwise the move and extend buttons.
-        val onClip by remember(state, still?.startTime, still?.endTime) { derivedStateOf { still != null && state.timeMs >= still.startTime && state.sampleMs <= still.endTime } }
-        if (onClip && !side) Row(Modifier.fillMaxWidth().height(125.px).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.px)) {
-            ClipAction(PanelIcons.Split, "Dividir", Modifier.tutorialTarget("tool_split")) { state.split() }
-            ClipAction(PanelIcons.TrimLeft, "Borrar antes") { state.trimStart() }
-            ClipAction(PanelIcons.TrimRight, "Borrar después") { state.trimEnd() }
-            ClipAction(PanelIcons.Speed, "Velocidad", enabled = still?.speedable == true) { state.panel = EditorPanel.Speed }
-            ClipAction(AudioIcons.Speaker, "Volumen", Modifier.tutorialTarget("tool_volume"), enabled = still?.let { it.kind == "audio" || it.mediaFill?.video == true } == true) { state.volumeOpen = true }
-            ClipAction(PanelIcons.Split, "Duplicar") { state.duplicateSelected() }
-            ClipAction(PanelIcons.TrimRight, "Eliminar") { state.deleteSelected() }
-        } else {
+        // Portrait: the named clip bar. The landscape inspector keeps the compact row.
+        if (!side) ClipBar(state, still) else {
             Row(Modifier.fillMaxWidth().height(107.px)) {
                 SmallTool(PanelIcons.Speed, stringResource(R.string.a11y_speed), Modifier.width(183.px), ToolShape, enabled = still?.speedable == true) { state.panel = EditorPanel.Speed }
                 Spacer(Modifier.width(17.px))
@@ -927,13 +915,3 @@ private fun KeyText(text: String) {
     Text(text, color = Am.OnDark, fontSize = 21.5.sp, maxLines = 1, softWrap = false)
 }
 
-@Composable
-private fun ClipAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Column(
-        modifier.width(170.px).fillMaxHeight().clip(ToolShape).background(Am.Field).clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else 0.35f),
-        Arrangement.Center, Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = Am.OnDark)
-        Text(label, color = Am.OnDark, fontSize = 10.sp, maxLines = 1)
-    }
-}

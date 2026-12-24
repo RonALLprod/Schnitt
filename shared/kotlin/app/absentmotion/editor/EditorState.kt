@@ -309,6 +309,7 @@ class EditorState(
     var effectTargets by mutableStateOf<Set<Long>?>(null)
 
     var addOpen by mutableStateOf(false)
+    var addTab by mutableIntStateOf(0)
 
     var cameraOpen by mutableStateOf(false)
     var captionsOpen by mutableStateOf(false)

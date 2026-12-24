@@ -36,6 +36,8 @@ class BeatAnalysis internal constructor(
     private val kick: FloatArray = FloatArray(0),
     private val snare: FloatArray = FloatArray(0),
     internal val rhythm: Double = 1.0,
+    private val drum808: FloatArray = FloatArray(0),
+    private val drumSnare: FloatArray = FloatArray(0),
 ) {
     val rhythmic: Boolean get() = rhythm >= Beats.RHYTHM_GATE
 
@@ -51,6 +53,16 @@ class BeatAnalysis internal constructor(
             BeatMode.Hits -> hits(env, s)
             BeatMode.Beats -> grid(band, s) ?: hits(env, s)
         }
+    }
+
+    /**
+     * Hits of one drum: the 808 / kick (sub bass attacks), or the snare. A snare must have body
+     * (150-300 Hz) and crack (1.5-7 kHz) at once, so hi-hats and 808s do not count as one.
+     */
+    fun drums(snare: Boolean, sensitivity: Float = 0.5f): List<BeatHit> {
+        val env = if (snare) drumSnare else drum808
+        if (env.size < 4 || globalPeakRms < 1e-5f) return emptyList()
+        return Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity.coerceIn(0f, 1f), strict = false)
     }
 
     fun levels(tempo: Int = 0, shift: Boolean = false): List<List<BeatHit>> {
@@ -120,6 +132,8 @@ object Beats {
     private const val KICK_MAX_HZ = 110.0
     private const val SNARE_MIN_HZ = 1500.0
     private const val SNARE_MAX_HZ = 7000.0
+    private const val BODY_MIN_HZ = 150.0
+    private const val BODY_MAX_HZ = 300.0
 
     fun detect(
         pcm: FloatArray,
@@ -165,6 +179,7 @@ object Beats {
         private var allRaw = FloatArray(256)
         private var kickRaw = FloatArray(256)
         private var snareRaw = FloatArray(256)
+        private var bodyRaw = FloatArray(256)
         private var frames = 0
         private var flatSum = 0.0
         private var flatCount = 0
@@ -220,6 +235,7 @@ object Beats {
                 allRaw = allRaw.copyOf(grown)
                 kickRaw = kickRaw.copyOf(grown)
                 snareRaw = snareRaw.copyOf(grown)
+                bodyRaw = bodyRaw.copyOf(grown)
             }
             rmsData[frames] = rms
             peakData[frames] = pk
@@ -256,6 +272,7 @@ object Beats {
                 var hSum = 0.0
                 var kSum = 0.0
                 var sSum = 0.0
+                var ySum = 0.0
                 for (b in 0 until bandCount) {
                     var ref = prev[b]
                     if (b > 0 && prev[b - 1] > ref) ref = prev[b - 1]
@@ -271,6 +288,7 @@ object Beats {
                             }
                             if (b in filter.kickFrom until filter.kickTo) kSum += diff
                             if (b in filter.snareFrom until filter.snareTo) sSum += diff
+                            if (b in filter.bodyFrom until filter.bodyTo) ySum += diff
                         }
                     }
                 }
@@ -283,6 +301,7 @@ object Beats {
                 allRaw[frames] = 1.45f * bv + 1.15f * mv + 0.65f * hv + 0.55f * sqrt((bv * (mv + hv)).coerceAtLeast(0f))
                 kickRaw[frames] = (kSum / max(1, filter.kickTo - filter.kickFrom)).toFloat()
                 snareRaw[frames] = (sSum / max(1, filter.snareTo - filter.snareFrom)).toFloat()
+                bodyRaw[frames] = (ySum / max(1, filter.bodyTo - filter.bodyFrom)).toFloat()
             } else {
                 bassRaw[frames] = 0f
                 midRaw[frames] = 0f
@@ -290,6 +309,7 @@ object Beats {
                 allRaw[frames] = 0f
                 kickRaw[frames] = 0f
                 snareRaw[frames] = 0f
+                bodyRaw[frames] = 0f
             }
             ringPos = (ringPos + 1) % ringSize
             frames++
@@ -348,6 +368,8 @@ object Beats {
                 kick = envKick,
                 snare = envSnare,
                 rhythm = rhythm,
+                drum808 = envKick,
+                drumSnare = polishEnvelope(FloatArray(n) { sqrt(snareRaw[it] * bodyRaw[it]) }, n, hopMs),
             )
         }
 
@@ -1422,6 +1444,8 @@ object Beats {
         val kickTo: Int
         val snareFrom: Int
         val snareTo: Int
+        val bodyFrom: Int
+        val bodyTo: Int
 
         init {
             val bins = window / 2
@@ -1455,6 +1479,8 @@ object Beats {
             var kTo = -1
             var sFrom = -1
             var sTo = -1
+            var yFrom = -1
+            var yTo = -1
             for (b in 0 until count) {
                 val s = if (b < uniqueBins.size - 2) uniqueBins[b] else max(1, bins - 3)
                 val m = if (b < uniqueBins.size - 2) uniqueBins[b + 1] else max(2, bins - 2)
@@ -1471,6 +1497,10 @@ object Beats {
                 if (centerHz in SNARE_MIN_HZ..SNARE_MAX_HZ) {
                     if (sFrom < 0) sFrom = b
                     sTo = b + 1
+                }
+                if (centerHz in BODY_MIN_HZ..BODY_MAX_HZ) {
+                    if (yFrom < 0) yFrom = b
+                    yTo = b + 1
                 }
                 val len = (e - s + 1).coerceAtLeast(1)
                 val w = DoubleArray(len)
@@ -1500,6 +1530,8 @@ object Beats {
             kickTo = max(kickFrom, kTo)
             snareFrom = max(0, sFrom)
             snareTo = max(snareFrom, sTo)
+            bodyFrom = max(0, yFrom)
+            bodyTo = max(bodyFrom, yTo)
         }
     }
 

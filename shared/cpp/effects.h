@@ -18,6 +18,9 @@ class SkImageFilter;
 
 namespace am {
 
+// Whether Skia can build this effect shader, so the library only lists effects that do something.
+bool ShaderCompiles(const std::string& sksl);
+
 struct Palette;
 
 using Grab = std::function<bool(int, int, const std::function<void(SkCanvas*)>&, std::vector<uint8_t>*)>;

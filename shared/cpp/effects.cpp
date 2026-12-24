@@ -1538,6 +1538,13 @@ void Palette::build() const {
     });
 }
 
+bool ShaderCompiles(const std::string& sksl) {
+    if (SkRuntimeEffect::MakeForShader(SkString(sksl.c_str())).effect) return true;
+    if (sksl.find("sample") == std::string::npos) return false;
+    static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
+    return SkRuntimeEffect::MakeForShader(SkString(std::regex_replace(sksl, oldSample, "$1.eval(").c_str())).effect != nullptr;
+}
+
 namespace {
 
 std::vector<uint32_t> ParseColors(const std::string& text) {
