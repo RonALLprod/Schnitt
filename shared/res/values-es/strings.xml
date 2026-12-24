@@ -3010,7 +3010,7 @@
 
     <string name="beat_markers">Agregar marcadores</string>
 
-    <string name="beat_found">%1$d beats</string>
+    <string name="beat_found">%1$d pulsos detectados</string>
 
     <string name="beat_add">Agregar beat</string>
 
@@ -8010,61 +8010,61 @@
 
     <string name="settings_extras">Extras en línea</string>
 
-    <string name="calibration_title">Calibration</string>
+    <string name="calibration_title">Calibración</string>
 
-    <string name="calibration_check_ram">Checking memory…</string>
+    <string name="calibration_check_ram">Comprobando memoria…</string>
 
-    <string name="calibration_check_storage">Checking storage…</string>
+    <string name="calibration_check_storage">Comprobando almacenamiento…</string>
 
-    <string name="calibration_check_cpu">Checking processor…</string>
+    <string name="calibration_check_cpu">Comprobando procesador…</string>
 
-    <string name="calibration_check_gpu">Checking graphics…</string>
+    <string name="calibration_check_gpu">Comprobando GPU…</string>
 
-    <string name="calibration_check_display">Checking display…</string>
+    <string name="calibration_check_display">Comprobando pantalla…</string>
 
-    <string name="calibration_check_engine">Checking engine…</string>
+    <string name="calibration_check_engine">Comprobando motor…</string>
 
-    <string name="calibration_eta">Elapsed %1$s · about %2$s left</string>
+    <string name="calibration_eta">Tiempo transcurrido: %1$s · faltan aproximadamente %2$s</string>
 
-    <string name="calibration_ram">Memory</string>
+    <string name="calibration_ram">Memoria</string>
 
-    <string name="calibration_storage">Storage</string>
+    <string name="calibration_storage">Almacenamiento</string>
 
-    <string name="calibration_cpu">Processor</string>
+    <string name="calibration_cpu">Procesador</string>
 
-    <string name="calibration_gpu">Graphics</string>
+    <string name="calibration_gpu">GPU</string>
 
-    <string name="calibration_display">Display</string>
+    <string name="calibration_display">Pantalla</string>
 
-    <string name="calibration_engine">Engine</string>
+    <string name="calibration_engine">Motor</string>
 
-    <string name="calibration_device">Device</string>
+    <string name="calibration_device">Dispositivo</string>
 
-    <string name="calibration_free_suffix">free</string>
+    <string name="calibration_free_suffix">disponibles</string>
 
-    <string name="calibration_suggestions">Smart suggestions</string>
+    <string name="calibration_suggestions">Sugerencias inteligentes</string>
 
-    <string name="calibration_reason_ram_low">Low memory detected: higher Samples and Fast Blur keep heavy effects smooth.</string>
+    <string name="calibration_reason_ram_low">Se detectó poca memoria: aumentar el muestreo y usar Desenfoque rápido ayuda a mantener fluidos los efectos pesados.</string>
 
-    <string name="calibration_reason_ram_medium">Balanced memory: a small Samples bump helps heavy effects.</string>
+    <string name="calibration_reason_ram_medium">Memoria equilibrada: aumentar un poco el muestreo puede ayudar con los efectos pesados.</string>
 
-    <string name="calibration_reason_gpu_mali">Mali GPU: tile-based rendering is slower with full-shader effects, so Samples helps more here.</string>
+    <string name="calibration_reason_gpu_mali">GPU Mali: su arquitectura por bloques es más lenta con efectos de sombreado completos; el muestreo puede ayudar.</string>
 
-    <string name="calibration_reason_storage_low">Storage is nearly full: stop keeping media copies and clear proxy cache to reclaim space.</string>
+    <string name="calibration_reason_storage_low">Queda poco almacenamiento: desactiva las copias de medios y limpia la caché de proxies para liberar espacio.</string>
 
-    <string name="calibration_apply_suggestions">Apply suggestions</string>
+    <string name="calibration_apply_suggestions">Aplicar sugerencias</string>
 
-    <string name="calibration_samples">Samples (effect maths)</string>
+    <string name="calibration_samples">Muestreo de efectos</string>
 
-    <string name="calibration_quality">Preview Quality</string>
+    <string name="calibration_quality">Calidad de previsualización</string>
 
-    <string name="calibration_blur">Motion blur in preview</string>
+    <string name="calibration_blur">Desenfoque de movimiento en la vista previa</string>
 
-    <string name="calibration_keep_copies">Keep media copies</string>
+    <string name="calibration_keep_copies">Conservar copias de medios</string>
 
-    <string name="calibration_clear_proxies">Clear proxy cache</string>
+    <string name="calibration_clear_proxies">Limpiar caché de proxies</string>
 
-    <string name="calibration_cleared">Freed %1$s</string>
+    <string name="calibration_cleared">Espacio liberado: %1$s</string>
 
     <string name="calibration_apply">Apply</string>
 
@@ -8072,7 +8072,7 @@
 
     <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
 
-    <string name="calibration_later">Later</string>
+    <string name="calibration_later">Más tarde</string>
 
 <plurals name="import_eta_seconds">
 
@@ -8135,5 +8135,37 @@
     <string name="settings_stripes_fixed">Fijo</string>
     <string name="settings_stripes_width">Ancho de franja</string>
     <string name="settings_stripes_gap">Separación de franjas</string>
+    <string name="track_auto">Automático</string>
+    <string name="track_motion_camera_skipped">Se omitieron %1$s fotogramas inestables para mantener suave el movimiento de cámara.</string>
+    <string name="track_motion_camera_unstable">El seguimiento de cámara no encontró una perspectiva estable en este clip. Sigue una superficie con profundidad, como una pared en ángulo, o añade más puntos.</string>
+    <string name="puppet_rig_tab">Esqueleto</string>
+    <string name="puppet_rig_warning">Versión inicial: los huesos, la cinemática inversa (IK), el esqueleto automático y las poses son funciones nuevas. Deforman el personaje mediante sus puntos de control y el resultado puede ser inesperado. Siempre puedes deshacer.</string>
+    <string name="puppet_rig_autorig">Crear esqueleto automáticamente</string>
+    <string name="puppet_rig_ik">Cinemática inversa (IK)</string>
+    <string name="puppet_rig_clear">Quitar esqueleto</string>
+    <string name="puppet_rig_bone">Hueso %1$s</string>
+    <string name="opening_elapsed">Han transcurrido %1$ds</string>
+    <string name="add_quick_adjustment">Ajuste</string>
+    <string name="add_adjustment_layer">Capa de ajuste</string>
+    <string name="easing_graph_value">Valor</string>
+    <string name="easing_graph_speed">Velocidad</string>
+    <string name="preexport">Preprocesar exportación</string>
+    <string name="preexport_hint">Renderiza el proyecto completo desde el primer fotograma con la calidad de vista previa actual, incluso si hay un grupo abierto, para que todos los fotogramas estén listos para reproducir y recorrer.</string>
+    <string name="theme_christmas">Navidad</string>
+    <string name="theme_snowfall">Nevada</string>
+    <string name="settings_show_touches">Mostrar toques</string>
+    <string name="timeline_resize_hint">Arrastra para cambiar el tamaño de la línea de tiempo. Toca dos veces para restablecerlo.</string>
+    <string name="samples_title">Muestreo</string>
+    <string name="samples_effect">Muestreo de efectos</string>
+    <string name="samples_note">Todos los efectos se renderizan a esta escala en la vista previa; ninguno queda exento. Un valor menor es más rápido.</string>
+    <string name="samples_export">Usar también al exportar</string>
+    <string name="samples_export_note">Las exportaciones de vídeo comienzan con la misma escala para acelerar el render. Puedes cambiar el tamaño en Exportar.</string>
+    <string name="samples_done">Listo</string>
+    <string name="master_component">Componente maestro</string>
+    <string name="master_component_instance">Nueva instancia</string>
+    <string name="master_component_update">Actualizar desde el maestro</string>
+    <string name="master_component_detach">Separar instancia</string>
+    <string name="master_component_unmake">Deshacer componente maestro</string>
+    <string name="depth_tool_about">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
 </resources>
 
