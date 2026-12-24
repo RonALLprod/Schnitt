@@ -7340,13 +7340,13 @@
 
     <string name="caption_transcript_title">Transcript</string>
 
-    <string name="caption_transcript_hint">Marked segments will be removed from the original clip, and everything after each cut shifts earlier. Edit text to correct a word without cutting the video.</string>
+    <string name="caption_transcript_hint">Choose which recognized segments become captions. Skipped segments will not be added; the original audio and video stay unchanged. Edit words before adding captions.</string>
 
     <string name="caption_add_captions">Add captions</string>
 
-    <string name="caption_segment_cut">Cut</string>
+    <string name="caption_segment_cut">Skip caption</string>
 
-    <string name="caption_segment_restore">Keep segment</string>
+    <string name="caption_segment_restore">Include caption</string>
 
     <string name="fonts_missing_title">Fonts not on this phone</string>
 

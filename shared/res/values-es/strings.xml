@@ -7985,13 +7985,13 @@
 
     <string name="caption_transcript_title">Transcripción</string>
 
-    <string name="caption_transcript_hint">Los segmentos marcados se quitarán del clip original y el resto del contenido se adelantará. Edita el texto para corregir palabras sin cortar el video.</string>
+    <string name="caption_transcript_hint">Elige qué segmentos reconocidos se convertirán en subtítulos. Los omitidos no se añadirán; el audio y el vídeo originales permanecen intactos. Edita palabras antes de añadirlos.</string>
 
     <string name="caption_add_captions">Añadir subtítulos</string>
 
-    <string name="caption_segment_cut">Quitar del clip</string>
+    <string name="caption_segment_cut">Omitir subtítulo</string>
 
-    <string name="caption_segment_restore">Mantener segmento</string>
+    <string name="caption_segment_restore">Incluir subtítulo</string>
 
     <string name="discord_token_label">"Token de Discord"</string>
 

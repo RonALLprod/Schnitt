@@ -24,7 +24,6 @@ import app.absentmotion.model.formatColor
 import app.absentmotion.model.formatFloats
 import app.absentmotion.model.withBorderAdded
 import app.absentmotion.model.withContent
-import app.absentmotion.model.withSplit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -250,30 +249,10 @@ internal fun Scene.srtChunks(text: String, layerId: Long? = null): List<Chunk> {
     return out
 }
 
-/**
- * Ripple-deletes [startMs, endMs) from one clip: splits the clip at both
- * frame boundaries, removes the middle piece, and shifts every later layer
- * in the scene earlier by the removed duration. Returns null when the range
- * cannot be cut (edges of the clip, grouped scenes are the caller's guard).
- */
-internal fun Scene.rippleDeleteRange(clipId: Long, startMs: Int, endMs: Int): Scene? {
-    val clip = layer(clipId) ?: return null
-    val f0 = frameAt(startMs.coerceIn(clip.startTime, clip.endTime))
-    val f1 = frameAt(endMs.coerceIn(clip.startTime, clip.endTime))
-    if (f1 <= f0) return null
-    val cutStart = frameStart(f0)
-    val cutEnd = frameStart(f1)
-    val first = withSplit(clip, f1, Layer.newId()) ?: return null
-    val left = first.layer(clipId) ?: return null
-    val both = first.withSplit(left, f0, Layer.newId()) ?: return null
-    val middle = both.layers.firstOrNull { it.startTime == cutStart && it.endTime == cutEnd - 1 } ?: return null
-    var out = both.remove(middle.id)
-    val delta = cutEnd - cutStart
-    for (l in out.layers) {
-        if (l.startTime >= cutEnd) out = out.update(l.id) { it.withTimes(it.startTime - delta, it.endTime - delta) }
-    }
-    return out
-}
+/** Return only transcript segments selected for insertion; source media is never modified. */
+internal fun captionChunksExcluding(chunks: List<Chunk>, excluded: Set<Int>): List<Chunk> =
+    chunks.filterIndexed { index, _ -> index !in excluded }
+
 
 internal fun EditorState.addCaptions(chunks: List<Chunk>, style: CaptionStyle, fonts: FontLibrary) {
     val wrap = captionWrap(scene.width)

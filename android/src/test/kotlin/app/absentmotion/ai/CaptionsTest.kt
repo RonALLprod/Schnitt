@@ -27,6 +27,17 @@ class CaptionsTest {
         Word("the", 4030, 4330), Word("phone.", 4330, 4950), Word("Does", 5600, 5800), Word("it", 5800, 5900), Word("work?", 5900, 6400),
     )
 
+    @Test fun excludingTranscriptSegmentsNeverChangesIncludedTimingOrText() {
+        val chunks = listOf(
+            Chunk("keep this", 100, 900),
+            Chunk("skip this", 900, 1700),
+            Chunk("keep this too", 1700, 2400),
+        )
+        assertEquals(listOf(chunks[0], chunks[2]), captionChunksExcluding(chunks, setOf(1)))
+        assertEquals(chunks, captionChunksExcluding(chunks, emptySet()))
+        assertTrue(captionChunksExcluding(chunks, setOf(0, 1, 2)).isEmpty())
+    }
+
     @Test fun wordsBecomeCaptionsOfAtMostNWordsEndingAtSentencesCommasAndPauses() {
         val chunks = chunkWords(spoken, 4)
         assertEquals(

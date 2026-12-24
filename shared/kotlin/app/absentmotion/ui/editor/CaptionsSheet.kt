@@ -203,7 +203,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         }
     }
     var transcriptChunks by remember { mutableStateOf<List<app.absentmotion.ai.Chunk>>(emptyList()) }
-    var cutSegments by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var excludedSegments by remember { mutableStateOf<Set<Int>>(emptySet()) }
     suspend fun captions() {
         phase = Phase.Work
         progress = 0f
@@ -213,29 +213,15 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             scope.launch { if (phase == Phase.Work && job?.isActive == true) { progress = fraction; status = text } }
         }
         coroutineContext.ensureActive()
-        // Transcript editing: review segments first; marked segments are
-        // ripple-cut from the source clip when captions are added.
+        // Review the transcript before insertion. Excluded segments affect
+        // captions only; the selected audio and the rest of the timeline stay intact.
         transcriptChunks = chunks
-        cutSegments = emptySet()
+        excludedSegments = emptySet()
         phase = Phase.Transcript
     }
     fun confirmTranscript() {
-        val clipId = chosen.singleOrNull()
-        val ranges = cutSegments.mapNotNull { transcriptChunks.getOrNull(it) }.map { it.startMs to it.endMs }
-        val applied = mutableListOf<Pair<Int, Int>>()
-        if (clipId != null && ranges.isNotEmpty() && !state.inGroup) {
-            var sc = state.scene
-            for ((s, e) in ranges.sortedByDescending { it.first }) {
-                val next = sc.rippleDeleteRange(clipId, s, e)
-                if (next != null) { sc = next; applied += s to e }
-            }
-            if (applied.isNotEmpty()) state.edit { sc }
-        }
-        val adjusted = transcriptChunks.filterIndexed { i, _ -> i !in cutSegments }.map { chunk ->
-            val shift = applied.filter { it.second <= chunk.startMs }.sumOf { it.second - it.first }
-            if (shift == 0) chunk else chunk.copy(startMs = chunk.startMs - shift, endMs = chunk.endMs - shift)
-        }
-        if (adjusted.isNotEmpty()) state.addCaptions(adjusted, style, fonts)
+        val included = app.absentmotion.ai.captionChunksExcluding(transcriptChunks, excludedSegments)
+        if (included.isNotEmpty()) state.addCaptions(included, style, fonts)
         onClose()
     }
     fun generate() {
@@ -293,10 +279,10 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                     )
                     phase == Phase.Transcript -> TranscriptScreen(
                         chunks = transcriptChunks,
-                        cut = cutSegments,
-                        onToggle = { i -> cutSegments = if (i in cutSegments) cutSegments - i else cutSegments + i },
+                        excluded = excludedSegments,
+                        onToggle = { i -> excludedSegments = if (i in excludedSegments) excludedSegments - i else excludedSegments + i },
                         onEditText = { i, text -> transcriptChunks = transcriptChunks.mapIndexed { index, chunk -> if (index == i) chunk.copy(text = text) else chunk } },
-                        onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); cutSegments = emptySet() },
+                        onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); excludedSegments = emptySet() },
                         onConfirm = ::confirmTranscript,
                         minHeight = minOf(sheetMax, 420.dp),
                     )
@@ -527,7 +513,7 @@ private fun ColumnScope.ConfirmScreen(highPrecision: Boolean, minHeight: Dp, onC
 @Composable
 private fun ColumnScope.TranscriptScreen(
     chunks: List<app.absentmotion.ai.Chunk>,
-    cut: Set<Int>,
+    excluded: Set<Int>,
     onToggle: (Int) -> Unit,
     onEditText: (Int, String) -> Unit,
     onCancel: () -> Unit,
@@ -545,7 +531,7 @@ private fun ColumnScope.TranscriptScreen(
         Text(stringResource(R.string.caption_transcript_hint), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 16.sp)
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chunks.forEachIndexed { index, chunk ->
-                val off = index in cut
+                val off = index in excluded
                 val editing = editingIndex == index
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field).padding(10.dp),
