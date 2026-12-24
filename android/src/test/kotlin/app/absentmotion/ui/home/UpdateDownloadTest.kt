@@ -48,7 +48,7 @@ class UpdateDownloadTest {
 
     private fun base(path: String) = "http://127.0.0.1:${server.address.port}$path"
     private fun release(size: Long = payload.size.toLong()) =
-        Release("9.9.9", HOME_PAGE, ApkAsset("Schnitt-9.9.9-foss.apk", base("/releases/download/v9.9.9/Schnitt-9.9.9-foss.apk"), size, sha, null))
+        Release("9.9.9", APP_PAGE, ApkAsset("4LL-Motion-9.9.9-foss.apk", base("/releases/download/v9.9.9/4LL-Motion-9.9.9-foss.apk"), size, sha, null))
     private fun files() = updateFiles(File(root, "cache"), File(root, "no_backup"))
 
     private fun send(exchange: HttpExchange, bytes: ByteArray, code: Int = 200, length: Long = bytes.size.toLong()) {
@@ -210,7 +210,7 @@ class UpdateDownloadTest {
     }
 
     @Test fun checksumListsAreReadThroughTheSameSourceAndBounded() {
-        val name = "Schnitt-9.9.9-foss.apk"
+        val name = "4LL-Motion-9.9.9-foss.apk"
         handler = { send(it, "$sha  $name\n".toByteArray()) }
         assertEquals(sha, fetchSums(TrustedHttp(Local()), base("/SHA256SUMS.txt"), name))
         handler = { send(it, ByteArray(MAX_SUMS_BYTES + 10) { 'a'.code.toByte() }) }
@@ -250,7 +250,7 @@ class UpdateDownloadTest {
 
     private val spare = 32L shl 20
     private val size get() = payload.size.toLong()
-    private val apkName = "Schnitt-9.9.9-foss.apk"
+    private val apkName = "4LL-Motion-9.9.9-foss.apk"
     private fun listed(digest: String? = null) = release().apk!!.copy(sha256 = digest, sums = base("/releases/download/v9.9.9/SHA256SUMS.txt"))
     private fun stamped(release: Release = release(), digest: String = sha) {
         files().dir.mkdirs()
@@ -330,7 +330,7 @@ class UpdateDownloadTest {
             { send(it, "gone".toByteArray(), 404) },
             { send(it, "gone".toByteArray(), 410) },
             { send(it, "$sha  $apkName\n$other  $apkName\n".toByteArray()) },
-            { send(it, "$sha  Schnitt-9.9.9-play.apk\n".toByteArray()) },
+            { send(it, "$sha  4LL-Motion-9.9.9-play.apk\n".toByteArray()) },
             { send(it, "<html>error</html>".toByteArray()) },
         )) {
             handler = answer
@@ -408,7 +408,7 @@ class UpdateDownloadTest {
         files().ask.writeText("1000000\n" + good.joinToString("\n") + "\nextra")
         assertNull(readAsk(files(), 1_000_000))
         assertNull(askText(listed.copy(apk = null)))
-        val broken = listed.copy(link = "$HOME_PAGE\nhttps://example.invalid")
+        val broken = listed.copy(link = "$APP_PAGE\nhttps://example.invalid")
         assertNull(askText(broken))
         assertThrows(IOException::class.java) { writeAsk(files(), 1_000_000, broken) }
         assertFalse(files().ask.exists())

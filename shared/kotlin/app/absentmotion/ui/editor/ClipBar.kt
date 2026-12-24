@@ -1,5 +1,8 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.editor.mainCuts
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,6 +85,9 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
             }
         }
     }
+    var join by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    join?.let { (a, b) -> TransitionSheet(state, a, b) { join = null } }
+    val cut = state.scene.mainCuts().let { cuts -> cuts.firstOrNull { it.first == layer.id } ?: cuts.firstOrNull { it.second == layer.id } }
     val video = layer.mediaFill?.video == true
     val music = layer.kind == "audio"
     val visual = !music && layer.mediaFill != null
@@ -94,6 +100,7 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
             add(ClipAction("Traer aquí", if (past) ChromeIcons.SkipForward else ChromeIcons.SkipBack, main = true, tag = "tool_split") { state.moveClipEdges(past, false) })
             add(ClipAction("Estirar aquí", if (past) PanelIcons.TrimRight else PanelIcons.TrimLeft) { state.moveClipEdges(past, true) })
         }
+        if (cut != null) add(ClipAction("Transición", ChromeIcons.Transition) { state.playing = false; join = cut })
         if (layer.speedable) add(ClipAction("Velocidad", PanelIcons.Speed) { state.panel = EditorPanel.Speed })
         if (!before && !past) {
             add(ClipAction("Borrar antes", PanelIcons.TrimLeft) { state.trimStart() })

@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.editor.mainCuts
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ private class DockItem(val label: String, val icon: ImageVector, val tag: String
 internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(false) }
+    var joins by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun add(tab: Int) { state.playing = false; state.addTab = tab; state.addOpen = true }
     fun onClip(then: () -> Unit) {
@@ -75,6 +77,10 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
         DockItem("Texto", ChromeIcons.TextTool) { state.playing = false; state.addText() },
         DockItem("Superponer", ChromeIcons.MediaTab) { add(MEDIA_TAB) },
         DockItem("Efectos", PanelIcons.Effects) { onClip { state.effectIndex = -1; state.panel = EditorPanel.Effects } },
+        DockItem("Transiciones", ChromeIcons.Transition) {
+            val cuts = state.scene.mainCuts()
+            if (cuts.isEmpty()) say("Pon dos clips seguidos") else { state.playing = false; joins = cuts }
+        },
         DockItem("Ritmo", AudioIcons.Beat) {
             val songs = state.scene.layers.filter { it.kind == "audio" }
             val song = songs.firstOrNull { state.sampleMs in it.startTime..it.endTime } ?: songs.firstOrNull()
@@ -104,4 +110,6 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
         }
         Presence(settings) { ProjectSettingsPopup(state) { settings = false } }
     }
+    // From here a choice applies to every cut at once.
+    if (joins.isNotEmpty()) TransitionSheet(state, joins) { joins = emptyList() }
 }

@@ -128,7 +128,9 @@ jobs:
           name: 4ll-motion-arm64
           path: out
       - run: |
-          mv out/*.apk 4LL-Motion.apk
-          gh release create "4ll-motion-r${{ github.run_number }}" 4LL-Motion.apk --target "${{ github.sha }}" \
+          base=$(gh api "repos/$GH_REPO/contents/version.properties?ref=${{ github.sha }}" -H "Accept: application/vnd.github.raw" | sed -n 's/^versionName=//p')
+          v="$base.${{ github.run_number }}"
+          mv out/*.apk "4LL-Motion-$v-foss.apk"
+          gh release create "v$v" "4LL-Motion-$v-foss.apk" --target "${{ github.sha }}" \
             --title "4LL Motion (compilación ${{ github.run_number }})" \
             --notes "APK optimizada arm64. Basado en Schnitt de fleurdeur, GPL-3.0."

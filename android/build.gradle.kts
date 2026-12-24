@@ -41,7 +41,7 @@ android {
         val build = providers.gradleProperty("amBuild").map { it.toInt() }.orNull
         val baseCode = appVersion.getProperty("versionCode").toInt()
         versionCode = if (build == null) baseCode else baseCode * 10_000 + build
-        versionName = appVersion.getProperty("versionName") + (build?.let { " · r$it" } ?: "")
+        versionName = appVersion.getProperty("versionName") + (build?.let { ".$it" } ?: "")
         buildConfigField("boolean", "COMPATIBLE", "false")
         buildConfigField("boolean", "TOOL_VERIFY_OFF", "false")
         externalNativeBuild {
@@ -78,9 +78,8 @@ android {
             buildConfigField("boolean", "TOOL_VERIFY_OFF", "false")
             signingConfig = signingConfigs.findByName("release")
             vcsInfo.include = false
-            // Keep the proven packaging path: no shrinking of native-reached
-            // classes or resources.
-            isMinifyEnabled = false
+            // Only the published APK is shrunk; names stay, so native lookups keep working.
+            isMinifyEnabled = providers.gradleProperty("amBuild").isPresent
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), file("proguard-rules.pro"))
         }

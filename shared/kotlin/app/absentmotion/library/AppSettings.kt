@@ -1,5 +1,6 @@
 package app.absentmotion.library
 
+import app.absentmotion.ai.AgentSecrets
 import app.absentmotion.R
 import app.absentmotion.i18n.UiText
 import app.absentmotion.i18n.txt
@@ -19,6 +20,20 @@ import androidx.compose.runtime.setValue
 
 class AppSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** A token kept under the Keystore key. One saved as plain text moves there the first time it is read. */
+    private fun secret(name: String): String {
+        val plain = prefs.getString(name, null) ?: return AgentSecrets.readSlot(context, name)
+        keep(name, plain)
+        return plain
+    }
+
+    /** The plain copy goes only once the encrypted one reads back, so a Keystore failure loses nothing. */
+    private fun keep(name: String, value: String) {
+        AgentSecrets.writeSlot(context, name, value)
+        if (AgentSecrets.readSlot(context, name) == value.trim()) prefs.edit().remove(name).apply()
+        else prefs.edit().putString(name, value).apply()
+    }
     val demoModeShown = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private var adaptivePreviewState by mutableStateOf(prefs.getBoolean("adaptivePreview", true))
@@ -55,7 +70,7 @@ class AppSettings(private val context: Context) {
 
     private var mcpEnabledState by mutableStateOf(prefs.getBoolean("mcpEnabled", false))
     private var mcpPortState by mutableIntStateOf(prefs.getInt("mcpPort", 8765))
-    private var mcpTokenState by mutableStateOf(prefs.getString("mcpToken", "").orEmpty())
+    private var mcpTokenState by mutableStateOf(secret("mcpToken"))
     private var geminiModelState by mutableStateOf(prefs.getString("geminiModel", app.absentmotion.ai.GeminiClient.DEFAULT_MODEL).orEmpty())
 
     private var themeState by mutableStateOf(Themes.firstChoice(prefs.getString("theme", null), prefs.getInt("onboarding", 0), prefs.getBoolean("lookChosen", false)))
@@ -545,13 +560,13 @@ class AppSettings(private val context: Context) {
 
     var mcpToken: String
         get() = mcpTokenState
-        set(value) { mcpTokenState = value.trim(); prefs.edit().putString("mcpToken", mcpTokenState).apply() }
+        set(value) { mcpTokenState = value.trim(); keep("mcpToken", mcpTokenState) }
 
     // Zernio (TikTok upload tool): API key + profile/account ids typed by the user.
-    private var zernioApiKeyState by mutableStateOf(prefs.getString("zernioApiKey", "").orEmpty())
+    private var zernioApiKeyState by mutableStateOf(secret("zernioApiKey"))
     var zernioApiKey: String
         get() = zernioApiKeyState
-        set(value) { zernioApiKeyState = value.trim(); prefs.edit().putString("zernioApiKey", zernioApiKeyState).apply() }
+        set(value) { zernioApiKeyState = value.trim(); keep("zernioApiKey", zernioApiKeyState) }
     private var zernioProfileIdState by mutableStateOf(prefs.getString("zernioProfileId", "").orEmpty())
     var zernioProfileId: String
         get() = zernioProfileIdState
@@ -566,10 +581,10 @@ class AppSettings(private val context: Context) {
     var upscaleServerUrl: String
         get() = upscaleServerUrlState
         set(value) { upscaleServerUrlState = value.trim(); prefs.edit().putString("upscaleServerUrl", upscaleServerUrlState).apply() }
-    private var upscaleServerTokenState by mutableStateOf(prefs.getString("upscaleServerToken", "").orEmpty())
+    private var upscaleServerTokenState by mutableStateOf(secret("upscaleServerToken"))
     var upscaleServerToken: String
         get() = upscaleServerTokenState
-        set(value) { upscaleServerTokenState = value.trim(); prefs.edit().putString("upscaleServerToken", upscaleServerTokenState).apply() }
+        set(value) { upscaleServerTokenState = value.trim(); keep("upscaleServerToken", upscaleServerTokenState) }
 
     // Learned from the last served-spec check: TikTok laddered an API post
     // down, so future uploads default to the inbox-draft route.

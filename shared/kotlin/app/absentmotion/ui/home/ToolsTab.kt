@@ -450,7 +450,7 @@ private fun ToolsFooter() {
     val style = TextLinkStyles(style = SpanStyle(color = Am.Navy, textDecoration = TextDecoration.Underline))
     val text = buildAnnotatedString {
         append(message)
-        listOf(github to "$HOME_PAGE/issues/new/choose", form to found.feature, discord to found.chat).forEach { (label, url) ->
+        listOf(github to "$APP_PAGE/issues/new/choose", form to found.feature, discord to found.chat).forEach { (label, url) ->
             val start = message.indexOf(label)
             if (start >= 0) addLink(LinkAnnotation.Clickable(url, style) { runCatching { links.openUri(url) } }, start, start + label.length)
         }

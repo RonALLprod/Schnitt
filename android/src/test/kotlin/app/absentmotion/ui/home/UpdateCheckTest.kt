@@ -44,41 +44,41 @@ class UpdateCheckTest {
     }
 
     @Test fun theReleaseJsonGivesTheVersionAndItsPage() {
-        val page = "$HOME_PAGE/releases/tag/v3.1.0"
+        val page = "$APP_PAGE/releases/tag/v3.1.0"
         val json = """{"url":"x","tag_name":"v3.1.0","html_url":"$page","name":"Schnitt 3.1.0","prerelease":false,"assets":[{"name":"a.apk"}]}"""
         assertEquals(Release("3.1.0", page), parseRelease(json))
-        assertEquals(Release("3.1.0-rc.1", "$HOME_PAGE/releases/tag/v3.1.0-rc.1"), parseRelease("""{"tag_name":" v3.1.0-rc.1","html_url":"$HOME_PAGE/releases/tag/v3.1.0-rc.1"}"""))
+        assertEquals(Release("3.1.0-rc.1", "$APP_PAGE/releases/tag/v3.1.0-rc.1"), parseRelease("""{"tag_name":" v3.1.0-rc.1","html_url":"$APP_PAGE/releases/tag/v3.1.0-rc.1"}"""))
     }
 
     @Test fun onlyThisRepositoryIsEverOpened() {
-        val latest = "$HOME_PAGE/releases/latest"
+        val latest = "$APP_PAGE/releases/latest"
         assertEquals(Release("3.1.0", latest), parseRelease("""{"tag_name":"v3.1.0","html_url":"https://example.com/x"}"""))
         assertEquals(Release("3.1.0", latest), parseRelease("""{"tag_name":"v3.1.0","html_url":"intent://scan#Intent;end"}"""))
-        assertEquals(Release("3.1.0", latest), parseRelease("""{"tag_name":"v3.1.0","html_url":"${HOME_PAGE}Fake/releases"}"""))
+        assertEquals(Release("3.1.0", latest), parseRelease("""{"tag_name":"v3.1.0","html_url":"${APP_PAGE}Fake/releases"}"""))
         assertEquals(Release("3.1.0", latest), parseRelease("""{"tag_name":"v3.1.0"}"""))
     }
 
     @Test fun downloadOpensTheApkOfTheInstalledVersion() {
         val tag = "v3.4.0"
-        fun asset(name: String) = """{"name":"$name","size":1000,"browser_download_url":"$HOME_PAGE/releases/download/$tag/$name"}"""
-        val json = """{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag","assets":[${asset("Schnitt-3.4.0-foss.apk")},""" +
-            """${asset("Schnitt-3.4.0-play.apk")},${asset("Schnitt-3.4.0-compatible.apk")},${asset("SHA256SUMS.txt")}]}"""
-        assertEquals("$HOME_PAGE/releases/download/$tag/Schnitt-3.4.0-foss.apk", parseRelease(json, "foss")?.download)
-        assertEquals("$HOME_PAGE/releases/download/$tag/Schnitt-3.4.0-compatible.apk", parseReleases("[$json]", "compat")?.download)
-        assertEquals("$HOME_PAGE/releases/tag/$tag", parseRelease(json, "foss")?.link)
+        fun asset(name: String) = """{"name":"$name","size":1000,"browser_download_url":"$APP_PAGE/releases/download/$tag/$name"}"""
+        val json = """{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag","assets":[${asset("4LL-Motion-3.4.0-foss.apk")},""" +
+            """${asset("4LL-Motion-3.4.0-play.apk")},${asset("4LL-Motion-3.4.0-compatible.apk")},${asset("SHA256SUMS.txt")}]}"""
+        assertEquals("$APP_PAGE/releases/download/$tag/4LL-Motion-3.4.0-foss.apk", parseRelease(json, "foss")?.download)
+        assertEquals("$APP_PAGE/releases/download/$tag/4LL-Motion-3.4.0-compatible.apk", parseReleases("[$json]", "compat")?.download)
+        assertEquals("$APP_PAGE/releases/tag/$tag", parseRelease(json, "foss")?.link)
     }
 
     @Test fun universalAndEveryAbiAreOfferedInBothFlavours() {
         val tag = "v3.4.0"
-        fun asset(name: String, size: Int) = "{\"name\":\"$name\",\"size\":$size,\"browser_download_url\":\"$HOME_PAGE/releases/download/$tag/$name\"}"
+        fun asset(name: String, size: Int) = "{\"name\":\"$name\",\"size\":$size,\"browser_download_url\":\"$APP_PAGE/releases/download/$tag/$name\"}"
         fun names(release: Release?) = release?.alternatives?.map { it.name }
-        val fossJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 1001)},${asset("app-armeabi-v7a.apk", 1002)},${asset("app-universal.apk", 1003)}]}"
+        val fossJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$APP_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 1001)},${asset("app-armeabi-v7a.apk", 1002)},${asset("app-universal.apk", 1003)}]}"
         assertEquals(listOf("app-arm64-v8a.apk", "app-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(fossJson, "foss", abi = "arm64-v8a")))
-        val compatJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-compatible-arm64-v8a.apk", 2001)},${asset("app-compatible-armeabi-v7a.apk", 2002)},${asset("app-universal.apk", 2003)}]}"
+        val compatJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$APP_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-compatible-arm64-v8a.apk", 2001)},${asset("app-compatible-armeabi-v7a.apk", 2002)},${asset("app-universal.apk", 2003)}]}"
         assertEquals(listOf("app-compatible-arm64-v8a.apk", "app-compatible-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat", abi = "arm64-v8a")))
         assertEquals(listOf("app-compatible-armeabi-v7a.apk", "app-compatible-arm64-v8a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat32", abi = "armeabi-v7a")))
         // A full release offers all five builds in every flavour, device ABI first.
-        val allJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 3001)},${asset("app-armeabi-v7a.apk", 3002)},${asset("app-compatible-arm64-v8a.apk", 3003)},${asset("app-compatible-armeabi-v7a.apk", 3004)},${asset("app-universal.apk", 3005)}]}"
+        val allJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$APP_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 3001)},${asset("app-armeabi-v7a.apk", 3002)},${asset("app-compatible-arm64-v8a.apk", 3003)},${asset("app-compatible-armeabi-v7a.apk", 3004)},${asset("app-universal.apk", 3005)}]}"
         val allArm64 = listOf("app-arm64-v8a.apk", "app-compatible-arm64-v8a.apk", "app-armeabi-v7a.apk", "app-compatible-armeabi-v7a.apk", "app-universal.apk")
         assertEquals(allArm64, names(parseRelease(allJson, "foss", abi = "arm64-v8a")))
         assertEquals(listOf("app-compatible-arm64-v8a.apk", "app-arm64-v8a.apk", "app-compatible-armeabi-v7a.apk", "app-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(allJson, "compat", abi = "arm64-v8a")))
@@ -88,13 +88,13 @@ class UpdateCheckTest {
     @Test fun aMissingOrForeignApkFallsBackToTheReleasePage() {
         val tag = "v3.4.0"
         fun one(name: String, url: String) =
-            parseRelease("""{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag","assets":[{"name":"$name","size":1000,"browser_download_url":"$url"}]}""", "foss")?.download
-        assertNull(one("Schnitt-3.4.0-play.apk", "$HOME_PAGE/releases/download/$tag/Schnitt-3.4.0-play.apk"))
-        assertNull(one("Schnitt-3.4.0-foss.apk", "https://example.com/Schnitt-3.4.0-foss.apk"))
-        assertNull(one("Schnitt-3.4.0-foss.apk", "$HOME_PAGE/releases/download/v3.3.0/Schnitt-3.4.0-foss.apk"))
-        assertNull(one("Schnitt-3.3.0-foss.apk", "$HOME_PAGE/releases/download/$tag/Schnitt-3.3.0-foss.apk"))
-        assertNull(one("Schnitt-3.4.0-foss.apk", "intent://scan#Intent;end"))
-        assertNull(parseRelease("""{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag"}""", "foss")?.download)
+            parseRelease("""{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag","assets":[{"name":"$name","size":1000,"browser_download_url":"$url"}]}""", "foss")?.download
+        assertNull(one("4LL-Motion-3.4.0-play.apk", "$APP_PAGE/releases/download/$tag/4LL-Motion-3.4.0-play.apk"))
+        assertNull(one("4LL-Motion-3.4.0-foss.apk", "https://example.com/4LL-Motion-3.4.0-foss.apk"))
+        assertNull(one("4LL-Motion-3.4.0-foss.apk", "$APP_PAGE/releases/download/v3.3.0/4LL-Motion-3.4.0-foss.apk"))
+        assertNull(one("4LL-Motion-3.3.0-foss.apk", "$APP_PAGE/releases/download/$tag/4LL-Motion-3.3.0-foss.apk"))
+        assertNull(one("4LL-Motion-3.4.0-foss.apk", "intent://scan#Intent;end"))
+        assertNull(parseRelease("""{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag"}""", "foss")?.download)
     }
 
     @Test fun errorsAndOddAnswersGiveNoRelease() {
@@ -107,13 +107,13 @@ class UpdateCheckTest {
     }
 
     @Test fun theNewestVersionWinsWhateverElseTheRepositoryPublishes() {
-        fun release(tag: String, extra: String = "") = """{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag"$extra}"""
+        fun release(tag: String, extra: String = "") = """{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag"$extra}"""
         val list = "[" + listOf(
             release("ai-models-1"), release("v3.4.0", ""","draft":true"""), release("v3.5.0-beta.1", ""","prerelease":true"""),
             release("v3.3.0"), release("v3.3.10"), release("v3.3.9"), release("models-v2"), release("v2.5.2"),
         ).joinToString(",") + "]"
-        assertEquals(Release("3.3.10", "$HOME_PAGE/releases/tag/v3.3.10"), parseReleases(list))
-        assertEquals(Release("3.3.0", "$HOME_PAGE/releases/tag/v3.3.0"), parseReleases("[" + listOf(release("ai-models-1"), release("v3.3.0")).joinToString(",") + "]"))
+        assertEquals(Release("3.3.10", "$APP_PAGE/releases/tag/v3.3.10"), parseReleases(list))
+        assertEquals(Release("3.3.0", "$APP_PAGE/releases/tag/v3.3.0"), parseReleases("[" + listOf(release("ai-models-1"), release("v3.3.0")).joinToString(",") + "]"))
     }
 
     @Test fun aListWithNothingToOfferGivesNoRelease() {
@@ -129,7 +129,7 @@ class UpdateCheckTest {
     }
 
     @Test fun theOutdatedHintOnlyAppearsWhenAllowedAndReallyOlder() {
-        val page = "$HOME_PAGE/releases/tag/v3.2.0"
+        val page = "$APP_PAGE/releases/tag/v3.2.0"
         assertEquals(Outdated("3.1.0", "3.2.0", page), outdatedHint(allowed = true, installed = "3.1.0", newest = "3.2.0", link = page))
         assertEquals(Outdated("3.1.0", "3.1.1-rc.1", page), outdatedHint(true, "3.1.0", "3.1.1-rc.1", page))
         assertNull(outdatedHint(allowed = false, installed = "3.1.0", newest = "3.2.0", link = page))
@@ -144,10 +144,10 @@ class UpdateCheckTest {
     }
 
     @Test fun theAnswerSaysWhatToShow() {
-        val newer = Release("3.1.0", HOME_PAGE)
+        val newer = Release("3.1.0", APP_PAGE)
         assertEquals(UpdateAnswer.Available(newer), answerFor(newer, "3.0.0"))
-        assertEquals(UpdateAnswer.Latest, answerFor(Release("3.0.0", HOME_PAGE), "3.0.0"))
-        assertEquals(UpdateAnswer.Latest, answerFor(Release("2.5.2", HOME_PAGE), "3.0.0"))
+        assertEquals(UpdateAnswer.Latest, answerFor(Release("3.0.0", APP_PAGE), "3.0.0"))
+        assertEquals(UpdateAnswer.Latest, answerFor(Release("2.5.2", APP_PAGE), "3.0.0"))
         assertEquals(UpdateAnswer.Failed, answerFor(null, "3.0.0"))
         assertEquals(UpdateAnswer.Failed, answerFor(newer, ""))
     }
@@ -155,11 +155,11 @@ class UpdateCheckTest {
     @Test fun theApkCarriesItsSizeChecksumAndChecksumList() {
         val tag = "v4.1.4"
         val sha = "ab".repeat(32)
-        fun asset(name: String, extra: String = "") = """{"name":"$name","size":104857600$extra,"browser_download_url":"$HOME_PAGE/releases/download/$tag/$name"}"""
-        val json = """{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag","assets":[${asset("Schnitt-4.1.4-foss.apk", ""","digest":"sha256:$sha"""")},${asset("SHA256SUMS.txt")}]}"""
+        fun asset(name: String, extra: String = "") = """{"name":"$name","size":104857600$extra,"browser_download_url":"$APP_PAGE/releases/download/$tag/$name"}"""
+        val json = """{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag","assets":[${asset("4LL-Motion-4.1.4-foss.apk", ""","digest":"sha256:$sha"""")},${asset("SHA256SUMS.txt")}]}"""
         val apk = parseRelease(json, "foss")?.apk
-        assertEquals(ApkAsset("Schnitt-4.1.4-foss.apk", "$HOME_PAGE/releases/download/$tag/Schnitt-4.1.4-foss.apk", 104857600, sha, "$HOME_PAGE/releases/download/$tag/SHA256SUMS.txt"), apk)
-        val older = """{"tag_name":"$tag","assets":[${asset("Schnitt-4.1.4-foss.apk", ""","digest":null""")},{"name":"SHA256SUMS.txt","browser_download_url":"https://example.com/SHA256SUMS.txt"}]}"""
+        assertEquals(ApkAsset("4LL-Motion-4.1.4-foss.apk", "$APP_PAGE/releases/download/$tag/4LL-Motion-4.1.4-foss.apk", 104857600, sha, "$APP_PAGE/releases/download/$tag/SHA256SUMS.txt"), apk)
+        val older = """{"tag_name":"$tag","assets":[${asset("4LL-Motion-4.1.4-foss.apk", ""","digest":null""")},{"name":"SHA256SUMS.txt","browser_download_url":"https://example.com/SHA256SUMS.txt"}]}"""
         assertEquals(null, parseRelease(older, "foss")?.apk?.sha256)
         assertEquals(null, parseRelease(older, "foss")?.apk?.sums)
     }
@@ -167,7 +167,7 @@ class UpdateCheckTest {
     @Test fun unsafeSizesVersionsAndFlavoursGiveNoApk() {
         fun apk(tag: String, version: String, size: String, flavour: String = "foss"): ApkAsset? {
             val name = apkName(version, flavour)
-            return parseRelease("""{"tag_name":"$tag","assets":[{"name":"$name","size":$size,"browser_download_url":"$HOME_PAGE/releases/download/$tag/$name"}]}""", flavour)?.apk
+            return parseRelease("""{"tag_name":"$tag","assets":[{"name":"$name","size":$size,"browser_download_url":"$APP_PAGE/releases/download/$tag/$name"}]}""", flavour)?.apk
         }
         assertEquals(1000L, apk("v4.1.4", "4.1.4", "1000")?.size)
         assertEquals(1000L, apk("v4.1.4-test", "4.1.4-test", "1000")?.size)
@@ -178,32 +178,32 @@ class UpdateCheckTest {
         assertNull(apk("v4.1.4-../../x", "4.1.4-../../x", "1000"))
         assertNull(apk("v4.1.4-a/b", "4.1.4-a/b", "1000"))
         assertNull(apk("v4.1.4", "4.1.4", "1000", "debug"))
-        assertEquals("Schnitt-4.1.4-compatible.apk", apk("v4.1.4", "4.1.4", "1000", "compat")?.name)
-        assertEquals("Schnitt-4.1.4-compatible-32bit.apk", apk("v4.1.4", "4.1.4", "1000", "compat32")?.name)
+        assertEquals("4LL-Motion-4.1.4-compatible.apk", apk("v4.1.4", "4.1.4", "1000", "compat")?.name)
+        assertEquals("4LL-Motion-4.1.4-compatible-32bit.apk", apk("v4.1.4", "4.1.4", "1000", "compat32")?.name)
     }
 
     @Test fun anX86DeviceTakesTheX86Apk() {
-        assertEquals("Schnitt-5.0.0-foss-x86_64.apk", apkName("5.0.0", "foss", "x86_64"))
-        assertEquals("Schnitt-5.0.0-compatible-x86_64.apk", apkName("5.0.0", "compat", "x86_64"))
-        assertEquals("Schnitt-5.0.0-compatible-32bit.apk", apkName("5.0.0", "compat32", "x86_64"))
-        assertEquals("Schnitt-5.0.0-foss.apk", apkName("5.0.0", "foss", "arm64-v8a"))
-        assertEquals("Schnitt-5.0.0-foss.apk", apkName("5.0.0", "foss"))
+        assertEquals("4LL-Motion-5.0.0-foss-x86_64.apk", apkName("5.0.0", "foss", "x86_64"))
+        assertEquals("4LL-Motion-5.0.0-compatible-x86_64.apk", apkName("5.0.0", "compat", "x86_64"))
+        assertEquals("4LL-Motion-5.0.0-compatible-32bit.apk", apkName("5.0.0", "compat32", "x86_64"))
+        assertEquals("4LL-Motion-5.0.0-foss.apk", apkName("5.0.0", "foss", "arm64-v8a"))
+        assertEquals("4LL-Motion-5.0.0-foss.apk", apkName("5.0.0", "foss"))
         val tag = "v5.0.0"
-        fun asset(name: String) = """{"name":"$name","size":1000,"browser_download_url":"$HOME_PAGE/releases/download/$tag/$name"}"""
-        fun release(vararg names: String) = """{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag","assets":[${names.joinToString(",") { asset(it) }}]}"""
-        val both = release("Schnitt-5.0.0-foss.apk", "Schnitt-5.0.0-foss-x86_64.apk", "Schnitt-5.0.0-compatible.apk", "Schnitt-5.0.0-compatible-x86_64.apk")
-        assertEquals("Schnitt-5.0.0-foss-x86_64.apk", parseRelease(both, "foss", abi = "x86_64")?.apk?.name)
-        assertEquals("Schnitt-5.0.0-compatible-x86_64.apk", parseRelease(both, "compat", abi = "x86_64")?.apk?.name)
-        assertEquals("Schnitt-5.0.0-foss.apk", parseRelease(both, "foss", abi = "arm64-v8a")?.apk?.name)
-        assertEquals("Schnitt-5.0.0-foss-x86_64.apk", parseReleases("[$both]", "foss", abi = "x86_64")?.apk?.name)
-        val armOnly = parseRelease(release("Schnitt-5.0.0-foss.apk"), "foss", abi = "x86_64")
+        fun asset(name: String) = """{"name":"$name","size":1000,"browser_download_url":"$APP_PAGE/releases/download/$tag/$name"}"""
+        fun release(vararg names: String) = """{"tag_name":"$tag","html_url":"$APP_PAGE/releases/tag/$tag","assets":[${names.joinToString(",") { asset(it) }}]}"""
+        val both = release("4LL-Motion-5.0.0-foss.apk", "4LL-Motion-5.0.0-foss-x86_64.apk", "4LL-Motion-5.0.0-compatible.apk", "4LL-Motion-5.0.0-compatible-x86_64.apk")
+        assertEquals("4LL-Motion-5.0.0-foss-x86_64.apk", parseRelease(both, "foss", abi = "x86_64")?.apk?.name)
+        assertEquals("4LL-Motion-5.0.0-compatible-x86_64.apk", parseRelease(both, "compat", abi = "x86_64")?.apk?.name)
+        assertEquals("4LL-Motion-5.0.0-foss.apk", parseRelease(both, "foss", abi = "arm64-v8a")?.apk?.name)
+        assertEquals("4LL-Motion-5.0.0-foss-x86_64.apk", parseReleases("[$both]", "foss", abi = "x86_64")?.apk?.name)
+        val armOnly = parseRelease(release("4LL-Motion-5.0.0-foss.apk"), "foss", abi = "x86_64")
         assertEquals("5.0.0", armOnly?.version)
         assertNull(armOnly?.apk)
     }
 
     @Test fun aMeteredConnectionIsMentionedOnlyForDownloadsInTheApp() {
-        val apk = ApkAsset("Schnitt-9.9.9-foss.apk", "$HOME_PAGE/releases/download/v9.9.9/Schnitt-9.9.9-foss.apk", 10, "a".repeat(64), null)
-        val release = Release("9.9.9", "$HOME_PAGE/releases/tag/v9.9.9", apk)
+        val apk = ApkAsset("4LL-Motion-9.9.9-foss.apk", "$APP_PAGE/releases/download/v9.9.9/4LL-Motion-9.9.9-foss.apk", 10, "a".repeat(64), null)
+        val release = Release("9.9.9", "$APP_PAGE/releases/tag/v9.9.9", apk)
         assertTrue(warnMetered(UpdateAnswer.Available(release), true))
         assertFalse(warnMetered(UpdateAnswer.Available(release), false))
         assertFalse(warnMetered(UpdateAnswer.Available(release), null))
@@ -212,8 +212,8 @@ class UpdateCheckTest {
     }
 
     @Test fun aCopyThatCannotUpdateItselfIsOnlyToldWhereUpdatesComeFrom() {
-        val apk = ApkAsset("Schnitt-9.9.9-foss.apk", "$HOME_PAGE/releases/download/v9.9.9/Schnitt-9.9.9-foss.apk", 10, "a".repeat(64), null)
-        val release = Release("9.9.9", "$HOME_PAGE/releases/tag/v9.9.9", apk)
+        val apk = ApkAsset("4LL-Motion-9.9.9-foss.apk", "$APP_PAGE/releases/download/v9.9.9/4LL-Motion-9.9.9-foss.apk", 10, "a".repeat(64), null)
+        val release = Release("9.9.9", "$APP_PAGE/releases/tag/v9.9.9", apk)
         val available = UpdateAnswer.Available(release)
         assertEquals(available, offerFor(available, inApp = true))
         assertEquals(UpdateAnswer.Available(release.copy(apk = null), external = true), offerFor(available, inApp = false))

@@ -18,12 +18,12 @@ internal interface UpdateSource {
 internal val GitHubReleaseAssetHosts = setOf("objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
 internal object GitHubSource : UpdateSource {
-    private val repository = HOME_PAGE.removePrefix("https://github.com/").lowercase(Locale.ROOT)
+    private val repository = APP_PAGE.removePrefix("https://github.com/").lowercase(Locale.ROOT)
     // Enough for the offer plus a browsable version history; the API caps this at 100.
-    override val releases = "https://api.github.com/repos/" + HOME_PAGE.removePrefix("https://github.com/") + "/releases?per_page=30"
+    override val releases = "https://api.github.com/repos/" + APP_PAGE.removePrefix("https://github.com/") + "/releases?per_page=30"
     override val signers = RELEASE_SIGNERS
 
-    override fun asset(tag: String, name: String) = "$HOME_PAGE/releases/download/$tag/$name"
+    override fun asset(tag: String, name: String) = "$APP_PAGE/releases/download/$tag/$name"
 
     override fun allows(url: URI, first: Boolean): Boolean {
         if (!url.isAbsolute || url.isOpaque || !url.scheme.equals("https", ignoreCase = true)) return false
@@ -42,10 +42,10 @@ internal object GitHubSource : UpdateSource {
  * build must keep trusting older keys so that the update path survives a signing
  * rotation instead of locking existing installs out of in-app updates.
  */
-internal val RELEASE_SIGNERS = setOf("df8c29edd8310850e2e1382aa33b3d81ba1b9f7ef79814dd59dc8fc208bad3e8")
+internal val RELEASE_SIGNERS = setOf("89818db303e647abd0619175117260ffd9d0247acb88b11c60d89271dcce90c5")
 
 /** The key new releases are signed with. Present for tests and diagnostics. */
-internal const val RELEASE_SIGNER = "df8c29edd8310850e2e1382aa33b3d81ba1b9f7ef79814dd59dc8fc208bad3e8"
+internal const val RELEASE_SIGNER = "89818db303e647abd0619175117260ffd9d0247acb88b11c60d89271dcce90c5"
 
 internal val STORE_INSTALLERS = setOf("com.android.vending")
 

@@ -8,7 +8,7 @@ import org.junit.Test
 import java.net.URI
 
 class UpdateSourceTest {
-    private val asset = "$HOME_PAGE/releases/download/v4.1.3/Schnitt-4.1.3-foss.apk"
+    private val asset = "$APP_PAGE/releases/download/v4.1.3/4LL-Motion-4.1.3-foss.apk"
 
     @Test fun onlyTheReleaseListAndReleaseFilesOfThisRepositoryMayStartARequest() {
         assertTrue(GitHubSource.allows(URI(GitHubSource.releases), first = true))
@@ -17,7 +17,7 @@ class UpdateSourceTest {
         assertFalse(GitHubSource.allows(URI("https://github.com/someone/Schnitt/releases/download/v4.1.3/a.apk"), first = true))
         assertFalse(GitHubSource.allows(URI(asset.replace("https://github.com/", "https://github.com:8443/")), first = true))
         assertFalse(GitHubSource.allows(URI(asset.replace("https://github.com/", "https://user@github.com/")), first = true))
-        assertFalse(GitHubSource.allows(URI("$HOME_PAGE/releases/download/../../x/a.apk"), first = true))
+        assertFalse(GitHubSource.allows(URI("$APP_PAGE/releases/download/../../x/a.apk"), first = true))
         assertFalse(GitHubSource.allows(URI("https://objects.githubusercontent.com/github-production-release-asset/1/a"), first = true))
         assertFalse(GitHubSource.allows(URI("https://api.github.com/repositories/1/releases"), first = true))
         assertFalse(GitHubSource.allows(URI("https://example.com/Schnitt.apk"), first = true))
@@ -28,7 +28,7 @@ class UpdateSourceTest {
         val cdn = "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sp=r&sig=x%2By"
         assertEquals(URI(cdn), redirectTarget(from, cdn, GitHubSource))
         assertTrue(redirectTarget(from, "https://objects.githubusercontent.com/github-production-release-asset-2e65be/1/abc", GitHubSource) != null)
-        assertEquals(URI("$HOME_PAGE/releases/download/v4.1.3/other.apk"), redirectTarget(from, "other.apk", GitHubSource))
+        assertEquals(URI("$APP_PAGE/releases/download/v4.1.3/other.apk"), redirectTarget(from, "other.apk", GitHubSource))
         assertEquals(URI("https://api.github.com/repositories/42/releases"), redirectTarget(URI(GitHubSource.releases), "/repositories/42/releases", GitHubSource))
     }
 
@@ -39,7 +39,7 @@ class UpdateSourceTest {
             "https://user:pw@objects.githubusercontent.com/a", "https://objects.githubusercontent.com:444/a", "//example.com/a.apk",
             "https://objects.githubusercontent.com/a b", "https://objects.githubusercontent.com/a\r\nX: y", "javascript:alert(1)",
             "intent://scan#Intent;end", "file:///sdcard/a.apk", "/someone/else/releases/download/v1/a.apk", "https://objects.githubusercontent.com\\@example.com/",
-            "$HOME_PAGE/releases/download/../../../x", "https://objects.githubusercontent.com/a#frag",
+            "$APP_PAGE/releases/download/../../../x", "https://objects.githubusercontent.com/a#frag",
         )) assertNull(location, redirectTarget(from, location, GitHubSource))
     }
 
@@ -57,10 +57,10 @@ class UpdateSourceTest {
     @Test fun checksumListsGiveTheLineOfTheExactFile() {
         val a = "1".repeat(64)
         val b = "2".repeat(64)
-        val sums = "$a  Schnitt-4.1.3-foss.apk\r\n$b *Schnitt-4.1.3-play.apk\n${"3".repeat(64)}  Schnitt-4.1.3-foss.apk.idsig\n"
-        assertEquals(a, parseSums(sums, "Schnitt-4.1.3-foss.apk"))
-        assertEquals(b, parseSums(sums, "Schnitt-4.1.3-play.apk"))
-        assertNull(parseSums(sums, "Schnitt-4.1.3-compatible.apk"))
+        val sums = "$a  4LL-Motion-4.1.3-foss.apk\r\n$b *4LL-Motion-4.1.3-play.apk\n${"3".repeat(64)}  4LL-Motion-4.1.3-foss.apk.idsig\n"
+        assertEquals(a, parseSums(sums, "4LL-Motion-4.1.3-foss.apk"))
+        assertEquals(b, parseSums(sums, "4LL-Motion-4.1.3-play.apk"))
+        assertNull(parseSums(sums, "4LL-Motion-4.1.3-compatible.apk"))
         assertNull(parseSums("$a  x.apk\n$b  x.apk\n", "x.apk"))
         assertEquals(a, parseSums("$a  x.apk\n$a  x.apk\n", "x.apk"))
         assertNull(parseSums("<html>not found</html>", "x.apk"))

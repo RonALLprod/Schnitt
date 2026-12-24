@@ -13,3 +13,11 @@
 -dontwarn java.awt.**
 -dontwarn javax.swing.**
 -dontwarn org.mozilla.javascript.tools.**
+
+# Shrink unused library code only. Everything of the app and of libraries that
+# are reached from native code stays.
+-dontobfuscate
+-keep class app.absentmotion.** { *; }
+-keep class com.google.android.filament.** { *; }
+-keep class org.tensorflow.** { *; }
+-keep class com.google.ai.edge.** { *; }

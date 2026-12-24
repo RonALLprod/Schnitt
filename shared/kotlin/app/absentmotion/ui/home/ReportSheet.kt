@@ -66,7 +66,7 @@ internal data class ReportLinks(val issues: String, val chat: String, val form: 
 
     companion object {
         // Bug reports go to the repo issue chooser, not a Google Form.
-        val BuiltIn = ReportLinks("$HOME_PAGE/issues", "https://t.me/schnitts", "$HOME_PAGE/issues/new/choose", "$HOME_PAGE/issues/new/choose")
+        val BuiltIn = ReportLinks("$APP_PAGE/issues", "https://t.me/schnitts", "$APP_PAGE/issues/new/choose", "$APP_PAGE/issues/new/choose")
         private const val PREFS = "report_links"
         @Volatile private var fetched: ReportLinks? = null
 
@@ -121,8 +121,8 @@ internal fun rememberReportLinks(): ReportLinks {
 }
 
 internal object ReadmeSource : UpdateSource {
-    private val repository = HOME_PAGE.removePrefix("https://github.com/").lowercase(Locale.ROOT)
-    override val releases = "https://api.github.com/repos/" + HOME_PAGE.removePrefix("https://github.com/") + "/readme"
+    private val repository = APP_PAGE.removePrefix("https://github.com/").lowercase(Locale.ROOT)
+    override val releases = "https://api.github.com/repos/" + APP_PAGE.removePrefix("https://github.com/") + "/readme"
     override fun asset(tag: String, name: String) = releases
 
     override fun allows(url: URI, first: Boolean): Boolean {

@@ -1,6 +1,9 @@
 package app.absentmotion.editor
 
 import app.absentmotion.model.Layer
+import app.absentmotion.model.MotionSlot
+import app.absentmotion.model.cutBetween
+import app.absentmotion.model.motion
 import app.absentmotion.model.Scene
 
 /** Marks the clips of the magnetic main track; every other layer is a free overlay. */
@@ -11,13 +14,23 @@ private val Layer.canBeMain get() = kind != "audio" && mediaFill != null
 
 val Scene.hasMainTrack: Boolean get() = layers.any { it.onMainTrack }
 
+/** Every cut between one picture clip and the next, on the main track when there is one. */
+internal fun Scene.mainCuts(): List<Pair<Long, Long>> {
+    val clips = layers.filter { if (hasMainTrack) it.onMainTrack else it.canBeMain }.sortedBy { it.startTime }
+    val near = 2000 / fps.coerceAtLeast(1)
+    return clips.zipWithNext().filter { (a, b) ->
+        val joined = b.motion(MotionSlot.In)?.let { it.transition && it.partner == a.id } == true
+        (joined || kotlin.math.abs(b.startTime - a.endTime - 1) <= near) && cutBetween(a.id, b.id) != null
+    }.map { (a, b) -> a.id to b.id }
+}
+
 /** New start times for clips given as (start, length): in order, back to back from zero. */
-fun magneticStarts(clips: List<Pair<Int, Int>>): List<Int> {
+fun magneticStarts(clips: List<Pair<Int, Int>>, overlaps: List<Int> = emptyList()): List<Int> {
     val starts = IntArray(clips.size)
     var at = 0
     for (i in clips.indices.sortedBy { clips[it].first }) {
-        starts[i] = at
-        at += clips[i].second
+        starts[i] = (at - (overlaps.getOrNull(i) ?: 0)).coerceAtLeast(0)
+        at = starts[i] + clips[i].second
     }
     return starts.toList()
 }
@@ -25,7 +38,13 @@ fun magneticStarts(clips: List<Pair<Int, Int>>): List<Int> {
 /** The scene with no gaps on the main track, or the same scene when there are none. */
 internal fun Scene.packedMainTrack(): Scene {
     val main = layers.filter { it.onMainTrack }
-    val starts = magneticStarts(main.map { it.startTime to it.endTime - it.startTime + 1 })
+    // A transition laps a clip over the one before it; packing has to keep that lap.
+    val order = main.sortedBy { it.startTime }
+    val lap = order.zipWithNext().associate { (a, b) ->
+        val joined = b.motion(MotionSlot.In)?.let { it.transition && it.partner == a.id } == true
+        b.id to if (joined) (a.endTime - b.startTime + 1).coerceAtLeast(0) else 0
+    }
+    val starts = magneticStarts(main.map { it.startTime to it.endTime - it.startTime + 1 }, main.map { lap[it.id] ?: 0 })
     return main.zip(starts).fold(this) { out, (layer, start) ->
         if (start == layer.startTime) out
         else out.update(layer.id) { it.withTimes(start, start + layer.endTime - layer.startTime) }

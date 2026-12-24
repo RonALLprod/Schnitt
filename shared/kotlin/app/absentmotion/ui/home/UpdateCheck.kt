@@ -162,7 +162,7 @@ internal fun parseReleases(json: String, flavour: String = app.absentmotion.Buil
 private fun releaseOf(release: JSONObject, flavour: String, source: UpdateSource, abi: String?): Release? {
     val tag = release.optString("tag_name").trim()
     if (Version.parse(tag) == null) return null
-    val page = release.optString("html_url").takeIf { it.startsWith("$HOME_PAGE/", ignoreCase = true) } ?: "$HOME_PAGE/releases/latest"
+    val page = release.optString("html_url").takeIf { it.startsWith("$APP_PAGE/", ignoreCase = true) } ?: "$APP_PAGE/releases/latest"
     val version = tag.removePrefix("v").removePrefix("V")
     val assets = apkAssetsOf(release, tag, version, flavour, source, abi)
     return Release(version, page, assets.firstOrNull(), assets)
@@ -173,7 +173,7 @@ private val SAFE_VERSION = Regex("^[0-9]+(\\.[0-9]+)*(-[0-9A-Za-z.]+)?$")
 internal fun deviceAbi(): String? = Build.SUPPORTED_ABIS.orEmpty().firstOrNull()
 
 internal fun apkName(version: String, flavour: String, abi: String? = null) =
-    "Schnitt-$version-${when (flavour) { "compat" -> "compatible"; "compat32" -> "compatible-32bit"; else -> flavour }}${if (abi == "x86_64" && flavour != "compat32") "-x86_64" else ""}.apk"
+    "4LL-Motion-$version-${when (flavour) { "compat" -> "compatible"; "compat32" -> "compatible-32bit"; else -> flavour }}${if (abi == "x86_64" && flavour != "compat32") "-x86_64" else ""}.apk"
 
 private fun abiTag(abi: String?): String? = when {
     abi == null -> null
@@ -272,7 +272,7 @@ internal fun isNewer(latest: String, current: String): Boolean? {
 internal data class Outdated(val installed: String, val newest: String, val link: String)
 
 internal fun outdatedHint(allowed: Boolean, installed: String, newest: String?, link: String?): Outdated? {
-    if (!allowed || newest == null || link == null || !link.startsWith("$HOME_PAGE/", ignoreCase = true)) return null
+    if (!allowed || newest == null || link == null || !link.startsWith("$APP_PAGE/", ignoreCase = true)) return null
     return if (isNewer(newest, installed) == true) Outdated(installed, newest, link) else null
 }
 

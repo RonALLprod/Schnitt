@@ -79,7 +79,7 @@ class ReportLinksTest {
     @Test
     fun readmeSourceOnlyAllowsTheReadmeEndpoint() {
         assertTrue(ReadmeSource.allows(URI(ReadmeSource.releases), true))
-        val repo = HOME_PAGE.removePrefix("https://github.com/")
+        val repo = APP_PAGE.removePrefix("https://github.com/")
         assertFalse(ReadmeSource.allows(URI("https://api.github.com/repos/$repo/releases"), true))
         assertFalse(ReadmeSource.allows(URI("http://api.github.com/repos/$repo/readme"), true))
         assertFalse(ReadmeSource.allows(URI("https://example.com/repos/$repo/readme"), true))
