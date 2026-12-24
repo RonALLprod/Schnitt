@@ -23,12 +23,13 @@ def effect_name(path: Path) -> str:
     return match.group(1) if match else path.stem
 
 
-def compile_batch(checker: Path, files: list[Path], es3: bool) -> tuple[set[str], list[str]]:
+def compile_batch(checker: Path, files: list[Path], mode: str) -> tuple[set[str], list[str]]:
     failed: set[str] = set()
     details: list[str] = []
+    flag = {"es2": ["--es2"], "es3": ["--es3"], "auto": []}[mode]
     for batch_start in range(0, len(files), 80):
         batch = files[batch_start:batch_start + 80]
-        command = [str(checker)] + (["--es3"] if es3 else []) + [str(p) for p in batch]
+        command = [str(checker)] + flag + [str(p) for p in batch]
         process = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
         output = process.stdout.splitlines()
         index = 0
@@ -88,11 +89,11 @@ def main() -> int:
     results = []
     with tempfile.TemporaryDirectory(prefix="schnitt-sksl-audit-") as temp:
         temp_dir = Path(temp)
-        for label, es3, prefix in (
-            ("SkSL 100 (runtime default)", False, False),
-            ("SkSL 300 (no directive)", True, False),
-            ("SkSL 300 + #version 300", True, True),
-            ("SkSL 100 + #version 300", False, True),
+        for label, mode, prefix in (
+            ("SkSL 100 (runtime default)", "es2", False),
+            ("SkSL 300 (no directive)", "es3", False),
+            ("SkSL 300 + #version 300 (auto runtime)", "auto", True),
+            ("SkSL 100 + #version 300 (forced ES2)", "es2", True),
         ):
             copies = []
             for original in files:
@@ -102,7 +103,7 @@ def main() -> int:
                 target = temp_dir / (label.replace(" ", "_").replace("#", "v") + "_" + original.name)
                 target.write_text(content, encoding="utf-8")
                 copies.append(target)
-            failed, details = compile_batch(checker, copies, es3)
+            failed, details = compile_batch(checker, copies, mode)
             result = summarize(label, copies, failed)
             results.append(result)
             result["failure_details"] = details[:40]
