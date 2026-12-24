@@ -145,13 +145,6 @@ fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Mo
                 Modifier.clip(RoundedCornerShape(6.dp)).background(Am.Field).clickable { act { settingsOpen = true } }.padding(horizontal = 7.dp, vertical = 4.dp),
                 color = Am.OnDark, fontSize = 12.sp, maxLines = 1,
             )
-            Box(cell.enterFade().clickable { act { state.settings.forceLandscape = !state.settings.forceLandscape } }, contentAlignment = Alignment.Center) {
-                Icon(
-                    IconLandscape, stringResource(R.string.landscape_mode), Modifier.size(20.dp),
-                    tint = if (state.settings.forceLandscape) Am.Accent else Am.OnDark,
-                )
-                HoldName(stringResource(R.string.landscape_mode))
-            }
             BarButton(ChromeIcons.Gear, stringResource(R.string.topbar_project_settings), cell.enterFade().tutorialTarget("gear")) { act { settingsOpen = true } }
             val exportPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Box(Modifier.width(52.dp).fillMaxHeight().enterFade().tutorialTarget("export").tutorialGuard().clickable(exportPress, null) { act { state.playing = false; state.exportOpen = true } }, contentAlignment = Alignment.Center) {

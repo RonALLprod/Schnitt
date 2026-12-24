@@ -446,6 +446,20 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                 if (deskLayout) desktopTimelineGestures(view, focus)
                 else timelineGestures(view) { if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
             }
+            .pointerInput(view) {
+                if (!deskLayout) awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.type != PointerType.Mouse || change.pressed) continue
+                        when (event.type) {
+                            PointerEventType.Enter, PointerEventType.Move -> view.hover(change.position)
+                            PointerEventType.Exit -> view.hover(null)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
             .drawBehind { drawTimeline(view, measurer, styles, eye, eyeOff, locks, outline, mediaPictures, proxies, proxied, appear.value) },
     ) {
         HeaderPictures(view) { drawLifted(view, measurer, styles, eye, eyeOff, locks, outline, mediaPictures, appear.value) }
@@ -1150,6 +1164,11 @@ private class TimelineView(val state: EditorState, density: Density, private val
     fun hover(at: Offset?) {
         val hit = at?.let { hitAt(it) }
         hoveredId = hit?.let { clipId(it) }
+        // Mouse hover follows the clip under the pointer in edit mode. Touch
+        // selection remains explicit, and multi-selection is never disturbed.
+        if (!state.lookOnly && !MultiSelect.active && hit is Hit.Bar && state.selectedId != hit.id) {
+            state.selectedId = hit.id
+        }
         resizeHover = hit is Hit.Grip || at != null && nearHeaderEdge(at.x)
         handHover = hit is Hit.Eye || hit is Hit.Lock || hit is Hit.Locked || hit is Hit.Header || hit is Hit.Bar || hit is Hit.Key || hit == Hit.Readout || hit == Hit.Ruler
         hoveredKey = (hit as? Hit.Key)?.let { it.id to it.frame }
@@ -2687,8 +2706,22 @@ private fun DrawScope.drawRow(
 
     if (chrome && layer.kind == "camera" && layer.id == scene.defaultCameraId) drawRect(CameraBar.copy(alpha = 0.1f), Offset(0f, top), Size(size.width, RowHeight.toPx()))
     if (deskLayout && (selected || layer.id in MultiSelect.ids)) drawRect(Color.Black, Offset(headerWidth, top), Size(size.width - headerWidth, RowHeight.toPx()), alpha = SelectedRowShade)
-    if (layer.kind == "audio") drawAudioBar(outline, layer, left, right, barTop, barBottom, time.pxPerMs)
-    else drawBar(outline, left, right, barTop, barBottom, stripeWidth, stripeGap, picture, layer.startTime, time.pxPerMs, layer.kind == "text", layer.kind == "camera")
+    if (layer.kind == "audio") {
+        drawAudioBar(outline, layer, left, right, barTop, barBottom, time.pxPerMs)
+    } else {
+        drawBar(outline, left, right, barTop, barBottom, stripeWidth, stripeGap, picture, layer.startTime, time.pxPerMs, layer.kind == "text", layer.kind == "camera")
+        // Distinguish touching clips on the magnetic track without adding gaps.
+        val edge = 1.dp.toPx()
+        if (right - left > edge * 2) {
+            drawRoundRect(
+                Color.White.copy(alpha = if (selected) 0.48f else 0.28f),
+                Offset(left + edge / 2, barTop + edge / 2),
+                Size(right - left - edge, barBottom - barTop - edge),
+                CornerRadius(BarRadius.toPx()),
+                style = Stroke(edge),
+            )
+        }
+    }
     layer.labelColour?.let { drawTagCorner(outline, left, barTop, (barBottom - barTop) / 2, Color(it.start)) }
     val mediaLabel = deskLayout && picture != null
     val labelStyle = if (mediaLabel || missing) styles.mediaLabel else if (layer.kind == "audio") styles.audioLabel else styles.label

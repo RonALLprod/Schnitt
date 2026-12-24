@@ -333,7 +333,7 @@ fun HomeScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(BarHeight + navInset))
+                Spacer(Modifier.height(BarHeight + PlusOverhang + navInset))
             }
             BottomBar(onNew = newProject, page, { page = it; if (it >= 2) search = null; if (it != 2) customizingTools = false }, Modifier.align(Alignment.BottomCenter), navInset, wide, settings.vibration)
             HomeImportPillHost(pills, Modifier.align(Alignment.BottomCenter).padding(bottom = BarHeight + PlusOverhang + navInset + 8.dp))
@@ -425,7 +425,10 @@ private fun TopBar(onMenu: () -> Unit, onSettings: () -> Unit, search: String?, 
             enter = fadeIn(fade),
             exit = fadeOut(fade),
         ) {
-            Text("Schnitt", color = Am.Navy, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("4LL Motion", color = Am.Navy, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text("BY RONALL", color = Am.HomeDim, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            }
         }
         AnimatedVisibility(
             !searching,
