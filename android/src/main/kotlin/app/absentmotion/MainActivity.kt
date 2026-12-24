@@ -359,7 +359,19 @@ class MainActivity : ComponentActivity() {
         watchMemory()
         TestHooks.start(this)
         lifecycleScope.launch { androidx.compose.runtime.snapshotFlow { settings.openGl }.drop(1).collect { engine.restart() } }
-        engine.fonts?.let { fonts -> lifecycleScope.launch { fonts.revision.collect { settings.uiFont?.takeIf { FontName.parse(it).source == "imported" && fonts.localFile(it) == null }?.let { settings.uiFont = null } } } }
+        // EngineThread eagerly creates FontLibrary, MediaLibrary, VideoLibrary and AudioEngine.
+        // Do not touch its lazy MainActivity property on the UI thread before the first frame.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val fonts = engine.fonts ?: return@launch
+            withContext(Dispatchers.Main.immediate) {
+                lifecycleScope.launch {
+                    fonts.revision.collect {
+                        settings.uiFont?.takeIf { FontName.parse(it).source == "imported" && fonts.localFile(it) == null }
+                            ?.let { settings.uiFont = null }
+                    }
+                }
+            }
+        }
         Updater.calm = ::updateCalm
         Updater.atLaunch(applicationContext, open = intent.action == UpdateService.OpenUpdate)
         lifecycleScope.launch { engineWorks() }
