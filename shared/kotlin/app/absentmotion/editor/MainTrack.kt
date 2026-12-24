@@ -32,6 +32,17 @@ internal fun Scene.packedMainTrack(): Scene {
     }
 }
 
+/** Clips added since [known] that sit clear of every main clip join the main track; overlapping ones stay as overlays. */
+internal fun Scene.joinedMainTrack(known: Set<Long>): Scene {
+    if (!hasMainTrack) return this
+    var out = this
+    for (layer in layers.filter { it.id !in known && !it.onMainTrack && it.canBeMain }.sortedBy { it.startTime }) {
+        val clear = out.layers.none { it.onMainTrack && it.startTime <= layer.endTime && layer.startTime <= it.endTime }
+        if (clear) out = out.update(layer.id) { it.copy(node = it.node.with(MAIN, "true")) }
+    }
+    return out
+}
+
 /**
  * Turns the magnet on or off. On: clips that follow one another become the main
  * track; a clip that overlaps an earlier main clip stays as an overlay.

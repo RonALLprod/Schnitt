@@ -2,6 +2,7 @@ package app.absentmotion.ui.editor
 
 import androidx.compose.runtime.snapshotFlow
 import app.absentmotion.editor.packedMainTrack
+import app.absentmotion.editor.joinedMainTrack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -83,8 +84,10 @@ internal fun HistoryNotes(state: EditorState, modifier: Modifier = Modifier) {
     SmoothUpdates(state)
     // Closes the gaps of the main track once a cut, trim, move or delete has settled.
     LaunchedEffect(state) {
+        var known: Set<Long>? = null
         snapshotFlow { state.scene to state.gestureOpen }.collect { (scene, busy) ->
-            if (!busy) scene.packedMainTrack().let { packed ->
+            if (!busy) scene.joinedMainTrack(known ?: scene.layers.mapTo(HashSet()) { it.id }).packedMainTrack().let { packed ->
+                known = packed.layers.mapTo(HashSet()) { it.id }
                 if (packed.node === scene.node) return@let
                 // The playhead travels with the clip it was on, or lands where a cut just closed.
                 val at = scene.frameStart(state.frame)

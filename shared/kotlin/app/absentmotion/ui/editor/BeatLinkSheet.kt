@@ -113,6 +113,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     var useShots by remember(source.id) { mutableStateOf(true) }
     var building by remember(source.id) { mutableStateOf(false) }
     var notice by remember(source.id) { mutableStateOf("") }
+    var tab by remember(source.id) { mutableIntStateOf(0) }
     var every by remember(source.id) { mutableIntStateOf(1) }
     var loop by remember(source.id) { mutableStateOf(true) }
     var shuffle by remember(source.id) { mutableStateOf(false) }
@@ -152,6 +153,9 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         )
         Spacer(Modifier.height(12.dp))
         BeatWaveformPreview(analysis, hits, error, height = 58.dp)
+        Spacer(Modifier.height(12.dp))
+        BeatSegmentedRow(listOf("Montaje de clips", "Animar capa"), selected = tab, onSelect = { tab = it })
+        if (tab == 1) {
         if (links.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -239,6 +243,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             Text(stringResource(R.string.beat_markers), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             PanelSwitch(markers) { markers = it }
         }
+        } else {
         Spacer(Modifier.height(16.dp))
         Text("Montaje magnético de clips", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
@@ -284,6 +289,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
         }
         if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
+        }
     }, footer = {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -292,7 +298,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 label = stringResource(R.string.apply),
                 modifier = Modifier.weight(1.4f),
                 primary = true,
-                enabled = target != null && analysis != null && picked?.first == pickKey && hits.isNotEmpty(),
+                enabled = tab == 1 && target != null && analysis != null && picked?.first == pickKey && hits.isNotEmpty(),
             ) {
                 val chosen = target ?: return@Action
                 state.applyBeatLinkHits(
