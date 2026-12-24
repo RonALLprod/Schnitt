@@ -45,7 +45,6 @@ jobs:
         with:
           path: |
             third_party/skia
-            out/android-arm64
           key: skia-qa-m156-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
           restore-keys: skia-qa-m156-${{ runner.os }}-
 
@@ -56,7 +55,7 @@ jobs:
 
       - name: Build pinned Skia M156
         run: |
-          if [ ! -f out/android-arm64/libskia.a ]; then tools/build_skia.sh; fi
+          if [ ! -f third_party/skia/out/android-arm64/libskia.a ]; then tools/build_skia.sh; fi
 
       - name: Build the SkSL checker against the same Skia source
         run: tools/sksl_check/build.sh
