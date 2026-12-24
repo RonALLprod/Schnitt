@@ -53,7 +53,7 @@ private val SlowSpeeds = listOf(1f, 0.5f, 0.25f, 0.1f, 0.05f)
 internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose: () -> Unit) {
     val hasAi = Tier.has(Feature.AiSmooth)
     var quality by remember(layer.id) { mutableIntStateOf(1) }
-    var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Medium)) }
+    var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Off)) }
     var blurStrength by remember(layer.id) { mutableFloatStateOf(4f) }
     var cinematic by remember(layer.id) { mutableStateOf(false) }
     val rendered = layer.aiMarks.any { it.kind == AiKind.Smooth }
@@ -106,7 +106,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             color = Am.OnDarkDim, fontSize = 12.sp,
         )
         Spacer(Modifier.height(10.dp))
-        Text("Motion Blur · Optical Flow", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Desenfoque de movimiento (opcional)", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MotionBlur.entries.forEachIndexed { i, level -> BeatTagPill(stringResource(level.label), selected = blur == i) { blur = i } }
