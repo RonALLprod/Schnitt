@@ -145,11 +145,12 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         stringResource(R.string.a11y_tab_rotate),
         stringResource(R.string.beat_prop_flash),
     )
+    val currentAnalysis = analysis
     val status = when {
         error != null -> ""
-        analysis == null || picked == null -> stringResource(R.string.beat_reading)
+        currentAnalysis == null || picked == null -> stringResource(R.string.beat_reading)
         hits.isEmpty() -> stringResource(R.string.beat_none)
-        analysis!!.bpm >= 40.0 -> stringResource(R.string.beat_bpm_count, analysis!!.bpm.roundToInt().toString(), hits.size.toString())
+        currentAnalysis.bpm >= 40.0 -> stringResource(R.string.beat_bpm_count, currentAnalysis.bpm.roundToInt().toString(), hits.size.toString())
         else -> stringResource(R.string.beat_found, hits.size)
     }
     BeatSheetShell(onClose, content = {

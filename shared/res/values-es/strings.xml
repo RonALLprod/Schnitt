@@ -7980,15 +7980,15 @@
 
     <string name="easing_insert_midpoint">"Insertar clave intermedia"</string>
 
-    <string name="caption_transcript_title">"Transcripción"</string>
+    <string name="caption_transcript_title">Transcripción</string>
 
-    <string name="caption_transcript_hint">"Corta un segmento para quitar esa parte del clip: todo lo que sigue se desplaza antes."</string>
+    <string name="caption_transcript_hint">Marca un segmento para quitar esa parte del clip original; todo lo que viene después se desplazará hacia delante. Edita el texto para corregir palabras sin cortar el video.</string>
 
-    <string name="caption_add_captions">"Añadir subtítulos"</string>
+    <string name="caption_add_captions">Añadir subtítulos</string>
 
-    <string name="caption_segment_cut">"Cortar"</string>
+    <string name="caption_segment_cut">Quitar del clip</string>
 
-    <string name="caption_segment_restore">"Restaurar"</string>
+    <string name="caption_segment_restore">Mantener segmento</string>
 
     <string name="discord_token_label">"Token de Discord"</string>
 

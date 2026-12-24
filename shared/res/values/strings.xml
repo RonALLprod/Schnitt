@@ -5112,7 +5112,7 @@
 
     <string name="caption_model">AI speech model</string>
 
-    <string name="caption_model_standard">Standard · 60 MB</string>
+    <string name="caption_model_standard">Standard · 264 MB</string>
 
     <string name="caption_model_precision">Higher precision · 82 MB</string>
 
