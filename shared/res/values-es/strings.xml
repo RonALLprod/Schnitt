@@ -2996,25 +2996,25 @@
 
     <string name="a11y_stretch_end_to_playhead">Estire el final hasta el cabezal de reproducción.</string>
 
-    <string name="beat_link">Beat enlace</string>
+    <string name="beat_link">Sincronía con el ritmo</string>
 
-    <string name="beat_unlink_tile">Beat Desvincular</string>
+    <string name="beat_unlink_tile">Desvincular sincronización</string>
 
-    <string name="beat_target">Bake on layer</string>
+    <string name="beat_target">Capa de destino</string>
 
     <string name="beat_band">Frecuencias</string>
 
-    <string name="beat_property">Keyframe</string>
+    <string name="beat_property">Propiedad</string>
 
-    <string name="beat_strength">Punch</string>
+    <string name="beat_strength">Intensidad</string>
 
     <string name="beat_markers">Agregar marcadores</string>
 
     <string name="beat_found">%1$d pulsos detectados</string>
 
-    <string name="beat_add">Agregar beat</string>
+    <string name="beat_add">Añadir marcador</string>
 
-    <string name="beat_delete">Eliminar beat</string>
+    <string name="beat_delete">Eliminar marcador</string>
 
     <string name="beat_auto_generate">Generar automáticamente</string>
 
@@ -3026,7 +3026,7 @@
 
     <string name="beat_none">No se encontraron ritmos</string>
 
-    <string name="beat_bass">Bass</string>
+    <string name="beat_bass">Graves</string>
 
     <string name="beat_mid">medios</string>
 
@@ -3044,7 +3044,7 @@
 
     <string name="beat_mode_hits">Golpes</string>
 
-    <string name="beat_sensitivity">Sensitivity</string>
+    <string name="beat_sensitivity">Sensibilidad</string>
 
     <string name="beat_reading">Leyendo el audio…</string>
 
@@ -7424,37 +7424,37 @@
 
     <string name="plugins_kind_shader">Shader</string>
 
-    <string name="beat_title">Beat detection</string>
+    <string name="beat_title">Detección de ritmo</string>
 
-    <string name="beat_source">Audio layer</string>
+    <string name="beat_source">Capa de audio</string>
 
-    <string name="beat_vocal">Vocal</string>
+    <string name="beat_vocal">Voz</string>
 
-    <string name="beat_full">Full mix</string>
+    <string name="beat_full">Mezcla completa</string>
 
-    <string name="beat_detect">Detect beats</string>
+    <string name="beat_detect">Detectar ritmo</string>
 
-    <string name="beat_detecting">Listening…</string>
+    <string name="beat_detecting">Analizando audio…</string>
 
-    <string name="beat_bake">Bake bookmarks</string>
+    <string name="beat_bake">Añadir marcadores</string>
 
     <string name="beat_bpm">%1$d BPM</string>
 
-    <string name="beat_no_audio">Add an audio layer first.</string>
+    <string name="beat_no_audio">Añade primero una capa de audio.</string>
 
-    <string name="beat_failed">No clear beat was found in this audio.</string>
+    <string name="beat_failed">No se detectó un ritmo claro en este audio.</string>
 
-    <string name="beat_baked">%1$d bookmarks added</string>
+    <string name="beat_baked">%1$d marcadores añadidos</string>
 
-    <string name="beat_prop_opacity">Opacity pulse</string>
+    <string name="beat_prop_opacity">Pulso de opacidad</string>
 
-    <string name="beat_prop_scale">Scale punch</string>
+    <string name="beat_prop_scale">Impacto de escala</string>
 
-    <string name="beat_prop_move">Position bounce</string>
+    <string name="beat_prop_move">Rebote de posición</string>
 
-    <string name="beat_min_bpm">Min BPM</string>
+    <string name="beat_min_bpm">BPM mínimo</string>
 
-    <string name="beat_max_bpm">Max BPM</string>
+    <string name="beat_max_bpm">BPM máximo</string>
 
     <string name="audio_library">Audio library</string>
 
@@ -7966,7 +7966,7 @@
 
     <string name="trim_mode_slip">"Deslizar"</string>
 
-    <string name="beat_snap">"Ajuste al ritmo"</string>
+    <string name="beat_snap">Ajustar al ritmo</string>
 
     <string name="tools_upscale_test_server">"Probar servidor"</string>
 
