@@ -67,7 +67,10 @@ class SpanishUiResourcesTest {
             "audio_library_title", "audio_library_sfx", "clipboard", "prerender_hold_title",
             "engine_retry", "effects_import", "depth_map", "depth_generate", "puppet",
             "presets_title", "tools_imagetoxml", "tools_tiktok_about", "image_library_title",
-            "effect_remap_title", "settings_telegram", "update_notify_download", "opening_reading"
+            "effect_remap_title", "settings_telegram", "update_notify_download", "opening_reading",
+            "ai_dfr", "ai_enhance_gm_anime_help", "ai_enhance_gm_soul_help",
+            "settings_preview_copies", "settings_ffamp_note", "feature_needs_android8",
+            "stereo_mixer"
         )
         for (id in translated) assertTrue("$id is still English", spanish.getValue(id) != english.getValue(id))
     }

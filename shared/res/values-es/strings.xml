@@ -1970,7 +1970,7 @@
 
     <string name="export_image_jpeg">JPEG</string>
 
-    <string name="export_image_webp">WebP</string>
+    <string name="export_image_webp">Imagen WebP</string>
 
     <string name="export_image_webp_lossless">WebP sin pérdida</string>
 
@@ -1992,7 +1992,7 @@
 
     <string name="export_note_sequence">%1$s %2$s %3$sfps</string>
 
-    <string name="export_note_gif">%1$sx%2$s %3$sfps</string>
+    <string name="export_note_gif">%1$s×%2$s %3$sfps</string>
 
     <string name="export_note_package">Conservar los medios originales</string>
 
@@ -7265,7 +7265,7 @@
 
     <string name="structure_paste_animations">Pegar animaciones</string>
 
-    <string name="stereo_mixer">Stereo Mixer</string>
+    <string name="stereo_mixer">Mezclador estéreo</string>
 
     <string name="stereo_left_level">Nivel izquierdo</string>
 
@@ -7285,31 +7285,31 @@
 
     <string name="smooth_twixor">Twixtor</string>
 
-    <string name="ai_dfr">Remove dead frames</string>
+    <string name="ai_dfr">Eliminar fotogramas repetidos</string>
 
-    <string name="ai_dfr_frames">%1$s dead of %2$s frames</string>
+    <string name="ai_dfr_frames">%1$s fotogramas repetidos de %2$s</string>
 
-    <string name="ai_enhance_gm_anime">GM Anime X4</string>
+    <string name="ai_enhance_gm_anime">GM Anime ×4</string>
 
-    <string name="ai_enhance_gm_anime_hint">GM Anime neural upscale, 4x scale</string>
+    <string name="ai_enhance_gm_anime_hint">Aumento neuronal de resolución GM Anime, escala 4×</string>
 
-    <string name="ai_enhance_gm_anime_help">A four-times upscale tuned for anime lines and flat colour, based on the offline Real-ESRGAN anime model. Best on short clips and small source frames.</string>
+    <string name="ai_enhance_gm_anime_help">Aumento de resolución 4× optimizado para líneas de anime y colores planos, basado en el modelo offline Real-ESRGAN Anime. Es más adecuado para clips cortos y fotogramas de origen pequeños.</string>
 
-    <string name="ai_enhance_gm_soul">GM Soul X4</string>
+    <string name="ai_enhance_gm_soul">GM Soul ×4</string>
 
-    <string name="ai_enhance_gm_soul_hint">GM Soul neural upscale, 4x scale</string>
+    <string name="ai_enhance_gm_soul_hint">Aumento neuronal de resolución GM Soul, escala 4×</string>
 
-    <string name="ai_enhance_gm_soul_help">A four-times upscale tuned for texture and skin detail, based on the offline Real-ESRGAN general model. Best on short clips and small source frames.</string>
+    <string name="ai_enhance_gm_soul_help">Aumento de resolución 4× optimizado para texturas y detalles de piel, basado en el modelo offline Real-ESRGAN general. Es más adecuado para clips cortos y fotogramas de origen pequeños.</string>
 
-    <string name="ai_enhance_gm_missing">The GM upscale model is missing from this build.</string>
+    <string name="ai_enhance_gm_missing">El modelo de aumento GM no está incluido en esta compilación.</string>
 
-    <string name="settings_preview_copies">Use preview copies of large videos</string>
+    <string name="settings_preview_copies">Usar copias de previsualización para vídeos grandes</string>
 
-    <string name="settings_ffamp">FFamp media engine</string>
+    <string name="settings_ffamp">Motor multimedia FFamp</string>
 
-    <string name="settings_ffamp_note">Experimental, arm64 only. FFamp reads more containers and codecs, with a safe fallback to the platform reader.</string>
+    <string name="settings_ffamp_note">Experimental y solo para arm64. FFamp admite más contenedores y códecs, con una alternativa segura al lector multimedia del sistema.</string>
 
-    <string name="feature_needs_android8">Needs Android 8 or newer</string>
+    <string name="feature_needs_android8">Requiere Android 8 o posterior</string>
 
     <string name="tools_title">Herramientas</string>
 
@@ -7419,13 +7419,13 @@
 
     <string name="plugins_kind_cep">CEP</string>
 
-    <string name="plugins_kind_script">Script</string>
+    <string name="plugins_kind_script">Guion</string>
 
     <string name="plugins_kind_native">Nativo</string>
 
     <string name="plugins_kind_effect">Efecto</string>
 
-    <string name="plugins_kind_shader">Shader</string>
+    <string name="plugins_kind_shader">Sombreador</string>
 
     <string name="beat_title">Detección de ritmo</string>
 
