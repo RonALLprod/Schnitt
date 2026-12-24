@@ -4,6 +4,9 @@ on:
     branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul]
 permissions:
   contents: write
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android:
     name: APK optimizada (arm64)
@@ -38,6 +41,15 @@ jobs:
           path: third_party/skia
           key: skia-full-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
           restore-keys: skia-full-
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /root/.gradle/caches
+            /root/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Prepare the source as F-Droid does
         run: |
           rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
@@ -75,8 +87,7 @@ jobs:
             curl -fsSL --retry 5 --retry-all-errors -o /root/.m2/repository/$f https://repo1.maven.org/maven2/$f
           done
       - name: Pruebas
-        # They report problems but never hold back the APK: it is tested on the phone.
-        continue-on-error: true
+        # A release candidate is never published when the automated suite fails.
         env:
           SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
         run: |
@@ -131,6 +142,8 @@ jobs:
           base=$(gh api "repos/$GH_REPO/contents/version.properties?ref=${{ github.sha }}" -H "Accept: application/vnd.github.raw" | sed -n 's/^versionName=//p')
           v="$base.${{ github.run_number }}"
           mv out/*.apk "4LL-Motion-$v-foss.apk"
-          gh release create "v$v" "4LL-Motion-$v-foss.apk" --target "${{ github.sha }}" \
+          flags=()
+          [ "${{ github.ref }}" = "refs/heads/montaje-magnetico" ] || flags+=(--prerelease)
+          gh release create "v$v" "4LL-Motion-$v-foss.apk" --target "${{ github.sha }}" "${flags[@]}" \
             --title "4LL Motion (compilación ${{ github.run_number }})" \
             --notes "APK optimizada arm64. Basado en Schnitt de fleurdeur, GPL-3.0."
