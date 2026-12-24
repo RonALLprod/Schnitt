@@ -66,7 +66,6 @@ import app.absentmotion.ai.CaptionModel
 import app.absentmotion.ai.CaptionPosition
 import app.absentmotion.ai.CaptionStyle
 import app.absentmotion.ai.addCaptions
-import app.absentmotion.ai.rippleDeleteRange
 import app.absentmotion.ai.recogniseCaptions
 import app.absentmotion.ai.srtChunks
 import app.absentmotion.ai.srtText
