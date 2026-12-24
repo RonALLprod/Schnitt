@@ -2302,9 +2302,8 @@ bool EffectRuntime::turnCorners(const Layer& layer, double timeMs, SkPoint corne
     return true;
 }
 
-sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffect& e, float t, sk_sp<SkImageFilter> f,
-                                           sk_sp<SkImageFilter> below, float radius, const SkRect& bounds,
-                                           const std::function<void(SkRuntimeShaderBuilder&, float)>& fill) const {
+sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffect& e, float t, sk_sp<SkImageFilter> f, float radius,
+                                           const SkRect& bounds, const std::function<void(SkRuntimeShaderBuilder&, float)>& fill) const {
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     const auto on = [&](const std::string& when, float above) { return when.empty() || Value(e, &d.defaults, when, 0, t, 0) > above; };
     const auto run = [&](const sk_sp<SkRuntimeEffect>& shader, const sk_sp<SkImageFilter>& input, const std::map<std::string, sk_sp<SkImageFilter>>& buffers,
@@ -2331,10 +2330,7 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
             }
             const auto buffer = buffers.find(name);
             names.push_back(child.name);
-            const sk_sp<SkImageFilter> source = name == "image" ? input
-                : (name == "backdrop" || name == "below") ? (below ? below : SkImageFilters::Empty())
-                : buffer != buffers.end() ? buffer->second : nullptr;
-            inputs.push_back(shrink(source));
+            inputs.push_back(shrink(name == "image" ? input : buffer != buffers.end() ? buffer->second : nullptr));
         }
         sk_sp<SkImageFilter> out = inputs.empty() ? SkImageFilters::Shader(b.makeShader())
                                                   : SkImageFilters::RuntimeShader(b, radius * s, names.data(), inputs.data(), (int)inputs.size());
@@ -2642,7 +2638,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                 }
             };
             if (!d->passes.empty() || !d->images.empty() || !d->repeat.empty() || !d->when.empty()) {
-                f = staged(*d, e, t, f, below, (int)k <= lastWrap ? wrapReach : reach, bounds, fill);
+                f = staged(*d, e, t, f, (int)k <= lastWrap ? wrapReach : reach, bounds, fill);
                 f = SkImageFilters::Crop(kept(k), f);
                 any = true;
                 continue;
