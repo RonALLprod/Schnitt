@@ -79,7 +79,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
             vcsInfo.include = false
             // Only the published APK is shrunk; names stay, so native lookups keep working.
-            isMinifyEnabled = providers.gradleProperty("amBuild").isPresent
+            // TEMPORARY STARTUP HOTFIX: keep R8 off until the optimized release is device-smoke-tested.
+            isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), file("proguard-rules.pro"))
         }
