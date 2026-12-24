@@ -359,7 +359,7 @@
 
     <string name="settings_vibration">Vibration</string>
 
-    <string name="settings_timeline_snap">Timeline snapping</string>
+    <string name="settings_timeline_snap">CapCut-style editing</string>
     <string name="settings_layer_stripes">Layer stripes</string>
     <string name="settings_stripes_frames">Frames</string>
     <string name="settings_stripes_fixed">Fixed</string>
