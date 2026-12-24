@@ -1,0 +1,993 @@
+EffectDefinition(id=com.alightcreative.effects.bccfilmglow, key=am-bccfilmglow-86cf, name=BCC Film Glow, category=color, description=Professional film glow with multi-layer bloom, highlight isolation, color-aware diffusion, film grain, halation tint, and cinematic composite — matches real film optical printing glow, params=[EffectParam(id=glowAmount, label=Glow Amount, kind=float, default=0.500000, min=0.0, max=3.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowRadius, label=Glow Radius, kind=float, default=20.000000, min=1.0, max=80.0, step=0.5, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSoftness, label=Glow Softness, kind=float, default=0.500000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSpread, label=Glow Spread, kind=float, default=2.500000, min=1.5, max=6.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Threshold, kind=float, default=0.500000, min=0.0, max=1.0, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=softKnee, label=Soft Knee, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshGamma, label=Threshold Gamma, kind=float, default=1.000000, min=0.2, max=3.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlGlowStr, label=Highlight Glow, kind=float, default=0.500000, min=0.0, max=3.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlThreshold, label=Highlight Threshold, kind=float, default=0.700000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlSaturation, label=Highlight Saturation, kind=float, default=0.800000, min=0.0, max=2.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=innerWeight, label=Inner Glow Weight, kind=float, default=1.000000, min=0.0, max=3.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=outerWeight, label=Outer Glow Weight, kind=float, default=0.500000, min=0.0, max=3.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tailWeight, label=Tail Weight, kind=float, default=1.000000, min=0.0, max=3.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowTint, label=Glow Tint, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowTintStr, label=Tint Strength, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWarmth, label=Glow Warmth, kind=float, default=0.000000, min=-0.5, max=0.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSatBoost, label=Glow Saturation, kind=float, default=1.000000, min=0.0, max=2.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=colorPreserve, label=Color Preserve, kind=float, default=0.700000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=halStr, label=Halation, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=halColor, label=Halation Color, kind=color, default=#ffff2200, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=diffAmount, label=Diffusion, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=diffHighlights, label=Diffusion Highlights, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=filmGrain, label=Film Grain, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=filmFade, label=Film Fade, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=filmSaturation, label=Film Saturation, kind=float, default=1.000000, min=0.0, max=2.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=filmContrast, label=Film Contrast, kind=float, default=0.000000, min=-100.0, max=100.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=filmWarmth, label=Film Warmth, kind=float, default=0.000000, min=-0.5, max=0.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=softClipKnee, label=Soft Clip, kind=float, default=5.000000, min=0.1, max=30.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blendMode, label=Blend Mode, kind=choice, default=1.000000, min=1.0, max=4.0, step=1.0, percent=false, options=[Add, Screen, Soft Light, Lighten], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[1.0, 2.0, 3.0, 4.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=quality, label=Quality, kind=choice, default=2.000000, min=1.0, max=3.0, step=1.0, percent=false, options=[Low, Medium, High], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[1.0, 2.0, 3.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowOnly, label=Glow Only, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=ditherAmt, label=Dither, kind=float, default=0.008000, min=0.0, max=0.03, step=0.001, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=globalMix, label=Global Mix, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowSpread;
+uniform float threshold;
+uniform float softKnee;
+uniform float threshGamma;
+uniform float hlGlowStr;
+uniform float hlThreshold;
+uniform float hlSaturation;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float tailWeight;
+uniform float4 glowTint;
+uniform float glowTintStr;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float halStr;
+uniform float4 halColor;
+uniform float diffAmount;
+uniform float diffHighlights;
+uniform float filmGrain;
+uniform float filmFade;
+uniform float filmSaturation;
+uniform float filmContrast;
+uniform float filmWarmth;
+uniform float softClipKnee;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader glowA;
+uniform shader glowB;
+uniform shader glowC;
+uniform shader glowD;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_glowA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowA.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowA.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowA.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowA.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_glowB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowB.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowB.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowB.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowB.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+
+float4 radialOuterBlur_glowC(float2 st, float radiusPx, float2 texSize) {
+    float2 texel = 1.0 / max(texSize, float2(1.0));
+    half4 sum = glowC.eval((st) * screen.zw + screen.xy) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        float2 direction = float2(cos(angle), sin(angle));
+        float2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        float2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
+        sum += glowC.eval((clamp(st + innerOffset, 0.0, 1.0)) * screen.zw + screen.xy) * 0.05;
+        sum += glowC.eval((clamp(st + outerOffset, 0.0, 1.0)) * screen.zw + screen.xy) * 0.05;
+        weightSum += 0.1;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.5;
+float r2 = glowRadius * glowSpread * 0.5;
+
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 baseRGB = max(src.rgb, 0.0);
+float3 innerGlow = max(glowC.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+float3 outerGlow = max(glowD.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+half3 innerLin = srgbToLinear(innerGlow);
+half3 outerLin = srgbToLinear(outerGlow);
+half3 baseLin = srgbToLinear(baseRGB);
+float baseLum = lum(baseLin);
+half3 totalGlow = innerLin * innerWeight + outerLin * outerWeight * tailWeight;
+totalGlow = mix(innerLin * innerWeight, totalGlow, glowSoftness);
+if (hlGlowStr > 0.00001) {
+float hlMask = smoothstep(hlThreshold - 0.1, hlThreshold + 0.1, baseLum);
+half3 hlGlow = outerLin * hlMask;
+if (abs(hlSaturation - 1.0) > 0.00001) {
+float hlL = lum(hlGlow);
+hlGlow = mix(float3(hlL), hlGlow, hlSaturation);
+}
+totalGlow += hlGlow * hlGlowStr * 0.5;
+}
+if (colorPreserve > 0.00001) {
+float glowLum = lum(totalGlow);
+if (baseLum > 0.00001 && glowLum > 0.00001) {
+half3 baseColor = baseLin / max(baseLum, 0.00001);
+half3 coloredGlow = baseColor * glowLum;
+totalGlow = mix(totalGlow, coloredGlow, colorPreserve * 0.5);
+}
+}
+if (abs(glowSatBoost - 1.0) > 0.00001) {
+float gL = lum(totalGlow);
+totalGlow = mix(float3(gL), totalGlow, glowSatBoost);
+}
+if (abs(glowWarmth) > 0.00001) {
+float gL = lum(totalGlow);
+totalGlow.r += glowWarmth * 0.04 * gL;
+totalGlow.b -= glowWarmth * 0.03 * gL;
+}
+if (glowTintStr > 0.00001) {
+totalGlow = mix(totalGlow, totalGlow * srgbToLinear(glowTint.rgb), glowTintStr);
+}
+if (halStr > 0.00001) {
+float halLum = lum(outerLin);
+float halMask = smoothstep(0.2, 0.6, halLum);
+half3 halation = outerLin * srgbToLinear(halColor.rgb) * halMask;
+totalGlow += halation * halStr * 0.5;
+}
+if (diffAmount > 0.00001) {
+half3 diffGlow = mix(innerLin, outerLin, 0.5);
+float diffHL = smoothstep(0.3, 0.8, baseLum);
+diffGlow *= mix(1.0, diffHL, diffHighlights);
+totalGlow += diffGlow * diffAmount * 0.3;
+}
+totalGlow *= glowAmount;
+totalGlow = 1.0 - exp(-totalGlow * softClipKnee);
+half3 glowSRGB = linearToSrgb(max(totalGlow, 0.0));
+if (glowOnly > 0.5) {
+return float4(clamp(glowSRGB, 0.0, 1.0), 1.0);
+return half4(0.0);
+}
+half3 comp;
+float bm = float(blendMode);
+if (bm < 1.5) {
+comp = baseLin + srgbToLinear(max(glowSRGB, 0.0));
+} else if (bm < 2.5) {
+comp = srgbToLinear(1.0 - (1.0 - baseRGB) * (1.0 - clamp(glowSRGB, 0.0, 1.0)));
+} else if (bm < 3.5) {
+half3 gC = clamp(glowSRGB, 0.0, 1.0);
+half3 r;
+r.r = (gC.r<0.5) ? 2.0*baseRGB.r*gC.r+baseRGB.r*baseRGB.r*(1.0-2.0*gC.r) : 2.0*baseRGB.r*(1.0-gC.r)+sqrt(max(baseRGB.r,0.0))*(2.0*gC.r-1.0);
+r.g = (gC.g<0.5) ? 2.0*baseRGB.g*gC.g+baseRGB.g*baseRGB.g*(1.0-2.0*gC.g) : 2.0*baseRGB.g*(1.0-gC.g)+sqrt(max(baseRGB.g,0.0))*(2.0*gC.g-1.0);
+r.b = (gC.b<0.5) ? 2.0*baseRGB.b*gC.b+baseRGB.b*baseRGB.b*(1.0-2.0*gC.b) : 2.0*baseRGB.b*(1.0-gC.b)+sqrt(max(baseRGB.b,0.0))*(2.0*gC.b-1.0);
+comp = srgbToLinear(r);
+} else {
+comp = max(baseLin, srgbToLinear(max(glowSRGB, 0.0)));
+}
+half3 fin = linearToSrgb(max(comp, 0.0));
+if (abs(filmSaturation - 1.0) > 0.00001) {
+float fl = lum(fin);
+fin = mix(float3(fl), fin, filmSaturation);
+}
+if (abs(filmContrast) > 0.5) {
+float fc = filmContrast / 100.0;
+float fl = lum(fin);
+float sCurve = fl + fc * 0.5 * (fl - 0.5) * (1.0 - abs(fl - 0.5) * 2.0);
+float ratio = sCurve / max(fl, 0.00001);
+fin *= ratio;
+}
+if (abs(filmWarmth) > 0.00001) {
+fin.r += filmWarmth * 0.06;
+fin.b -= filmWarmth * 0.04;
+}
+if (filmFade > 0.00001) {
+fin = fin * (1.0 - filmFade * 0.15) + filmFade * 0.1;
+float fl = lum(fin);
+fin = mix(fin, float3(fl), filmFade * 0.2);
+}
+if (filmGrain > 0.00001) {
+float2 px = floor(acLayerSize * uv);
+float n = noiseHash(px + amTime * 100.0) * 2.0 - 1.0;
+float fl = lum(fin);
+float grainMask = 1.0 - fl * 0.4;
+fin += n * filmGrain * 0.08 * grainMask;
+}
+if (ditherAmt > 0.00001) {
+float2 px = floor(acLayerSize * uv);
+float n1 = fract(sin(dot(px, float2(12.9898, 78.233))) * 43758.5453);
+float n2 = fract(sin(dot(px, float2(24.123, 17.321))) * 12345.6789);
+float n3 = fract(sin(dot(px, float2(93.989, 67.345))) * 98765.4321);
+fin += (float3(n1, n2, n3) - 0.5) * ditherAmt;
+}
+fin = mix(baseRGB, fin, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, src.a);
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-bccfilmglow-86cf, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=glowA, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowSpread;
+uniform float threshold;
+uniform float softKnee;
+uniform float threshGamma;
+uniform float hlGlowStr;
+uniform float hlThreshold;
+uniform float hlSaturation;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float tailWeight;
+uniform float4 glowTint;
+uniform float glowTintStr;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float halStr;
+uniform float4 halColor;
+uniform float diffAmount;
+uniform float diffHighlights;
+uniform float filmGrain;
+uniform float filmFade;
+uniform float filmSaturation;
+uniform float filmContrast;
+uniform float filmWarmth;
+uniform float softClipKnee;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_glowA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return half4(0.0);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = half4(0.0) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += half4(0.0) * wL;
+avg += half4(0.0) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_glowB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return half4(0.0);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = half4(0.0) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += half4(0.0) * wL;
+avg += half4(0.0) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+
+float4 radialOuterBlur_glowC(float2 st, float radiusPx, float2 texSize) {
+    float2 texel = 1.0 / max(texSize, float2(1.0));
+    half4 sum = half4(0.0) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        float2 direction = float2(cos(angle), sin(angle));
+        float2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        float2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
+        sum += half4(0.0) * 0.05;
+        sum += half4(0.0) * 0.05;
+        weightSum += 0.1;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.5;
+float r2 = glowRadius * glowSpread * 0.5;
+
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(src.rgb, 0.0);
+half3 lin = srgbToLinear(rgb);
+float brightness = lum(lin);
+brightness = pow(max(brightness, 0.0), threshGamma);
+float knee = max(softKnee, 0.00001);
+float edge = brightness - threshold + knee;
+edge = clamp(edge / (2.0 * knee), 0.0, 1.0);
+edge *= edge;
+float mask = max(edge, max(brightness - threshold, 0.0));
+mask = mask / max(brightness, 0.00001);
+half3 extracted = rgb * mask;
+return float4(extracted, src.a);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=glowB, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowSpread;
+uniform float threshold;
+uniform float softKnee;
+uniform float threshGamma;
+uniform float hlGlowStr;
+uniform float hlThreshold;
+uniform float hlSaturation;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float tailWeight;
+uniform float4 glowTint;
+uniform float glowTintStr;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float halStr;
+uniform float4 halColor;
+uniform float diffAmount;
+uniform float diffHighlights;
+uniform float filmGrain;
+uniform float filmFade;
+uniform float filmSaturation;
+uniform float filmContrast;
+uniform float filmWarmth;
+uniform float softClipKnee;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader glowA;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_glowA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowA.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowA.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowA.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowA.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_glowB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return half4(0.0);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = half4(0.0) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += half4(0.0) * wL;
+avg += half4(0.0) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+
+float4 radialOuterBlur_glowC(float2 st, float radiusPx, float2 texSize) {
+    float2 texel = 1.0 / max(texSize, float2(1.0));
+    half4 sum = half4(0.0) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        float2 direction = float2(cos(angle), sin(angle));
+        float2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        float2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
+        sum += half4(0.0) * 0.05;
+        sum += half4(0.0) * 0.05;
+        weightSum += 0.1;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.5;
+float r2 = glowRadius * glowSpread * 0.5;
+
+float2 to = float2(1.0 / screen.zw.x, 0.0);
+float ks = r1 * (taps / 10.0);
+return blurPass_glowA(to, uv, ks);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=glowC, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowSpread;
+uniform float threshold;
+uniform float softKnee;
+uniform float threshGamma;
+uniform float hlGlowStr;
+uniform float hlThreshold;
+uniform float hlSaturation;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float tailWeight;
+uniform float4 glowTint;
+uniform float glowTintStr;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float halStr;
+uniform float4 halColor;
+uniform float diffAmount;
+uniform float diffHighlights;
+uniform float filmGrain;
+uniform float filmFade;
+uniform float filmSaturation;
+uniform float filmContrast;
+uniform float filmWarmth;
+uniform float softClipKnee;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader glowA;
+uniform shader glowB;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_glowA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowA.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowA.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowA.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowA.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_glowB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowB.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowB.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowB.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowB.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+
+float4 radialOuterBlur_glowC(float2 st, float radiusPx, float2 texSize) {
+    float2 texel = 1.0 / max(texSize, float2(1.0));
+    half4 sum = half4(0.0) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        float2 direction = float2(cos(angle), sin(angle));
+        float2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        float2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
+        sum += half4(0.0) * 0.05;
+        sum += half4(0.0) * 0.05;
+        weightSum += 0.1;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.5;
+float r2 = glowRadius * glowSpread * 0.5;
+
+float2 to = float2(0.0, 1.0 / screen.zw.y);
+float ks = r1 * (taps / 10.0);
+return blurPass_glowB(to, uv, ks);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=glowD, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowSpread;
+uniform float threshold;
+uniform float softKnee;
+uniform float threshGamma;
+uniform float hlGlowStr;
+uniform float hlThreshold;
+uniform float hlSaturation;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float tailWeight;
+uniform float4 glowTint;
+uniform float glowTintStr;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float halStr;
+uniform float4 halColor;
+uniform float diffAmount;
+uniform float diffHighlights;
+uniform float filmGrain;
+uniform float filmFade;
+uniform float filmSaturation;
+uniform float filmContrast;
+uniform float filmWarmth;
+uniform float softClipKnee;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader glowA;
+uniform shader glowB;
+uniform shader glowC;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_glowA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowA.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowA.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowA.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowA.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_glowB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return glowB.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = glowB.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += glowB.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += glowB.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+
+float4 radialOuterBlur_glowC(float2 st, float radiusPx, float2 texSize) {
+    float2 texel = 1.0 / max(texSize, float2(1.0));
+    half4 sum = glowC.eval((st) * screen.zw + screen.xy) * 0.2;
+    float weightSum = 0.2;
+    for (int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.78539816339;
+        float2 direction = float2(cos(angle), sin(angle));
+        float2 innerOffset = direction * (radiusPx * 0.5) * texel;
+        float2 outerOffset = direction * radiusPx * texel;
+        // Eight evenly spaced directions already cover both sides of the ring.
+        sum += glowC.eval((clamp(st + innerOffset, 0.0, 1.0)) * screen.zw + screen.xy) * 0.05;
+        sum += glowC.eval((clamp(st + outerOffset, 0.0, 1.0)) * screen.zw + screen.xy) * 0.05;
+        weightSum += 0.1;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.5;
+float r2 = glowRadius * glowSpread * 0.5;
+
+float ks = r2 * (taps / 10.0);
+return radialOuterBlur_glowC(uv, ks, screen.zw);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null)], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

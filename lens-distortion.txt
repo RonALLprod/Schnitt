@@ -1,0 +1,55 @@
+EffectDefinition(id=nova.effect.lens-distortion, key=am-lensdistortion-75ad, name=Lens Distortion, category=distort, description=Barrel and pincushion, for correcting or faking a lens., params=[EffectParam(id=strength, label=Curvatura, kind=float, default=0.350000, min=-1.0, max=1.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=fine, label=Curvatura das quinas, kind=float, default=0.000000, min=-0.8, max=0.8, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=zoom, label=Aproximação, kind=float, default=1.000000, min=0.5, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=edgeColor, label=Fora da imagem, kind=color, default=#00000000, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float fine;
+uniform float zoom;
+uniform float4 edgeColor;
+
+
+half4 main(float2 coord) {
+    float2 offset = (AcScreenNorm(coord) - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0) / max(zoom, 0.01);
+    float radius2 = dot(offset, offset);
+
+    float2 warped = offset * (1.0 + strength * radius2 + fine * radius2 * radius2);
+    warped /= float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float2 sampleUv = warped + 0.5;
+
+    // Sem esta verificação, o `clamp` esticaria o pixel da borda por toda a área
+    // que sobrou — o que parece um borrão sujo em vez de uma imagem que acabou.
+    if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
+        return edgeColor;
+        return half4(0.0);
+    }
+
+    return image.eval((sampleUv) * screen.zw + screen.xy);
+}
+
+    , native=false, status=ok, since=null, presets=[], page=am-lensdistortion-75ad, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={inputImg=content}, applyToChildren=false)

@@ -1,0 +1,268 @@
+EffectDefinition(id=nova.effect.sglowaura, key=am-sglowaura-6d97, name=S_GlowAura, category=other, description=Sapphire's GlowAura: colored aura lines around the bright areas, following their contours, as in After Effects., params=[EffectParam(id=brightness, label=Brightness, kind=float, default=0.800000, min=0.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=color, label=Color, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=outerBrightness, label=Outer Brightness, kind=float, default=1.000000, min=0.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSaturation, label=Glow Saturation, kind=float, default=1.000000, min=-2.0, max=8.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Threshold, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=thresholdAddColor, label=Threshold Add Color, kind=color, default=#ff000000, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWidth, label=Glow Width, kind=float, default=96.000000, min=0.0, max=720.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=subpixel, label=Subpixel, kind=switch, default=true, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=frequency, label=Frequency, kind=float, default=8.000000, min=0.0, max=50.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=frequencyRed, label=Frequency Red, kind=float, default=1.000000, min=0.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=frequencyGreen, label=Frequency Green, kind=float, default=1.000000, min=0.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=frequencyBlue, label=Frequency Blue, kind=float, default=1.000000, min=0.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phase, label=Phase, kind=float, default=0.000000, min=-5.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phaseSpeed, label=Phase Speed, kind=float, default=1.000000, min=-10.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phaseRed, label=Phase Red, kind=float, default=0.200000, min=-5.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phaseGreen, label=Phase Green, kind=float, default=0.100000, min=-5.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phaseBlue, label=Phase Blue, kind=float, default=0.000000, min=-5.0, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=twist, label=Twist, kind=float, default=1.000000, min=-20.0, max=20.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=show, label=Show, kind=choice, default=0.000000, min=0.0, max=1.0, step=1.0, percent=false, options=[Result, Threshold], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=combine, label=Combine, kind=choice, default=2.000000, min=0.0, max=4.0, step=1.0, percent=false, options=[Mult, Add, Screen, Difference, Overlay], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0, 2.0, 3.0, 4.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=affectAlpha, label=Affect Alpha, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowFromAlpha, label=Glow From Alpha, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowUnderSource, label=Glow Under Source, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=lightBackground, label=Light Background, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=sourceOpacity, label=Source Opacity, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=bgBrightness, label=Bg Brightness, kind=float, default=1.000000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=invertMatte, label=Invert Matte, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=opacity, label=Opacity, kind=choice, default=1.000000, min=0.0, max=2.0, step=1.0, percent=false, options=[All Opaque, Normal, As Premult], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0, 2.0], section=null, header=false, slider=null, drag=0.0)], sksl=int2 amMinI2(int2 a, int2 b) { return int2(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y); }
+int2 amMaxI2(int2 a, int2 b) { return int2(a.x > b.x ? a.x : b.x, a.y > b.y ? a.y : b.y); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader bgImg;
+uniform float2 bgImgSize;
+uniform shader matteImg;
+uniform float2 matteImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float brightness;
+uniform float4 color;
+uniform float outerBrightness;
+uniform float glowSaturation;
+uniform float threshold;
+uniform float4 thresholdAddColor;
+uniform float glowWidth;
+uniform float subpixel;
+uniform float frequency;
+uniform float frequencyRed;
+uniform float frequencyGreen;
+uniform float frequencyBlue;
+uniform float phase;
+uniform float phaseSpeed;
+uniform float phaseRed;
+uniform float phaseGreen;
+uniform float phaseBlue;
+uniform float twist;
+uniform float show;
+uniform float combine;
+uniform float affectAlpha;
+uniform float glowFromAlpha;
+uniform float glowUnderSource;
+uniform float lightBackground;
+uniform float sourceOpacity;
+uniform float bgBrightness;
+uniform float invertMatte;
+uniform float opacity;
+
+const float LARGURA_MAX = 720.0;     // a maior largura do desfoque, em px do buffer
+
+// Os sliders do Sapphire chegam em ponto fixo 16.16 (medido no S_Hotspots: o 0,3 é 0,3000031 no AE).
+float fixo(float v) { return floor(v * 65536.0 + 0.5) / 65536.0; }
+
+// ---- a camada do AE no buffer --------------------------------------------------------------
+ivec2 gT;          // o buffer
+ivec2 gN;          // a camada do AE dentro dele, em px
+ivec2 gInicio;     // o canto da camada no buffer
+float gEscala;     // a prévia reduzida (o Glow Width é em px da composição)
+
+void preparar() {
+    gT = ivec2(acLayerSize);
+    gN = clamp(ivec2(floor(max(float2(1.0), float2(0.001)) * float2(gT) + 0.5)), ivec2(1), gT);
+    gInicio = (gT - gN) / 2;
+    gEscala = (acLayerSize.x / max(screen.zw.x, 1.0)) > 0.0 ? (acLayerSize.x / max(screen.zw.x, 1.0)) : 1.0;
+}
+
+/** Espelha o índice na camada repetindo o pixel da borda (abc|cba), quantas voltas forem. */
+int espelhar(int i, int n) {
+    if (i >= 0 && i < n) return i;
+    int p = 2 * n;
+    i = i - (i / p) * p; if (i < 0) i += p;
+    return i < n ? i : p - 1 - i;
+}
+
+ivec2 naCamada(ivec2 q) {
+    return gInicio + ivec2(espelhar(q.x, gN.x), espelhar(q.y, gN.y));
+}
+
+// ---- um float inteiro nos 4 bytes do texel ---------------------------------------------------
+float4 guardar(float f) {
+    uint b = floatBitsToUint(f);
+    return float4(float(b & 255u), float((b >> 8u) & 255u), float((b >> 16u) & 255u), float(b >> 24u)) / 255.0;
+}
+
+float lido(float4 c) {
+    uvec4 b = uvec4(floor(c * 255.0 + 0.5));
+    return uintBitsToFloat(b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u));
+}
+
+// ---- a fonte --------------------------------------------------------------------------------
+// Opacity (medido no S_Hotspots): Normal (1) trabalha na cor pré-multiplicada; All Opaque (0) e As Premult
+// (2), na cor reta.
+float4 entrada(ivec2 p) {
+    float4 s = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return opacity == 1 ? float4(s.rgb * s.a, s.a) : s;
+}
+
+bool temMatte() { return int2(max(acLayerSize, float2(1.0))).x > 1; }
+bool temFundo() { return int2(max(acLayerSize, float2(1.0))).x > 1; }
+
+// As camadas de entrada no lugar delas na composição, pré-multiplicadas.
+
+
+float3 limiarTh() { return fixo(threshold) + floor(thresholdAddColor.rgb * 255.0 + 0.5) / 255.0; }
+
+// bw = max(0, monochrome(s − th)), na ordem do plugin
+float bw(ivec2 p) {
+    half4 e = entrada(p);
+    half3 s = mix(e.rgb, float3(e.a), fixo(glowFromAlpha));
+    // a Matte (medido): a cor pré-multiplicada dela, canal a canal, multiplica a fonte antes de tudo
+    if (temMatte()) {
+        half3 m = camada(matteImg, p).rgb;
+        s *= (invertMatte > 0.5) ? 1.0 - m : m;
+    }
+    half3 c = s - limiarTh();
+    return max(0.0, (0.3125 * c.r + 0.5 * c.g) + 0.1875 * c.b);
+}
+
+float escalaK() {
+    half3 th = limiarTh();
+    return 4.0 / max(0.01, 1.0 - min(th.r, min(th.g, th.b)));
+}
+
+// A largura do desfoque em px do buffer.
+float larguraPx() {
+    float w = fixo(glowWidth) * gEscala;
+    if (subpixel <= 0.5) w = floor(w + 0.5);
+    return clamp(w, 0.0, LARGURA_MAX);
+}
+
+/**
+ * Uma das três caixas (`qual` = 0, 1, 2) de um eixo, lendo o passe anterior. Largura inteira W -> raios
+ * (W + 2 − qual) div 3, que somam W; com a largura quebrada só a caixa (⌊W⌋ mod 3) cresce, e ela leva as duas
+ * pontas com o peso da fração: (1 − f)·caixa(r) + f·caixa(r + 1).
+ */
+float caixa(ivec2 q, bool emX, int qual, bool deA) {
+    float w = larguraPx();
+    int a = int(floor(w));
+    float f = w - float(a);
+    int r = (a + 2 - qual) / 3;
+    bool cresce = f > 0.0 && a - (a / 3) * 3 == qual;
+    float soma = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int d = (-r) + (1) * __n0; if (!(d <= r)) break; 
+        ivec2 p = naCamada(q + (emX ? ivec2(d, 0) : ivec2(0, d)));
+        soma += lido(deA ? texelFetch(ga, p, 0) : texelFetch(gb, p, 0));
+    }
+    float n = float(2 * r + 1);
+    if (!cresce) return soma / n;
+    ivec2 e = naCamada(q - (emX ? ivec2(r + 1, 0) : ivec2(0, r + 1)));
+    ivec2 g = naCamada(q + (emX ? ivec2(r + 1, 0) : ivec2(0, r + 1)));
+    float pontas = deA ? lido(texelFetch(ga, e, 0)) + lido(texelFetch(ga, g, 0)) : lido(texelFetch(gb, e, 0)) + lido(texelFetch(gb, g, 0));
+    return soma * ((1.0 - f) / n + f / (n + 2.0)) + pontas * (f / (n + 2.0));
+}
+
+float picEm(ivec2 q) { return lido(texelFetch(ga, gInicio + q, 0)); }
+
+// grad_direction (0x180b72be0): diferença central; na borda da camada, um lado só vezes 2.
+float direcao(ivec2 q, float p0) {
+    float gx, gy;
+    if (gN.x < 2) gx = 0.0;
+    else if (q.x == 0) gx = (picEm(q + ivec2(1, 0)) - p0) * 2.0;
+    else if (q.x == gN.x - 1) gx = (p0 - picEm(q - ivec2(1, 0))) * 2.0;
+    else gx = picEm(q + ivec2(1, 0)) - picEm(q - ivec2(1, 0));
+    // a linha de CIMA da imagem menos a de baixo; no buffer de conteúdo a linha 0 é o topo, numa cena
+    // guardada de pé (0) é a base
+    int cima = 0 == 1 ? 1 : -1;
+    int yc = q.y + cima, yb = q.y - cima;
+    if (gN.y < 2) gy = 0.0;
+    else if (yc < 0 || yc >= gN.y) gy = (p0 - picEm(ivec2(q.x, yb))) * 2.0;
+    else if (yb < 0 || yb >= gN.y) gy = (picEm(ivec2(q.x, yc)) - p0) * 2.0;
+    else gy = picEm(ivec2(q.x, yc)) - picEm(ivec2(q.x, yb));
+    if (gx * gx + gy * gy < 1e-8) return 0.0;
+    float t = atan(gy, gx) * 0.15915494;
+    return t - floor(t);
+}
+
+float4 tela(half4 a, half4 b) { return a + b - a * b; }
+float tela(float a, float b) { return a + b - a * b; }
+
+// Combine (glow_rgba_combine; medido: o Overlay vale nos quatro canais, decidido pela base)
+float4 combinar(half4 g, half4 b) {
+    if (combine == 4) return mix(2.0 * g * b, 1.0 - 2.0 * (1.0 - g) * (1.0 - b), float4(greaterThanEqual(b, float4(0.5))));
+    if (combine == 3) return float4(abs(g.rgb - b.rgb), tela(g.a, b.a));
+    if (combine == 2) return tela(g, b);
+    if (combine == 1) return g + b;
+    return g * b;
+}
+
+half4 main(float2 coord) {
+    preparar();
+    ivec2 t = amMinI2(ivec2(floor(AcScreenNorm(coord) * float2(gT))), gT - ivec2(1));
+    ivec2 q = t - gInicio;
+    bool fora = any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, gN));
+
+    if (0 == 0) {
+        return fora ? float4(0.0) : guardar(bw(t));
+        return half4(0.0);
+    }
+    if (0 <= 6) {
+        // 1..3 em x, 4..6 em y; os passes ímpares leem ga, os pares gb
+        float c = fora ? 0.0 : caixa(q, 0 <= 3, (0 - 1) - ((0 - 1) / 3) * 3, (0 & 1) == 1);
+        return guardar(0 == 6 ? escalaK() * c : c);
+        return half4(0.0);
+    }
+
+    float4 s = image.eval(screen.xy + (vec2(t) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    if (fora) {
+        return s;
+        return half4(0.0);
+    }
+    half4 S = entrada(t);
+    half4 r;
+    if (show == 1) {
+        r = float4(float3(bw(t) * escalaK()), 1.0);
+    } else {
+        float p0 = picEm(q);
+        // a largura interna do Sapphire (medido): px ÷ (largura da camada ÷ 8)
+        float wn = fixo(glowWidth) / (float(gN.x) / gEscala / 8.0);
+        float a = direcao(q, p0) + p0 * (wn * fixo(twist) / 4.0);
+        half3 ph = fixo(phase) + float3(fixo(phaseRed), fixo(phaseGreen), fixo(phaseBlue)) + fixo(phaseSpeed) * amTime;
+        half3 fq = fixo(frequency) * float3(fixo(frequencyRed), fixo(frequencyGreen), fixo(frequencyBlue));
+        half3 g = 0.5 + 0.5 * sin(6.2831853 * (a * fq - ph));
+        float sat = fixo(glowSaturation);
+        float luma = (0.3125 * g.r + 0.5 * g.g) + 0.1875 * g.b;
+        g = g * sat + luma * (1.0 - sat);
+        half3 luz = g * min(1.0, p0 * (4.0 * fixo(outerBrightness) * wn)) * (fixo(brightness) * color.rgb);
+
+        // glow_rgba_combine (da definição; medido: um canal negativo da luz não escurece)
+        float claro = fixo(lightBackground);
+        bool fundo = temFundo();
+        half4 B = fundo ? camada(bgImg, t) : float4(0.0);
+        half3 glowB = max(luz, float3(0.0)) * (1.0 + (2.0 * (fundo ? B.rgb : S.rgb) - 1.0) * claro);
+        half4 gl = float4(glowB, amMaxI2(glowB.r, max(glowB.g, glowB.b)) * fixo(affectAlpha));
+        half4 src = S * fixo(sourceOpacity);
+        half4 back = float4(B.rgb * fixo(bgBrightness), B.a);
+        half4 fonteNoFundo = src + back * (1.0 - src.a);
+        half4 sobreFonte = combinar(gl, fonteNoFundo);
+        half4 sobreFundo = combinar(gl, back);
+        half4 x = mix(sobreFonte, fonteNoFundo + gl, claro);
+        half4 y = mix(sobreFundo, back + gl, claro);
+        y = src + y * (1.0 - src.a);
+        r = mix(x, y, tela(fixo(glowUnderSource), claro));
+    }
+    r = clamp(r, 0.0, 1.0);
+    if (opacity == 0) r.a = 1.0;
+    // As Premult (medido): o resultado pré-multiplicado sai como cor reta
+    half3 reta = opacity == 2 ? r.rgb : (r.a > 0.0 ? min(r.rgb / r.a, float3(1.0)) : float3(0.0));
+    // a saída em níveis inteiros, arredondada como o AE de 8 bpc
+    return float4(floor(reta * 255.0 + 0.5) / 255.0, r.a);
+}
+, native=false, status=ok, since=null, presets=[], page=am-sglowaura-6d97, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={inputImg=content, ga=buffer, gb=buffer, bgImg=layer, matteImg=layer}, applyToChildren=false)

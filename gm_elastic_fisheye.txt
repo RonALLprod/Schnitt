@@ -1,0 +1,38 @@
+EffectDefinition(id=com.goldmotion.effects.v51.elasticfisheye, key=am-elasticfisheye-6450, name=GM Elastic Fisheye, category=distort, description=High-quality barrel/pincushion lens with elastic edge falloff, squeeze and chromatic correction., params=[EffectParam(id=center, label=Center, kind=point, default=0.500000,0.500000, min=-100000.0, max=100000.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=distortion, label=Distortion, kind=float, default=0.450000, min=-2.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=elasticity, label=Elasticity, kind=float, default=0.350000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=radius, label=Radius, kind=float, default=0.750000, min=0.05, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=squeeze, label=Anamorphic Squeeze, kind=float, default=1.000000, min=0.2, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=chromaticPx, label=Chromatic Edge, kind=float, default=1.000000, min=0.0, max=20.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=mixAmount, label=Mix, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float distortion;
+uniform float elasticity;
+uniform float radius;
+uniform float squeeze;
+uniform float chromaticPx;
+uniform float mixAmount;
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float2 q=uv-center;q.x*=squeeze*acScreenSize.x/max(acScreenSize.y,1.0);float r=length(q)/max(radius,.001),mask=1.0-smoothstep(.85,1.15,r);float k=1.0+distortion*r*r+elasticity*r*r*r*r;float2 w=(q/k);w.x/=squeeze*acScreenSize.x/max(acScreenSize.y,1.0);w+=center;float2 dir=normalize(q+float2(.0001))*chromaticPx/sz*r;float4 src=image.eval((uv) * screen.zw + screen.xy),mid=image.eval((clamp(w,0.0,1.0)) * screen.zw + screen.xy);float3 rgb=float3(image.eval((clamp(w+dir,0.0,1.0)) * screen.zw + screen.xy).r,mid.g,image.eval((clamp(w-dir,0.0,1.0)) * screen.zw + screen.xy).b);return float4(mix(src.rgb,rgb,mixAmount*mask),mix(src.a,mid.a,mixAmount*mask));}, native=false, status=ok, since=null, presets=[], page=am-elasticfisheye-6450, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

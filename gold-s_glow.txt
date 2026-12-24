@@ -1,0 +1,74 @@
+EffectDefinition(id=com.alightcreative.effects.s_glow, key=am-sglow-52d8, name=S_Glow, category=other, description=Ultra-smooth Gaussian glow with dithering, non-linear distribution, and chromatic falloff., params=[EffectParam(id=brightness, label=Brightness, kind=float, default=2.400000, min=0.0, max=10.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Threshold, kind=float, default=0.420000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWidth, label=Glow Width, kind=float, default=0.700000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthX, label=Width X, kind=float, default=1.000000, min=0.0, max=5.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthY, label=Width Y, kind=float, default=1.000000, min=0.0, max=5.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=dispersion, label=Dispersion, kind=float, default=1.000000, min=0.0, max=5.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=quality, label=Samples, kind=float, default=100.000000, min=8.0, max=1000.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blend, label=Blend, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float brightness;
+uniform float threshold;
+uniform float glowWidth;
+uniform float widthX;
+uniform float widthY;
+uniform float dispersion;
+uniform float quality;
+uniform float blend;
+float dither(float2 uv) {
+return fract(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453) * 0.004;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord).xy;
+float aspect = acScreenSize.x / acScreenSize.y;
+float4 source = image.eval((uv) * screen.zw + screen.xy);
+half3 glowSum = float3(0.0);
+float totalWeight = 0.0;
+int samples = int(quality);
+half3 colorWeights = float3(1.0, 1.0 + dispersion * 0.4, 1.0 + dispersion * 1.2);
+for(int i = 0; i < 64; i++) {
+if (i >= samples) break;
+float fraction = float(i) / float(samples);
+float angle = float(i) * 2.3999632;
+float dist = pow(fraction, 0.8);
+float2 dir = float2(cos(angle), sin(angle));
+float2 scale = float2(widthX, widthY) * glowWidth * 0.12;
+scale.x /= aspect;
+float weight = exp(-dist * dist * 5.0);
+float2 uvR = uv + dir * dist * scale * colorWeights.r;
+float2 uvG = uv + dir * dist * scale * colorWeights.g;
+float2 uvB = uv + dir * dist * scale * colorWeights.b;
+float r = max(image.eval((uvR) * screen.zw + screen.xy).r - threshold, 0.0);
+float g = max(image.eval((uvG) * screen.zw + screen.xy).g - threshold, 0.0);
+float b = max(image.eval((uvB) * screen.zw + screen.xy).b - threshold, 0.0);
+glowSum += float3(r, g, b) * weight;
+totalWeight += weight;
+}
+half3 finalGlow = (glowSum / totalWeight) * brightness;
+finalGlow += dither(uv);
+half3 result = 1.0 - (1.0 - source.rgb) * (1.0 - finalGlow);
+result = pow(max(result, 0.0), float3(0.95));
+half4 finalColor = float4(result, source.a);
+return mix(source, finalColor, blend);
+}, native=false, status=ok, since=null, presets=[], page=am-sglow-52d8, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

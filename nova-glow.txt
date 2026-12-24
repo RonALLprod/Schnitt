@@ -1,0 +1,257 @@
+EffectDefinition(id=nova.effect.glow, key=am-glow-f38e, name=Glow, category=other, description=Bloom from the bright parts., params=[EffectParam(id=threshold, label=Threshold, kind=float, default=0.650000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=radius, label=Raio, kind=float, default=16.000000, min=1.0, max=80.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=intensity, label=Intensidade, kind=float, default=1.000000, min=0.0, max=4.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tint, label=Cor do brilho, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float intensity;
+uniform float4 tint;
+uniform shader bright;
+uniform shader blurH;
+uniform shader blurV;
+float2 amCoord;
+
+
+const int TAPS = 9;
+const float WEIGHTS[9] = float[9](
+    0.0162162162, 0.0540540541, 0.1216216216, 0.1945945946,
+    0.2270270270,
+    0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162
+);
+
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+
+    float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float4 light = blurV.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Soma (linear dodge) e não mistura: luz se ACUMULA. Misturar deixaria a
+    // imagem de baixo mais fraca, que é o oposto do que brilho faz.
+    half3 luz = clamp(light.rgb * tint.rgb * intensity, 0.0, 1.0);
+    half3 rgb = clamp(base.rgb + light.rgb * tint.rgb * intensity, 0.0, 1.0);
+
+    // O alpha também cresce, senão o brilho não vaza para fora da silhueta da
+    // camada — e vazar para fora é justamente a graça. Fora dela é SÓ a luz (não a cor escondida do pixel
+    // transparente), e o alfa é screen(alfa da camada, maior canal da luz), como o Unmult do Deep Glow do AE.
+    // Sobre a camada opaca, nada muda.
+    float alpha = 1.0 - (1.0 - base.a) * (1.0 - max(luz.r, max(luz.g, luz.b)));
+    half3 pre = rgb * base.a + luz * (1.0 - base.a);
+
+    return alpha > 0.0 ? float4(min(pre / alpha, float3(1.0)), alpha) : float4(0.0);
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-glow-f38e, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=bright, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float intensity;
+uniform float4 tint;
+float2 amCoord;
+
+
+const int TAPS = 9;
+const float WEIGHTS[9] = float[9](
+    0.0162162162, 0.0540540541, 0.1216216216, 0.1945945946,
+    0.2270270270,
+    0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162
+);
+
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        float luma = dot(color.rgb, float3(0.299, 0.587, 0.114));
+        // Reescala o que sobrou acima do limiar para 0..1, senão um limiar alto
+        // deixaria o brilho quase invisível.
+        // Pesado pelo alfa: a cor do motor é reta, e o pixel transparente de um PNG recortado ainda guarda a cor
+        // do fundo apagado — sem isto ela acendia o brilho (o mesmo do Deep Glow, 23/10/2026).
+        float excess = max(luma - threshold, 0.0) / max(1.0 - threshold, 0.001) * color.a;
+        return float4(color.rgb * excess, excess);
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=blurH, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float intensity;
+uniform float4 tint;
+uniform shader bright;
+float2 amCoord;
+
+
+const int TAPS = 9;
+const float WEIGHTS[9] = float[9](
+    0.0162162162, 0.0540540541, 0.1216216216, 0.1945945946,
+    0.2270270270,
+    0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162
+);
+
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        return blurPass(bright, float2(1.0, 0.0));
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=blurV, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float intensity;
+uniform float4 tint;
+uniform shader bright;
+uniform shader blurH;
+float2 amCoord;
+
+
+const int TAPS = 9;
+const float WEIGHTS[9] = float[9](
+    0.0162162162, 0.0540540541, 0.1216216216, 0.1945945946,
+    0.2270270270,
+    0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162
+);
+
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        return blurPass(blurH, float2(0.0, 1.0));
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null)], images={}, repeat=null, condition=null, resourcePaths={inputImg=content, bright=buffer, blurH=buffer, blurV=buffer}, applyToChildren=false)

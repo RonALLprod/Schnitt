@@ -1,0 +1,62 @@
+EffectDefinition(id=com.goldmotion.effects.opticcompensation, key=am-opticcompensation-4009, name=GM Optic Compensation, category=distort, description=Applies lens barrel or pincushion distortion (optic compensation)., params=[EffectParam(id=fov, label=Field of View, kind=float, default=50.000000, min=0.0, max=150.0, step=0.5, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=reverse, label=Reverse Distortion, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=center, label=View Center, kind=point, default=0.500000,0.500000, min=-100000.0, max=100000.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=scale, label=Scale, kind=float, default=1.000000, min=0.1, max=5.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=alpha, label=Opacity, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fov;
+uniform float reverse;
+uniform float2 center;
+uniform float scale;
+uniform float alpha;
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float aspect = acScreenSize.x / max(acScreenSize.y, 1.0);
+float2 st = uv;
+st.x *= aspect;
+float2 c = float2(center.x * aspect, center.y);
+float2 diff = st - c;
+float dist = length(diff);
+float distortionAmount = fov / 100.0;
+float r;
+if (reverse > 0.5) {
+r = dist * (1.0 - distortionAmount * (dist * dist));
+} else {
+r = dist * (1.0 + distortionAmount * (dist * dist));
+}
+float2 dir = diff / max(dist, 0.0001);
+float2 newSt = c + dir * r;
+float2 sampleUv = newSt;
+sampleUv.x /= aspect;
+sampleUv = (sampleUv - center) / max(scale, 0.001) + center;
+float4 finalColor = image.eval((clamp(sampleUv, 0.0, 1.0)) * screen.zw + screen.xy);
+if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
+finalColor = float4(0.0);
+}
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+return mix(original, finalColor, alpha);
+}, native=false, status=ok, since=null, presets=[], page=am-opticcompensation-4009, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

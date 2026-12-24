@@ -1,0 +1,65 @@
+EffectDefinition(id=com.alightcreative.effects.findedges-edgeglow, key=am-findedgesedgeglow-faaf, name=effect findedges name, category=other, description=effect findedges desc, params=[EffectParam(id=smoothing, label=effect param smoothing, kind=float, default=1.000000, min=1.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=effect param threshold, kind=float, default=0.000000, min=0.0, max=1.0, step=0.001, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=invert, label=effect param invert, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        half4 main(float2 coord) {
+
+            float2 st = AcScreenNorm(coord);
+            float2 fragSize = float2(1.)/acLayerSize * smoothing;
+            float w  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float e  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float n  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float s  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float nw  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float ne  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float sw  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+            float se  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+
+            float v = nw * 3. + n * 10. + ne * 3. + sw * -3. + s * -10. + se * -3.;
+            float h = nw * -3. + w * -10. + sw * -3. + ne * 3. + e * 10. + se * 3.;
+            float g = clamp(sqrt(h*h + v*v)-threshold, 0., 1.);
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+            if (invert > 0.5) {
+                return float4(1.-g,1.-g,1.-g,1.) * texColor.a;
+            } else {
+                return float4(g,g,g,1.) * texColor;
+            }
+
+        }
+
+    , native=false, status=ok, since=null, presets=[], page=am-findedgesedgeglow-faaf, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

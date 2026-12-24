@@ -1,0 +1,199 @@
+EffectDefinition(id=nova.effect.sglow, key=am-sglow-874e, name=S_Glow, category=other, description=Sapphire's Glow: light from the areas above the threshold, with separate red, green and blue widths., params=[EffectParam(id=brightness, label=Brightness, kind=float, default=2.000000, min=0.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=color, label=Color, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Threshold, kind=float, default=0.500000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=thresholdAddColor, label=Threshold Add Color, kind=color, default=#ff000000, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWidth, label=Glow Width, kind=float, default=96.000000, min=0.0, max=480.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthX, label=Width X, kind=float, default=1.000000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthY, label=Width Y, kind=float, default=1.000000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthRed, label=Width Red, kind=float, default=1.000000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthGreen, label=Width Green, kind=float, default=1.200000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=widthBlue, label=Width Blue, kind=float, default=1.400000, min=0.0, max=4.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=subpixel, label=Subpixel, kind=switch, default=true, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=show, label=Show, kind=choice, default=0.000000, min=0.0, max=1.0, step=1.0, percent=false, options=[Result, Threshold], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=combine, label=Combine, kind=choice, default=2.000000, min=0.0, max=4.0, step=1.0, percent=false, options=[Mult, Add, Screen, Difference, Overlay], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0, 2.0, 3.0, 4.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=edgeMode, label=Edge Mode, kind=choice, default=1.000000, min=0.0, max=1.0, step=1.0, percent=false, options=[Transparent, Reflect], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[0.0, 1.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=affectAlpha, label=Affect Alpha, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowFromAlpha, label=Glow From Alpha, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowUnderSource, label=Glow Under Source, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=sourceOpacity, label=Source Opacity, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float brightness;
+uniform float4 color;
+uniform float threshold;
+uniform float4 thresholdAddColor;
+uniform float glowWidth;
+uniform float widthX;
+uniform float widthY;
+uniform float widthRed;
+uniform float widthGreen;
+uniform float widthBlue;
+uniform float subpixel;
+uniform float show;
+uniform float combine;
+uniform float edgeMode;
+uniform float affectAlpha;
+uniform float glowFromAlpha;
+uniform float glowUnderSource;
+uniform float sourceOpacity;
+
+const float RAIO_MAX = 240.0;         // o maior raio de uma caixa (largura de um canal até ~720 px)
+
+/**
+ * A luz num buffer de 8 bits, como mantissa e expoente: a cauda do halo vale milésimos, e são seis passes em
+ * fila — com 8 bits diretos o erro de cada um se somava. O maior canal fica entre 0,5 e 1 (guardado com raiz)
+ * e o alfa leva a potência de dois.
+ */
+float4 codificar(half3 l) {
+    l = max(l, float3(0.0));
+    float m = max(l.r, max(l.g, l.b));
+    if (m < 1e-9) return float4(0.0);
+    float e = clamp(ceil(log2(m)), -30.0, 2.0);
+    return float4(sqrt(min(l / exp2(e), float3(1.0))), (e + 32.0) / 255.0);
+}
+
+float3 decodificar(half4 t) {
+    if (t.a <= 0.0) return float3(0.0);
+    return t.rgb * t.rgb * exp2(floor(t.a * 255.0 + 0.5) - 32.0);
+}
+
+/**
+ * O limiar (medido): a cor pré-multiplicada vezes UM fator — a soma do que cada canal passa do limiar dele,
+ * sobre a soma dos canais, com o (1 − limiar) que leva o branco de volta a 1. A cor somada ao limiar entra em
+ * 8 bits, como no plugin.
+ */
+float3 corDoLimiar(ivec2 p) {
+    float4 t = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    half3 c = max(t.rgb * t.a, float3(0.0));
+    return mix(c, float3(t.a), clamp(glowFromAlpha, 0.0, 1.0));
+}
+float fatorDoLimiar(half3 c) {
+    float soma = c.r + c.g + c.b;
+    if (soma < 1e-6) return 0.0;
+    half3 passa = max(c - (threshold + floor(thresholdAddColor.rgb * 255.0 + 0.5) / 255.0), float3(0.0));
+    return (passa.r + passa.g + passa.b) / soma / max(1.0 - threshold, 1e-6);
+}
+float3 limiar(ivec2 p) {
+    half3 c = corDoLimiar(p);
+    return c * fatorDoLimiar(c);
+}
+
+/**
+ * (desempenho, 0.805.0) O fator do limiar é uma conta por pixel, mas a 1ª caixa o refazia em cada amostra (~90 por
+ * pixel com a largura de fábrica: 28 dos 37 ms do passe na GPU do PC). O passe 0 o guarda inteiro — os 32 bits do
+ * float nos 4 bytes do texel — e a caixa só multiplica a cor da fonte por ele: o mesmo número de antes.
+ */
+float4 guardarFator(float f) {
+    uint b = floatBitsToUint(f);
+    return float4(float(b & 255u), float((b >> 8u) & 255u), float((b >> 16u) & 255u), float(b >> 24u)) / 255.0;
+}
+float3 limiarGuardado(ivec2 p) {
+    uvec4 b = uvec4(texelFetch(gb, p, 0) * 255.0 + 0.5);
+    return corDoLimiar(p) * uintBitsToFloat(b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u));
+}
+
+/** Espelha o índice repetindo o pixel da borda (medido: o Reflect do plugin). */
+int espelhar(int i, int n) {
+    int p = 2 * n;
+    i = i - (i / p) * p; if (i < 0) i += p;
+    return i < n ? i : p - 1 - i;
+}
+
+/**
+ * O que o passe `passo` lê: a fonte com o limiar, ou o buffer do passe anterior. O espelho (com divisão inteira)
+ * só para o tap que cai FORA da imagem: dentro, ele devolve o próprio índice (0.569.0: 72 → 44 ms na GPU do PC).
+ */
+float3 ler(int passo, ivec2 p, ivec2 T) {
+    bool fora = p.x < 0 || p.y < 0 || p.x >= T.x || p.y >= T.y;
+    if (edgeMode == 1 && fora) p = ivec2(espelhar(p.x, T.x), espelhar(p.y, T.y));
+    else if (p.x < 0 || p.y < 0 || p.x >= T.x || p.y >= T.y) return float3(0.0);
+    if (passo == 0) return limiarGuardado(p);
+    if ((passo & 1) == 1) return decodificar(texelFetch(ga, p, 0));
+    return decodificar(texelFetch(gb, p, 0));
+}
+
+/**
+ * Uma das três caixas (`qual` = 0, 1, 2) de um eixo. Medido: largura inteira W -> raios que somam W, o mais
+ * parelhos possível; de W para W + 1 só a caixa (W mod 3) cresce, e a largura quebrada mistura as duas —
+ * o que dá a caixa de raio r com mais uma ponta de peso menor.
+ */
+float3 caixa(int passo, ivec2 p, ivec2 T, bool vertical, int qual) {
+    float3 w = glowWidth * (acLayerSize.x / max(screen.zw.x, 1.0)) * float3(widthRed, widthGreen, widthBlue) * (vertical ? widthY : widthX);
+    w = clamp(w, float3(0.0), float3(3.0 * RAIO_MAX));
+    half3 a = (subpixel > 0.5) ? floor(w) : floor(w + 0.5);
+    half3 f = (subpixel > 0.5) ? w - a : float3(0.0);
+    half3 r = floor((a + float(2 - qual)) / 3.0 + 1e-4);
+    half3 cresce = float3(equal(a - 3.0 * floor(a / 3.0 + 1e-4), float3(float(qual))));
+    f *= cresce;
+    half3 dentro = (1.0 - f) / (2.0 * r + 1.0) + f / (2.0 * r + 3.0);
+    half3 ponta = f / (2.0 * r + 3.0);
+    int alcance = int(max(r.r, max(r.g, r.b))) + 1;
+    // Até o menor raio, todo canal está dentro da caixa: o peso é `dentro` (a conta de baixo daria o mesmo,
+    // `dentro · 1 + ponta · 0`). A soma continua na MESMA ordem, de −alcance a +alcance: somar o miolo à parte
+    // mudaria o arredondamento (0.569.0: 44 → 37 ms).
+    int miolo = int(min(r.r, min(r.g, r.b)));
+    half3 soma = float3(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-alcance) + (1) * __n0; if (!(i <= alcance)) break; 
+        half3 peso = dentro;
+        if (i < -miolo || i > miolo) {
+            float d = abs(float(i));
+            float3 naCaixa = step(float3(d), r + 0.5);
+            peso = dentro * naCaixa + ponta * (step(float3(d), r + 1.5) - naCaixa);
+            if (peso.r + peso.g + peso.b <= 0.0) continue;
+        }
+        soma += peso * ler(passo, p + (vertical ? ivec2(0, i) : ivec2(i, 0)), T);
+    }
+    return soma;
+}
+
+half4 main(float2 coord) {
+    ivec2 T = ivec2(acLayerSize);
+    ivec2 p = ivec2(min(floor(AcScreenNorm(coord) * float2(T)), float2(T) - 1.0));
+
+    if (0 == 0) { return guardarFator(fatorDoLimiar(corDoLimiar(p))); return half4(0.0); }
+
+    // ---- 1..6: as caixas ----
+    int passo = 0 - 1;
+    if (passo < 6) {
+        bool vertical = passo >= 3;
+        return codificar(caixa(passo, p, T, vertical, vertical ? passo - 3 : passo));
+        return half4(0.0);
+    }
+
+    if (show == 1) { return float4(min(limiar(p), float3(1.0)), 1.0); return half4(0.0); }
+
+    // ---- 6: a luz e a mistura (da definição do efeito; conferido no AE) ----
+    half3 luz = min(decodificar(texelFetch(gb, p, 0)) * brightness * color.rgb, float3(1.0));
+    float aLuz = min(max(luz.r, max(luz.g, luz.b)) * affectAlpha, 1.0);
+    float4 fonte = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    float q = clamp(sourceOpacity, 0.0, 1.0);
+    float aF = fonte.a * q;
+    half3 s = fonte.rgb * aF;
+
+    half3 cor;
+    float alfa = 1.0 - (1.0 - aLuz) * (1.0 - aF);
+    if (combine == 0) { cor = luz * s; alfa = aLuz * aF; }
+    else if (combine == 1) { cor = luz + s; alfa = min(aLuz + aF, 1.0); }
+    else if (combine == 2) cor = 1.0 - (1.0 - luz) * (1.0 - s);
+    else if (combine == 3) cor = abs(luz - s);
+    else cor = mix(2.0 * luz * s, 1.0 - 2.0 * (1.0 - luz) * (1.0 - s), float3(greaterThanEqual(s, float3(0.5))));
+
+    // Glow Under Source: a fonte por cima da luz
+    float sob = clamp(glowUnderSource, 0.0, 1.0);
+    cor = mix(cor, s + luz * (1.0 - aF), sob);
+    alfa = mix(alfa, aF + aLuz * (1.0 - aF), sob);
+
+    cor = clamp(cor, 0.0, 1.0);
+    return alfa > 0.0 ? float4(min(cor / alfa, float3(1.0)), alfa) : float4(0.0);
+}
+, native=false, status=ok, since=null, presets=[], page=am-sglow-874e, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={inputImg=content, ga=buffer, gb=buffer}, applyToChildren=false)

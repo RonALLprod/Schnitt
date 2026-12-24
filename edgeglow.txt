@@ -1,0 +1,124 @@
+EffectDefinition(id=com.alightcreative.effects.edgeglow, key=am-edgeglow-6899, name=effect edge glow name, category=other, description=effect edge glow desc · 3-stage Alight shader, params=[EffectParam(id=smoothing, label=effect param smoothing, kind=float, default=5.000000, min=1.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=effect param threshold, kind=float, default=0.700000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=invert, label=effect param invert, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=strength, label=effect param blur, kind=float, default=0.100000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=spread, label=effect param spread, kind=float, default=1.500000, min=0.0, max=3.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=fillColor, label=effect param color, kind=color, default=#ff0088ff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blend, label=effect param blend, kind=float, default=0.000000, min=0.0, max=2.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=gamma, label=effect param gamma, kind=float, default=1.000000, min=0.01, max=9.99, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=brightness, label=effect param brightness, kind=float, default=0.000000, min=-1.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tintColor, label=effect param tintColor, kind=color, default=#ff000000, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tint, label=effect param tint, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader edge;
+uniform shader hblur;
+float2 amCoord;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+             float3x3 rgb2yuv = float3x3(
+                 0.299,     0.587,    0.114,
+                -0.14713,  -0.28886,  0.436,
+                 0.615,    -0.51499, -0.10001
+            );
+             float3x3 yuv2rgb = float3x3(
+                1.0,  0.0,      1.13983,
+                1.0, -0.39465, -0.58060,
+                1.0,  2.03211,  0.0
+            );
+
+            float4 glow = hblur.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+            float4 base = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+            glow.rgb /= glow.a;
+            base.rgb /= base.a;
+            glow.rgb = pow(glow.rgb, float3(max(0.0001,3.-spread)));
+            base.rgb = pow(base.rgb,float3(1.0/gamma));
+            base.rgb = ((base.rgb * rgb2yuv) + float3(brightness,0.,0.)) * yuv2rgb;
+            base.rgb = saturate(base.rgb);
+            float lum = dot(luminanceWeighting, glow.rgb);
+            float fill = 1.0;
+            glow.rgb *= glow.a;
+            base.rgb *= base.a;
+            return (mix(base,base*tintColor,tint)*fill) + mix(glow * mix(lum,1.,fill), fillColor*lum, max(saturate(blend)*(1.-lum),blend-1.0) );
+        
+}
+, native=false, status=ok, since=null, presets=[], page=am-edgeglow-6899, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=edge, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+half4 main(float2 coord) {
+float2 px = max(screen.zw, float2(1.0)) / max(amSize, float2(1.0));
+float l = dot(float3(image.eval(coord).rgb), float3(0.2126, 0.7152, 0.0722));
+float lx = dot(float3(image.eval(coord + float2(px.x, 0.0)).rgb), float3(0.2126, 0.7152, 0.0722));
+float ly = dot(float3(image.eval(coord + float2(0.0, px.y)).rgb), float3(0.2126, 0.7152, 0.0722));
+float edge = clamp(length(float2(lx - l, ly - l)) * 2.0, 0.0, 1.0);
+return half4(half3(edge), 1.0);
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=hblur, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform float featureSize;
+half4 main(float2 coord) {
+float2 uv = (coord - screen.xy) / max(screen.zw, float2(1.0));
+float2 px = vec2(0.0015) * max(featureSize, 1.0) / 50.0;
+float4 sum = float4(0.0);
+for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) sum += image.eval((uv + float2(float(x) * px.x, float(y) * px.y)) * screen.zw + screen.xy);
+return sum / 25.0;
+}
+, blur=null, downsample=1, condition=null)], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

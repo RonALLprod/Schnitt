@@ -1,0 +1,1052 @@
+EffectDefinition(id=com.alightcreative.effects.ccglow, key=am-ccglow-d9bb, name=CC Glow, category=color, description=Soft bloom and glow for color compositions — luminance-aware bloom with color preservation, soft highlight wrap, atmosphere fog, and per-zone glow control for manga and cinematic grading, params=[EffectParam(id=glowAmount, label=Glow Amount, kind=float, default=0.400000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowRadius, label=Glow Radius, kind=float, default=15.000000, min=1.0, max=60.0, step=0.5, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSoftness, label=Glow Softness, kind=float, default=0.500000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowThreshold, label=Glow Threshold, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowKnee, label=Soft Knee, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlGlow, label=Highlight Glow, kind=float, default=0.300000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlThreshold, label=Highlight Threshold, kind=float, default=0.600000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlWrap, label=Highlight Wrap, kind=float, default=0.200000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=hlSaturation, label=Highlight Saturation, kind=float, default=0.800000, min=0.0, max=2.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=midGlow, label=Midtone Glow, kind=float, default=0.150000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=midRange, label=Midtone Range, kind=float, default=0.300000, min=0.1, max=0.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=shGlow, label=Shadow Glow, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=shLift, label=Shadow Lift, kind=float, default=0.000000, min=0.0, max=0.2, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowTint, label=Glow Tint, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowTintStrength, label=Tint Strength, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWarmth, label=Glow Warmth, kind=float, default=0.000000, min=-0.5, max=0.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowSatBoost, label=Glow Saturation, kind=float, default=1.000000, min=0.0, max=2.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=colorPreserve, label=Color Preserve, kind=float, default=0.700000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=atmoAmount, label=Atmosphere Amount, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=atmoColor, label=Atmosphere Color, kind=color, default=#ffe8e0d8, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=atmoDensity, label=Atmosphere Density, kind=float, default=0.500000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blendMode, label=Blend Mode, kind=choice, default=1.000000, min=1.0, max=4.0, step=1.0, percent=false, options=[Add, Screen, Soft Light, Overlay], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[1.0, 2.0, 3.0, 4.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=quality, label=Quality, kind=choice, default=2.000000, min=1.0, max=3.0, step=1.0, percent=false, options=[Low, Medium, High], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[1.0, 2.0, 3.0], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowOnly, label=Glow Only, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=ditherAmt, label=Dither, kind=float, default=0.006000, min=0.0, max=0.03, step=0.001, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=globalMix, label=Global Mix, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowThreshold;
+uniform float glowKnee;
+uniform float hlGlow;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float midGlow;
+uniform float midRange;
+uniform float shGlow;
+uniform float shLift;
+uniform float4 glowTint;
+uniform float glowTintStrength;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float atmoAmount;
+uniform float4 atmoColor;
+uniform float atmoDensity;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader blurA;
+uniform shader blurB;
+uniform shader blurC;
+uniform shader blurD;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurA.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurA.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurA.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurA.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurC.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurC.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurC.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurC.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.4;
+float r2 = glowRadius * 1.2;
+
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 baseRGB = max(original.rgb, 0.0);
+half3 baseLin = toLinear(baseRGB);
+float baseLum = lum(baseLin);
+float3 narrowBlur = max(blurB.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+float3 wideBlur = max(blurD.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+half3 narrowLin = toLinear(narrowBlur);
+half3 wideLin = toLinear(wideBlur);
+half3 softBlur = mix(narrowLin, wideLin, glowSoftness);
+float softLum = lum(softBlur);
+float knee = max(glowKnee, 0.00001);
+float edge = softLum - glowThreshold + knee;
+edge = clamp(edge / (2.0 * knee), 0.0, 1.0);
+edge *= edge;
+float threshMask = max(edge, max(softLum - glowThreshold, 0.0));
+threshMask = threshMask / max(softLum, 0.00001);
+half3 glowExtract = softBlur * threshMask;
+half3 totalGlow = glowExtract * glowAmount;
+if (hlGlow > 0.00001) {
+float hlMask = smoothstep(hlThreshold - 0.1, hlThreshold + 0.1, baseLum);
+half3 hlBlur = wideLin * hlMask;
+if (abs(hlSaturation - 1.0) > 0.00001) {
+float hlL = lum(hlBlur);
+hlBlur = mix(float3(hlL), hlBlur, hlSaturation);
+}
+totalGlow += hlBlur * hlGlow * 0.5;
+if (hlWrap > 0.00001) {
+float wrapMask = smoothstep(hlThreshold, hlThreshold + 0.3, baseLum);
+half3 wrapGlow = wideLin * wrapMask * hlWrap * 0.2;
+totalGlow += wrapGlow;
+}
+}
+if (midGlow > 0.00001) {
+float midMask = 1.0 - abs(baseLum - 0.5) / max(midRange, 0.00001);
+midMask = clamp(midMask, 0.0, 1.0);
+midMask *= midMask;
+totalGlow += softBlur * midMask * midGlow * 0.3;
+}
+if (shGlow > 0.00001) {
+float shMask = smoothstep(0.3, 0.0, baseLum);
+totalGlow += narrowLin * shMask * shGlow * 0.2;
+if (shLift > 0.00001) {
+totalGlow += shLift * shMask;
+}
+}
+if (colorPreserve > 0.00001) {
+float glowLum = lum(totalGlow);
+float baseSatRatio = lum(baseLin);
+if (baseSatRatio > 0.00001 && glowLum > 0.00001) {
+half3 baseColor = baseLin / max(baseSatRatio, 0.00001);
+half3 coloredGlow = baseColor * glowLum;
+totalGlow = mix(totalGlow, coloredGlow, colorPreserve * 0.5);
+}
+}
+if (abs(glowSatBoost - 1.0) > 0.00001) {
+float gL = lum(totalGlow);
+totalGlow = mix(float3(gL), totalGlow, glowSatBoost);
+}
+if (abs(glowWarmth) > 0.00001) {
+totalGlow.r += glowWarmth * 0.04 * lum(totalGlow);
+totalGlow.b -= glowWarmth * 0.03 * lum(totalGlow);
+}
+if (glowTintStrength > 0.00001) {
+half3 tintLin = toLinear(glowTint.rgb);
+totalGlow = mix(totalGlow, totalGlow * tintLin, glowTintStrength);
+}
+if (atmoAmount > 0.00001) {
+half3 atmoLin = toLinear(atmoColor.rgb);
+float atmoMask = pow(max(lum(softBlur), 0.0), 1.0 + atmoDensity * 2.0);
+half3 atmosphere = atmoLin * atmoMask;
+totalGlow += atmosphere * atmoAmount * 0.15;
+}
+totalGlow = max(totalGlow, 0.0);
+if (glowOnly > 0.5) {
+half3 glowView = toSRGB(totalGlow);
+return float4(clamp(glowView, 0.0, 1.0), 1.0);
+return half4(0.0);
+}
+half3 composited;
+float bm = float(blendMode);
+if (bm < 1.5) {
+composited = baseLin + totalGlow;
+} else if (bm < 2.5) {
+half3 baseS = baseRGB;
+half3 glowS = toSRGB(totalGlow);
+composited = toLinear(1.0 - (1.0 - baseS) * (1.0 - clamp(glowS, 0.0, 1.0)));
+} else if (bm < 3.5) {
+half3 baseS = baseRGB;
+half3 glowS = toSRGB(clamp(totalGlow, 0.0, 1.0));
+half3 r;
+r.r = (glowS.r<0.5) ? 2.0*baseS.r*glowS.r+baseS.r*baseS.r*(1.0-2.0*glowS.r) : 2.0*baseS.r*(1.0-glowS.r)+sqrt(max(baseS.r,0.0))*(2.0*glowS.r-1.0);
+r.g = (glowS.g<0.5) ? 2.0*baseS.g*glowS.g+baseS.g*baseS.g*(1.0-2.0*glowS.g) : 2.0*baseS.g*(1.0-glowS.g)+sqrt(max(baseS.g,0.0))*(2.0*glowS.g-1.0);
+r.b = (glowS.b<0.5) ? 2.0*baseS.b*glowS.b+baseS.b*baseS.b*(1.0-2.0*glowS.b) : 2.0*baseS.b*(1.0-glowS.b)+sqrt(max(baseS.b,0.0))*(2.0*glowS.b-1.0);
+composited = toLinear(r);
+} else {
+half3 baseS = baseRGB;
+half3 glowS = toSRGB(clamp(totalGlow, 0.0, 1.0));
+half3 r;
+r.r = (baseS.r<0.5) ? 2.0*baseS.r*glowS.r : 1.0-2.0*(1.0-baseS.r)*(1.0-glowS.r);
+r.g = (baseS.g<0.5) ? 2.0*baseS.g*glowS.g : 1.0-2.0*(1.0-baseS.g)*(1.0-glowS.g);
+r.b = (baseS.b<0.5) ? 2.0*baseS.b*glowS.b : 1.0-2.0*(1.0-baseS.b)*(1.0-glowS.b);
+composited = toLinear(r);
+}
+half3 fin = toSRGB(max(composited, 0.0));
+if (ditherAmt > 0.00001) {
+float2 px = floor(acLayerSize * uv);
+float n1 = fract(sin(dot(px, float2(12.9898, 78.233))) * 43758.5453);
+float n2 = fract(sin(dot(px, float2(24.123, 17.321))) * 12345.6789);
+float n3 = fract(sin(dot(px, float2(93.989, 67.345))) * 98765.4321);
+fin += (float3(n1, n2, n3) - 0.5) * ditherAmt;
+}
+fin = mix(baseRGB, fin, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, original.a);
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-ccglow-d9bb, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=blurA, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowThreshold;
+uniform float glowKnee;
+uniform float hlGlow;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float midGlow;
+uniform float midRange;
+uniform float shGlow;
+uniform float shLift;
+uniform float4 glowTint;
+uniform float glowTintStrength;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float atmoAmount;
+uniform float4 atmoColor;
+uniform float atmoDensity;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.4;
+float r2 = glowRadius * 1.2;
+
+float2 dir = float2(1.0 / acLayerSize.x, 0.0);
+return separableBlur_inputImg(uv, dir, r1, taps);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=blurB, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowThreshold;
+uniform float glowKnee;
+uniform float hlGlow;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float midGlow;
+uniform float midRange;
+uniform float shGlow;
+uniform float shLift;
+uniform float4 glowTint;
+uniform float glowTintStrength;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float atmoAmount;
+uniform float4 atmoColor;
+uniform float atmoDensity;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader blurA;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurA.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurA.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurA.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurA.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.4;
+float r2 = glowRadius * 1.2;
+
+float2 dir = float2(0.0, 1.0 / screen.zw.y);
+return separableBlur_blurA(uv, dir, r1, taps);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=blurC, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowThreshold;
+uniform float glowKnee;
+uniform float hlGlow;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float midGlow;
+uniform float midRange;
+uniform float shGlow;
+uniform float shLift;
+uniform float4 glowTint;
+uniform float glowTintStrength;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float atmoAmount;
+uniform float4 atmoColor;
+uniform float atmoDensity;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader blurA;
+uniform shader blurB;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurA.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurA.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurA.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurA.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.4;
+float r2 = glowRadius * 1.2;
+
+float2 dir = float2(1.0 / acLayerSize.x, 0.0);
+return separableBlur_inputImg(uv, dir, r2, taps);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=blurD, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowSoftness;
+uniform float glowThreshold;
+uniform float glowKnee;
+uniform float hlGlow;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float midGlow;
+uniform float midRange;
+uniform float shGlow;
+uniform float shLift;
+uniform float4 glowTint;
+uniform float glowTintStrength;
+uniform float glowWarmth;
+uniform float glowSatBoost;
+uniform float colorPreserve;
+uniform float atmoAmount;
+uniform float4 atmoColor;
+uniform float atmoDensity;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader blurA;
+uniform shader blurB;
+uniform shader blurC;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurA.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurA.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurA.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurA.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurC.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurC.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurC.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurC.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = glowRadius * 0.4;
+float r2 = glowRadius * 1.2;
+
+float2 dir = float2(0.0, 1.0 / screen.zw.y);
+return separableBlur_blurC(uv, dir, r2, taps);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null)], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

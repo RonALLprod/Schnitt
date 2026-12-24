@@ -1,0 +1,3259 @@
+EffectDefinition(id=com.goldmotion.effects.v51.glow, key=am-glow-d6fa, name=GM Glow, category=color, description=Node-style multipass pyramid bloom with soft highlight extraction., params=[EffectParam(id=bloomScattering, label=Scattering, kind=float, default=7.000000, min=1.0, max=10.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=thresholdLow, label=Threshold Start, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=thresholdHigh, label=Threshold Limit, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=bloomIntensity, label=Intensity, kind=float, default=1.000000, min=0.0, max=10.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowColor, label=Glow Color, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=preserveAlpha, label=Preserve Alpha, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+uniform shader down2;
+uniform shader down3;
+uniform shader up2;
+uniform shader up1;
+uniform shader up0;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return down3.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up2(float2 uv) {
+return up2.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up1(float2 uv) {
+return up1.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+float4 source = gmSample_inputImg(uv);
+float4 bloom = gmNodeUpsample_up0(uv, gmTexel(screen.zw) * spread);
+half4 result = source + bloom * bloomIntensity;
+if (preserveAlpha > 0.5) result.a = source.a;
+return result;
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-glow-d6fa, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=down0, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up2(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmExtract(gmNodeDownsample_inputImg(uv, gmTexel(acLayerSize)));
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=down1, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up2(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeDownsample_down0(uv, gmTexel(screen.zw));
+return half4(0.0);
+
+}
+, blur=null, downsample=4, condition=null), EffectPass(target=down2, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up2(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeDownsample_down1(uv, gmTexel(screen.zw));
+return half4(0.0);
+
+}
+, blur=null, downsample=8, condition=null), EffectPass(target=down3, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+uniform shader down2;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up2(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeDownsample_down2(uv, gmTexel(screen.zw));
+return half4(0.0);
+
+}
+, blur=null, downsample=8, condition=null), EffectPass(target=up2, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+uniform shader down2;
+uniform shader down3;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return down3.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up2(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeUpsample_down2(uv, gmTexel(screen.zw) * spread) +
+gmSample_down3(uv);
+return half4(0.0);
+
+}
+, blur=null, downsample=8, condition=null), EffectPass(target=up1, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+uniform shader down2;
+uniform shader down3;
+uniform shader up2;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return down3.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up2(float2 uv) {
+return up2.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up1(float2 uv) {
+return half4(0.0);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeUpsample_down1(uv, gmTexel(screen.zw) * spread) +
+gmSample_up2(uv);
+return half4(0.0);
+
+}
+, blur=null, downsample=4, condition=null), EffectPass(target=up0, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bloomScattering;
+uniform float thresholdLow;
+uniform float thresholdHigh;
+uniform float bloomIntensity;
+uniform float4 glowColor;
+uniform float preserveAlpha;
+uniform shader down0;
+uniform shader down1;
+uniform shader down2;
+uniform shader down3;
+uniform shader up2;
+uniform shader up1;
+float2 amCoord;
+
+float4 gmSample_down3(float2 uv) {
+return down3.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up2(float2 uv) {
+return up2.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_up1(float2 uv) {
+return up1.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 gmSample_inputImg(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+float4 gmNodeDownsample_inputImg(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(inputImg, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(inputImg, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down0(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down0, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down0, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down0, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down1(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down1, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down1, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down1, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+float4 gmNodeDownsample_down2(float2 uv, float2 texel) {
+const float W1 = 0.0208333004;
+const float W2 = 0.0833332986;
+const float W3 = 0.00923329964;
+half4 result = float4(0.0);
+result += gmBox4(down2, uv, texel,
+float2(-0.9, 0.0), float2(0.0, 0.0),
+float2(0.0, 0.9), float2(-0.9, 0.9)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W2;
+result += gmBox4(down2, uv, texel,
+float2(0.0, 0.0), float2(0.9, 0.9),
+float2(0.0, 0.9), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(-0.9, -0.9),
+float2(-0.9, 0.0), float2(0.0, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(0.0, -0.9), float2(0.9, -0.9),
+float2(0.0, 0.0), float2(0.9, 0.0)) * W1;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 1.45), float2(-0.45, 1.45),
+float2(-1.45, 0.45), float2(-0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 1.45), float2(0.45, 1.45),
+float2(-0.45, 0.45), float2(0.45, 0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, 1.45), float2(1.45, 1.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, 0.45), float2(-0.45, 0.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, 0.45), float2(0.45, 0.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(1.45, 0.45), float2(0.45, 0.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-1.45, -1.45), float2(-0.45, -1.45),
+float2(-1.45, -0.45), float2(-0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(-0.45, -1.45), float2(0.45, -1.45),
+float2(-0.45, -0.45), float2(0.45, -0.45)) * W3;
+result += gmBox4(down2, uv, texel,
+float2(0.45, -1.45), float2(1.45, -1.45),
+float2(0.45, -0.45), float2(1.45, -0.45)) * W3;
+return result;
+}
+
+
+float4 gmNodeUpsample_down2(float2 uv, float2 texel) {
+float4 result = gmSample(down2, uv) * 0.159999996;
+result += (gmSample(down2, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down2, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down2, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down2, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down2, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down2, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down2, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down2, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down2, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down2, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down1(float2 uv, float2 texel) {
+float4 result = gmSample(down1, uv) * 0.159999996;
+result += (gmSample(down1, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down1, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down1, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down1, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down1, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down1, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down1, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down1, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down1, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down1, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_down0(float2 uv, float2 texel) {
+float4 result = gmSample(down0, uv) * 0.159999996;
+result += (gmSample(down0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(down0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(down0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(down0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(down0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(down0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(down0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(down0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(down0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(down0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float4 gmNodeUpsample_up0(float2 uv, float2 texel) {
+float4 result = gmSample(up0, uv) * 0.159999996;
+result += (gmSample(up0, uv + float2( 1.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -1.0) * texel)) * 0.0799999982;
+result += (gmSample(up0, uv + float2( 1.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -1.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  0.0) * texel) +
+gmSample(up0, uv + float2(-2.0,  0.0) * texel) +
+gmSample(up0, uv + float2( 0.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 0.0, -2.0) * texel)) * 0.0399999991;
+result += (gmSample(up0, uv + float2(-2.0,  1.0) * texel) +
+gmSample(up0, uv + float2(-1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 1.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  1.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -1.0) * texel) +
+gmSample(up0, uv + float2( 1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-1.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -1.0) * texel)) * 0.0199999996;
+result += (gmSample(up0, uv + float2(-2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0,  2.0) * texel) +
+gmSample(up0, uv + float2( 2.0, -2.0) * texel) +
+gmSample(up0, uv + float2(-2.0, -2.0) * texel)) * 0.00999999978;
+return result;
+}
+
+float2 gmTexel(float2 encodedSize) {
+return 1.0 / max(encodedSize, float2(1.0));
+}
+float4 gmExtract(half4 filtered) {
+float energy2 = dot(filtered.rgb, filtered.rgb);
+float3 direction = filtered.rgb * inversesqrt(max(energy2, 1.0e-20));
+half3 limited = min(direction * thresholdHigh,
+max(filtered.rgb, float3(0.0))) * 0.908999979;
+float peak = max(max(limited.r, limited.g), limited.b);
+float above = peak - thresholdLow;
+float safePeak = max(peak, 9.99999975e-05);
+float knee = clamp(above + 9.99999975e-05,
+0.0, 0.000199999995);
+knee = knee * knee * 2000.00012;
+float contribution = max(above, knee);
+filtered.rgb = max(limited * contribution / safePeak, float3(0.0));
+return filtered * glowColor;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float scattering = clamp(bloomScattering, 1.0, 10.0);
+float spread = mix(0.75, 6.5, (scattering - 1.0) / 9.0);
+
+return gmNodeUpsample_down0(uv, gmTexel(screen.zw) * spread) +
+gmSample_up1(uv);
+return half4(0.0);
+
+}
+, blur=null, downsample=2, condition=null)], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

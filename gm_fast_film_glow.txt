@@ -1,0 +1,163 @@
+EffectDefinition(id=com.goldmotion.effects.v51.fastfilmglow, key=am-fastfilmglow-09aa, name=GM Fast Film Glow, category=blur, description=Efficient separable cinematic highlight glow with soft-knee extraction and alpha-safe composite., params=[EffectParam(id=threshold, label=Threshold, kind=float, default=0.550000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=softKnee, label=Soft Knee, kind=float, default=0.350000, min=0.01, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=radiusPx, label=Radius, kind=float, default=28.000000, min=1.0, max=180.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=intensity, label=Intensity, kind=float, default=1.200000, min=0.0, max=10.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowColor, label=Glow Color, kind=color, default=#ffffe4c0, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=saturation, label=Saturation, kind=float, default=1.100000, min=0.0, max=3.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=mixAmount, label=Mix, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float softKnee;
+uniform float radiusPx;
+uniform float intensity;
+uniform float4 glowColor;
+uniform float saturation;
+uniform float mixAmount;
+uniform shader blurH;
+uniform shader blurV;
+float2 amCoord;
+float4 gmExtract(half4 c){float l=max(max(c.r,c.g),c.b);float x=max(l-threshold,0.0)+softKnee*log(1.0+exp((l-threshold)/max(softKnee,0.001)));return float4(c.rgb*x/max(l,0.0001),c.a);}
+
+float4 gmBlur_inputImg(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=image.eval((clamp(uv+stepUv*float(i),0.0,1.0)) * screen.zw + screen.xy)*k;w+=k;}return s/w;}
+
+float4 gmBlur_blurH(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=blurH.eval((clamp(uv+stepUv*float(i),0.0,1.0)) * screen.zw + screen.xy)*k;w+=k;}return s/w;}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv=AcScreenNorm(coord);
+
+float4 src=image.eval((uv) * screen.zw + screen.xy),g=blurV.eval((uv) * screen.zw + screen.xy);float l=dot(g.rgb,float3(0.2126,0.7152,0.0722));g.rgb=mix(float3(l),g.rgb,saturation)*glowColor.rgb*intensity;
+half3 outRgb=src.rgb+g.rgb;return float4(mix(src.rgb,outRgb,mixAmount),src.a+clamp(g.a*intensity,0.0,1.0)*mixAmount*(1.0-src.a));
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-fastfilmglow-09aa, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=blurH, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float softKnee;
+uniform float radiusPx;
+uniform float intensity;
+uniform float4 glowColor;
+uniform float saturation;
+uniform float mixAmount;
+float2 amCoord;
+float4 gmExtract(half4 c){float l=max(max(c.r,c.g),c.b);float x=max(l-threshold,0.0)+softKnee*log(1.0+exp((l-threshold)/max(softKnee,0.001)));return float4(c.rgb*x/max(l,0.0001),c.a);}
+
+float4 gmBlur_inputImg(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=image.eval((clamp(uv+stepUv*float(i),0.0,1.0)) * screen.zw + screen.xy)*k;w+=k;}return s/w;}
+
+float4 gmBlur_blurH(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=half4(0.0)*k;w+=k;}return s/w;}
+
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+float2 uv=AcScreenNorm(coord);
+float2 sz=max(acLayerSize,float2(1.0));return gmBlur_inputImg(uv,float2(radiusPx/12.0/sz.x,0.0));return gmExtract(amColor);return amColor;
+
+return amColor;
+}
+, blur=null, downsample=2, condition=null), EffectPass(target=blurV, sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float softKnee;
+uniform float radiusPx;
+uniform float intensity;
+uniform float4 glowColor;
+uniform float saturation;
+uniform float mixAmount;
+uniform shader blurH;
+float2 amCoord;
+float4 gmExtract(half4 c){float l=max(max(c.r,c.g),c.b);float x=max(l-threshold,0.0)+softKnee*log(1.0+exp((l-threshold)/max(softKnee,0.001)));return float4(c.rgb*x/max(l,0.0001),c.a);}
+
+float4 gmBlur_inputImg(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=image.eval((clamp(uv+stepUv*float(i),0.0,1.0)) * screen.zw + screen.xy)*k;w+=k;}return s/w;}
+
+float4 gmBlur_blurH(float2 uv, float2 stepUv) {half4 s=float4(0.0);float w=0.0;for(int i=-12;i<=12;i++){float x=float(i)/12.0;float k=exp(-x*x*3.2);s+=blurH.eval((clamp(uv+stepUv*float(i),0.0,1.0)) * screen.zw + screen.xy)*k;w+=k;}return s/w;}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv=AcScreenNorm(coord);
+float2 sz=max(screen.zw,float2(1.0));return gmBlur_blurH(uv,float2(0.0,radiusPx/12.0/sz.y));return half4(0.0);
+}
+, blur=null, downsample=2, condition=null)], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

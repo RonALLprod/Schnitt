@@ -1,0 +1,285 @@
+EffectDefinition(id=nova.effect.deepglow, key=am-deepglow-0bf4, name=Deep Glow, category=other, description=Linear-light bloom summed over four scales: hot core, long tail., params=[EffectParam(id=limiar, label=Threshold, kind=float, default=0.080000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=raio, label=Raio, kind=float, default=48.000000, min=1.0, max=120.0, step=0.5, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=intensidade, label=Intensidade, kind=float, default=2.900000, min=0.0, max=6.0, step=0.05, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=cauda, label=Cauda, kind=float, default=0.500000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=joelho, label=Suavidade do corte, kind=float, default=0.150000, min=0.01, max=0.5, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=cor, label=Cor da luz, kind=color, default=#ffffffff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=dispersao, label=Dispersão, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=comprimir, label=Comprimir estouros, kind=switch, default=true, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=soLuz, label=Mostrar só a luz, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float limiar;
+uniform float raio;
+uniform float intensidade;
+uniform float cauda;
+uniform float joelho;
+uniform float4 cor;
+uniform float dispersao;
+uniform float comprimir;
+uniform float soLuz;
+
+
+// ===========================================================================
+//  Luz e pixel
+// ===========================================================================
+//
+// `paraLuz` desfaz a curva do sRGB; `paraTela` refaz. Entre as duas, tudo que
+// acontece é luz — somar, borrar e tirar média valem as regras da física.
+//
+// A fórmula é a do padrão, com o trecho reto perto do zero. A aproximação
+// `pow(c, 2.2)` erraria justamente nas sombras, que é onde a cauda do halo mora.
+
+float3 paraLuz(half3 c) {
+    half3 alto = pow(max(c + 0.055, 0.0) / 1.055, float3(2.4));
+    half3 baixo = c / 12.92;
+    return mix(baixo, alto, step(float3(0.04045), c));
+}
+
+float3 paraTela(half3 l) {
+    half3 seguro = max(l, 0.0);
+    half3 alto = 1.055 * pow(seguro, float3(1.0 / 2.4)) - 0.055;
+    half3 baixo = seguro * 12.92;
+    return mix(baixo, alto, step(float3(0.0031308), seguro));
+}
+
+// ===========================================================================
+//  Guardar luz em 8 bits sem perder a cauda
+// ===========================================================================
+//
+// Os buffers são RGBA de 8 bits. Guardar luz linear neles desperdiça quase toda
+// a precisão nas sombras — e a cauda do halo é toda sombra. A raiz quadrada
+// devolve precisão ao escuro, e quem lê desfaz a raiz antes de somar: a conta
+// acontece em luz linear do mesmo jeito.
+//
+// Por isso a DESCIDA lê texel a texel (`texelFetch`) e abre cada um antes de
+// somar — a média da GPU entre dois texels seria a média das raízes, e numa
+// borda dura isso come metade da luz. Na SUBIDA os níveis já são lisos na
+// escala deles, e a média das raízes vizinhas é praticamente a raiz da média.
+
+// Ruído de um pixel ("interleaved gradient noise"): somado ANTES de gravar em 8
+// bits, troca os degraus da cauda por um grão invisível — era a "qualidade
+// péssima" do print do snow (28/09/2026): o halo em faixas.
+float ruidoDoPixel() {
+    return fract(52.9829189 * fract(dot(float4(amCoord, 0.0, 1.0).xy, float2(0.06711056, 0.00583715)))) - 0.5;
+}
+
+float4 guardar(half4 luz) {
+    return float4(sqrt(max(luz.rgb, 0.0)) + ruidoDoPixel() / 255.0, max(luz.a, 0.0));
+}
+
+float4 abrir(half4 guardado) {
+    return float4(guardado.rgb * guardado.rgb, guardado.a);
+}
+
+// ===========================================================================
+//  A descida
+// ===========================================================================
+//
+// Cada texel do nível novo é a média com peso de TENDA dos 4×4 texels da
+// origem em volta dele (1, 3, 3, 1 de cada lado quando a razão é 2). Tenda,
+// e não caixa 2×2: a caixa deixa o nível com cantos, e os cantos viram
+// quadrados no halo. Os pesos saem da distância, então a conta vale também
+// onde o buffer travou no mínimo de 8 px e a razão não é 2.
+
+/** O que passa do limiar num texel da imagem, em luz linear. */
+float4 brilhoDoTexel(ivec2 t) {
+    ivec2 tam = ivec2(acLayerSize);
+    float4 c = image.eval(screen.xy + (vec2(amClampI2(t, ivec2(0), tam - 1)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+
+    // A luminância do CORTE é medida em sRGB, de propósito: o limiar tem que
+    // responder ao que se vê na tela. Corte suave, nunca duro: um degrau
+    // serrilha a borda do halo e ela PISCA quando a cena se move.
+    float visto = dot(c.rgb, float3(0.2126, 0.7152, 0.0722));
+    float quanto = smoothstep(limiar, min(limiar + joelho, 1.0), visto) * c.a;
+    // Abaixo do limiar não há luz: pula a conversão (três `pow`) — o mesmo zero,
+    // mais barato. São 16 texels por pixel da descida (otimização de 01/10/2026).
+    if (quanto <= 0.0) return float4(0.0);
+
+    // A cor do motor é RETA: um pixel transparente ainda guarda uma cor (num PNG recortado, a do fundo que foi
+    // apagado). Sem pesar pelo alfa, essa cor invisível acendia o halo — e o fundo apagado voltava em volta da
+    // silhueta, em degraus (relato do snow, 23/10/2026, export em PNG). Pesada, a luz é pré-multiplicada.
+    // O alfa vai junto: sem isso o brilho não vaza para fora da silhueta da
+    // camada, que é metade da graça.
+    return float4(paraLuz(c.rgb) * quanto, quanto);
+}
+
+float4 descerDaImagem() {
+    float2 tam = float2(ivec2(acLayerSize));
+    float2 p = AcScreenNorm(amCoord) * tam;
+    float2 t0 = floor(p) - 2.0;
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int j = 0; j < 4; j++) {
+        for (int i = 0; i < 4; i++) {
+            float2 t = t0 + float2(float(i), float(j));
+            float2 w = max(2.0 - abs(t + 0.5 - p), 0.0);
+            float peso = w.x * w.y;
+            soma += brilhoDoTexel(ivec2(t)) * peso;
+            pesos += peso;
+        }
+    }
+    return guardar(soma / max(pesos, 0.0001));
+}
+
+
+
+// ===========================================================================
+//  A subida: B-spline cúbica com quatro leituras
+// ===========================================================================
+//
+// Ler um nível de 1/64 com a bilinear da GPU mostra o losango de cada texel.
+// A B-spline cúbica é lisa até a segunda derivada — não há canto nenhum para o
+// olho achar — e sai em quatro leituras bilineares: cada par de texels
+// vizinhos vira uma leitura só, no ponto em que a bilinear dá a proporção
+// certa entre os dois.
+
+
+
+// ===========================================================================
+//  O peso de cada nível
+// ===========================================================================
+//
+// As quatro escalas de antes (desvios de uns 0,5r, 1,1r, 2,3r e 4,6r, com
+// r = Raio) continuam sendo a forma da luz: "Cauda" é a razão da queda entre
+// elas, e a soma dos pesos é 1 — mudar a forma não muda o brilho total, e um
+// projeto antigo continua com o mesmo tamanho de halo, só que liso.
+//
+// Cada escala cai entre dois níveis da pirâmide (em escala logarítmica) e se
+// divide entre eles. Por isso o Raio anda contínuo, sem saltar de nível em nível.
+
+void pesosDosNiveis(out float w[8]) {
+    for (int k = 0; k < 8; k++) w[k] = 0.0;
+    float queda = mix(0.25, 0.9, cauda);
+    half4 p = float4(1.0, queda, queda * queda, queda * queda * queda);
+    p /= max(p.x + p.y + p.z + p.w, 0.001);
+    // O Raio é em pixels da COMPOSIÇÃO: na prévia reduzida (arrastando) o buffer
+    // tem menos pixels, e sem esta conta o halo ficava maior e mais forte ao
+    // mexer e encolhia ao soltar (relato do snow, 28/09/2026).
+    float4 s = raio * max((acLayerSize.x / max(screen.zw.x, 1.0)), 0.05) * float4(0.5, 1.1, 2.3, 4.6);
+    for (int j = 0; j < 4; j++) {
+        float nivel = clamp(log2(max(s[j], 0.01) / 0.76), 1.0, 8.0) - 1.0;
+        float baixo = floor(nivel);
+        float f = nivel - baixo;
+        int k = int(baixo);
+        w[k] += p[j] * (1.0 - f);
+        if (k < 7) w[k + 1] += p[j] * f;
+    }
+}
+
+/** A luz somada dos níveis, num ponto. */
+float4 luzEm(float2 uv, float w[8]) {
+    half4 l = float4(0.0);
+    if (w[0] > 0.0) l += lerLiso(p1, uv) * w[0];
+    if (w[1] > 0.0) l += lerLiso(p2, uv) * w[1];
+    if (w[2] > 0.0) l += lerLiso(p3, uv) * w[2];
+    if (w[3] > 0.0) l += lerLiso(p4, uv) * w[3];
+    if (w[4] > 0.0) l += lerLiso(p5, uv) * w[4];
+    if (w[5] > 0.0) l += lerLiso(p6, uv) * w[5];
+    if (w[6] > 0.0) l += lerLiso(p7, uv) * w[6];
+    if (w[7] > 0.0) l += lerLiso(p8, uv) * w[7];
+    return l;
+}
+
+// ===========================================================================
+//  A compressão dos estouros
+// ===========================================================================
+//
+// Não é um tonemap global (que escureceria o que não tem brilho nenhum). O
+// halo gasta, exponencialmente, só o ESPAÇO QUE FALTA até o branco:
+//
+//     saída = base + espaço · (1 − e^(−luz / espaço))
+//
+// Para luz pequena isso é a própria soma; só o exagero é que curva.
+//
+// A conta ACIMA descreve a IDEIA; a de baixo já não é mais por canal. Até a
+// 0.276 era `half3 espaco = 1-base; base + espaco*(1-exp(-luz/espaco))`, canal
+// a canal — bom para o uso comum daqui (um toque de luz sobre uma foto que já
+// tem cor própria, raramente forte o bastante para saturar). Mas o snow passou
+// a empilhar este efeito SOBRE o Cósmico (`cosmico.xml`), cuja saída já é
+// bem clara e saturada por si só — e aí cada canal convergindo para 1.0
+// sozinho lava a PROPORÇÃO entre eles, que é o que carrega o matiz: um
+// magenta forte (0.85, 0.10, 0.55) recebendo um halo branco virava (1.00,
+// 0.67, 0.94) — quase branco. Mesma causa, mesmo remédio já aplicado no
+// Cósmico (25/09/2026): comprimir só a LUMINÂNCIA e escalar a cor BRUTA
+// inteira por ela — a proporção r:g:b nunca muda. O mesmo magenta, no mesmo
+// teste, fica (1.18, 0.67, 0.98) antes do clamp final — ainda reconhecível
+// como magenta, não uma mancha branca. Verificado num teste numérico (Node)
+// antes de mexer aqui.
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+
+float3 comprimirNoEspaco(half3 base, half3 luz) {
+    float lumaBase = dot(base, LUMA);
+    float luzLuma = dot(luz, LUMA);
+    float espaco = max(1.0 - lumaBase, 0.001);
+    float lumaComprimida = lumaBase + espaco * (1.0 - exp(-luzLuma / espaco));
+    half3 corBruta = base + luz;
+    float lumaBruta = max(dot(corBruta, LUMA), 0.0001);
+    return corBruta * (lumaComprimida / lumaBruta);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+    if (0 == 0) { return descerDaImagem(); return half4(0.0); }
+    if (0 == 1) { return descer(p1); return half4(0.0); }
+    if (0 == 2) { return descer(p2); return half4(0.0); }
+    if (0 == 3) { return descer(p3); return half4(0.0); }
+    if (0 == 4) { return descer(p4); return half4(0.0); }
+    if (0 == 5) { return descer(p5); return half4(0.0); }
+    if (0 == 6) { return descer(p6); return half4(0.0); }
+    if (0 == 7) { return descer(p7); return half4(0.0); }
+
+    // ------------------------------------------------------- 8: a soma final
+    float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float w[8];
+    pesosDosNiveis(w);
+    float4 luz = luzEm(AcScreenNorm(coord), w);
+
+    // Dispersão: o halo se separa em cor conforme se afasta do centro, como uma
+    // lente barata faz com luz forte. Vermelho para fora, azul para dentro.
+    if (dispersao > 0.001) {
+        float2 desvio = (AcScreenNorm(coord) - float2(0.5)) * dispersao * 0.04;
+        float4 quente = luzEm(AcScreenNorm(coord) + desvio, w);
+        float4 fria = luzEm(AcScreenNorm(coord) - desvio, w);
+        luz = float4(quente.r, luz.g, fria.b, luz.a);
+    }
+
+    half3 halo = luz.rgb * cor.rgb * intensidade;
+
+    // Onde a camada é opaca, a luz soma sobre ela (como sempre foi); onde é transparente, só a luz — sobre o
+    // vazio, não sobre a cor escondida do pixel. As duas se juntam pelo alfa da camada, em cor pré-multiplicada,
+    // e o alfa de saída é o do Unmult do Deep Glow do AE (`deep-glow-ae.xml`): screen(alfa da camada, maior canal
+    // da luz). Sem halo, a camada sai idêntica — borda semitransparente inclusive. No PNG, a luz sobre o
+    // transparente vira cor com alfa, e não um bloco opaco.
+    float ab = (soLuz > 0.5) ? 0.0 : base.a;
+    float ruido = ruidoDoPixel() / 255.0;
+    half3 sobreACamada = paraTela((comprimir > 0.5) ? comprimirNoEspaco(paraLuz(base.rgb), halo) : (paraLuz(base.rgb) + halo));
+    half3 soALuz = clamp(paraTela((comprimir > 0.5) ? comprimirNoEspaco(float3(0.0), halo) : halo) + ruido, 0.0, 1.0);
+    half3 pre = clamp(sobreACamada + ruido, 0.0, 1.0) * ab + soALuz * (1.0 - ab);
+    float alfa = 1.0 - (1.0 - ab) * (1.0 - max(soALuz.r, max(soALuz.g, soALuz.b)));
+
+    return alfa > 0.0 ? float4(min(pre / alfa, float3(1.0)), alfa) : float4(0.0);
+}
+
+    , native=false, status=ok, since=null, presets=[], page=am-deepglow-0bf4, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={inputImg=content, p1=buffer, p2=buffer, p3=buffer, p4=buffer, p5=buffer, p6=buffer, p7=buffer, p8=buffer}, applyToChildren=false)

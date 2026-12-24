@@ -1,0 +1,89 @@
+EffectDefinition(id=com.alightcreative.effects.s_glow_aura, key=am-sglowaura-c442, name=S_GlowAura, category=other, description=Radial colored aura lines that spiral around bright pixels, typically used for text effects., params=[EffectParam(id=brightness, label=Brightness, kind=float, default=1.200000, min=0.0, max=10.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Threshold, kind=float, default=0.300000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=glowWidth, label=Glow Width, kind=float, default=0.500000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=frequency, label=Frequency, kind=float, default=12.000000, min=1.0, max=50.0, step=1.0, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=phaseSpeed, label=Phase Speed, kind=float, default=2.000000, min=0.0, max=10.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=twist, label=Twist, kind=float, default=4.000000, min=-20.0, max=20.0, step=0.1, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=followLayer, label=Follow Layer, kind=switch, default=true, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blend, label=Blend, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float brightness;
+uniform float threshold;
+uniform float glowWidth;
+uniform float frequency;
+uniform float phaseSpeed;
+uniform float twist;
+uniform float followLayer;
+uniform float blend;
+float getLuma(half3 rgb) {
+return dot(rgb, float3(0.2126, 0.7152, 0.0722));
+}
+float3 auraPalette(float t) {
+half3 col = 0.5 + 0.5 * cos(6.28318 * (t + float3(0.0, 0.33, 0.67)));
+float bands = sin(t * 15.0);
+col *= 0.8 + 0.4 * smoothstep(-0.2, 0.2, bands);
+return col;
+}
+half4 main(float2 coord) {
+float2 luv = AcLayerNorm(coord).xy;
+float2 suv = AcScreenNorm(coord).xy;
+float2 uv;
+float2 aspect;
+if (followLayer > 0.5) {
+uv = luv;
+aspect = float2(acLayerSize.x / acLayerSize.y, 1.0);
+} else {
+uv = suv;
+aspect = float2(acScreenSize.x / acScreenSize.y, 1.0);
+}
+float2 p = (uv - 0.5) * aspect;
+float4 source = image.eval((uv) * screen.zw + screen.xy);
+float dist = 0.0;
+const int SAMPLES = 16;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < SAMPLES)) break; 
+float sampleAngle = float(i) * (2.0 * 3.14159265359 / float(SAMPLES));
+float2 sampleDir = float2(cos(sampleAngle), sin(sampleAngle));
+float2 offset = sampleDir * glowWidth * 0.1;
+offset.x /= aspect.x;
+float2 sampleUV = uv + offset;
+float sampleLuma = getLuma(image.eval((sampleUV) * screen.zw + screen.xy).rgb);
+dist += smoothstep(threshold, 1.0, sampleLuma);
+}
+dist /= float(SAMPLES);
+float angle = atan(p.y, p.x);
+float timePhase = amTime * phaseSpeed;
+float auraMap = dist * frequency + (angle / 3.14159265359) * twist + timePhase;
+const half3 phaseRGB = float3(0.2, 0.1, 0.0);
+half3 auraCol = float3(
+auraPalette(auraMap + phaseRGB.r).r,
+auraPalette(auraMap + phaseRGB.g).g,
+auraPalette(auraMap + phaseRGB.b).b
+);
+float mask = smoothstep(0.0, 0.5, dist) * (1.0 - smoothstep(0.5, 1.2, dist));
+auraCol *= mask * brightness;
+half3 result = 1.0 - (1.0 - source.rgb) * (1.0 - auraCol);
+if(getLuma(source.rgb) > 0.8) result = source.rgb;
+half4 finalColor = float4(result, source.a);
+return mix(source, finalColor, blend);
+}, native=false, status=ok, since=null, presets=[], page=am-sglowaura-c442, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

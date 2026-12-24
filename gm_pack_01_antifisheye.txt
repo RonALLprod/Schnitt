@@ -1,0 +1,68 @@
+EffectDefinition(id=com.goldmotion.effects.v53.shaderpack.antifisheye, key=am-antifisheye-a24a, name=GM AntiFishEye, category=distort, description=Aspect-correct fisheye and anti-fisheye lens warp with movable optical centre., params=[EffectParam(id=lensStrength, label=Anti-Fisheye / Fisheye, kind=float, default=-0.250000, min=-0.49, max=0.49, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=lensCenterX, label=Center X, kind=float, default=0.500000, min=0.0, max=1.0, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=lensCenterY, label=Center Y, kind=float, default=0.500000, min=0.0, max=1.0, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=lensRadius, label=Lens Radius, kind=float, default=1.000000, min=0.2, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=gmMix, label=Mix, kind=float, default=1.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=gmClip, label=Clip to Layer, kind=switch, default=true, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lensStrength;
+uniform float lensCenterX;
+uniform float lensCenterY;
+uniform float lensRadius;
+uniform float gmMix;
+uniform float gmClip;
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 p = fragCoord.xy / float3(acScreenSize, 1.0).x;
+float prop = float3(acScreenSize, 1.0).x / float3(acScreenSize, 1.0).y;
+float2 m = float2(lensCenterX, lensCenterY / prop);
+float2 d = p - m;
+float r = sqrt(dot(d, d));
+float power = ( 2.0 * 3.141592 / (2.0 * sqrt(dot(m, m))) ) *
+lensStrength;
+float bind;
+if (power > 0.0) bind = sqrt(dot(m, m));
+else {if (prop < 1.0) bind = m.x; else bind = m.y;} bind *= lensRadius;
+float2 uv;
+if (power > 0.0)
+uv = m + d / max(length(d), 0.00001) * tan(r * power) * bind / tan( bind * power);
+else if (power < 0.0)
+uv = m + d / max(length(d), 0.00001) * atan(r * -power * 10.0) * bind / atan(-power * bind * 10.0);
+else uv = p;
+float3 col = image.eval((float2(uv.x, uv.y * prop)) * screen.zw + screen.xy).xyz;
+fragColor = float4(col, 1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}, native=false, status=ok, since=null, presets=[], page=am-antifisheye-a24a, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[], images={}, repeat=null, condition=null, resourcePaths={}, applyToChildren=false)

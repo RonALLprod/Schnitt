@@ -1,0 +1,992 @@
+EffectDefinition(id=nova.effect.am-edge-glow, key=am-amedgeglow-af81, name=Edge Glow, category=other, description=Detects edges in a photo or video and creates a glow around them (Alight Motion's Edge Glow)., params=[EffectParam(id=smoothing, label=Suavização, kind=float, default=5.000000, min=1.0, max=10.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=threshold, label=Limite, kind=float, default=0.700000, min=0.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=invert, label=Inverter, kind=switch, default=false, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=strength, label=Borrão, kind=float, default=0.100000, min=0.0, max=2.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=spread, label=Espalhar, kind=float, default=1.500000, min=0.0, max=3.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=fillColor, label=Cor, kind=color, default=#ff0088ff, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=blend, label=Misturar, kind=float, default=0.000000, min=0.0, max=2.0, step=0.02, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=gamma, label=Gama, kind=float, default=1.000000, min=0.01, max=9.99, step=0.005, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=brightness, label=Brilho, kind=float, default=0.000000, min=-1.0, max=1.0, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tintColor, label=Tonalidade, kind=color, default=#ff000000, min=-3.4028235E38, max=3.4028235E38, step=0.01, percent=false, options=[], pixels=false, unit=, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0), EffectParam(id=tint, label=Tonalidade, kind=float, default=0.000000, min=0.0, max=1.0, step=0.01, percent=true, options=[], pixels=false, unit=%, layerTime=false, after=null, legacyDefault=null, showWhen=null, palette=false, slow=1, choiceValues=[], section=null, header=false, slider=null, drag=0.0)], sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+uniform shader downImg;
+uniform shader blurH;
+uniform shader blurV;
+uniform shader hblur;
+uniform shader brilho;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+
+    return paraReta(brilho.eval((AcScreenNorm(coord)) * screen.zw + screen.xy));
+
+}
+, native=false, status=ok, since=null, presets=[], page=am-amedgeglow-af81, shortcuts=[], shortcut=null, alsoIn=[external], aliases=[], addedPicture=null, addedHero=null, addedAuthor=, addedCreator=, addedVersion=1, addedPack=null, addedModified=0, addedMoves=false, passes=[EffectPass(target=pre, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), half4(0.0).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        // A camada do AM chega pré-multiplicada EM 8 BITS, pelo mais perto (o premul do Android); no opaco a cor já é o
+        // float da textura, bit a bit.
+        float4 c = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        half3 p = c.rgb;
+        if (c.a < 1.0) {
+            half3 k = floor(c.rgb * c.a * 255.0 + 0.5);
+            p = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+        }
+        return float4(p, c.a);
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=edge, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        // O findedges-edgeglow do AM, na mesma ordem de contas (n é o vizinho de CIMA, como no t do AM).
+        float2 st = AcScreenNorm(coord);
+        float2 fragSize = float2(1.)/float2(int2(max(acLayerSize, float2(1.0)))) * smoothing;
+        float w  = luz(float2(st.x - fragSize.x, st.y));
+        float e  = luz(float2(st.x + fragSize.x, st.y));
+        float n  = luz(float2(st.x, st.y + cima * fragSize.y));
+        float s  = luz(float2(st.x, st.y - cima * fragSize.y));
+        float nw = luz(float2(st.x - fragSize.x, st.y + cima * fragSize.y));
+        float ne = luz(float2(st.x + fragSize.x, st.y + cima * fragSize.y));
+        float sw = luz(float2(st.x - fragSize.x, st.y - cima * fragSize.y));
+        float se = luz(float2(st.x + fragSize.x, st.y - cima * fragSize.y));
+
+        float v = nw * 3. + n * 10. + ne * 3. + sw * -3. + s * -10. + se * -3.;
+        float h = nw * -3. + w * -10. + sw * -3. + ne * 3. + e * 10. + se * 3.;
+        float g = clamp(sqrt(h*h + v*v)-threshold, 0., 1.);
+
+        half4 texColor = pre.eval((st) * screen.zw + screen.xy);
+        return (invert > 0.5) ? float4(1.-g,1.-g,1.-g,1.) * texColor.a : float4(g,g,g,1.) * texColor;
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=downImg, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        return edge.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=blurH, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+uniform shader downImg;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        float2 passo = float2(1.0 / float2(int2(max(acLayerSize, float2(1.0)))).x, 0.0);
+        return desfocar(downImg, passo, AcScreenNorm(coord), ladoDoDesfoque());
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=blurV, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+uniform shader downImg;
+uniform shader blurH;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        // O passo aponta para CIMA e a soma do par fica na mesma ordem da do AM (o de baixo primeiro).
+        float2 passo = float2(0.0, cima / float2(int2(max(acLayerSize, float2(1.0)))).y);
+        float4 r = desfocar(blurH, passo, AcScreenNorm(coord), ladoDoDesfoque());
+        // Borrão 0: o Gaussian do AM lê a entrada dele (o `edge`) aqui (na meia resolução: a média de 2 × 2).
+        return strength <= 0.0 ? edge.eval((AcScreenNorm(coord)) * screen.zw + screen.xy) : r;
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=hblur, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+uniform shader downImg;
+uniform shader blurH;
+uniform shader blurV;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        return blurV.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null), EffectPass(target=brilho, sksl=int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float invert;
+uniform float strength;
+uniform float spread;
+uniform float4 fillColor;
+uniform float blend;
+uniform float gamma;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float tint;
+uniform shader pre;
+uniform shader edge;
+uniform shader downImg;
+uniform shader blurH;
+uniform shader blurV;
+uniform shader hblur;
+float2 amCoord;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// O Y BT.709 de um ponto da camada pré-multiplicada, escrito como o findedges do AM.
+float luz(float2 st) {
+    return dot(float3(1.), pre.eval((st) * screen.zw + screen.xy).rgb*luminanceWeighting);
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+
+// O meio-lado: Borrão ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta; onde a cor passa do alfa, com o fundo (o `paraReta`
+// do Anel e do Sharpen: o menor alfa que dá a mesma soma na composição Normal com qualquer opacidade).
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    
+        // A mistura do Edge Glow do AM, na mesma ordem. O corte em 0..1 é o do alvo de 8 bits; escrito para o projeto
+        // de 32 bits sair igual.
+         float3x3 rgb2yuv = float3x3(
+             0.299,     0.587,    0.114,
+            -0.14713,  -0.28886,  0.436,
+             0.615,    -0.51499, -0.10001
+        );
+         float3x3 yuv2rgb = float3x3(
+            1.0,  0.0,      1.13983,
+            1.0, -0.39465, -0.58060,
+            1.0,  2.03211,  0.0
+        );
+
+        float4 glow = hblur.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        float4 base = pre.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        // Brilho de alfa 0: no AM, 0 ÷ 0 leva o pixel inteiro a NaN, gravado como 0.
+        if (glow.a == 0.0) {
+            return float4(0.0);
+            return half4(0.0);
+        }
+        glow.rgb /= glow.a;
+        glow.rgb = pow(glow.rgb, float3(max(0.0001,3.-spread)));
+        if (base.a > 0.0) {
+            base.rgb /= base.a;
+            base.rgb = pow(base.rgb,float3(1.0/gamma));
+            base.rgb = ((base.rgb * rgb2yuv) + float3(brightness,0.,0.)) * yuv2rgb;
+            base.rgb = clamp(base.rgb, 0.0, 1.0);
+        } else {
+            // Camada de alfa 0: no AM o NaN de 0 ÷ 0 sai do corte em 0..1 como 0.
+            base.rgb = float3(0.0);
+        }
+        float lum = dot(luminanceWeighting, glow.rgb);
+        float fill = 1.0;
+        glow.rgb *= glow.a;
+        base.rgb *= base.a;
+        half4 r = (mix(base,base*tintColor,tint)*fill)
+            + mix(glow * mix(lum,1.,fill), fillColor*lum, max(clamp(blend, 0.0, 1.0)*(1.-lum),blend-1.0));
+        return clamp(r, 0.0, 1.0);
+        return half4(0.0);
+    
+}
+, blur=null, downsample=1, condition=null)], images={}, repeat=null, condition=null, resourcePaths={inputImg=content, comp=backdrop, pre=buffer, edge=buffer, downImg=buffer, blurH=buffer, blurV=buffer, hblur=buffer, brilho=buffer}, applyToChildren=false)
