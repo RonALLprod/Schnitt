@@ -82,7 +82,7 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
             if (cuts.isEmpty()) say("Pon dos clips seguidos") else { state.playing = false; joins = cuts }
         },
         DockItem("Ritmo", AudioIcons.Beat) {
-            val songs = state.scene.layers.filter { it.kind == "audio" }
+            val songs = state.scene.layers.filter { it.soundUri != null && !it.hidden }
             val song = songs.firstOrNull { state.sampleMs in it.startTime..it.endTime } ?: songs.firstOrNull()
             if (song == null) {
                 say("Primero añade una canción")
