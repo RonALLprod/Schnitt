@@ -13,6 +13,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: |
-          gh run download 51391057708 -n schnitt-debug-arm64 -D out
+          gh run download 51482507544 -n schnitt-debug-arm64 -D out
           mv out/*.apk 4LL-Motion.apk
-          gh release create 4ll-motion-1 4LL-Motion.apk --target montaje-magnetico --title "4LL Motion (prueba 1)" --notes "APK de depuración arm64. Basado en Schnitt de fleurdeur, GPL-3.0. Código en la rama montaje-magnetico."
+          gh release create 4ll-motion-2 4LL-Motion.apk --target montaje-magnetico --title "4LL Motion (prueba 2)" --notes "APK de depuración arm64. Basado en Schnitt de fleurdeur, GPL-3.0. Código en la rama montaje-magnetico."
