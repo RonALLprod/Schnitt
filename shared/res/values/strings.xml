@@ -8586,5 +8586,6 @@
     <string name="render_tool">Render</string>
     <string name="edit_mode_tool">Edit</string>
     <string name="caption_ai_note">On-device Whisper speech recognition. Download the model once; after that, transcription can run offline.</string>
+    <string name="settings_magnetic_edit">CapCut-style editing · magnetic main track</string>
 </resources>
 

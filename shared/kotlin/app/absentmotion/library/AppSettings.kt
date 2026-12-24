@@ -301,6 +301,12 @@ class AppSettings(private val context: Context) {
         get() = trimModeState
         set(value) { trimModeState = value.coerceIn(0, 3); prefs.edit().putInt("trimMode", trimModeState).apply() }
 
+    /** CapCut-style magnetic main track: group sequential video clips as one editable row. */
+    private var magneticEditState by mutableStateOf(prefs.getBoolean("magneticEdit", true))
+    var magneticEdit: Boolean
+        get() = magneticEditState
+        set(value) { magneticEditState = value; prefs.edit().putBoolean("magneticEdit", value).apply() }
+
     // Magnetic snapping to beat-link markers on the ruler.
     private var beatSnapState by mutableStateOf(prefs.getBoolean("beatSnap", true))
     var beatSnap: Boolean

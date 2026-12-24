@@ -8168,5 +8168,6 @@
     <string name="master_component_unmake">Deshacer componente maestro</string>
     <string name="depth_tool_about">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
     <string name="caption_ai_note">Reconocimiento de voz Whisper con IA en el dispositivo. Descarga el modelo una vez; después podrás transcribir sin conexión.</string>
+    <string name="settings_magnetic_edit">Edición tipo CapCut · pista magnética</string>
 </resources>
 

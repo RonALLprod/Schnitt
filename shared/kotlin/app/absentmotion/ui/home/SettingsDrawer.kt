@@ -322,6 +322,7 @@ internal fun CustomizationRows(settings: AppSettings) {
 internal fun EditorRows(settings: AppSettings) {
     DurationRow(settings)
     Divider(16.dp)
+    SwitchRow(stringResource(R.string.settings_magnetic_edit), settings.magneticEdit, enabled = true) { settings.magneticEdit = it }
     SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
     StripeRows(settings)
     Divider(16.dp)

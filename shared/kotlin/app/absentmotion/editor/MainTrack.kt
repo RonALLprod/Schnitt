@@ -62,6 +62,20 @@ internal fun Scene.joinedMainTrack(known: Set<Long>): Scene {
     return out
 }
 
+
+/** Enables a magnetic main track without changing any clip's timing. Overlapping
+ *  picture layers remain free overlays, while non-overlapping clips share one row. */
+internal fun Scene.enableMainTrack(): Scene {
+    if (hasMainTrack) return this
+    var end = -1
+    val chosen = layers.filter { it.canBeMain }.sortedBy { it.startTime }.filter { layer ->
+        (layer.startTime > end).also { free -> if (free) end = layer.endTime }
+    }
+    return chosen.fold(this) { out, layer ->
+        out.update(layer.id) { it.copy(node = it.node.with(MAIN, "true")) }
+    }
+}
+
 /**
  * Turns the magnet on or off. On: clips that follow one another become the main
  * track; a clip that overlaps an earlier main clip stays as an overlay.

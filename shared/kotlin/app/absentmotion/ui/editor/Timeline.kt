@@ -1053,7 +1053,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private val layersState = derivedStateOf(referentialEqualityPolicy()) { state.scene.layers }
 
     val layers: List<Layer> get() = layersState.value
-    private val rowsState = derivedStateOf(referentialEqualityPolicy()) { TimelineRows(layersState.value, !deskLayout) }
+    private val rowsState = derivedStateOf(referentialEqualityPolicy()) { TimelineRows(layersState.value, !deskLayout && state.settings.magneticEdit) }
     val rows: TimelineRows get() = rowsState.value
     val fps: Int get() = state.scene.fps.coerceAtLeast(1)
 

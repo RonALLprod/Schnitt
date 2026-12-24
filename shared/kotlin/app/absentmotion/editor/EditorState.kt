@@ -101,7 +101,7 @@ class EditorState(
     val saver: ProjectSaver,
     val lookOnly: Boolean = false,
 ) {
-    private var root by mutableStateOf(initial.withMattesFollowing())
+    private var root by mutableStateOf(initial.withMattesFollowing().let { if (settings.magneticEdit) it.enableMainTrack() else it })
 
     var groupPath by mutableStateOf<List<Long>>(emptyList())
         private set
@@ -651,7 +651,14 @@ class EditorState(
         if (previous != null && (step != previous.key || pivot != previous.pivotId)) endGesture()
         if (staleKey != null && step != staleKey) followStalePaths()
         val before = scene
-        val direct = change(before)
+        var direct = change(before)
+        if (settings.magneticEdit && direct.node !== before.node) {
+            val known = before.layers.mapTo(HashSet()) { it.id }
+            val addedPicture = direct.layers.any { it.id !in known && it.kind != "audio" && it.mediaFill != null }
+            if (addedPicture) {
+                direct = if (direct.hasMainTrack) direct.joinedMainTrack(known) else direct.enableMainTrack()
+            }
+        }
         // Faster edits: matte/outline/face/stab following only runs when the
         // changed scene actually contains those node kinds (editFlags walk).
         val flags = direct.node.editFlags()
