@@ -186,6 +186,9 @@ object AmEffectImporter {
         return read
     }
 
+    private val Untranslated = Regex("""\btexelFetch\b|\btextureSize\s*\(\s*inputImg|acEntradaDePe""")
+    private val Comments = Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+
     internal fun parse(xml: String, shared: Map<String, String> = emptyMap()): EffectDefinition? {
         val effectTag = Regex("""<effect\s([^>]*)>""").find(xml)?.groupValues?.get(1) ?: return null
         fun tagAttr(name: String): String? = Regex("""(?:^|\s)$name="([^"]*)"""").find(effectTag)?.groupValues?.get(1)
@@ -251,6 +254,8 @@ object AmEffectImporter {
         }
         val finalSksl = sksl?.let { polish(it, params, shader.orEmpty()) }
         val finalPasses = native.orEmpty().map { it.copy(sksl = it.sksl?.let { code -> polish(code, params, shader.orEmpty()) }) }
+        // Data textures (texelFetch and friends) have no equivalent here: such an effect cannot run.
+        if ((listOfNotNull(finalSksl) + finalPasses.mapNotNull { it.sksl }).any { Untranslated.containsMatchIn(it.replace(Comments, "")) }) return null
         return EffectDefinition(id, key, name, mapCategory(category), note, params, finalSksl, native = auto || alpha, status = "ok",
             alsoIn = listOf("external"), page = key, passes = finalPasses, resourcePaths = resourcePaths,
             applyToChildren = part)

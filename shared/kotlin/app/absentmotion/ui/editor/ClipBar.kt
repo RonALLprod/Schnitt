@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +61,7 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
     val before by remember(state, layer.startTime) { derivedStateOf { state.timeMs < layer.startTime } }
     val past by remember(state, layer.endTime) { derivedStateOf { state.sampleMs > layer.endTime } }
     val context = LocalContext.current
-    val scope = LocalEditorScope.current
+    val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val id = state.selectedId
         val old = state.selected?.mediaFill?.uri

@@ -371,8 +371,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { VideoProxies.among(context, videos) }
     }
     val mediaPictures = buildMap {
-        for (row in strips.rows) {
-            val layer = view.layerAt(row) ?: continue
+        for (layer in strips.rows.flatMap { view.rows.clips(it) }) {
             if (layer.mediaFill == null) continue
             val info = layer.mediaFill?.let { state.scene.media(it.uri) }
             val turned = info?.orientation == 90 || info?.orientation == 270
@@ -1040,6 +1039,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private val layersState = derivedStateOf(referentialEqualityPolicy()) { state.scene.layers }
 
     val layers: List<Layer> get() = layersState.value
+    private val rowsState = derivedStateOf(referentialEqualityPolicy()) { TimelineRows(layersState.value, !deskLayout) }
+    val rows: TimelineRows get() = rowsState.value
     val fps: Int get() = state.scene.fps.coerceAtLeast(1)
 
     private val nowMs: Float
@@ -1082,7 +1083,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private var followFit = true
 
     val rowsEnd: Float get() = rowsBottom
-    val maxScroll: Float get() = TimelineMath.maxScroll(layers.size, rowH, rulerH, rowsBottom)
+    val maxScroll: Float get() = TimelineMath.maxScroll(rows.size, rowH, rulerH, rowsBottom)
     private val panMax: Float get() = (endMs - visibleMs / 2f).coerceAtLeast(0f)
     val panSpan: Float get() = (visibleMs / (panMax + visibleMs).coerceAtLeast(1f)).coerceIn(0f, 1f)
     val panFraction: Float get() = if (panMax > 0f) viewStartMs / panMax else 0f
@@ -1297,15 +1298,29 @@ private class TimelineView(val state: EditorState, density: Density, private val
         }
 
     val scroll: Float
-        get() = scrollPx.coerceIn(0f, TimelineMath.maxScroll(layers.size, rowH, rulerH, rowsBottom))
+        get() = scrollPx.coerceIn(0f, TimelineMath.maxScroll(rows.size, rowH, rulerH, rowsBottom))
 
-    fun layerAt(row: Int): Layer? = layers.getOrNull(layers.lastIndex - row)
+    /** The clip that stands for a row in its header: the selected one, else the first. */
+    fun layerAt(row: Int): Layer? {
+        val clips = rows.clips(row)
+        return if (clips.size < 2) clips.firstOrNull() else clips.firstOrNull { it.id == state.selectedId } ?: clips.first()
+    }
+
+    /** The clip a touch at [x] means: the selected one with its trim handles first, then the one under the finger. */
+    private fun clipAt(row: Int, x: Float): Layer? {
+        val clips = rows.clips(row)
+        if (clips.size < 2) return clips.firstOrNull()
+        val time = timeScale()
+        fun covers(layer: Layer, reach: Float) = x >= time.x(layer.startTime.toFloat()) - reach && x <= time.x(layer.endTime + 1f) + reach
+        return clips.firstOrNull { (it.id == state.selectedId || it.id in MultiSelect.ids) && covers(it, GripZone.px) }
+            ?: clips.firstOrNull { covers(it, 0f) } ?: layerAt(row)
+    }
 
     fun rowTop(row: Int): Float = rulerH + row * rowH - scroll
 
     private fun rowAt(y: Float): Int = floor((y - rulerH + scroll) / rowH).toInt()
 
-    fun visibleRows(): IntRange = TimelineMath.visibleRows(layers.size, rowH, rulerH, rowsBottom, scroll)
+    fun visibleRows(): IntRange = TimelineMath.visibleRows(rows.size, rowH, rulerH, rowsBottom, scroll)
 
     fun clipRows(media: Boolean): List<Rect> {
         val time = timeScale()
@@ -1411,10 +1426,9 @@ private class TimelineView(val state: EditorState, density: Density, private val
             scrollBeforeSelect = null
             return
         }
-        val index = layers.indexOfFirst { it.id == id }
-        if (index < 0) return
+        val row = rowOf(id) ?: return
         if (scrollBeforeSelect == null) scrollBeforeSelect = scrollPx
-        scrollPx = TimelineMath.centredScroll(layers.lastIndex - index, rowH, rulerH, rowsBottom)
+        scrollPx = TimelineMath.centredScroll(row, rowH, rulerH, rowsBottom)
     }
 
     fun isCovered(at: Offset): Boolean = (covered && at.y >= maxOf(panelTop, rowsBottom)) || (multiBar > 0f && at.y >= size.height - multiBar) || overKeyNav(at)
@@ -1450,7 +1464,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
             val centre = (origin + PlayheadWidth.px / 2).let { if (deskLayout) maxOf(it, headerWidth + PillInset.px + PillWidth.px / 2) else it }
             return if (at.y >= ReadoutTop.px && abs(at.x - centre) <= ReadoutHalfWidth.px) Hit.Readout else Hit.Ruler
         }
-        val layer = layerAt(rowAt(at.y)) ?: return Hit.Empty
+        val layer = clipAt(rowAt(at.y), at.x) ?: return Hit.Empty
         val time = timeScale()
         val left = time.x(layer.startTime.toFloat())
         val right = time.x(layer.endTime + 1f)
@@ -1597,11 +1611,15 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private fun selectUpdate() {
         val anchor = rowOf(selectAnchor ?: return) ?: return
-        val finger = if (selectArmed) RowDrag.fingerRow(selectFinger, rowH, rulerH, rowsBottom, scroll, layers.size) else anchor
-        val rows = abs(finger - anchor) + 1
-        if (rows > selectRows) onTick()
-        selectRows = rows
-        MultiSelect.ids = RowDrag.slideSelection(selectBase, layers.asReversed().map { it.id }, anchor, finger, selectAdd) - layers.filter { it.locked }.map { it.id }.toSet()
+        val finger = if (selectArmed) RowDrag.fingerRow(selectFinger, rowH, rulerH, rowsBottom, scroll, rows.size) else anchor
+        val count = abs(finger - anchor) + 1
+        if (count > selectRows) onTick()
+        selectRows = count
+        val picked = if (!rows.merged) RowDrag.slideSelection(selectBase, layers.asReversed().map { it.id }, anchor, finger, selectAdd) else {
+            val swept = (min(anchor, finger)..max(anchor, finger)).flatMap { row -> rows.clips(row).map { it.id } }.toSet()
+            if (selectAdd) selectBase + swept else selectBase - swept
+        }
+        MultiSelect.ids = picked - layers.filter { it.locked }.map { it.id }.toSet()
     }
 
     fun beginDrag(hit: Hit, moved: Offset, from: Offset = Offset.Zero): Drag {
@@ -1699,7 +1717,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     /** Vertical follow used by the Auto Scroll extension. It only changes the
      *  timeline scroll, never the scene, playhead or playback clock. */
     fun followLayer(row: Int, config: app.absentmotion.extensions.AutoScrollConfig) {
-        if (!state.playing || row !in 0 until layers.size) return
+        if (!state.playing || row !in 0 until rows.size) return
         val top = rowTop(row)
         val bottom = top + rowH
         val bandTop = rulerH + (rowsBottom - rulerH) * 0.24f
@@ -1709,7 +1727,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
             top < bandTop -> scroll - (bandTop - top)
             bottom > bandBottom -> scroll + (bottom - bandBottom)
             else -> scroll
-        }.coerceIn(0f, TimelineMath.maxScroll(layers.size, rowH, rulerH, rowsBottom))
+        }.coerceIn(0f, TimelineMath.maxScroll(rows.size, rowH, rulerH, rowsBottom))
         if (kotlin.math.abs(wanted - scroll) < 0.5f) return
         val duration = (config.smoothness / config.speed.coerceIn(0.1f, 4f)).roundToInt().coerceIn(60, 4000)
         autoScrollJob?.cancel()
@@ -1964,14 +1982,15 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private fun reorderTo(y: Float) {
         val layers = layers
         if (layers.isEmpty()) return
-        val index = layers.lastIndex - rowAt(y).coerceIn(0, layers.lastIndex)
         val id = dragId
+        if (rows.sharesRow(id)) return
+        val index = rows.layerIndex(rows.dragTarget(id, rowAt(y).coerceIn(0, maxOf(rows.size - 1, 0))))
         val group = if (MultiSelect.active && id in MultiSelect.ids) MultiSelect.ids.toSet() else emptySet()
         if (group.size > 1) { if (state.scene.reorderBlock(group, id, index).layers.map { it.id } != layers.map { it.id }) state.edit("reorder") { it.reorderBlock(group, id, index) } }
         else if (layers[index].id != id) state.edit("reorder") { it.reorder(id, index) }
     }
 
-    fun rowOf(id: Long): Int? = layers.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { layers.lastIndex - it }
+    fun rowOf(id: Long): Int? = rows.rowOf(id)
 
     private fun progress(ms: Long, total: Int) = Motion.EaseOut.transform((ms / total.toFloat()).coerceIn(0f, 1f))
 
@@ -2054,18 +2073,22 @@ private class TimelineView(val state: EditorState, density: Density, private val
         val id = liftId ?: return
         if (dropping) return
         val layers = layers
-        val index = layers.indexOfFirst { it.id == id }
-        if (index < 0) return
-        liftTop = RowDrag.clampTop(liftFinger - liftGrab, rowH, rulerH, rowsBottom, scroll, layers.size)
-        val from = layers.lastIndex - index
-        val to = RowDrag.slot(liftTop, rowH, rulerH, scroll, layers.size)
+        val from = rowOf(id) ?: return
+        // A clip of the shared main row only moves along it: the magnet reorders it by time.
+        if (rows.sharesRow(id)) {
+            liftTop = rowTop(from)
+            return
+        }
+        liftTop = RowDrag.clampTop(liftFinger - liftGrab, rowH, rulerH, rowsBottom, scroll, rows.size)
+        val to = rows.dragTarget(id, RowDrag.slot(liftTop, rowH, rulerH, scroll, rows.size))
         if (to == from) return
+        val target = rows.layerIndex(to)
         val now = SystemClock.uptimeMillis()
-        val before = layers.withIndex().associate { it.value.id to it.index }
+        val before = layers.associate { it.id to rows.rowOf(it.id) }
         val group = moveGroupIds
-        state.edit(MOVE_EDIT) { if (group.isEmpty()) it.reorder(id, layers.lastIndex - to) else it.reorderBlock(group + id, id, layers.lastIndex - to) }
-        for ((i, layer) in state.scene.layers.withIndex()) {
-            val shift = (before[layer.id] ?: continue) - i
+        state.edit(MOVE_EDIT) { if (group.isEmpty()) it.reorder(id, target) else it.reorderBlock(group + id, id, target) }
+        for (layer in state.scene.layers) {
+            val shift = (rows.rowOf(layer.id) ?: continue) - (before[layer.id] ?: continue)
             if (shift == 0) continue
             val left = slides[layer.id]?.let { it.from * (1 - progress(now - it.at, SLIDE_MS)) } ?: 0f
             slides[layer.id] = Slide(left - shift, now)
@@ -2410,9 +2433,9 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     if (view.layers.isNotEmpty() && !state.inGroup) drawCacheBar(state, time, fps, if (desktop) view.headerWidth else 0f, view.rulerH)
     val settings = state.settings
     val stripe = TimelineMath.stripeSpan(settings.stripeMode, TimelineMath.frameTimeMs(2 * step, fps) * time.pxPerMs, settings.stripeWidthDp, settings.stripeGapDp, density)
-    fun paint(row: Int, layer: Layer) {
+    fun paint(row: Int, layer: Layer, chrome: Boolean = true) {
         val rowTime = view.timeFor(layer.id, time)
-        drawRow(layer, layer.id == state.selectedId, view.shownTop(row, layer.id), rowTime, stripe[0], stripe[1], measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[layer.id], view.keyFrames(layer), appear, view.keyFrame.takeIf { layer.id == view.keyId }, view.limits[layer.id], view.headerWidth, layer.id == view.hoveredId, view.hoveredKey?.takeIf { it.first == layer.id }?.second, view.otherKeyFrames(layer), state.sourcePick?.let { layer.id in it.usable }, layer.usesMissing(state.missingMedia))
+        drawRow(layer, layer.id == state.selectedId, view.shownTop(row, layer.id), rowTime, stripe[0], stripe[1], measurer, styles, if (layer.hidden) eyeOff else eye, locks.of(layer), outline, state.scene, state.frame, pictures[layer.id], view.keyFrames(layer), appear, view.keyFrame.takeIf { layer.id == view.keyId }, view.limits[layer.id], view.headerWidth, layer.id == view.hoveredId, view.hoveredKey?.takeIf { it.first == layer.id }?.second, view.otherKeyFrames(layer), state.sourcePick?.let { layer.id in it.usable }, layer.usesMissing(state.missingMedia), chrome)
         layer.mediaFill?.takeIf { it.video }?.uri?.let { uri ->
             val done = proxies[uri]
             if (done != null) drawProxyProgress(rowTime.x(layer.startTime.toFloat()), rowTime.x(layer.endTime + 1f), view.shownTop(row, layer.id), done, styles.accent)
@@ -2421,9 +2444,10 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     }
     clipRect(top = view.rulerH) {
         for (row in view.visibleRows()) {
-            val layer = view.layerAt(row) ?: continue
-            if (layer.id == view.liftId) continue
-            paint(row, layer)
+            val head = view.layerAt(row) ?: continue
+            // The other clips of a shared row go first, so the row's header stays on top of them.
+            for (clip in view.rows.clips(row)) if (clip.id != head.id && clip.id != view.liftId) paint(row, clip, chrome = false)
+            if (head.id != view.liftId) paint(row, head)
         }
         if (desktop) {
             view.liftId?.let { id -> view.rowOf(id)?.let { row -> view.layerAt(row)?.let { layer ->
@@ -2653,7 +2677,7 @@ private fun DrawScope.drawRetimeMarks(scene: Scene, time: TimeScale) {
 
 private fun DrawScope.drawRow(
     layer: Layer, selected: Boolean, top: Float, time: TimeScale, stripeWidth: Float, stripeGap: Float,
-    measurer: TextMeasurer, styles: TimelineStyles, eye: Painter, lock: Painter, outline: Path, scene: Scene, frame: Int, picture: StripPicture?, keyFrames: List<Int>, appear: Float = 1f, held: Int? = null, limit: Boolean? = null, headerWidth: Float = 0f, hovered: Boolean = false, hoverKey: Int? = null, otherKeys: List<Int> = emptyList(), usable: Boolean? = null, missing: Boolean = false,
+    measurer: TextMeasurer, styles: TimelineStyles, eye: Painter, lock: Painter, outline: Path, scene: Scene, frame: Int, picture: StripPicture?, keyFrames: List<Int>, appear: Float = 1f, held: Int? = null, limit: Boolean? = null, headerWidth: Float = 0f, hovered: Boolean = false, hoverKey: Int? = null, otherKeys: List<Int> = emptyList(), usable: Boolean? = null, missing: Boolean = false, chrome: Boolean = true,
 ) {
     val barTop = top + BarInset.toPx()
     val barBottom = top + (RowHeight - BarInset).toPx()
@@ -2661,7 +2685,7 @@ private fun DrawScope.drawRow(
     val left = time.x(layer.startTime.toFloat())
     val right = time.x(layer.endTime + 1f)
 
-    if (layer.kind == "camera" && layer.id == scene.defaultCameraId) drawRect(CameraBar.copy(alpha = 0.1f), Offset(0f, top), Size(size.width, RowHeight.toPx()))
+    if (chrome && layer.kind == "camera" && layer.id == scene.defaultCameraId) drawRect(CameraBar.copy(alpha = 0.1f), Offset(0f, top), Size(size.width, RowHeight.toPx()))
     if (deskLayout && (selected || layer.id in MultiSelect.ids)) drawRect(Color.Black, Offset(headerWidth, top), Size(size.width - headerWidth, RowHeight.toPx()), alpha = SelectedRowShade)
     if (layer.kind == "audio") drawAudioBar(outline, layer, left, right, barTop, barBottom, time.pxPerMs)
     else drawBar(outline, left, right, barTop, barBottom, stripeWidth, stripeGap, picture, layer.startTime, time.pxPerMs, layer.kind == "text", layer.kind == "camera")
@@ -2680,12 +2704,12 @@ private fun DrawScope.drawRow(
         if (selected || layer.id in MultiSelect.ids) {
             drawGrip(outline, left, barTop, barBottom, start = true, appear, limit == true)
             drawGrip(outline, right, barTop, barBottom, start = false, appear, limit == false)
-        } else {
+        } else if (chrome) {
             drawGrabLines(Offset(size.width - HandleInset.toPx(), centre))
         }
-        drawHeader(top, eye, lock, layer.locked || layer.timingLocked, layer.labelColour, layer.id in MultiSelect.ids, layer.node["clippingMask"] == "true", styles.accent)
+        if (chrome) drawHeader(top, eye, lock, layer.locked || layer.timingLocked, layer.labelColour, layer.id in MultiSelect.ids, layer.node["clippingMask"] == "true", styles.accent)
     }
-    if (usable == false) drawRect(Am.TimelineBg, Offset(0f, top), Size(size.width, RowHeight.toPx()), alpha = 0.7f)
+    if (usable == false && chrome) drawRect(Am.TimelineBg, Offset(0f, top), Size(size.width, RowHeight.toPx()), alpha = 0.7f)
     else if (usable == true && right > left) drawRoundRect(styles.accent, Offset(left + 1.dp.toPx(), barTop + 1.dp.toPx()), Size(right - left - 2.dp.toPx(), barBottom - barTop - 2.dp.toPx()), CornerRadius(BarRadius.toPx()), style = Stroke(2.dp.toPx()))
 }
 
