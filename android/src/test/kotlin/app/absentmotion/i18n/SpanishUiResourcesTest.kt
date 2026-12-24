@@ -49,11 +49,27 @@ class SpanishUiResourcesTest {
         }
     }
 
-    @Test fun everySharedStringHasASpanishValue() {
+    @Test fun everySharedStringHasASpanishValueAndMatchingFormats() {
         val english = strings("../shared/res/values/strings.xml")
         val spanish = strings("../shared/res/values-es/strings.xml")
         val missing = english.keys - spanish.keys
         assertTrue("Missing Spanish strings: ${missing.sorted().take(40)}", missing.isEmpty())
+        for (id in english.keys) {
+            assertEquals("Format placeholders differ for $id", formatTokens(english.getValue(id)), formatTokens(spanish.getValue(id)))
+        }
+    }
+
+    @Test fun commonToolsAndEditorLabelsAreSpanish() {
+        val english = strings("../shared/res/values/strings.xml")
+        val spanish = strings("../shared/res/values-es/strings.xml")
+        val translated = listOf(
+            "tools_title", "tools_dfr", "tools_upscale_start", "plugins_import", "plugins_apply",
+            "audio_library_title", "audio_library_sfx", "clipboard", "prerender_hold_title",
+            "engine_retry", "effects_import", "depth_map", "depth_generate", "puppet",
+            "presets_title", "tools_imagetoxml", "tools_tiktok_about", "image_library_title",
+            "effect_remap_title", "settings_telegram", "update_notify_download", "opening_reading"
+        )
+        for (id in translated) assertTrue("$id is still English", spanish.getValue(id) != english.getValue(id))
     }
 
     @Test fun calibrationAndEditorLabelsAreTranslated() {

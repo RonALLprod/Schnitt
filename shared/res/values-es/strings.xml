@@ -1082,7 +1082,7 @@
 
     <string name="fla_part_components">Componentes y clips compilados: %1$s</string>
 
-    <string name="fla_part_videos">Videos: %1$s</string>
+    <string name="fla_part_videos">Vídeos: %1$s</string>
 
     <string name="fla_part_bones">Poses de huesos (IK): %1$s</string>
 
@@ -1440,9 +1440,9 @@
 
     <string name="downloader_unknown">Todavía no reconocemos este enlace.</string>
 
-    <string name="downloader_kind_video">Video</string>
+    <string name="downloader_kind_video">Vídeo</string>
 
-    <string name="downloader_kind_short">Short</string>
+    <string name="downloader_kind_short">Vídeo corto</string>
 
     <string name="downloader_kind_reel">Reel</string>
 
@@ -1860,7 +1860,7 @@
 
     <string name="export_calculating">Calculando…</string>
 
-    <string name="export_kind_video">Video</string>
+    <string name="export_kind_video">Vídeo</string>
 
     <string name="export_kind_frame_png">Fotograma actual como PNG</string>
 
@@ -2795,7 +2795,7 @@
 
     <string name="font_source_all">Todas</string>
 
-    <string name="font_source_app">App</string>
+    <string name="font_source_app">Aplicación</string>
 
     <string name="font_source_device">Dispositivo</string>
 
@@ -2809,9 +2809,9 @@
 
     <string name="font_category_sans_serif">Sans serif</string>
 
-    <string name="font_category_serif">Serif</string>
+    <string name="font_category_serif">Serifas</string>
 
-    <string name="font_category_display">Display</string>
+    <string name="font_category_display">Decorativas</string>
 
     <string name="font_category_handwriting">Manuscrita</string>
 
@@ -4431,7 +4431,7 @@
 
     <string name="shape_name_trapezoid">Trapecio</string>
 
-    <string name="shape_name_ticket">Ticket</string>
+    <string name="shape_name_ticket">Entrada</string>
 
     <string name="shape_name_tag">Etiqueta</string>
 
@@ -4601,7 +4601,7 @@
 
     <string name="edit_layer_copy_name">Copia de %1$s</string>
 
-    <string name="model_layer_video">Video</string>
+    <string name="model_layer_video">Vídeo</string>
 
     <string name="ai_video_mask_name">Máscara de %1$s</string>
 
@@ -4991,7 +4991,7 @@
 
     <string name="menu_create_all_proxies">Crear proxies de todos los videos</string>
 
-    <string name="preview_proxy">Proxy</string>
+    <string name="preview_proxy">Copia de previsualización</string>
 
     <string name="preview_original">Original</string>
 
@@ -7079,63 +7079,63 @@
 
     <string name="animation_category_warp">Deformación</string>
 
-    <string name="sprite_controller_title">2D Sprite Controller</string>
+    <string name="sprite_controller_title">Controlador de sprites 2D</string>
 
-    <string name="sprite_state_idle">Idle</string>
+    <string name="sprite_state_idle">Inactivo</string>
 
-    <string name="sprite_state_down">Walk Down</string>
+    <string name="sprite_state_down">Caminar hacia abajo</string>
 
-    <string name="sprite_state_up">Walk Up</string>
+    <string name="sprite_state_up">Caminar hacia arriba</string>
 
-    <string name="sprite_state_left">Walk Left</string>
+    <string name="sprite_state_left">Caminar a la izquierda</string>
 
-    <string name="sprite_state_right">Walk Right</string>
+    <string name="sprite_state_right">Caminar a la derecha</string>
 
-    <string name="sprite_state_action">Action</string>
+    <string name="sprite_state_action">Acción</string>
 
-    <string name="sprite_add_state">Add State</string>
+    <string name="sprite_add_state">Añadir estado</string>
 
-    <string name="sprite_add_frames">Add Sprites</string>
+    <string name="sprite_add_frames">Añadir sprites</string>
 
-    <string name="sprite_slice_sheet">Sprite Sheet</string>
+    <string name="sprite_slice_sheet">Dividir hoja de sprites</string>
 
-    <string name="sprite_override_label">Timeline State</string>
+    <string name="sprite_override_label">Estado de la línea de tiempo</string>
 
-    <string name="sprite_auto">Auto</string>
+    <string name="sprite_auto">Automático</string>
 
     <string name="sprite_fps">FPS</string>
 
-    <string name="sprite_loop">Loop</string>
+    <string name="sprite_loop">Bucle</string>
 
-    <string name="sprite_flip_h">Flip H</string>
+    <string name="sprite_flip_h">Voltear horizontalmente</string>
 
-    <string name="sprite_trigger">Trigger</string>
+    <string name="sprite_trigger">Activador</string>
 
     <string name="sprite_trigger_none">Manual</string>
 
-    <string name="sprite_trigger_left">Left</string>
+    <string name="sprite_trigger_left">Izquierda</string>
 
-    <string name="sprite_trigger_right">Right</string>
+    <string name="sprite_trigger_right">Derecha</string>
 
     <string name="sprite_trigger_up">Up</string>
 
-    <string name="sprite_trigger_down">Down</string>
+    <string name="sprite_trigger_down">Abajo</string>
 
-    <string name="sprite_rename_state">State Name</string>
+    <string name="sprite_rename_state">Nombre del estado</string>
 
-    <string name="sprite_sheet_cols">Columns</string>
+    <string name="sprite_sheet_cols">Columnas</string>
 
-    <string name="sprite_sheet_rows">Rows</string>
+    <string name="sprite_sheet_rows">Filas</string>
 
-    <string name="sprite_sheet_hint">Tap cells to pick frames in order, or tap a row.</string>
+    <string name="sprite_sheet_hint">Toca las celdas para elegir los fotogramas en orden o toca una fila.</string>
 
-    <string name="sprite_sheet_row">Row %1$s</string>
+    <string name="sprite_sheet_row">Fila %1$s</string>
 
-    <string name="sprite_sheet_add">Add (%1$s)</string>
+    <string name="sprite_sheet_add">Añadir (%1$s)</string>
 
-    <string name="sprite_sheet_clear">Clear</string>
+    <string name="sprite_sheet_clear">Limpiar</string>
 
-    <string name="sprite_import_failed">Could not load image</string>
+    <string name="sprite_import_failed">No se pudo cargar la imagen</string>
 
     <string name="added_effect_remove_from_categories">Quitar de las categorías de efectos</string>
 
@@ -7157,7 +7157,7 @@
 
     <string name="sprite_run">Correr</string>
 
-    <string name="sprite_sprint">Sprint</string>
+    <string name="sprite_sprint">Correr</string>
 
     <string name="join_telegram">Únete a Telegram</string>
 
@@ -7185,103 +7185,103 @@
 
     <string name="send_from_device">Desde otro dispositivo</string>
 
-    <string name="face_guide">Face and eye detection</string>
+    <string name="face_guide">Detección de rostro y ojos</string>
 
-    <string name="face_guide_detect">Detect</string>
+    <string name="face_guide_detect">Detectar</string>
 
-    <string name="face_guide_missing">No clear face was found in this frame.</string>
+    <string name="face_guide_missing">No se detectó un rostro claro en este fotograma.</string>
 
-    <string name="face_guide_done">Eye and hair guides placed.</string>
+    <string name="face_guide_done">Se añadieron las guías de ojos y cabello.</string>
 
-    <string name="community_thumbnail_hint">Drag to the moment of your project that shows it best.</string>
+    <string name="community_thumbnail_hint">Arrastra el cabezal hasta el momento del proyecto que mejor lo represente.</string>
 
-    <string name="import_complete_with_warnings">Imported with warnings</string>
+    <string name="import_complete_with_warnings">Importado con advertencias</string>
 
     <string name="settings_preview_eighth">1/8</string>
 
     <string name="settings_preview_sixteenth">1/16</string>
 
-    <string name="update_notify_available">You have 4LL Motion %1$s. Tap to download the latest version.</string>
+    <string name="update_notify_available">Tienes 4LL Motion %1$s. Pulsa para descargar la última versión.</string>
 
-    <string name="update_notify_download">Download update</string>
+    <string name="update_notify_download">Descargar actualización</string>
 
-    <string name="update_notify_open_app">Open 4LL Motion</string>
+    <string name="update_notify_open_app">Abrir 4LL Motion</string>
 
-    <string name="import_downloading">Downloading package: %1$s of %2$s</string>
+    <string name="import_downloading">Descargando paquete: %1$s de %2$s</string>
 
-    <string name="import_downloaded">Downloading package: %1$s</string>
+    <string name="import_downloaded">Paquete descargado: %1$s</string>
 
-    <string name="import_preparing">Preparing project…</string>
+    <string name="import_preparing">Preparando proyecto…</string>
 
-    <string name="import_reading">Importing project…</string>
+    <string name="import_reading">Importando proyecto…</string>
 
-    <string name="import_finishing">Finishing import…</string>
+    <string name="import_finishing">Finalizando importación…</string>
 
-    <string name="library_err_alight_unavailable">Alight Motion did not release this project package for download. Export the project from Alight Motion and import the ZIP instead.</string>
+    <string name="library_err_alight_unavailable">Alight Motion no ofrece este paquete de proyecto para descargar. Exporta el proyecto desde Alight Motion e importa el archivo ZIP.</string>
 
-    <string name="community_coming">Coming in 5.2</string>
+    <string name="community_coming">Próximamente en 5.2</string>
 
-    <string name="community_coming_note">Community bundles will be shared here, so you can find what others make with 4LL Motion.</string>
+    <string name="community_coming_note">Aquí se compartirán paquetes de la comunidad para que descubras lo que otros crean con 4LL Motion.</string>
 
-    <string name="project_link_download_failed">The project could not be downloaded. Check the link and try again.</string>
+    <string name="project_link_download_failed">No se pudo descargar el proyecto. Comprueba el enlace e inténtalo de nuevo.</string>
 
-    <string name="export_rate_mode">Rate control</string>
+    <string name="export_rate_mode">Control de tasa</string>
 
-    <string name="export_rate_value">Video bit rate</string>
+    <string name="export_rate_value">Tasa de bits del vídeo</string>
 
-    <string name="export_rate_quality">Quality</string>
+    <string name="export_rate_quality">Calidad</string>
 
-    <string name="export_rate_pixels">Bits / pixel / frame</string>
+    <string name="export_rate_pixels">Bits / píxel / fotograma</string>
 
-    <string name="export_rate_bitrate">Bit rate</string>
+    <string name="export_rate_bitrate">Tasa de bits</string>
 
-    <string name="export_rate_hint">Bits per pixel and frame keeps fine detail, grain and gradients. 100 to 200 Mbps is useful for 4K masters; the encoder uses its own maximum when that is lower.</string>
+    <string name="export_rate_hint">Los bits por píxel y fotograma conservan los detalles, el grano y los degradados. Para másteres 4K suelen ser útiles entre 100 y 200 Mbps; el codificador aplicará su propio máximo cuando sea menor.</string>
 
-    <string name="export_reused">Nothing changed — opening the finished export.</string>
+    <string name="export_reused">No hubo cambios: abriendo la exportación terminada.</string>
 
-    <string name="opening_reading">Reading project…</string>
+    <string name="opening_reading">Leyendo el proyecto…</string>
 
-    <string name="opening_media">Checking media…</string>
+    <string name="opening_media">Comprobando archivos multimedia…</string>
 
-    <string name="opening_effects">Loading effects…</string>
+    <string name="opening_effects">Cargando efectos…</string>
 
-    <string name="opening_engine">Starting the editor…</string>
+    <string name="opening_engine">Iniciando el editor…</string>
 
-    <string name="opening_preparing">Preparing the timeline…</string>
+    <string name="opening_preparing">Preparando la línea de tiempo…</string>
 
-    <string name="opening_saving">Saving changes…</string>
+    <string name="opening_saving">Guardando cambios…</string>
 
-    <string name="preview_loading_assets">Loading project assets…</string>
+    <string name="preview_loading_assets">Cargando recursos del proyecto…</string>
 
-    <string name="preview_loading_effects">Preparing effects and shaders…</string>
+    <string name="preview_loading_effects">Preparando efectos y shaders…</string>
 
-    <string name="preview_loading_text">Preparing text and fonts…</string>
+    <string name="preview_loading_text">Preparando textos y fuentes…</string>
 
-    <string name="fonts_missing_title">Fonts not on this phone</string>
+    <string name="fonts_missing_title">Fuentes que no están en este teléfono</string>
 
-    <string name="fonts_missing_body">This project uses fonts that are not on this phone: %1$s. The text shows in another font until you download them from Google Fonts.</string>
+    <string name="fonts_missing_body">Este proyecto utiliza fuentes que no están en este teléfono: %1$s. El texto se mostrará con otra fuente hasta que las descargues desde Google Fonts.</string>
 
-    <string name="structure_paste_effects">Paste Effects</string>
+    <string name="structure_paste_effects">Pegar efectos</string>
 
-    <string name="structure_paste_animations">Paste Animations</string>
+    <string name="structure_paste_animations">Pegar animaciones</string>
 
     <string name="stereo_mixer">Stereo Mixer</string>
 
-    <string name="stereo_left_level">Left Level</string>
+    <string name="stereo_left_level">Nivel izquierdo</string>
 
-    <string name="stereo_right_level">Right Level</string>
+    <string name="stereo_right_level">Nivel derecho</string>
 
-    <string name="stereo_left_pan">Left Pan</string>
+    <string name="stereo_left_pan">Panorámica izquierda</string>
 
-    <string name="stereo_right_pan">Right Pan</string>
+    <string name="stereo_right_pan">Panorámica derecha</string>
 
-    <string name="stereo_invert_phase">Invert Phase</string>
+    <string name="stereo_invert_phase">Invertir fase</string>
 
-    <string name="stereo_invert_phase_on">Invert Phase: On</string>
+    <string name="stereo_invert_phase_on">Inversión de fase: activada</string>
 
-    <string name="stereo_invert_phase_off">Invert Phase: Off</string>
+    <string name="stereo_invert_phase_off">Inversión de fase: desactivada</string>
 
-    <string name="stereo_reset">Reset mixer</string>
+    <string name="stereo_reset">Restablecer mezclador</string>
 
     <string name="smooth_twixor">Twixtor</string>
 
@@ -7311,119 +7311,119 @@
 
     <string name="feature_needs_android8">Needs Android 8 or newer</string>
 
-    <string name="tools_title">Tools</string>
+    <string name="tools_title">Herramientas</string>
 
-    <string name="tools_layout_hint">Hold a tool to drag it, or use the arrows</string>
+    <string name="tools_layout_hint">Mantén pulsada una herramienta para moverla o usa las flechas.</string>
 
-    <string name="tools_layout_change">Change layout</string>
+    <string name="tools_layout_change">Cambiar distribución</string>
 
-    <string name="tools_layout_move_up">Move up</string>
+    <string name="tools_layout_move_up">Mover arriba</string>
 
-    <string name="tools_layout_move_down">Move down</string>
+    <string name="tools_layout_move_down">Mover abajo</string>
 
-    <string name="tools_ai_video">AI video</string>
+    <string name="tools_ai_video">Vídeo con IA</string>
 
     <string name="tools_twixor">Twixtor</string>
 
-    <string name="tools_twixor_about">Blends new frames into slow motion so it stays smooth instead of stepping.</string>
+    <string name="tools_twixor_about">Interpola fotogramas para crear cámara lenta fluida, sin saltos entre imágenes.</string>
 
-    <string name="tools_twixor_start">Smooth video</string>
+    <string name="tools_twixor_start">Suavizar vídeo</string>
 
-    <string name="tools_twixor_hint">%1$s fps source · %2$dx extra frames</string>
+    <string name="tools_twixor_hint">Origen: %1$s fps · %2$dx fotogramas adicionales</string>
 
-    <string name="tools_twixor_frames">Extra frames</string>
+    <string name="tools_twixor_frames">Fotogramas adicionales</string>
 
-    <string name="tools_twixor_note">Optical flow builds the in-between frames. It works best on clear motion and short clips.</string>
+    <string name="tools_twixor_note">El flujo óptico crea los fotogramas intermedios. Funciona mejor con movimientos claros y clips cortos.</string>
 
-    <string name="tools_making_twixor">Smoothing… %1$d%%</string>
+    <string name="tools_making_twixor">Suavizando… %1$d%%</string>
 
-    <string name="tools_dfr">Dead frame remover</string>
+    <string name="tools_dfr">Eliminar fotogramas repetidos</string>
 
-    <string name="tools_dfr_about">Finds repeated frames and removes them while keeping the original timing.</string>
+    <string name="tools_dfr_about">Detecta fotogramas repetidos y los elimina sin alterar la sincronía original.</string>
 
-    <string name="tools_dfr_start">Remove dead frames</string>
+    <string name="tools_dfr_start">Eliminar fotogramas repetidos</string>
 
-    <string name="tools_dfr_hint">Repeated frames are skipped. The clip keeps its original length and sound.</string>
+    <string name="tools_dfr_hint">Se omiten los fotogramas repetidos. El clip conserva su duración y audio originales.</string>
 
-    <string name="tools_dfr_note">Useful for screen recordings, animation holds and clips exported at a higher frame rate than the source.</string>
+    <string name="tools_dfr_note">Útil para grabaciones de pantalla, pausas de animación y clips exportados con una frecuencia mayor que la del material original.</string>
 
-    <string name="tools_removing_dead">Removing dead frames… %1$d%%</string>
+    <string name="tools_removing_dead">Eliminando fotogramas repetidos… %1$d%%</string>
 
-    <string name="tools_gm_anime">GM Anime upscale</string>
+    <string name="tools_gm_anime">Aumento de resolución GM Anime</string>
 
-    <string name="tools_gm_anime_about">Four-times neural upscale tuned for anime lines and flat colour.</string>
+    <string name="tools_gm_anime_about">Aumento neuronal de resolución de 4×, optimizado para líneas de anime y colores planos.</string>
 
-    <string name="tools_gm_anime_note">The GM Anime model is built for clean line art. It keeps edges crisp and avoids the plastic look of a plain resize.</string>
+    <string name="tools_gm_anime_note">El modelo GM Anime está diseñado para ilustraciones de líneas limpias. Conserva los bordes definidos y evita el aspecto plástico de un simple reescalado.</string>
 
-    <string name="tools_gm_soul">GM Soul upscale</string>
+    <string name="tools_gm_soul">Aumento de resolución GM Soul</string>
 
-    <string name="tools_gm_soul_about">Four-times neural upscale tuned for texture, skin and fine detail.</string>
+    <string name="tools_gm_soul_about">Aumento neuronal de resolución de 4×, optimizado para texturas, piel y detalles finos.</string>
 
-    <string name="tools_gm_soul_note">The GM Soul model is built for live action and detailed art. It recovers texture without smoothing the whole frame.</string>
+    <string name="tools_gm_soul_note">El modelo GM Soul está diseñado para vídeo realista y arte detallado. Recupera textura sin suavizar todo el fotograma.</string>
 
-    <string name="tools_upscale_start">Upscale video</string>
+    <string name="tools_upscale_start">Aumentar resolución del vídeo</string>
 
-    <string name="tools_upscaling">Upscaling… %1$d%%</string>
+    <string name="tools_upscaling">Aumentando resolución… %1$d%%</string>
 
-    <string name="tools_upscale_hint">Output size %1$d × %2$d · 4x neural upscale</string>
+    <string name="tools_upscale_hint">Tamaño de salida %1$d × %2$d · aumento neuronal 4×</string>
 
-    <string name="tools_ai_pick">Choose a video</string>
+    <string name="tools_ai_pick">Elegir un vídeo</string>
 
-    <string name="tools_ai_pick_first">Choose a video first.</string>
+    <string name="tools_ai_pick_first">Primero elige un vídeo.</string>
 
-    <string name="tools_ai_about">How it works</string>
+    <string name="tools_ai_about">Cómo funciona</string>
 
-    <string name="desk_fonts_missing_title">Fonts not on this computer</string>
+    <string name="desk_fonts_missing_title">Fuentes que no están en este ordenador</string>
 
-    <string name="desk_fonts_missing_body">This project uses fonts that are not on this computer: %1$s. The text shows in another font until you download them from Google Fonts.</string>
+    <string name="desk_fonts_missing_body">Este proyecto utiliza fuentes que no están en este ordenador: %1$s. El texto se mostrará con otra fuente hasta que las descargues desde Google Fonts.</string>
 
     <string name="home_tab_plugins">Plugins</string>
 
     <string name="plugins_title">Plugins</string>
 
-    <string name="plugins_empty">No plugins yet. Import a .zxp, .aex, .jsx or .jsxbin file to add effects and panels.</string>
+    <string name="plugins_empty">Todavía no hay plugins. Importa un archivo .zxp, .aex, .jsx o .jsxbin para añadir efectos y paneles.</string>
 
-    <string name="plugins_import">Import plugin</string>
+    <string name="plugins_import">Importar plugin</string>
 
-    <string name="plugins_importing">Reading plugin…</string>
+    <string name="plugins_importing">Leyendo plugin…</string>
 
-    <string name="plugins_removed">Plugin removed</string>
+    <string name="plugins_removed">Plugin eliminado</string>
 
-    <string name="plugins_enabled">Enabled</string>
+    <string name="plugins_enabled">Activado</string>
 
-    <string name="plugins_disabled">Disabled</string>
+    <string name="plugins_disabled">Desactivado</string>
 
-    <string name="plugins_apply">Apply to layer</string>
+    <string name="plugins_apply">Aplicar a la capa</string>
 
-    <string name="plugins_open_panel">Open panel</string>
+    <string name="plugins_open_panel">Abrir panel</string>
 
-    <string name="plugins_no_layer">Select a layer first.</string>
+    <string name="plugins_no_layer">Primero selecciona una capa.</string>
 
-    <string name="plugins_applied">Effect applied</string>
+    <string name="plugins_applied">Efecto aplicado</string>
 
-    <string name="plugins_no_effect">This plugin has no usable effect on this device.</string>
+    <string name="plugins_no_effect">Este plugin no tiene ningún efecto compatible con este dispositivo.</string>
 
-    <string name="plugins_legacy_native">Legacy native plugin metadata. Native Adobe binaries cannot execute on Android; compatible effects are mapped to built-in equivalents.</string>
+    <string name="plugins_legacy_native">Metadatos de plugin nativo heredado. Los binarios nativos de Adobe no se pueden ejecutar en Android; los efectos compatibles se asignan a equivalentes integrados.</string>
 
-    <string name="plugins_jsxbin_locked">This binary script is locked and cannot be decoded on this device.</string>
+    <string name="plugins_jsxbin_locked">Este script binario está bloqueado y no se puede descodificar en este dispositivo.</string>
 
-    <string name="plugins_script_note">Script panel runs in a sandbox with access to 4LL Motion transform and effect commands.</string>
+    <string name="plugins_script_note">El panel de scripts se ejecuta en un entorno aislado con acceso a los comandos de transformación y efectos de 4LL Motion.</string>
 
-    <string name="plugins_panel_note">CEP panel loaded in the 4LL Motion plugin sandbox.</string>
+    <string name="plugins_panel_note">El panel CEP se cargó en el entorno aislado de plugins de 4LL Motion.</string>
 
     <string name="plugins_open">Plugins</string>
 
-    <string name="plugins_import_failed">This plugin could not be read.</string>
+    <string name="plugins_import_failed">No se pudo leer este plugin.</string>
 
-    <string name="plugins_remove">Remove</string>
+    <string name="plugins_remove">Eliminar</string>
 
     <string name="plugins_kind_cep">CEP</string>
 
     <string name="plugins_kind_script">Script</string>
 
-    <string name="plugins_kind_native">Native</string>
+    <string name="plugins_kind_native">Nativo</string>
 
-    <string name="plugins_kind_effect">Effect</string>
+    <string name="plugins_kind_effect">Efecto</string>
 
     <string name="plugins_kind_shader">Shader</string>
 
@@ -7459,207 +7459,207 @@
 
     <string name="beat_max_bpm">BPM máximo</string>
 
-    <string name="audio_library">Audio library</string>
+    <string name="audio_library">Biblioteca de audio</string>
 
-    <string name="audio_library_title">Audio library</string>
+    <string name="audio_library_title">Biblioteca de audio</string>
 
-    <string name="audio_library_sfx">Sound effects</string>
+    <string name="audio_library_sfx">Efectos de sonido</string>
 
-    <string name="audio_library_music">Music</string>
+    <string name="audio_library_music">Música</string>
 
-    <string name="audio_library_custom">Custom</string>
+    <string name="audio_library_custom">Personalizado</string>
 
-    <string name="audio_library_search">Search %1$s</string>
+    <string name="audio_library_search">Buscar %1$s</string>
 
-    <string name="audio_library_load">Loading library…</string>
+    <string name="audio_library_load">Cargando biblioteca…</string>
 
-    <string name="audio_library_empty">Nothing was found. Try another search or site.</string>
+    <string name="audio_library_empty">No se encontró nada. Prueba con otra búsqueda o sitio.</string>
 
-    <string name="audio_library_error">The library could not be reached.</string>
+    <string name="audio_library_error">No se pudo acceder a la biblioteca.</string>
 
-    <string name="audio_library_added">Added to timeline</string>
+    <string name="audio_library_added">Añadido a la línea de tiempo</string>
 
-    <string name="audio_library_add_failed">This sound could not be added.</string>
+    <string name="audio_library_add_failed">No se pudo añadir este sonido.</string>
 
-    <string name="audio_library_custom_hint">Paste a page URL with free audio. 4LL Motion reads its playable audio links.</string>
+    <string name="audio_library_custom_hint">Pega la URL de una página con audio libre de regalías. 4LL Motion leerá sus enlaces de audio reproducibles.</string>
 
-    <string name="audio_library_site">Site URL</string>
+    <string name="audio_library_site">URL del sitio</string>
 
-    <string name="audio_library_use_site">Load site</string>
+    <string name="audio_library_use_site">Cargar sitio</string>
 
-    <string name="audio_library_license">Royalty free</string>
+    <string name="audio_library_license">Libre de regalías</string>
 
-    <string name="clipboard">Clipboard</string>
+    <string name="clipboard">Portapapeles</string>
 
-    <string name="clipboard_added">Image pasted at full quality</string>
+    <string name="clipboard_added">Imagen pegada con calidad completa</string>
 
-    <string name="clipboard_empty">No image found in the clipboard.</string>
+    <string name="clipboard_empty">No se encontró ninguna imagen en el portapapeles.</string>
 
-    <string name="clipboard_failed">The clipboard image could not be read.</string>
+    <string name="clipboard_failed">No se pudo leer la imagen del portapapeles.</string>
 
-    <string name="prerender_hold_title">Pre-render</string>
+    <string name="prerender_hold_title">Pre-renderizado</string>
 
-    <string name="prerender_hold_full">Full quality</string>
+    <string name="prerender_hold_full">Calidad completa</string>
 
-    <string name="prerender_hold_half">Half</string>
+    <string name="prerender_hold_half">Mitad</string>
 
-    <string name="prerender_hold_quarter">Quarter</string>
+    <string name="prerender_hold_quarter">Un cuarto</string>
 
-    <string name="prerender_hold_grouped">Pre-render (grouped)</string>
+    <string name="prerender_hold_grouped">Pre-renderizado (grupo)</string>
 
-    <string name="prerender_hold_grouped_hint">Renders only the layers inside this group.</string>
+    <string name="prerender_hold_grouped_hint">Renderiza únicamente las capas de este grupo.</string>
 
-    <string name="prerender_hold_active">Renders every active layer for smooth playback.</string>
+    <string name="prerender_hold_active">Renderiza todas las capas activas para una reproducción fluida.</string>
 
-    <string name="prerender_hold_started">Pre-rendering started</string>
+    <string name="prerender_hold_started">Se inició el pre-renderizado</string>
 
-    <string name="engine_retry">Retry engine</string>
+    <string name="engine_retry">Reintentar motor</string>
 
-    <string name="plugins_properties">Detected properties</string>
+    <string name="plugins_properties">Propiedades detectadas</string>
 
-    <string name="effects_import">Import effect</string>
+    <string name="effects_import">Importar efecto</string>
 
-    <string name="effects_imported">Effect imported</string>
+    <string name="effects_imported">Efecto importado</string>
 
-    <string name="effects_import_failed">This effect file could not be read</string>
+    <string name="effects_import_failed">No se pudo leer este archivo de efecto.</string>
 
-    <string name="depth_map">Depth map</string>
+    <string name="depth_map">Mapa de profundidad</string>
 
-    <string name="depth_map_working">Generating depth map…</string>
+    <string name="depth_map_working">Generando mapa de profundidad…</string>
 
-    <string name="depth_map_done">Depth map added</string>
+    <string name="depth_map_done">Mapa de profundidad añadido</string>
 
-    <string name="depth_map_failed">The depth map could not be generated</string>
+    <string name="depth_map_failed">No se pudo generar el mapa de profundidad.</string>
 
-    <string name="depth_model_missing">Depth Anything V2 small is not downloaded yet (99 MB).</string>
+    <string name="depth_model_missing">Depth Anything V2 Small todavía no está descargado (99 MB).</string>
 
-    <string name="depth_model_ready">Depth Anything V2 small is ready.</string>
+    <string name="depth_model_ready">Depth Anything V2 Small está listo.</string>
 
-    <string name="depth_download">Download model</string>
+    <string name="depth_download">Descargar modelo</string>
 
-    <string name="depth_downloading">Downloading…</string>
+    <string name="depth_downloading">Descargando…</string>
 
-    <string name="depth_generate">Generate depth map</string>
+    <string name="depth_generate">Generar mapa de profundidad</string>
 
-    <string name="depth_need_model">Download the Depth Anything V2 model first.</string>
+    <string name="depth_need_model">Primero descarga el modelo Depth Anything V2.</string>
 
-    <string name="puppet_pin_tab">Pin</string>
+    <string name="puppet_pin_tab">Ancla</string>
 
-    <string name="puppet_mesh_tab">Mesh</string>
+    <string name="puppet_mesh_tab">Malla</string>
 
-    <string name="puppet_sway_tab">Sway</string>
+    <string name="puppet_sway_tab">Balanceo</string>
 
-    <string name="puppet_keyframe_sway">Keyframe sway</string>
+    <string name="puppet_keyframe_sway">Balanceo con fotogramas clave</string>
 
-    <string name="puppet_zoom_in">Zoom in</string>
+    <string name="puppet_zoom_in">Acercar</string>
 
-    <string name="puppet_zoom_out">Zoom out</string>
+    <string name="puppet_zoom_out">Alejar</string>
 
-    <string name="puppet_reset_view">Reset view</string>
+    <string name="puppet_reset_view">Restablecer vista</string>
 
-    <string name="puppet">Puppet</string>
+    <string name="puppet">Marioneta</string>
 
-    <string name="presets_title">Presets</string>
+    <string name="presets_title">Preajustes</string>
 
-    <string name="presets_search">Search presets</string>
+    <string name="presets_search">Buscar preajustes</string>
 
-    <string name="presets_use">Use preset</string>
+    <string name="presets_use">Usar preajuste</string>
 
-    <string name="tools_presets">Presets</string>
+    <string name="tools_presets">Preajustes</string>
 
-    <string name="tools_presets_about">Ready-made colour, shake, light and motion recipes that open as a new project.</string>
+    <string name="tools_presets_about">Recetas listas de color, sacudida, luz y movimiento que se abren como un proyecto nuevo.</string>
 
-    <string name="tools_imagetoxml">Image to XML</string>
+    <string name="tools_imagetoxml">Imagen a XML</string>
 
-    <string name="tools_imagetoxml_about">Trace a picture into clean SVG/XML shapes grouped by colour.</string>
+    <string name="tools_imagetoxml_about">Convierte una imagen en formas SVG/XML limpias, agrupadas por color.</string>
 
     <string name="imagetoxml_unstable">UNSTABLE</string>
 
-    <string name="imagetoxml_pick">Choose an image</string>
+    <string name="imagetoxml_pick">Elegir una imagen</string>
 
-    <string name="imagetoxml_pick_hint">PNG, JPG or WebP. Large images are scaled before tracing.</string>
+    <string name="imagetoxml_pick_hint">PNG, JPG o WebP. Las imágenes grandes se reducen antes de vectorizarlas.</string>
 
-    <string name="imagetoxml_colors">Colours</string>
+    <string name="imagetoxml_colors">Colores</string>
 
-    <string name="imagetoxml_detail">Detail</string>
+    <string name="imagetoxml_detail">Detalle</string>
 
-    <string name="imagetoxml_tracing">Tracing shapes…</string>
+    <string name="imagetoxml_tracing">Trazando formas…</string>
 
-    <string name="imagetoxml_result">%1$d shapes · %2$d colour groups</string>
+    <string name="imagetoxml_result">%1$d formas · %2$d grupos de color</string>
 
-    <string name="imagetoxml_save">Save SVG</string>
+    <string name="imagetoxml_save">Guardar SVG</string>
 
-    <string name="imagetoxml_copy">Copy XML</string>
+    <string name="imagetoxml_copy">Copiar XML</string>
 
-    <string name="imagetoxml_project">Open as project</string>
+    <string name="imagetoxml_project">Abrir como proyecto</string>
 
-    <string name="imagetoxml_copied">SVG copied</string>
+    <string name="imagetoxml_copied">SVG copiado</string>
 
-    <string name="imagetoxml_saved">Saved %1$s</string>
+    <string name="imagetoxml_saved">Guardado: %1$s</string>
 
-    <string name="imagetoxml_failed">Could not read that image.</string>
+    <string name="imagetoxml_failed">No se pudo leer esa imagen.</string>
 
-    <string name="imagetoxml_no_shapes">No visible shapes found.</string>
+    <string name="imagetoxml_no_shapes">No se encontraron formas visibles.</string>
 
-    <string name="share_no_project">No project download link was found in that share.</string>
+    <string name="share_no_project">No se encontró ningún enlace de descarga del proyecto en ese recurso compartido.</string>
 
-    <string name="audio_import_json">Import audio effects JSON</string>
+    <string name="audio_import_json">Importar JSON de efectos de audio</string>
 
     <string name="tools_tiktok">TikTok</string>
 
-    <string name="tools_tiktok_about">Search public Alight Motion effects, colour grades, transitions and presets, preview them and import XML or audio.</string>
+    <string name="tools_tiktok_about">Busca efectos, correcciones de color, transiciones y preajustes públicos de Alight Motion; previsualízalos e importa XML o audio.</string>
 
-    <string name="tiktok_search">Search TikTok for Alight Motion effects, CC, transitions, presets</string>
+    <string name="tiktok_search">Buscar efectos, correcciones de color, transiciones o preajustes de Alight Motion en TikTok</string>
 
-    <string name="tiktok_search_button">Search TikTok</string>
+    <string name="tiktok_search_button">Buscar en TikTok</string>
 
-    <string name="tiktok_searching">Searching…</string>
+    <string name="tiktok_searching">Buscando…</string>
 
-    <string name="tiktok_hint">Search for a public Alight Motion effect, colour grade, transition or preset. Results stay as links to the original creator’s post.</string>
+    <string name="tiktok_hint">Busca un efecto, corrección de color, transición o preajuste público de Alight Motion. Los resultados se mantienen como enlaces a la publicación del creador original.</string>
 
-    <string name="tiktok_empty">No public posts matched. Try a different phrase.</string>
+    <string name="tiktok_empty">No se encontraron publicaciones públicas. Prueba otra frase.</string>
 
-    <string name="tiktok_no_xml">No XML was found in the public description. Try the original creator’s post or comments.</string>
+    <string name="tiktok_no_xml">No se encontró XML en la descripción pública. Prueba con la publicación o los comentarios del creador original.</string>
 
-    <string name="tiktok_import_xml">Import XML</string>
+    <string name="tiktok_import_xml">Importar XML</string>
 
-    <string name="tiktok_import_audio">Import audio</string>
+    <string name="tiktok_import_audio">Importar audio</string>
 
-    <string name="tiktok_audio_saved">Audio saved to your device audio library</string>
+    <string name="tiktok_audio_saved">Audio guardado en la biblioteca de audio del dispositivo</string>
 
-    <string name="tiktok_audio_failed">The audio could not be imported</string>
+    <string name="tiktok_audio_failed">No se pudo importar el audio.</string>
 
-    <string name="tiktok_need_ytdlp">Install yt-dlp from the Audio Library first</string>
+    <string name="tiktok_need_ytdlp">Primero instala yt-dlp desde la Biblioteca de audio.</string>
 
-    <string name="image_library">Image library</string>
+    <string name="image_library">Biblioteca de imágenes</string>
 
-    <string name="image_library_title">Image library</string>
+    <string name="image_library_title">Biblioteca de imágenes</string>
 
-    <string name="image_library_search">Search Pinterest or Cosmos</string>
+    <string name="image_library_search">Buscar en Pinterest o Cosmos</string>
 
-    <string name="image_library_search_button">Search</string>
+    <string name="image_library_search_button">Buscar</string>
 
-    <string name="image_library_loading">Searching…</string>
+    <string name="image_library_loading">Buscando…</string>
 
-    <string name="image_library_hint">Search for a public image. Tap to preview; hold to add the original to the timeline.</string>
+    <string name="image_library_hint">Busca una imagen pública. Toca para previsualizarla; mantenla pulsada para añadir el original a la línea de tiempo.</string>
 
-    <string name="image_library_empty">No public images matched. Try a different phrase.</string>
+    <string name="image_library_empty">No se encontraron imágenes públicas. Prueba otra búsqueda.</string>
 
-    <string name="image_library_add">Add to timeline</string>
+    <string name="image_library_add">Añadir a la línea de tiempo</string>
 
     <string name="theme_amoled">4LL Motion AMOLED</string>
 
-    <string name="effect_remap_title">Replace effects</string>
+    <string name="effect_remap_title">Reemplazar efectos</string>
 
-    <string name="effect_remap_hint">Choose a similar effect. Every property and keyframe is kept.</string>
+    <string name="effect_remap_hint">Elige un efecto similar. Se conservarán todas las propiedades y los fotogramas clave.</string>
 
-    <string name="effect_remap_choose">Choose an effect</string>
+    <string name="effect_remap_choose">Elegir un efecto</string>
 
-    <string name="effect_remap_applied">Effects updated</string>
+    <string name="effect_remap_applied">Efectos actualizados</string>
 
-    <string name="settings_telegram">Telegram community</string>
+    <string name="settings_telegram">Comunidad de Telegram</string>
 
-    <string name="settings_telegram_failed">No app can open Telegram</string>
+    <string name="settings_telegram_failed">Ninguna aplicación puede abrir Telegram.</string>
 
     <string name="settings_emoji_custom">Personalizado</string>
 
@@ -8069,11 +8069,11 @@
 
     <string name="calibration_cleared">Espacio liberado: %1$s</string>
 
-    <string name="calibration_apply">Apply</string>
+    <string name="calibration_apply">Aplicar</string>
 
-    <string name="calibration_restart">Restart 4LL Motion</string>
+    <string name="calibration_restart">Reiniciar 4LL Motion</string>
 
-    <string name="calibration_restart_note">Applied. Restart 4LL Motion to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_restart_note">Aplicado. Reinicia 4LL Motion para que los nuevos ajustes de memoria y calidad se apliquen en toda la aplicación.</string>
 
     <string name="calibration_later">Más tarde</string>
 
@@ -8314,7 +8314,7 @@
     <string name="aurea_already_added">Los efectos de Aurea ya están en tu biblioteca</string>
     <string name="settings_safe_mode">Modo seguro</string>
     <string name="video_library">Biblioteca de videos</string>
-    <string name="video_library_videos">Videos</string>
+    <string name="video_library_videos">Vídeos</string>
     <string name="video_library_scene_packs">Paquetes de escenas</string>
     <string name="video_library_overlays">Superposiciones</string>
     <string name="video_library_search">Busca videos o pega un enlace</string>
