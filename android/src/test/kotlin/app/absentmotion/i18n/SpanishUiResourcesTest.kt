@@ -32,7 +32,7 @@ class SpanishUiResourcesTest {
     @Test fun calibrationAndEditorLabelsAreTranslated() {
         val spanish = strings("../shared/res/values-es/strings.xml")
         val required = listOf(
-            "calibration_title", "calibration_check_ram", "calibration_check_storage",
+            "caption_ai_note", "calibration_title", "calibration_check_ram", "calibration_check_storage",
             "calibration_check_cpu", "calibration_check_gpu", "calibration_check_display",
             "calibration_check_engine", "calibration_eta", "calibration_suggestions",
             "calibration_apply_suggestions", "calibration_samples", "calibration_quality",

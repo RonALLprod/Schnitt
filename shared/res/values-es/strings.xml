@@ -62,7 +62,7 @@
 
     <string name="text_to_speech">Texto a voz</string>
 
-    <string name="auto_captions">Subtítulos automáticos</string>
+    <string name="auto_captions">Subtítulos con IA</string>
 
     <string name="earlier_versions">Versiones anteriores</string>
 
@@ -2416,7 +2416,7 @@
 
     <string name="caption_words_per_caption">Palabras por subtítulo</string>
 
-    <string name="caption_generate">Generar</string>
+    <string name="caption_generate">Transcribir con IA</string>
 
     <string name="caption_import_srt">Importar SRT</string>
 
@@ -5062,7 +5062,7 @@
 
     <string name="caption_scope_clip">Los subtítulos usarán solo el clip seleccionado.</string>
 
-    <string name="caption_intro">Genera subtítulos automáticos para tu proyecto o para un solo clip.</string>
+    <string name="caption_intro">Transcribe la voz de todo el proyecto o de clips concretos. Revisa el texto antes de añadirlo a la línea de tiempo.</string>
 
     <string name="caption_appearance">Apariencia</string>
 
@@ -5076,7 +5076,7 @@
 
     <string name="caption_progress">%1$s%%</string>
 
-    <string name="caption_model">Modelo de voz</string>
+    <string name="caption_model">Modelo de IA para voz</string>
 
     <string name="caption_model_standard">Estándar · 264 MB</string>
 
@@ -8167,5 +8167,6 @@
     <string name="master_component_detach">Separar instancia</string>
     <string name="master_component_unmake">Deshacer componente maestro</string>
     <string name="depth_tool_about">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
+    <string name="caption_ai_note">Reconocimiento de voz Whisper con IA en el dispositivo. Descarga el modelo una vez; después podrás transcribir sin conexión.</string>
 </resources>
 

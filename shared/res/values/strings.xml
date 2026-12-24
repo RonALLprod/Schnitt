@@ -62,7 +62,7 @@
 
     <string name="text_to_speech">Text to Speech</string>
 
-    <string name="auto_captions">Auto Captions</string>
+    <string name="auto_captions">AI Captions</string>
 
     <string name="earlier_versions">Earlier versions</string>
 
@@ -2436,7 +2436,7 @@
 
     <string name="caption_words_per_caption">Words per caption</string>
 
-    <string name="caption_generate">Generate</string>
+    <string name="caption_generate">Transcribe with AI</string>
 
     <string name="caption_import_srt">Import SRT</string>
 
@@ -5096,7 +5096,7 @@
 
     <string name="caption_scope_clip">Captions will use only the selected clip.</string>
 
-    <string name="caption_intro">Generate automatic captions for your project or a single clip.</string>
+    <string name="caption_intro">Transcribe speech from your project or a single clip. Review the transcript before adding it to the timeline.</string>
 
     <string name="caption_appearance">Appearance</string>
 
@@ -5110,7 +5110,7 @@
 
     <string name="caption_progress">%1$s%%</string>
 
-    <string name="caption_model">Speech model</string>
+    <string name="caption_model">AI speech model</string>
 
     <string name="caption_model_standard">Standard · 60 MB</string>
 
@@ -8585,5 +8585,6 @@
     <string name="export_level_extreme">Extremo</string>
     <string name="render_tool">Render</string>
     <string name="edit_mode_tool">Edit</string>
+    <string name="caption_ai_note">On-device Whisper speech recognition. Download the model once; after that, transcription can run offline.</string>
 </resources>
 
