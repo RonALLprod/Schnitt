@@ -25,9 +25,10 @@ class BarSlideTest {
         assertEquals(2, at(900f))
     }
 
-    @Test fun withoutToolsTheLastSlotIsEmpty() {
-        assertNull(at(406f, tools = false))
+    @Test fun withoutToolsTheWholeRightSideMapsToTemplates() {
         assertEquals(1, at(306f, tools = false))
+        assertEquals(1, at(406f, tools = false))
+        assertEquals(1, at(450f, tools = false))
     }
 
     @Test fun rightToLeftMirrorsTheBar() {

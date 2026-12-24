@@ -1017,9 +1017,9 @@ internal object BarSlide {
         return when {
             at < side -> 0
             at <= side + gap -> null
+            !tools -> 1
             at < side + gap + side / 2f -> 1
-            tools -> 2
-            else -> null
+            else -> 2
         }
     }
 }
@@ -1072,16 +1072,19 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
                     }
                 }.padding(top = 12.dp),
         ) {
-            // Two shares, like the two tabs across the plus button, so it covers neither.
+            // Projects owns the left half; the right half is shared by the
+            // available tabs. If Tools is hidden, Templates fills that side.
             Box(Modifier.weight(2f), contentAlignment = Alignment.TopCenter) {
                 BarItem(stringResource(R.string.home_tab_projects), if (page == 0) HomeIcons.ProjectsTab else HomeIcons.ProjectsTabOff, held && page == 0) { onPage(0) }
             }
             Spacer(Modifier.width(56.dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.weight(if (tools) 1f else 2f), contentAlignment = Alignment.TopCenter) {
                 BarItem(stringResource(R.string.home_tab_templates), if (page == 1) HomeIcons.TemplatesTabOn else HomeIcons.TemplatesTab, held && page == 1) { onPage(1) }
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                if (tools) BarItem(stringResource(R.string.home_tab_tools), if (page == 2) HomeIcons.ToolsTabOn else HomeIcons.ToolsTab, held && page == 2) { onPage(2) }
+            if (tools) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                    BarItem(stringResource(R.string.home_tab_tools), if (page == 2) HomeIcons.ToolsTabOn else HomeIcons.ToolsTab, held && page == 2) { onPage(2) }
+                }
             }
         }
         val press = remember { MutableInteractionSource() }
