@@ -76,9 +76,9 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     // Beat Sync can read either a dedicated audio layer or the soundtrack embedded
     // in a video clip. Keep the source independent from the visual target.
     val audioSources = remember(state.scene) { state.scene.layers.filter { it.soundUri != null && !it.hidden } }
-    var sourceId by remember(state.scene, reference.id) { mutableStateOf(reference.id) }
+    var sourceId by remember(state.scene, source.id) { mutableStateOf(source.id) }
     val reference = audioSources.firstOrNull { it.id == sourceId }
-        ?: audioSources.firstOrNull { it.id == reference.id }
+        ?: audioSources.firstOrNull { it.id == source.id }
         ?: source
     val modes = listOf(BeatMode.Beats, BeatMode.Hits)
     val bands = listOf(BeatBand.All, BeatBand.Bass, BeatBand.Mid, BeatBand.High)
