@@ -32,10 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.absentmotion.R
 import app.absentmotion.extensions.ExtensionCategory
 import app.absentmotion.extensions.ExtensionProperty
 import app.absentmotion.extensions.ExtensionPropertyKind
@@ -79,12 +81,12 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
     }
     val filtered = extensions.filter { category == null || it.category == category }
     ToolSheet(
-        "Extensions", onClose,
+        stringResource(R.string.tools_extensions), onClose,
         bottom = {
             if (importing) Text("Reading extension…", Modifier.padding(horizontal = 16.dp), color = Am.HomeDim, fontSize = 13.sp)
             if (changed) {
                 Spacer(Modifier.height(8.dp))
-                BigButton("Restart Schnitt to apply", Modifier.fillMaxWidth().padding(horizontal = 16.dp), HomeIcons.Download) {
+                BigButton(stringResource(R.string.extension_restart_to_apply), Modifier.fillMaxWidth().padding(horizontal = 16.dp), HomeIcons.Download) {
                     restart(context)
                 }
             }
@@ -92,8 +94,7 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
         },
     ) {
         Text(
-            "Small .sc bundles for themes, icons, effects, layout, automations and safe timeline behavior. " +
-                "Extensions are data only: no code, no network, no access to Schnitt's internal files.",
+            stringResource(R.string.extension_description),
             Modifier.padding(top = 6.dp), color = Am.HomeDim, fontSize = 14.sp, lineHeight = 20.sp,
         )
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -106,7 +107,7 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
         }
         notice?.let { Text(it, Modifier.padding(top = 12.dp), color = Am.Warning, fontSize = 13.sp, lineHeight = 18.sp) }
         if (changed) Text(
-            "Restart after installing or changing an extension. Schnitt keeps the bundle and your property values.",
+            stringResource(R.string.extension_restart_note),
             Modifier.padding(top = 10.dp), color = Am.HomeAccent, fontSize = 13.sp, lineHeight = 18.sp,
         )
 
@@ -280,5 +281,5 @@ private fun restart(context: android.content.Context) {
         }
         wrapper = wrapper.baseContext
     }
-    Toast.makeText(context, "Open Schnitt again to apply extensions", Toast.LENGTH_LONG).show()
+    Toast.makeText(context, context.getString(R.string.extension_restart_to_apply), Toast.LENGTH_LONG).show()
 }

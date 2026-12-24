@@ -8585,7 +8585,26 @@
     <string name="export_level_extreme">Extremo</string>
     <string name="render_tool">Render</string>
     <string name="edit_mode_tool">Edit</string>
-    <string name="caption_ai_note">On-device Whisper speech recognition. Download the model once; after that, transcription can run offline.</string>
+    <string name="caption_ai_note">Whisper recognizes spoken words and creates timed captions on your device. It does not rewrite or correct the content; you can edit each segment before adding it.</string>
     <string name="settings_magnetic_edit">CapCut-style editing · magnetic main track</string>
+    <string name="extension_restart_to_apply">Restart 4LL Motion to apply</string>
+    <string name="extension_description">Extensions are data-only .sc bundles: no executable code, network access or access to 4LL Motion's internal files.</string>
+    <string name="extension_restart_note">Restart 4LL Motion after installing or changing an extension. Your bundle and property values are kept.</string>
+    <string name="caption_segment_edit">Edit text</string>
+    <string name="caption_segment_save">Save text</string>
+    <string name="caption_segment_cancel">Cancel edit</string>
+    <string name="beat_tab_montage">Beat montage</string>
+    <string name="beat_tab_animate">Animate a layer</string>
+    <string name="beat_markers_montage">Add beat markers to the timeline</string>
+    <string name="beat_video_sources">Video clips to include</string>
+    <string name="beat_detect_shots">Detect shot changes</string>
+    <string name="beat_drums_kick">Kick</string>
+    <string name="beat_drums_snare">Snare</string>
+    <string name="beat_building">Analyzing…</string>
+    <string name="beat_create_montage">Create montage</string>
+    <string name="beat_cut_before">Cut before playhead</string>
+    <string name="beat_no_cuts">No cuts were created. Add longer clips or increase sensitivity.</string>
+    <string name="beat_no_hits">No beats found. Increase sensitivity.</string>
+    <string name="beat_markers_added">Added %1$d beat markers to the timeline.</string>
 </resources>
 

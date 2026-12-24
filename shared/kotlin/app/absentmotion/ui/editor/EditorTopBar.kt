@@ -142,7 +142,7 @@ fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Mo
             ToolBadges()
             Text(
                 "${minOf(state.scene.width, state.scene.height)}p",
-                Modifier.clip(RoundedCornerShape(6.dp)).background(Am.Field).clickable { act { settingsOpen = true } }.padding(horizontal = 7.dp, vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(6.dp)).background(Am.Field).padding(horizontal = 7.dp, vertical = 4.dp),
                 color = Am.OnDark, fontSize = 12.sp, maxLines = 1,
             )
             BarButton(ChromeIcons.Gear, stringResource(R.string.topbar_project_settings), cell.enterFade().tutorialTarget("gear")) { act { settingsOpen = true } }

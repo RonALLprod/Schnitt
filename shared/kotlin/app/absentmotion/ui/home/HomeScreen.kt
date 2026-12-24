@@ -1104,7 +1104,7 @@ private fun BarItem(label: String, icon: ImageVector, lit: Boolean, onClick: () 
     val glow by androidx.compose.animation.core.animateFloatAsState(if (pressed || lit) 1f else 0f, androidx.compose.animation.core.tween(140), label = "bar")
     val ink = Am.Navy
     Column(
-        Modifier.widthIn(min = 78.dp).heightIn(min = 48.dp).drawBehind {
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).drawBehind {
             if (glow > 0f) {
                 val w = 64.dp.toPx()
                 val h = 32.dp.toPx()

@@ -500,7 +500,7 @@ class AppSettings(private val context: Context) {
      * downgrade keeps working, and read when no explicit mode is stored. */
     private var motionBlurModeState by mutableIntStateOf(
         if (prefs.contains("motionBlurMode")) prefs.getInt("motionBlurMode", 1).coerceIn(0, 2)
-        else if (prefs.getBoolean("fullMotionBlur", false)) 2 else 1,
+        else if (prefs.contains("fullMotionBlur")) if (prefs.getBoolean("fullMotionBlur", false)) 2 else 1 else 0,
     )
 
     /** 0 none, 1 fast, 2 full. */

@@ -250,7 +250,8 @@ private fun AppCard(settings: AppSettings, onWhatsNew: () -> Unit) {
             AppLogo(56.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Schnitt", color = Am.HomeInk, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("4LL Motion", color = Am.HomeInk, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("by RonALL", color = Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 if (version.isNotEmpty()) Text(stringResource(R.string.about_version, version), color = Am.HomeDim, fontSize = 14.sp)
             }
         }

@@ -29,6 +29,13 @@ class SpanishUiResourcesTest {
         assertTrue(!spanish.contains("beats"))
     }
 
+    @Test fun everySharedStringHasASpanishValue() {
+        val english = strings("../shared/res/values/strings.xml")
+        val spanish = strings("../shared/res/values-es/strings.xml")
+        val missing = english.keys - spanish.keys
+        assertTrue("Missing Spanish strings: ${missing.sorted().take(40)}", missing.isEmpty())
+    }
+
     @Test fun calibrationAndEditorLabelsAreTranslated() {
         val spanish = strings("../shared/res/values-es/strings.xml")
         val required = listOf(

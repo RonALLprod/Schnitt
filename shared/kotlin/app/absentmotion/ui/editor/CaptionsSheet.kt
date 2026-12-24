@@ -30,6 +30,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +98,7 @@ import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.Presence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
@@ -292,6 +295,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         chunks = transcriptChunks,
                         cut = cutSegments,
                         onToggle = { i -> cutSegments = if (i in cutSegments) cutSegments - i else cutSegments + i },
+                        onEditText = { i, text -> transcriptChunks = transcriptChunks.mapIndexed { index, chunk -> if (index == i) chunk.copy(text = text) else chunk } },
                         onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); cutSegments = emptySet() },
                         onConfirm = ::confirmTranscript,
                         minHeight = minOf(sheetMax, 420.dp),
@@ -523,11 +527,14 @@ private fun ColumnScope.TranscriptScreen(
     chunks: List<app.absentmotion.ai.Chunk>,
     cut: Set<Int>,
     onToggle: (Int) -> Unit,
+    onEditText: (Int, String) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     minHeight: Dp,
 ) {
     fun fmt(ms: Int): String = "%d:%02d".format(ms / 60_000, (ms / 1000) % 60)
+    var editingIndex by remember { mutableIntStateOf(-1) }
+    var draft by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -537,29 +544,55 @@ private fun ColumnScope.TranscriptScreen(
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chunks.forEachIndexed { index, chunk ->
                 val off = index in cut
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field).padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                val editing = editingIndex == index
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(
-                        "${fmt(chunk.startMs)}–${fmt(chunk.endMs)}",
-                        color = if (off) Am.OnDarkDim else Am.Accent, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        chunk.text, Modifier.weight(1f),
-                        color = if (off) Am.OnDarkDim else Am.OnDark, fontSize = 13.sp, lineHeight = 17.sp,
-                        textDecoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier.clip(RoundedCornerShape(6.dp)).background(if (off) Am.Accent else Am.Button)
-                            .clickable { onToggle(index) }.padding(horizontal = 9.dp, vertical = 6.dp),
-                        Alignment.Center,
-                    ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(if (off) R.string.caption_segment_restore else R.string.caption_segment_cut),
-                            color = if (off) Am.OnAccent else Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            "${fmt(chunk.startMs)}–${fmt(chunk.endMs)}",
+                            color = if (off) Am.OnDarkDim else Am.Accent, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            stringResource(if (editing) R.string.caption_segment_cancel else R.string.caption_segment_edit),
+                            Modifier.clickable {
+                                if (editing) editingIndex = -1 else { draft = chunk.text; editingIndex = index }
+                            }.padding(horizontal = 8.dp, vertical = 5.dp),
+                            color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Box(
+                            Modifier.clip(RoundedCornerShape(6.dp)).background(if (off) Am.Accent else Am.Button)
+                                .clickable { onToggle(index) }.padding(horizontal = 9.dp, vertical = 6.dp),
+                            Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(if (off) R.string.caption_segment_restore else R.string.caption_segment_cut),
+                                color = if (off) Am.OnAccent else Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            )
+                        }
+                    }
+                    if (editing) {
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Am.PanelInset).padding(9.dp),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Am.OnDark, fontSize = 13.sp, lineHeight = 18.sp),
+                            cursorBrush = SolidColor(Am.Accent),
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(
+                                stringResource(R.string.caption_segment_save),
+                                Modifier.clickable { onEditText(index, draft.trim()); editingIndex = -1 }.padding(horizontal = 8.dp, vertical = 5.dp),
+                                color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else {
+                        Text(
+                            chunk.text, Modifier.fillMaxWidth(),
+                            color = if (off) Am.OnDarkDim else Am.OnDark, fontSize = 13.sp, lineHeight = 17.sp,
+                            textDecoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         )
                     }
                 }
