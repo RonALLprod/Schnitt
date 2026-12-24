@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "easing.h"
+#include "effects.h"
 #include "engine.h"
 #include "gl_yuv.h"
 #include "scene.h"
