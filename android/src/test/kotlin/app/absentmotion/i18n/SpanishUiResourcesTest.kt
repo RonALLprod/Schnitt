@@ -23,12 +23,43 @@ class SpanishUiResourcesTest {
     @Test fun beatLinkCountsKeepTheirDeclaredFormatPlaceholders() {
         val english = strings("../shared/res/values/strings.xml")
         val spanish = strings("../shared/res/values-es/strings.xml")
-        assertTrue(english.getValue("beat_found").contains("%1\\$d"))
-        assertTrue(spanish.getValue("beat_found").contains("%1\\$d"))
-        assertTrue(english.getValue("beat_bpm_count").contains("%1\\$s"))
-        assertTrue(english.getValue("beat_bpm_count").contains("%2\\$s"))
-        assertTrue(spanish.getValue("beat_bpm_count").contains("%1\\$s"))
-        assertTrue(spanish.getValue("beat_bpm_count").contains("%2\\$s"))
+        val dollar = '
+
+    @Test fun everySharedStringHasASpanishValue() {
+        val english = strings("../shared/res/values/strings.xml")
+        val spanish = strings("../shared/res/values-es/strings.xml")
+        val missing = english.keys - spanish.keys
+        assertTrue("Missing Spanish strings: ${missing.sorted().take(40)}", missing.isEmpty())
+    }
+
+    @Test fun calibrationAndEditorLabelsAreTranslated() {
+        val spanish = strings("../shared/res/values-es/strings.xml")
+        val required = listOf(
+            "caption_ai_note", "settings_magnetic_edit", "calibration_title", "calibration_check_ram", "calibration_check_storage",
+            "calibration_check_cpu", "calibration_check_gpu", "calibration_check_display",
+            "calibration_check_engine", "calibration_eta", "calibration_suggestions",
+            "calibration_apply_suggestions", "calibration_samples", "calibration_quality",
+            "calibration_blur", "calibration_keep_copies", "calibration_clear_proxies",
+            "track_auto", "track_motion_camera_unstable", "puppet_rig_tab",
+            "add_quick_adjustment", "add_adjustment_layer", "preexport",
+            "preexport_hint", "settings_show_touches", "timeline_resize_hint",
+            "samples_title", "master_component", "depth_tool_about"
+        )
+        for (id in required) {
+            val value = spanish[id]
+            assertNotNull("$id is not translated", value)
+            assertTrue("$id is blank", !value.isNullOrBlank())
+        }
+        assertEquals("Calibración", spanish.getValue("calibration_title"))
+    }
+}
+
+        assertTrue(english.getValue("beat_found").contains("%1${dollar}d"))
+        assertTrue(spanish.getValue("beat_found").contains("%1${dollar}d"))
+        assertTrue(english.getValue("beat_bpm_count").contains("%1${dollar}s"))
+        assertTrue(english.getValue("beat_bpm_count").contains("%2${dollar}s"))
+        assertTrue(spanish.getValue("beat_bpm_count").contains("%1${dollar}s"))
+        assertTrue(spanish.getValue("beat_bpm_count").contains("%2${dollar}s"))
         assertTrue(spanish.getValue("beat_found").contains("pulsos"))
         assertTrue(!spanish.getValue("beat_found").contains("beats"))
     }
