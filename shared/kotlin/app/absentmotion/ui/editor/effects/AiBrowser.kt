@@ -505,6 +505,36 @@ internal fun AiProgressDialog(tools: AiTools) {
     app.absentmotion.ui.theme.ThemeFade.Hold(action != null)
     var reporting by remember { mutableStateOf(false) }
     if (reporting) app.absentmotion.ui.home.ReportDialog(tools.message) { reporting = false }
+    // Long-running AI renders must not lock the editor behind a modal dialog.
+    // Keep progress and cancellation reachable while the timeline and inspector
+    // remain interactive underneath.
+    if (action != null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Am.Field)
+                    .border(1.dp, Am.OnDark.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .padding(14.dp)
+                    .keepScreenOn(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(action.title), Modifier.weight(1f), color = Am.OnDark, fontWeight = FontWeight.SemiBold)
+                    Text("${(tools.progress.coerceIn(0f, 1f) * 100f).roundToInt()}%", color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(tools.message, color = Am.OnDark, fontSize = 13.sp)
+                LinearProgressIndicator(progress = { tools.progress.coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), color = Am.Accent)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    DialogPill(stringResource(R.string.cancel), primary = false, editor = true, onClick = tools::cancel)
+                }
+            }
+        }
+        return
+    }
     AlertDialog(onDismissRequest = { if (action == null) tools.dismiss() },
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = action == null),
         title = { Text((action ?: tools.last)?.let { stringResource(it.title) } ?: stringResource(R.string.ai), color = Am.OnDark) },
