@@ -106,7 +106,6 @@ jobs:
       - name: Summarize unit test XML
         if: always()
         env:
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
