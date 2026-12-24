@@ -34,6 +34,12 @@ class BundledAmEffectShadersTest {
         }
         val glow = definitions.first()
         assertTrue("Glow lost its two-pass distance-field pipeline", glow.passes.size >= 2)
+        val glowRuntime = glow.runtimeXml()
+        assertTrue("Glow runtime XML must retain its Alight ID", glowRuntime.contains("com.alightcreative.glow"))
+        assertTrue("Glow runtime XML must keep the intermediate pass target", glowRuntime.contains("xDistBuf"))
+        assertTrue("Glow must use layer dimensions for pixel sampling", glow.sksl.orEmpty().contains("acLayerSize"))
+        assertTrue("Fisheye must use preview dimensions", definitions[1].sksl.orEmpty().contains("acPreviewSize"))
+        assertTrue("Optics compensation must use layer dimensions", definitions[2].sksl.orEmpty().contains("acLayerSize"))
     }
 
     @Test fun everyBundledAmEffectTranslatesToCompilableSksl() {

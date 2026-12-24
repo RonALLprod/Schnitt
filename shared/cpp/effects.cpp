@@ -2009,7 +2009,9 @@ std::string EffectRuntime::load(const std::string& xml) {
             if (!image) return "shader error: bad image " + std::string(name);
             d.images[name] = std::move(image);
         }
-        if (added) {
+        const bool hasPasses = std::any_of(root->children.begin(), root->children.end(),
+            [](const auto& child) { return child->name == "pass"; });
+        if (added || hasPasses) {
             for (const auto& c : root->children) {
                 if (c->name != "pass") continue;
                 Pass p;
@@ -2028,15 +2030,17 @@ std::string EffectRuntime::load(const std::string& xml) {
                 inputs.push_back(p.target);
                 d.passes.push_back(std::move(p));
             }
-            if (const char* repeat = root->attr("repeat")) d.repeat = repeat;
-            if (const char* when = root->attr("when")) d.when = when;
-            if (const char* above = root->attr("above")) d.above = std::strtof(above, nullptr);
+            if (added) {
+                if (const char* repeat = root->attr("repeat")) d.repeat = repeat;
+                if (const char* when = root->attr("when")) d.when = when;
+                if (const char* above = root->attr("above")) d.above = std::strtof(above, nullptr);
+            }
         }
         sk_sp<SkRuntimeEffect> shader;
         const std::string error = compile(sksl, &shader);
         if (!shader) return error;
         if (!shader->findChild("image")) return "shader error: no 'uniform shader image'";
-        if ((added || !d.images.empty()) && !reads(*shader)) return "shader error: unknown shader input";
+        if ((added || !d.images.empty() || !d.passes.empty()) && !reads(*shader)) return "shader error: unknown shader input";
         d.brightPass = shader->findChild("bright") != nullptr;
         d.plainBlur = shader->findChild("blurred") != nullptr;
         d.wide = shader->findChild("wide") != nullptr && shader->findChild("wider") != nullptr;
@@ -2562,6 +2566,26 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                     else if (automatic && name == "size") v = {shaderArea.width() * s, shaderArea.height() * s};
                     else if (automatic && name == "time") v = {e.owner ? (float)((layer.steppedMs(timeMs) - e.ownerStart) / 1000.0) : seconds};
                     else if (automatic && name == "layer") v = {std::max(tiled.width(), 1.0f), std::max(tiled.height(), 1.0f)};
+                    else if (automatic && name == "acLayerSize") v = {std::max(tiled.width(), 1.0f), std::max(tiled.height(), 1.0f)};
+                    else if (automatic && (name == "acScreenSize" || name == "acPreviewSize" || name == "acProjectSize" || name == "amSize"))
+                        v = {scene.width * s, scene.height * s};
+                    else if (automatic && name == "amTime")
+                        v = {e.owner ? (float)((layer.steppedMs(timeMs) - e.ownerStart) / 1000.0) : seconds};
+                    else if (automatic && name == "amDuration") v = {layerSeconds};
+                    else if (automatic && name == "acLayerToScreen") { const auto a = columns(toShader); v.assign(a.begin(), a.end()); }
+                    else if (automatic && name == "acScreenToLayer") {
+                        SkMatrix inverse;
+                        { const auto a = columns(toShader.invert(&inverse) ? inverse : SkMatrix::I()); v.assign(a.begin(), a.end()); }
+                    }
+                    else if (automatic && name == "acLayerCenter") v = {tiled.centerX(), tiled.centerY()};
+                    else if (automatic && name == "acLayerCenterNorm")
+                        v = {tiled.centerX() / std::max((float)scene.width, 1.0f), tiled.centerY() / std::max((float)scene.height, 1.0f)};
+                    else if (automatic && name == "acLayerPivot") v = {tiled.centerX(), tiled.centerY()};
+                    else if (automatic && name == "acVelocity") v = {0.0f, 0.0f};
+                    else if (automatic && (name == "acScaleVelocity" || name == "acAngularVelocity" || name == "acShowGuides"))
+                        v = {0.0f};
+                    else if (automatic && name == "acLayerSizeNorm")
+                        v = {std::max(tiled.width(), tiled.height()) / std::max({(float)scene.width, (float)scene.height, 1.0f})};
                     else if (automatic && name == "cropped") v = {!backdropTiles && layer.kind != "embedScene" && CroppedBefore(layer, t, at) ? 1.0f : 0.0f};
                     else if (automatic && name == "fromLayer") { const auto a = columns(toShader); v.assign(a.begin(), a.end()); }
                     else if (automatic && name == "toLayer") {

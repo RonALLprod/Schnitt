@@ -171,9 +171,11 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
         }
         Spacer(Modifier.height(8.dp))
-        val playheadMs = if (analysis == null) null else
-            (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, analysis.durationMs.roundToInt())
-        BeatWaveformPreview(analysis, hits, error, height = 58.dp, playheadMs = playheadMs)
+        val currentAnalysis = analysis
+        val playheadMs = currentAnalysis?.let { current ->
+            (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, current.durationMs.roundToInt())
+        }
+        BeatWaveformPreview(currentAnalysis, hits, error, height = 58.dp, playheadMs = playheadMs)
         Spacer(Modifier.height(12.dp))
         BeatSegmentedRow(
             listOf(stringResource(R.string.beat_tab_montage), stringResource(R.string.beat_tab_animate)),
