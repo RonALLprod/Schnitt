@@ -1,0 +1,146 @@
+name: QA Android and SkSL
+
+on:
+  push:
+    branches: [qa-glow-bloom-fisheye-sksl]
+  pull_request:
+    branches: [montaje-magnetico]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Debug APK and shader audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
+    steps:
+      - name: Install packages
+        working-directory: /
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils bzip2 python3 build-essential clang lld ninja-build openjdk-21-jdk-headless
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+
+      - name: Install the Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          echo '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  /tmp/cmdline-tools.zip' | sha256sum -c -
+          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+          mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.31.6" "ndk;30.0.16248370"
+
+      - name: Restore Skia source and outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/skia
+            out/android-arm64
+          key: skia-qa-m156-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
+          restore-keys: skia-qa-m156-${{ runner.os }}-
+
+      - name: Prepare the source
+        run: |
+          rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
+          echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
+
+      - name: Build pinned Skia M156
+        run: |
+          if [ ! -f out/android-arm64/libskia.a ]; then tools/build_skia.sh; fi
+
+      - name: Build the SkSL checker against the same Skia source
+        run: tools/sksl_check/build.sh
+
+      - name: Verify SkSL 300 directive on project Skia
+        run: |
+          printf '#version 300\nhalf4 main(float2 xy) { return half4(1.0); }\n' > "$RUNNER_TEMP/sk-sl-300-smoke.sksl"
+          build/sksl_check/sksl_check --es3 "$RUNNER_TEMP/sk-sl-300-smoke.sksl"
+
+      - name: Build debug APK
+        run: |
+          build() { ./gradlew :app:assembleFossDebug -PamAbi=arm64-v8a --no-daemon > build.log 2>&1; }
+          if ! build && ! build; then
+            grep -E '^e: |FAILED|error:|What went wrong' -A2 build.log | head -50
+            exit 1
+          fi
+
+      - name: Prepare Robolectric dependency
+        continue-on-error: true
+        run: |
+          a=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
+          mkdir -p /root/.m2/repository/$a
+          for e in jar pom; do
+            f=$a/android-all-instrumented-14-robolectric-10818077-i7.$e
+            curl -fsSL --retry 5 --retry-all-errors -o /root/.m2/repository/$f https://repo1.maven.org/maven2/$f
+          done
+
+      - name: Run unit tests and export translated shaders
+        continue-on-error: true
+        env:
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          SCHNITT_SCREENSHOT_DIR: ${{ runner.temp }}/schnitt-qa
+        run: |
+          mkdir -p "$SCHNITT_SCREENSHOT_DIR"
+          run_tests() { ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1; }
+          if ! run_tests && ! run_tests; then
+            grep -E '^e: |What went wrong|FAILED' -A3 test.log | head -50
+            exit 1
+          fi
+
+      - name: Compare SkSL 100, SkSL 300 and #version 300
+        if: always()
+        env:
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python3 tools/audit_am_effects.py "$RUNNER_TEMP/schnitt-qa/sksl" --checker "$SKSL_CHECK" --json-out "$RUNNER_TEMP/am-effect-audit.json"
+
+      - name: Summarize unit test XML
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total, bad = 0, []
+          for f in glob.glob('android/build/test-results/testFossDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  total += 1
+                  for x in case.findall('failure') + case.findall('error'):
+                      bad.append((case.get('classname', '') + '.' + case.get('name', ''), (x.get('message') or '').split('\n')[0]))
+          text = f'## Unit tests\n\n{total} executed; {len(bad)} failures/errors.\n'
+          if bad:
+              text += '\n' + '\n'.join(f'- `{name}`: {message}' for name, message in bad[:80]) + '\n'
+          print(text)
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write(text)
+          PY
+
+      - name: Upload APK, shader audit and test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qa-android-${{ github.run_number }}
+          path: |
+            android/build/outputs/apk/foss/debug/*.apk
+            android/build/test-results/testFossDebugUnitTest/
+            android/build/reports/tests/testFossDebugUnitTest/
+            build.log
+            test.log
+            ${{ runner.temp }}/schnitt-qa/
+            ${{ runner.temp }}/am-effect-audit.json
+          if-no-files-found: warn
