@@ -157,6 +157,7 @@ internal fun BeatWaveformPreview(
     hits: List<BeatHit>,
     error: String?,
     height: Dp = 68.dp,
+    playheadMs: Int? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -212,6 +213,11 @@ internal fun BeatWaveformPreview(
                             }
                             drawPath(head, c)
                         }
+                    }
+                    playheadMs?.takeIf { duration > 0.0 }?.let { current ->
+                        val x = (current / duration).toFloat().coerceIn(0f, 1f) * w
+                        drawLine(Am.OnDark, Offset(x, 0f), Offset(x, h), strokeWidth = 2.2.dp.toPx())
+                        drawCircle(Am.OnDark, radius = 3.5.dp.toPx(), center = Offset(x, 3.5.dp.toPx()))
                     }
                 }
             }

@@ -8432,5 +8432,7 @@
     <string name="beat_no_cuts">No se crearon cortes. Añade videos más largos o aumenta la sensibilidad.</string>
     <string name="beat_no_hits">No se detectaron golpes. Aumenta la sensibilidad.</string>
     <string name="beat_markers_added">Se añadieron %1$d marcadores de ritmo a la línea de tiempo.</string>
+    <string name="beat_audio_reference">Audio de referencia</string>
+    <string name="beat_no_video_clips">No hay clips de video en la línea de tiempo.</string>
 </resources>
 

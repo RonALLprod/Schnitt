@@ -8606,5 +8606,7 @@
     <string name="beat_no_cuts">No cuts were created. Add longer clips or increase sensitivity.</string>
     <string name="beat_no_hits">No beats found. Increase sensitivity.</string>
     <string name="beat_markers_added">Added %1$d beat markers to the timeline.</string>
+    <string name="beat_audio_reference">Reference audio</string>
+    <string name="beat_no_video_clips">No video clips available on the timeline.</string>
 </resources>
 

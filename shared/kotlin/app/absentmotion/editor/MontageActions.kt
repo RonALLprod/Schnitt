@@ -43,9 +43,10 @@ internal fun Scene.rebuild(originals: List<Layer>, pieces: List<MontagePiece>): 
 /** Builds the montage from drum hits (times relative to the audio layer). Returns the piece count. */
 internal fun EditorState.applyMontage(audioId: Long, drumHitsMs: List<List<Int>>, shots: Map<Long, List<Int>>,
     every: Int = 1, loop: Boolean = true, seed: Int = 0, aligned: Boolean = false, minPieceMs: Int = 120,
+    clipIds: Set<Long>? = null,
 ): Int {
     val audio = scene.layer(audioId)?.takeIf { it.soundUri != null } ?: return 0
-    val originals = scene.montageClips(audioId)
+    val originals = scene.montageClips(audioId).filter { clipIds == null || it.id in clipIds }
     val cuts = paceCuts(mergeCuts(drumHitsMs, minPieceMs), every).map { scene.frameStart(scene.frameAt(audio.startTime + it)) }
     val ordered = if (seed == 0) originals else originals.shuffled(kotlin.random.Random(seed))
     val clips = ordered.map { MontageClip(it.id, it.endTime - it.startTime + 1, shots[it.id].orEmpty()) }

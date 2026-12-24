@@ -20,13 +20,17 @@ class SpanishUiResourcesTest {
         }
     }
 
-    @Test fun beatLinkCountKeepsItsIntegerPlaceholderAndIsSpanish() {
-        val english = strings("../shared/res/values/strings.xml").getValue("beat_found")
-        val spanish = strings("../shared/res/values-es/strings.xml").getValue("beat_found")
-        assertTrue(english.contains("%1\\$d"))
-        assertTrue(spanish.contains("%1\\$d"))
-        assertTrue(spanish.contains("pulsos"))
-        assertTrue(!spanish.contains("beats"))
+    @Test fun beatLinkCountsKeepTheirDeclaredFormatPlaceholders() {
+        val english = strings("../shared/res/values/strings.xml")
+        val spanish = strings("../shared/res/values-es/strings.xml")
+        assertTrue(english.getValue("beat_found").contains("%1\\$d"))
+        assertTrue(spanish.getValue("beat_found").contains("%1\\$d"))
+        assertTrue(english.getValue("beat_bpm_count").contains("%1\\$s"))
+        assertTrue(english.getValue("beat_bpm_count").contains("%2\\$s"))
+        assertTrue(spanish.getValue("beat_bpm_count").contains("%1\\$s"))
+        assertTrue(spanish.getValue("beat_bpm_count").contains("%2\\$s"))
+        assertTrue(spanish.getValue("beat_found").contains("pulsos"))
+        assertTrue(!spanish.getValue("beat_found").contains("beats"))
     }
 
     @Test fun everySharedStringHasASpanishValue() {

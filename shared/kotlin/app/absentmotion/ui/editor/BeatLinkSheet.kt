@@ -56,7 +56,6 @@ import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import app.absentmotion.editor.applyMontage
-import app.absentmotion.editor.cutVideoBeforePlayhead
 import app.absentmotion.editor.detectShots
 import app.absentmotion.editor.montageClips
 import kotlinx.coroutines.async
@@ -108,6 +107,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     var analysis by remember(reference.id) { mutableStateOf<BeatAnalysis?>(null) }
     var error by remember(reference.id) { mutableStateOf<String?>(null) }
     val noSoundText = stringResource(R.string.menu_beats_not_found)
+    val noHitsText = stringResource(R.string.beat_no_hits)
+    val noCutsText = stringResource(R.string.beat_no_cuts)
     val audioKey = remember(reference.node) { beatAudioKey(reference) }
     LaunchedEffect(reference.id, audioKey) {
         analysis = null
@@ -122,10 +123,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     var building by remember(reference.id) { mutableStateOf(false) }
     var notice by remember(reference.id) { mutableStateOf("") }
     var tab by remember(reference.id) { mutableIntStateOf(0) }
-    var every by remember(reference.id) { mutableIntStateOf(1) }
-    var loop by remember(reference.id) { mutableStateOf(false) }
-    var shuffle by remember(reference.id) { mutableStateOf(false) }
-    var advanced by remember(reference.id) { mutableStateOf(false) }
+    val visualSources = remember(state.scene, reference.id) { state.scene.montageClips(reference.id) }
+    var selectedClipIds by remember(state.scene, reference.id) { mutableStateOf(visualSources.map { it.id }.toSet()) }
     val scope = rememberCoroutineScope()
     val pickKey = listOf(analysis, mode, band, sensitivity)
     var picked by remember(reference.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
@@ -161,7 +160,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             onClose = onClose,
         )
         Spacer(Modifier.height(10.dp))
-        Text("Audio de referencia", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.beat_audio_reference), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(5.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (item in audioSources) {
@@ -172,9 +171,15 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
         }
         Spacer(Modifier.height(8.dp))
-        BeatWaveformPreview(analysis, hits, error, height = 58.dp)
+        val playheadMs = if (analysis == null) null else
+            (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, analysis.durationMs.roundToInt())
+        BeatWaveformPreview(analysis, hits, error, height = 58.dp, playheadMs = playheadMs)
         Spacer(Modifier.height(12.dp))
-        BeatSegmentedRow(listOf("Montaje de clips", "Animar capa"), selected = tab, onSelect = { tab = it })
+        BeatSegmentedRow(
+            listOf(stringResource(R.string.beat_tab_montage), stringResource(R.string.beat_tab_animate)),
+            selected = tab,
+            onSelect = { tab = it },
+        )
         if (tab == 1) {
         if (links.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -264,70 +269,75 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             PanelSwitch(markers) { markers = it }
         }
         } else {
-        Spacer(Modifier.height(16.dp))
-        Text("Cortes al ritmo", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Bombo", "Caja").forEachIndexed { i, name ->
-                BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
-            }
-            BeatTagPill("Planos", selected = useShots) { useShots = !useShots }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BeatTagPill("Más opciones", selected = advanced) { advanced = !advanced }
-        }
-        if (advanced) {
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.beat_video_sources), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 2, 4).forEach { n ->
-                    BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n golpes", selected = every == n) { every = n }
+            if (visualSources.isEmpty()) {
+                Text(stringResource(R.string.beat_no_video_clips), color = Am.OnDarkDim, fontSize = 12.sp)
+            } else {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (clip in visualSources) {
+                        BeatTagPill(clip.shownName(), selected = clip.id in selectedClipIds) {
+                            selectedClipIds = if (clip.id in selectedClipIds) selectedClipIds - clip.id else selectedClipIds + clip.id
+                        }
+                    }
                 }
-                BeatTagPill("Repetir", selected = loop) { loop = !loop }
-                BeatTagPill("Orden aleatorio", selected = shuffle) { shuffle = !shuffle }
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BeatTagPill(if (building) "Analizando…" else "Crear montaje", selected = true) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.beat_drums_kick) + " / " + stringResource(R.string.beat_drums_snare), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BeatTagPill(stringResource(R.string.beat_drums_kick), selected = drums and 1 != 0) { drums = drums xor 1 }
+                BeatTagPill(stringResource(R.string.beat_drums_snare), selected = drums and 2 != 0) { drums = drums xor 2 }
+                BeatTagPill(stringResource(R.string.beat_detect_shots), selected = useShots) { useShots = !useShots }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field)
+                    .clickable { markers = !markers }.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.beat_markers_montage), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                PanelSwitch(markers) { markers = it }
+            }
+            Spacer(Modifier.height(12.dp))
+            BeatTagPill(
+                if (building) stringResource(R.string.beat_building) else stringResource(R.string.beat_create_montage),
+                selected = true,
+            ) {
                 val ready = analysis
-                if (ready != null && drums != 0 && !building) {
+                val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
+                if (ready != null && kinds.isNotEmpty() && !building && (selectedClipIds.isNotEmpty() || markers)) {
                     building = true
                     scope.launch {
-                        val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
-                        val clips = state.scene.montageClips(reference.id)
-                        val drumHits = withContext(Dispatchers.Default) {
-                            kinds.map { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
+                        try {
+                            val drumHits = withContext(Dispatchers.Default) {
+                                kinds.map { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
+                            }
+                            val marks = if (markers) sceneMarks(drumHits.flatten(), reference.startTime, reference.endTime) else emptyList()
+                            val selectedClips = visualSources.filter { it.id in selectedClipIds }
+                            val shots = if (useShots && selectedClips.isNotEmpty()) withContext(Dispatchers.IO) {
+                                val decoders = Semaphore(3)
+                                selectedClips.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
+                            } else emptyMap()
+                            val made = if (selectedClipIds.isNotEmpty()) {
+                                state.applyMontage(reference.id, drumHits, shots, every = 1, loop = false, seed = 0, clipIds = selectedClipIds)
+                            } else 0
+                            if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
+                            if (made > 0 || marks.isNotEmpty()) onClose()
+                            else notice = noHitsText
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            notice = noCutsText
+                        } finally {
+                            building = false
                         }
-                        val shots = if (useShots) withContext(Dispatchers.IO) {
-                            // Several clips at once, capped so the phone does not run out of video decoders.
-                            val decoders = Semaphore(4)
-                            clips.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
-                        } else emptyMap()
-                        val made = state.applyMontage(reference.id, drumHits, shots, every, loop, if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0)
-                        building = false
-                        if (made > 0) onClose() else notice = "Sin cortes: añade videos más largos o sube la sensibilidad"
                     }
                 }
             }
-            BeatTagPill("Marcar golpes", selected = false) {
-                val ready = analysis
-                if (ready != null && drums != 0 && !building) {
-                    val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
-                    val times = kinds.flatMap { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
-                    val marks = sceneMarks(times, reference.startTime, reference.endTime)
-                    if (marks.isEmpty()) notice = "No encontré golpes: sube la sensibilidad"
-                    else {
-                        state.edit { it.withBookmarks(marks, beat = true) }
-                        notice = "${marks.size} golpes marcados en la línea de tiempo"
-                    }
-                }
-            }
-            BeatTagPill("Cortar lo anterior", selected = false) {
-                if (!building && state.cutVideoBeforePlayhead(reference.id)) onClose()
-            }
-        }
-        if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
+            if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
         }
     }, footer = {
         Spacer(Modifier.height(14.dp))
