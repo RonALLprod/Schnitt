@@ -39,6 +39,7 @@ class BundledAmEffectShadersTest {
         assertTrue("Glow runtime XML must retain its Alight ID", glowRuntime.contains("com.alightcreative.glow"))
         assertTrue("Glow runtime XML must keep the intermediate pass target", glowRuntime.contains("xDistBuf"))
         assertTrue("Glow must use layer dimensions for pixel sampling", glow.sksl.orEmpty().contains("acLayerSize"))
+        assertTrue("Glow final composite must declare the background input", glow.sksl.orEmpty().contains("uniform shader backdrop;"))
         assertTrue("Fisheye must use preview dimensions", definitions[1].sksl.orEmpty().contains("acPreviewSize"))
         assertTrue("Optics compensation must use layer dimensions", definitions[2].sksl.orEmpty().contains("acLayerSize"))
     }
