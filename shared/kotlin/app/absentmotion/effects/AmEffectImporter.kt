@@ -712,9 +712,8 @@ object AmEffectImporter {
         s = s.replace(Regex("""\bprecision\s+(?:lowp|mediump|highp)\s+\w+\s*;"""), "")
         s = s.replace(Regex("""\b(varying|attribute)\s+(?=\w)"""), "")
         // GLSL multiplies a row vector by a matrix; the engine hands over 3x3 matrices.
-        s = Regex("""\(?\s*float4\(\s*([^;]*?)\s*,\s*0\.?0*\s*,\s*1\.?0*\s*\)\s*\*\s*(acLayerToScreen|acScreenToLayer)\s*\)?""").replace(s) { m ->
-            "(float3(" + m.groupValues[1] + ", 1.0) * " + m.groupValues[2] + ")"
-        }
+        s = rowTimesMatrix(s)
+        s = coerceArguments(s, params.filter { it.kind != "point" && it.kind != "point3" && it.kind != "color" && it.kind != "hue" && it.kind != "text" && it.id !in typed }.map { it.id })
         for (p in params) {
             if (p.kind != "switch" || p.id in typed || !p.id.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) continue
             val id = Regex.escape(p.id)
@@ -771,6 +770,7 @@ object AmEffectImporter {
         fun floaty(a: String) = Regex("""\d\.\d*|\.\d|\bfloat|\bhalf|\bvec|\bfloat2|\bfloat3|\bfloat4|\bacLayerSize\b|\bscreen\b""").containsMatchIn(a.replace(Regex("""\b(?:ivec2|int2|int)\s*\("""), "("))
         fun intish(a: String): Boolean {
             if (Regex("""^\s*-?\d+\s*$""").matches(a)) return true
+            if (Regex("""^\s*(?:ivec2|int2|int)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*$""").matches(a)) return true
             if (Regex("""\b(?:ivec2|int2|int)\s*\(""").containsMatchIn(a)) return !Regex("""\bfloat\s*\(|\d\.\d""").containsMatchIn(a.replace(Regex("""\b(?:ivec2|int2|int)\s*\((?:[^()]|\([^()]*\))*\)"""), "0")) 
             return Regex("""\b\w+\b""").findAll(a).any { it.value in ints } && !floaty(a)
         }
@@ -818,6 +818,91 @@ object AmEffectImporter {
             if ("amClampI2" in used) appendLine("int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }")
         }
         return defs + out.toString()
+    }
+
+    /** Splits call arguments at top-level commas. */
+    private fun splitArgs(text: String): List<String> {
+        val out = ArrayList<String>()
+        var depth = 0
+        var from = 0
+        for (i in text.indices) when (text[i]) {
+            '(', '[' -> depth++
+            ')', ']' -> depth--
+            ',' -> if (depth == 0) { out += text.substring(from, i); from = i + 1 }
+        }
+        out += text.substring(from)
+        return out
+    }
+
+    private fun rowTimesMatrix(shader: String): String {
+        val start = Regex("""\(?\s*\bfloat4\s*\(""")
+        val tail = Regex("""\s*\)?\s*\*\s*(acLayerToScreen|acScreenToLayer)\b""")
+        var s = shader
+        var at = 0
+        while (true) {
+            val m = start.find(s, at) ?: break
+            val open = m.range.last
+            var depth = 1
+            var p = open + 1
+            while (p < s.length && depth > 0) { if (s[p] == '(') depth++ else if (s[p] == ')') depth--; p++ }
+            if (depth != 0) break
+            val after = Regex("""^\s*\*\s*(acLayerToScreen|acScreenToLayer)\b""").find(s.substring(p))
+            if (after == null) { at = m.range.last + 1; continue }
+            val args = splitArgs(s.substring(open + 1, p - 1)).map { it.trim() }
+            val vector = when {
+                args.size == 4 -> "float3(${args[0]}, ${args[1]}, ${args[3]})"
+                args.size == 3 && args[1].matches(Regex("0\\.?0*")) && args[2].matches(Regex("1\\.?0*")) -> "float3(${args[0]}, 1.0)"
+                else -> null
+            }
+            if (vector == null) { at = p; continue }
+            val replaced = "(" + vector + " * " + after.groupValues[1] + ")"
+            val keepParen = m.value.trimStart().startsWith("(")
+            val cut = p + after.range.last + 1
+            val end = if (keepParen && s.getOrNull(cut)?.let { it == ')' || s.substring(cut).trimStart().startsWith(")") } == true) cut + s.substring(cut).indexOf(')') + 1 else cut
+            s = s.substring(0, m.range.first) + replaced + s.substring(end)
+            at = m.range.first + replaced.length
+        }
+        return s
+    }
+
+    /** Float params handed to a function or variable that the GLSL declared int or bool get converted at the call. */
+    private fun coerceArguments(shader: String, floatIds: List<String>): String {
+        if (floatIds.isEmpty()) return shader
+        val ids = floatIds.toSet()
+        var s = shader
+        val sig = Regex("""(?m)^[ \t]*(?:float\d?(?:x\d)?|half\d?|int\d?|bool|void)\s+(\w+)\s*\(([^)]*)\)\s*\{""")
+        val types = HashMap<String, List<String>>()
+        for (m in sig.findAll(s)) {
+            val list = splitArgs(m.groupValues[2]).map { it.trim().removePrefix("const ").removePrefix("in ").trim().substringBefore(' ') }
+            if (list.any { it == "int" || it == "bool" }) types[m.groupValues[1]] = list
+        }
+        for ((name, list) in types) {
+            var at = 0
+            while (true) {
+                val m = Regex("""(?<![\w.])$name\s*\(""").find(s, at) ?: break
+                val open = m.range.last
+                var depth = 1
+                var p = open + 1
+                while (p < s.length && depth > 0) { if (s[p] == '(') depth++ else if (s[p] == ')') depth--; p++ }
+                if (depth != 0) break
+                val head = s.substring(maxOf(0, m.range.first - 12), m.range.first)
+                if (Regex("""\b(?:float\d?|half\d?|int|bool|void)\s+$""").containsMatchIn(head)) { at = p; continue }
+                val args = splitArgs(s.substring(open + 1, p - 1))
+                if (args.size != list.size) { at = p; continue }
+                val fixed = args.mapIndexed { i, a ->
+                    val bare = a.trim()
+                    if (bare in ids) when (list[i]) { "int" -> a.replace(bare, "int($bare)"); "bool" -> a.replace(bare, "($bare > 0.5)"); else -> a } else a
+                }
+                val text = fixed.joinToString(",")
+                s = s.substring(0, open + 1) + text + s.substring(p - 1)
+                at = open + 1 + text.length + 1
+            }
+        }
+        for (id in ids) {
+            s = s.replace(Regex("""\b(int)\s+(\w+)\s*=\s*$id\s*;"""), "int $2 = int($id);")
+            s = s.replace(Regex("""\b(bool)\s+(\w+)\s*=\s*$id\s*;"""), "bool $2 = ($id > 0.5);")
+        }
+        return s
     }
 
     private val Aliases = listOf(
