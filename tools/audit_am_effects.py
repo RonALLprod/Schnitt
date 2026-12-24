@@ -30,11 +30,22 @@ def compile_batch(checker: Path, files: list[Path], es3: bool) -> tuple[set[str]
         batch = files[batch_start:batch_start + 80]
         command = [str(checker)] + (["--es3"] if es3 else []) + [str(p) for p in batch]
         process = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-        for line in process.stdout.splitlines():
+        output = process.stdout.splitlines()
+        index = 0
+        while index < len(output):
+            line = output[index]
             if line.startswith("ERR "):
                 failed.add(Path(line[4:].strip()).name)
-                details.append(line.strip())
-        if process.returncode and not any(line.startswith("ERR ") for line in process.stdout.splitlines()):
+                block = [line.strip()]
+                index += 1
+                while index < len(output) and not output[index].startswith(("ERR ", "OK ")):
+                    if output[index].strip():
+                        block.append(output[index].rstrip())
+                    index += 1
+                details.append("\\n".join(block))
+            else:
+                index += 1
+        if process.returncode and not any(line.startswith("ERR ") for line in output):
             details.append(process.stdout[-2000:])
     return failed, details
 
@@ -147,7 +158,8 @@ def main() -> int:
             matching = [name for name in known if (name == "glow" if key == "glow" else
                           ("bloom" in name.lower() if key == "bloom" else name == "fisheye"))]
             fails = sorted(set(matching) & set(focus["failed_effect_names"]))
-            lines.append(f"- {key}: {len(fails)}/{len(matching)} failing ({", ".join(fails) if fails else "none"})")
+            joined = ", ".join(fails) if fails else "none"
+            lines.append(f"- {key}: {len(fails)}/{len(matching)} failing ({joined})")
         with open(summary_path, "a", encoding="utf-8") as handle:
             handle.write("\n".join(lines) + "\n")
     return 0

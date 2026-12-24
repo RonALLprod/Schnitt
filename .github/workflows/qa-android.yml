@@ -101,7 +101,6 @@ jobs:
         if: always()
         env:
           SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
           python3 tools/audit_am_effects.py "$RUNNER_TEMP/schnitt-qa/sksl" --checker "$SKSL_CHECK" --json-out "$RUNNER_TEMP/am-effect-audit.json"
 
