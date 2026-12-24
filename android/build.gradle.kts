@@ -27,6 +27,7 @@ android {
     }
 
     androidResources {
+        if (providers.gradleProperty("amBuild").isPresent) localeFilters += listOf("en", "es")
         ignoreAssetsPatterns += listOf("!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "<dir>_*", "!CVS", "!thumbs.db", "!picasa.ini", "!*~", "!absent_bg.abg")
     }
     compileSdk = 37
@@ -172,6 +173,10 @@ abstract class PackLanguages : DefaultTask() {
     @get:OutputDirectory
     abstract val output: DirectoryProperty
 
+    /** Help and effect translations to ship; empty ships all of them. */
+    @get:Input
+    abstract val only: ListProperty<String>
+
     @TaskAction
     fun pack() {
         val from = source.get().asFile
@@ -185,7 +190,7 @@ abstract class PackLanguages : DefaultTask() {
             if (packed.none(path::startsWith)) file.copyTo(to.resolve(path))
         }
         lighter?.walkTopDown()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { it.copyTo(to.resolve(it.relativeTo(lighter).invariantSeparatorsPath), overwrite = true) }
-        for (language in languages) {
+        for (language in languages.filter { only.get().isEmpty() || it in only.get() }) {
             val files = (from.resolve("help/$language").walkTopDown() + from.resolve("effects/i18n/$language.json"))
                 .filter { it.isFile && !it.name.startsWith(".") }.map { it.relativeTo(from).invariantSeparatorsPath to it.readBytes() }.sortedBy { it.first }.toList()
             val digest = MessageDigest.getInstance("SHA-256")
@@ -201,15 +206,20 @@ abstract class PackLanguages : DefaultTask() {
     }
 }
 
+// The published APK (the one built with -PamBuild) carries Spanish and English only.
+val slimLanguages = if (providers.gradleProperty("amBuild").isPresent) listOf("en", "es") else emptyList()
+
 val packLanguages = tasks.register<PackLanguages>("packLanguages") {
     source.set(rootProject.layout.projectDirectory.dir("shared/assets"))
     output.set(layout.buildDirectory.dir("generated/amAssets"))
+    only.set(slimLanguages)
 }
 
 val packLanguagesCompat = tasks.register<PackLanguages>("packLanguagesCompat") {
     source.set(rootProject.layout.projectDirectory.dir("shared/assets"))
     slow.set(layout.projectDirectory.dir("src/compat/slow-assets"))
     output.set(layout.buildDirectory.dir("generated/amAssetsCompat"))
+    only.set(slimLanguages)
 }
 
 androidComponents {

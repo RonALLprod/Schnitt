@@ -94,6 +94,18 @@ internal fun declutterDefinitions(definitions: List<EffectDefinition>): List<Eff
     return result.filterIndexed { i, _ -> i in keptSet }
 }
 
+/** Every id but the best one of each effect name; the user's added effects are never touched. */
+internal fun repeatedIds(definitions: List<EffectDefinition>): Set<String> {
+    val best = compareBy<EffectDefinition>({ it.native }, { it.sksl != null }, { it.shortcuts.size }, { it.presets.size }, { it.params.size })
+    return definitions.filter { !it.isAdded && !it.external }
+        .groupBy { AmEffectImporter.effectName(it.name.removeSuffix(" AE")).ifEmpty { it.id } }
+        .values.filter { it.size > 1 }
+        .flatMapTo(HashSet()) { same ->
+            val keep = same.maxWithOrNull(best)
+            same.filter { it !== keep }.map { it.id }
+        }
+}
+
 /** Order-preserving parallel map for parsing bundled pack files on cold starts. */
 internal fun <T, R> parallelEffectMap(items: List<T>, transform: (T) -> R): List<R> {
     if (items.size < 16) return items.map(transform)
@@ -123,7 +135,10 @@ val disableNewEffects: Boolean = false,
 
     private val tiles: List<EffectDefinition> get() = definitions + definitions.flatMap { it.shortcutTiles() }
 
-    fun listed(category: String? = null): List<EffectDefinition> = tiles.filter {
+    /** Ids of same-named copies from overlapping packs. They stay loadable for saved projects but are not listed. */
+    private val repeats: Set<String> by lazy { repeatedIds(definitions) }
+
+    fun listed(category: String? = null): List<EffectDefinition> = tiles.filter { it.shortcut != null || it.id !in repeats }.filter {
         when {
             category == null -> true
             category == AddedEffectCategory -> it.isAdded
