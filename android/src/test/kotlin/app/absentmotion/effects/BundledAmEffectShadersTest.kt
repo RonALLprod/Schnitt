@@ -15,6 +15,27 @@ import kotlin.io.path.createTempDirectory
 class BundledAmEffectShadersTest {
     private val pack = File("../shared/assets/am-effects")
 
+    @Test fun glowFisheyeAndOpticsCompensationStayParseable() {
+        val expected = listOf(
+            "glow.xml" to "com.alightcreative.glow",
+            "fisheye.xml" to "nova.effect.fisheye",
+            "ae-optics-compensation.xml" to "nova.effect.aeoptics",
+        )
+        val definitions = expected.map { (fileName, id) ->
+            val file = File(pack, fileName)
+            assertTrue("missing bundled effect asset: $fileName", file.isFile)
+            val definition = AmEffectImporter.parse(file.readText())
+            org.junit.Assert.assertNotNull("effect is not parseable: $fileName", definition)
+            assertTrue("wrong effect id in $fileName", definition!!.id == id)
+            val shaders = listOfNotNull(definition.sksl) + definition.passes.mapNotNull { it.sksl }
+            assertTrue("effect has no executable shader: $fileName", shaders.isNotEmpty())
+            assertTrue("effect contains an empty shader: $fileName", shaders.all { it.isNotBlank() })
+            definition
+        }
+        val glow = definitions.first()
+        assertTrue("Glow lost its two-pass distance-field pipeline", glow.passes.size >= 2)
+    }
+
     @Test fun everyBundledAmEffectTranslatesToCompilableSksl() {
         val files = pack.listFiles { f -> f.extension == "xml" }.orEmpty()
         assertTrue("no bundled AM effects found in $pack", files.size > 100)
