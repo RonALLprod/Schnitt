@@ -431,6 +431,7 @@ data class Palette(
         )
 
         val LightGreen = Schnitt.copy(
+            Cool = Color(0xFFFF93A4),
             TopBar = Color(0xFF202332),
             PreviewBg = Color(0xFF141620),
             TimelineBg = Color(0xFF191B27),

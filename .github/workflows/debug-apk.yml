@@ -103,7 +103,8 @@ jobs:
                   total += 1
                   for x in case.findall('failure') + case.findall('error'):
                       name = case.get('classname').rsplit('.', 1)[-1] + '.' + case.get('name')
-                      bad.append(name + ': ' + (x.get('message') or '').split('\n')[0][:160])
+                      where = next((l.strip() for l in (x.text or '').splitlines() if l.strip().startswith('at app.')), '')
+                      bad.append(name + ': ' + (x.get('message') or '').split('\n')[0][:160] + ' ' + where)
           print('::notice title=Pruebas::%d ejecutadas, %d fallan' % (total, len(bad)))
           for i in range(0, len(bad), 25):
               print('::warning title=Fallos::' + '%0A'.join(b.replace('%', '%25') for b in bad[i:i + 25]))

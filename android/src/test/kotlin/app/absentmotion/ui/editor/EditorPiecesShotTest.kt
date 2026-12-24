@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileOutputStream
 
-/** Renders the phone editor's top bar, timeline, clip bar and dock, and checks their entries. */
+/** Renders the phone editor's top bar, clip bar and dock. The timeline needs the native engine. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h891dp-xhdpi")
@@ -78,7 +78,6 @@ class EditorPiecesShotTest {
             UiFontTheme(null) {
                 Column(Modifier.fillMaxSize().background(Am.TimelineBg)) {
                     EditorTopBar(state, {}, Modifier.fillMaxWidth().height(42.dp))
-                    Timeline(state, Modifier.fillMaxWidth().height(260.dp))
                     if (selected == null) EditorDock(state) else Column(Modifier.background(Am.Panel).padding(12.dp)) { ClipBar(state, state.selected) }
                 }
             }
