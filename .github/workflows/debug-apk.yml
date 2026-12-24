@@ -137,6 +137,7 @@ jobs:
           PY
 
   publicar:
+    if: github.ref != 'refs/heads/montaje-magnetico'
     needs: android
     runs-on: ubuntu-latest
     env:
