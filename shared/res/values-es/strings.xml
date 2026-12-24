@@ -2395,6 +2395,9 @@
     <string name="caption_pick_hint">Toca un clip con sonido. Para elegir varios, mantenlos pulsados a la izquierda y toca Listo.</string>
 
     <string name="caption_source">Origen</string>
+    <string name="caption_audio_to_transcribe">1 · Audio que se transcribirá</string>
+    <string name="caption_transcription_settings">2 · Transcripción</string>
+    <string name="caption_visual_style">3 · Apariencia de los subtítulos</string>
 
     <string name="caption_language_auto">Automático</string>
 
@@ -5062,7 +5065,7 @@
 
     <string name="caption_scope_clip">Los subtítulos usarán solo el clip seleccionado.</string>
 
-    <string name="caption_intro">Transcribe la voz de todo el proyecto o de clips concretos. Revisa el texto antes de añadirlo a la línea de tiempo.</string>
+    <string name="caption_intro">Elige uno o varios clips de audio o usa todo el proyecto. Revisa la transcripción antes de colocar los subtítulos en la línea de tiempo.</string>
 
     <string name="caption_appearance">Apariencia</string>
 
@@ -7982,7 +7985,7 @@
 
     <string name="caption_transcript_title">Transcripción</string>
 
-    <string name="caption_transcript_hint">Marca un segmento para quitar esa parte del clip original; todo lo que viene después se desplazará hacia delante. Edita el texto para corregir palabras sin cortar el video.</string>
+    <string name="caption_transcript_hint">Los segmentos marcados se quitarán del clip original y el resto del contenido se adelantará. Edita el texto para corregir palabras sin cortar el video.</string>
 
     <string name="caption_add_captions">Añadir subtítulos</string>
 
@@ -8167,7 +8170,7 @@
     <string name="master_component_detach">Separar instancia</string>
     <string name="master_component_unmake">Deshacer componente maestro</string>
     <string name="depth_tool_about">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
-    <string name="caption_ai_note">Whisper reconoce las palabras del audio y crea subtítulos sincronizados en el dispositivo. No reescribe ni corrige el contenido: puedes editar cada segmento antes de añadirlo.</string>
+    <string name="caption_ai_note">Whisper convierte la voz en texto sincronizado en el dispositivo. No reescribe lo que se dijo; revisa y edita el resultado antes de añadirlo.</string>
     <string name="settings_magnetic_edit">Edición tipo CapCut · pista magnética</string>
     <string name="import_warning">Algunos efectos o ajustes no son compatibles y no se importarán. Revisa la lista antes de abrir.</string>
     <string name="aep_unreadable">No se pudo leer este proyecto de After Effects.</string>

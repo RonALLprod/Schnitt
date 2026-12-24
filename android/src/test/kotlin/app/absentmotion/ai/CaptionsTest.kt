@@ -237,4 +237,16 @@ class CaptionsTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun captionLanguageNamesAreReadableInTheirOwnScripts() {
+        val names = CAPTION_LANGUAGES.toMap()
+        assertEquals("Español", names.getValue("es"))
+        assertEquals("日本語", names.getValue("ja"))
+        assertEquals("한국어", names.getValue("ko"))
+        assertEquals("العربية", names.getValue("ar"))
+        assertEquals("Українська", names.getValue("uk"))
+        assertTrue(names.values.none { label ->
+            listOf("├", "╨", "αñ", "Σ╕", "Tiß", "Rom├").any(label::contains)
+        })
+    }
 }

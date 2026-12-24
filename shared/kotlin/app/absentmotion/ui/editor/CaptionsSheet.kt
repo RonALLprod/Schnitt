@@ -357,17 +357,17 @@ private fun SetupScreen(
     onClose: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(stringResource(R.string.auto_captions), color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(stringResource(R.string.caption_ai_note), color = Am.OnDarkDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.caption_ai_note), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             BarButton(ChromeIcons.Close, stringResource(R.string.action_close), Modifier.size(40.dp), onClick = onClose)
         }
         Column(Modifier.weight(1f, fill = app.absentmotion.ui.adaptive.LocalAdaptiveSpace.current?.wide == true).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             val sourceContent: @Composable () -> Unit = {
             Text(stringResource(if (locked) R.string.caption_scope_clip else R.string.caption_intro), Modifier.fillMaxWidth().padding(bottom = 16.dp), color = Am.OnDarkDim, fontSize = 13.sp, lineHeight = 18.sp)
-            GroupTitle(stringResource(R.string.caption_source))
+            GroupTitle(stringResource(R.string.caption_audio_to_transcribe))
             val title = if (chosen.isEmpty()) stringResource(R.string.caption_whole_project) else chosen.mapNotNull { id -> sources.firstOrNull { it.id == id } }
                 .joinToString(", ") { layer -> layer.label.ifEmpty { layer.soundUri?.let(state.scene::media)?.title.orEmpty() }.ifEmpty { layer.shownName() } }
             Line(stringResource(R.string.caption_source)) {
@@ -377,7 +377,7 @@ private fun SetupScreen(
             Spacer(Modifier.height(8.dp))
             }
             val optionsContent: @Composable () -> Unit = {
-            PreviewSample(style, state.engine.fonts)
+            GroupTitle(stringResource(R.string.caption_transcription_settings))
             Line(stringResource(R.string.settings_language)) {
                 val languages = app.absentmotion.ai.CAPTION_LANGUAGES
                 val selected = languages.indexOfFirst { it.first == style.language }.coerceAtLeast(0)
@@ -398,6 +398,8 @@ private fun SetupScreen(
                         models.indexOf(if (style.highPrecision) 1 else 0)) { onStyle(style.copy(highPrecision = models[it] == 1)) }
                 }
             }
+            GroupTitle(stringResource(R.string.caption_visual_style))
+            PreviewSample(style, state.engine.fonts)
             Line(stringResource(R.string.caption_appearance), Modifier.clickable { onAppearance(!appearanceOpen) }) {
                 Icon(if (appearanceOpen) ChromeIcons.ChevronDown else ChromeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.OnDark)
             }

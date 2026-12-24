@@ -2415,6 +2415,9 @@
     <string name="caption_pick_hint">Tap a clip with sound. To choose several, hold them on the left, then tap Done.</string>
 
     <string name="caption_source">Source</string>
+    <string name="caption_audio_to_transcribe">1 · Audio to transcribe</string>
+    <string name="caption_transcription_settings">2 · Transcription</string>
+    <string name="caption_visual_style">3 · Caption appearance</string>
 
     <string name="caption_language_auto">Auto</string>
 
@@ -5096,7 +5099,7 @@
 
     <string name="caption_scope_clip">Captions will use only the selected clip.</string>
 
-    <string name="caption_intro">Transcribe speech from your project or a single clip. Review the transcript before adding it to the timeline.</string>
+    <string name="caption_intro">Choose one or more audio clips, or use the whole project. Review the transcript before placing captions on the timeline.</string>
 
     <string name="caption_appearance">Appearance</string>
 
@@ -7337,13 +7340,13 @@
 
     <string name="caption_transcript_title">Transcript</string>
 
-    <string name="caption_transcript_hint">Cut a segment to remove that part from the clip — everything after it shifts earlier.</string>
+    <string name="caption_transcript_hint">Marked segments will be removed from the original clip, and everything after each cut shifts earlier. Edit text to correct a word without cutting the video.</string>
 
     <string name="caption_add_captions">Add captions</string>
 
     <string name="caption_segment_cut">Cut</string>
 
-    <string name="caption_segment_restore">Restore</string>
+    <string name="caption_segment_restore">Keep segment</string>
 
     <string name="fonts_missing_title">Fonts not on this phone</string>
 
@@ -8585,7 +8588,7 @@
     <string name="export_level_extreme">Extremo</string>
     <string name="render_tool">Render</string>
     <string name="edit_mode_tool">Edit</string>
-    <string name="caption_ai_note">Whisper recognizes spoken words and creates timed captions on your device. It does not rewrite or correct the content; you can edit each segment before adding it.</string>
+    <string name="caption_ai_note">Whisper turns speech into timed text on this device. It does not rewrite what was said; review and edit the result before adding it.</string>
     <string name="settings_magnetic_edit">CapCut-style editing · magnetic main track</string>
     <string name="extension_restart_to_apply">Restart 4LL Motion to apply</string>
     <string name="extension_description">Extensions are data-only .sc bundles: they contain no executable code and cannot access the network or 4LL Motion internal files.</string>
