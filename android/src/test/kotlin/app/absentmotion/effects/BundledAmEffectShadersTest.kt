@@ -26,7 +26,7 @@ class BundledAmEffectShadersTest {
             val all = listOfNotNull(def.sksl) + def.passes.mapNotNull { it.sksl }
             for ((i, sksl) in all.withIndex()) {
                 shaders += Triple(file.nameWithoutExtension, i, sksl)
-                for (token in leftovers) if (sksl.contains(token)) broken += "${file.name}: $token"
+                for (token in leftovers) if (sksl.replace(Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "").contains(token)) broken += "${file.name}: $token"
             }
         }
         assertTrue("no shaders parsed", shaders.size > 100)

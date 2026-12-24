@@ -400,7 +400,7 @@ data class Palette(
             Favorite = Color(0xFFA56A00),
             Warning = Color(0xFFB91F28),
             Bookmark = Color(0xFFD0357F),
-            LayerBar = Color(0xFFCC293E),
+            LayerBar = Color(0xFFEC5369),
             LayerBarStripe = Color(0xFFC52236),
             TextBar = Color(0xFFE8B64C),
             TextBarStripe = Color(0xFFDFAC40),

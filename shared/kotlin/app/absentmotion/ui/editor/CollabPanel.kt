@@ -292,7 +292,7 @@ internal object CollabRuntime {
             onGone = { CollabSession.transportClosed("A guest left") },
         )
         advertiser = CollabDiscovery.Advertiser(
-            context, "Schnitt · " + name.ifBlank { "Host" }, token,
+            context, "4LL Motion · " + name.ifBlank { "Host" }, token,
             runCatching { app.absentmotion.ai.LocalTls.certificateSha256(context) }.getOrNull(),
         ).also { it.start() }
         CollabSession.startHosting(

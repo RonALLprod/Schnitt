@@ -1239,7 +1239,7 @@ bool EngineImpl::interpolateVideo(const std::string& uri, int64_t layerId, const
     sk_sp<SkImage> image = first;
     const bool mix = r.a != r.b && (r.t > 0 || r.soft);
     const bool flowMode = r.mode == SmoothMode::Flow;
-    const bool flow = r.a != r.b && ((flowMode && r.t > 0) || r.blur > 0);
+    const bool flow = r.a != r.b && ((flowMode && r.t > 0) || r.blur != 0);
     if (mix || flow) {
         if ((!fGraphite && !fGanesh) || fGpuFailed) {
             LOGE("interpolation failed: GPU is unavailable");
@@ -1268,7 +1268,7 @@ bool EngineImpl::interpolateVideo(const std::string& uri, int64_t layerId, const
             if (!mixed) return fail("frame synthesis returned no image");
             image = std::move(mixed);
         }
-        if (r.blur > 0) {
+        if (r.blur != 0) {
             auto blurred = MotionBlur(this->gpuContext(), image, field, r.t, r.blur, params.divisor);
             if (!blurred) return fail("motion blur returned no image");
             image = std::move(blurred);

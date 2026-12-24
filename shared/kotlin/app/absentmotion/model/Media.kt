@@ -135,6 +135,13 @@ internal fun XmlNode.withReplacedFill(old: String, with: MediaDeclaration): XmlN
     mapMediaUris { if (it == old) with.uri else it }.with("inTime", null)
         .withFillKind(with.uri, with.type.startsWith("video/"), (with.duration / 1000).takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong()))
 
+/** The clip's end once its source lasts [sourceMs]: a shorter video shortens the clip instead of freezing. */
+internal fun fittedEnd(start: Int, end: Int, sourceMs: Long, speed: Double): Int {
+    if (sourceMs <= 0 || speed <= 0.0) return end
+    val most = (sourceMs / speed).toLong().coerceIn(1L, Int.MAX_VALUE.toLong() / 2)
+    return minOf(end.toLong(), start + most - 1).toInt()
+}
+
 private fun XmlNode.withFillKind(uri: String, video: Boolean, endMs: Long?): XmlNode {
     val self = when {
         video && this["fillImage"] == uri -> with("fillImage", null).with("fillVideo", uri).with("inTime", null).with("outTime", endMs?.let { "$it" })

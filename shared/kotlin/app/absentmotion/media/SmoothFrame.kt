@@ -38,6 +38,6 @@ internal fun Layer.smoothFrame(timeMs: Double, scene: Scene, stamps: LongArray, 
     val blur = if (smoothing.blur == MotionBlur.Off || pair.a == pair.b) 0f else {
         val mediaUs = videoTiming.speed(localMs(timeMs, scene)) * rate * 1e6 / fps
         (smoothing.blur.shutter / 360 * mediaUs / (pair.b - pair.a) * smoothing.blurScale).toFloat()
-    }
+    }.let { if (smoothing.cinematic) -it else it } // the engine reads a negative length as the centred style
     return SmoothFrame(pair, if (soft) step(pair.a, -1) ?: pair.a else pair.a, if (soft) step(pair.b, 1) ?: pair.b else pair.b, blur, soft && pair.a != pair.b, interpolating)
 }

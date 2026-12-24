@@ -284,6 +284,19 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                     }
                 }
             }
+            BeatTagPill("Marcar golpes", selected = false) {
+                val ready = analysis
+                if (ready != null && drums != 0 && !building) {
+                    val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
+                    val times = kinds.flatMap { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
+                    val marks = sceneMarks(times, source.startTime, source.endTime)
+                    if (marks.isEmpty()) notice = "No encontré golpes: sube la sensibilidad"
+                    else {
+                        state.edit { it.withBookmarks(marks, beat = true) }
+                        notice = "${marks.size} golpes marcados en la línea de tiempo"
+                    }
+                }
+            }
             BeatTagPill("Cortar lo anterior", selected = false) {
                 if (!building && state.cutVideoBeforePlayhead(source.id)) onClose()
             }
@@ -339,3 +352,7 @@ internal fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) 
         )
     }
 }
+
+/** Hit times of a song, counted from its first sample, as scene times inside the clip. */
+internal fun sceneMarks(hits: List<Int>, start: Int, end: Int): List<Int> =
+    hits.map { start + it }.filter { it in start..end }.distinct().sorted()

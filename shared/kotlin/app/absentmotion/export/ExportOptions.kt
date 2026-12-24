@@ -166,6 +166,8 @@ data class Smoothing(
     val level: SmoothLevel = SmoothLevel.Medium,
     val blur: MotionBlur = MotionBlur.Off,
     val blurScale: Float = 1f,
+    /** Film-like blur centred on the frame, instead of the short trail behind a sharp subject. */
+    val cinematic: Boolean = false,
 ) {
     val active: Boolean get() = method != FrameInterpolation.Off || blur != MotionBlur.Off
     @get:StringRes val label: Int get() = if (method != FrameInterpolation.Off) method.label else R.string.export_motion_blur

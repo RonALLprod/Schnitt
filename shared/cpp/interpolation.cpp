@@ -206,7 +206,7 @@ half4 main(float2 p) {
     if (s2 < best) { best = s2; v = c2; }
     if (s3 < best) { best = s3; v = c3; }
     if (s4 < best) { best = s4; v = c4; }
-    v *= d * k;
+    v *= d * abs(k);
     float len = length(v);
     if (len < 0.5) return half4(image.eval(p));
     float limit = 0.25 * max(size.x, size.y);
@@ -217,6 +217,16 @@ half4 main(float2 p) {
     // subject keeps its detail and only a short, fading trail forms around it.
     float4 sum = float4(0);
     float total = 0.0;
+    if (k < 0.0) {
+        // Cinematic: an even shutter centred on the frame, with no sharp copy laid on top.
+        for (int i = 0; i < 96; i++) {
+            if (float(i) >= n) break;
+            float s = (float(i) + 0.5) / n - 0.5;
+            sum += float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
+            total += 1.0;
+        }
+        return half4(sum / total);
+    }
     for (int i = 0; i < 96; i++) {
         if (float(i) >= n) break;
         // Only one side of the pixel: the trail stays behind the moving object.

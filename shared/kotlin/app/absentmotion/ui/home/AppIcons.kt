@@ -221,7 +221,7 @@ internal object AppIconSwitcher {
             val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
                 ?: return@runCatching false
             val info = android.content.pm.ShortcutInfo.Builder(context, "schnitt-custom")
-                .setShortLabel("Schnitt")
+                .setShortLabel("4LL Motion")
                 .setIcon(android.graphics.drawable.Icon.createWithBitmap(scaled))
                 .setIntent(launch)
                 .build()

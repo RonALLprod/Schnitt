@@ -36,8 +36,11 @@ android {
         applicationId = "com.ronall.fourllmotion"
         minSdk = 33
         targetSdk = 37
-        versionCode = appVersion.getProperty("versionCode").toInt()
-        versionName = appVersion.getProperty("versionName")
+        // CI passes -PamBuild so every APK is a new version: caches keyed by it are rebuilt after an update.
+        val build = providers.gradleProperty("amBuild").map { it.toInt() }.orNull
+        val baseCode = appVersion.getProperty("versionCode").toInt()
+        versionCode = if (build == null) baseCode else baseCode * 10_000 + build
+        versionName = appVersion.getProperty("versionName") + (build?.let { " · r$it" } ?: "")
         buildConfigField("boolean", "COMPATIBLE", "false")
         buildConfigField("boolean", "TOOL_VERIFY_OFF", "false")
         externalNativeBuild {

@@ -44,6 +44,8 @@ import app.absentmotion.media.mediaDeclaration
 import app.absentmotion.model.Layer
 import app.absentmotion.model.speedable
 import app.absentmotion.model.withReplacedFill
+import app.absentmotion.model.fittedEnd
+import app.absentmotion.ai.meanSpeed
 import app.absentmotion.ui.editor.panels.px
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.tutorial.tutorialTarget
@@ -71,7 +73,11 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
                 val picked = mediaDeclaration(context, uri) ?: return@launch
                 val kept = state.keepCopy(context, picked)
                 if (!inCache(context, kept.uri)) state.edit { scene ->
-                    scene.update(id, state.sampleMs) { it.copy(node = it.node.withReplacedFill(old, kept)) }.withMedia(kept)
+                    scene.update(id, state.sampleMs) {
+                        val swapped = it.copy(node = it.node.withReplacedFill(old, kept))
+                        if (!kept.type.startsWith("video/")) swapped
+                        else swapped.withTimes(it.startTime, fittedEnd(it.startTime, it.endTime, kept.duration / 1000L, it.meanSpeed()))
+                    }.withMedia(kept)
                 }
             }
         }

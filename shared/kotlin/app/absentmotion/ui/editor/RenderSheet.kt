@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,13 +55,14 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
     var quality by remember(layer.id) { mutableIntStateOf(1) }
     var blur by remember(layer.id) { mutableIntStateOf(MotionBlur.entries.indexOf(MotionBlur.Medium)) }
     var blurStrength by remember(layer.id) { mutableFloatStateOf(4f) }
+    var cinematic by remember(layer.id) { mutableStateOf(false) }
     val rendered = layer.aiMarks.any { it.kind == AiKind.Smooth }
     val speed = remember(layer) { VideoTiming(layer).speed(0.0) }
     val smoothing = when (quality) {
-        0 -> Smoothing(FrameInterpolation.Off, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength)
-        1 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength)
-        2 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.High, MotionBlur.entries[blur], blurStrength)
-        else -> Smoothing(FrameInterpolation.Ai, SmoothLevel.High, MotionBlur.entries[blur], blurStrength)
+        0 -> Smoothing(FrameInterpolation.Off, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength, cinematic)
+        1 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.Medium, MotionBlur.entries[blur], blurStrength, cinematic)
+        2 -> Smoothing(FrameInterpolation.Flow, SmoothLevel.High, MotionBlur.entries[blur], blurStrength, cinematic)
+        else -> Smoothing(FrameInterpolation.Ai, SmoothLevel.High, MotionBlur.entries[blur], blurStrength, cinematic)
     }
     val previous = layer.aiMarks.firstOrNull { it.kind == AiKind.Smooth }
     val media = previous?.media ?: layer.mediaFill?.uri?.let(state.scene::media)
@@ -110,6 +112,11 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             MotionBlur.entries.forEachIndexed { i, level -> BeatTagPill(stringResource(level.label), selected = blur == i) { blur = i } }
         }
         if (blur != MotionBlur.entries.indexOf(MotionBlur.Off)) {
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BeatTagPill("Estela nítida", selected = !cinematic) { cinematic = false }
+                BeatTagPill("Cinemático", selected = cinematic) { cinematic = true }
+            }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Intensidad del rastro", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
