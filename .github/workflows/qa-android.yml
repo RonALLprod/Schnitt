@@ -105,7 +105,6 @@ jobs:
 
       - name: Summarize unit test XML
         if: always()
-        env:
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
