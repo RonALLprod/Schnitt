@@ -104,7 +104,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     var strength by remember(reference.id) {
         mutableFloatStateOf((firstLink?.strength ?: 0.6f).coerceIn(0.1f, 2f))
     }
-    var markers by remember(reference.id) { mutableStateOf(firstLink?.markers ?: true) }
+    var markers by remember(reference.id) { mutableStateOf(firstLink?.markers ?: false) }
     var analysis by remember(reference.id) { mutableStateOf<BeatAnalysis?>(null) }
     var error by remember(reference.id) { mutableStateOf<String?>(null) }
     val noSoundText = stringResource(R.string.menu_beats_not_found)
