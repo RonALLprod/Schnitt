@@ -33,7 +33,8 @@ class BundledAmEffectShadersTest {
             definition
         }
         val glow = definitions.first()
-        assertTrue("Glow lost its two-pass distance-field pipeline", glow.passes.size >= 2)
+        assertTrue("Glow must expose its X distance field as one intermediate pass", glow.passes.singleOrNull()?.target == "xDistBuf")
+        assertTrue("Glow must keep the final composite as the main shader", !glow.sksl.isNullOrBlank())
         val glowRuntime = glow.runtimeXml()
         assertTrue("Glow runtime XML must retain its Alight ID", glowRuntime.contains("com.alightcreative.glow"))
         assertTrue("Glow runtime XML must keep the intermediate pass target", glowRuntime.contains("xDistBuf"))
