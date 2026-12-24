@@ -400,6 +400,16 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
             view.rowOf(id)?.let { row -> view.followLayer(row, autoScroll) }
         }
     }
+    // While a main-track clip is selected, the selection moves with the playhead.
+    LaunchedEffect(state) {
+        snapshotFlow { state.frame }.collect { frame ->
+            val chosen = state.selectedId?.let(state.scene::layer) ?: return@collect
+            if (MultiSelect.active || state.gestureOpen || chosen.node["mainTrack"] != "true") return@collect
+            val at = state.scene.frameTime(frame)
+            if (at in chosen.startTime..chosen.endTime) return@collect
+            state.scene.layers.firstOrNull { it.node["mainTrack"] == "true" && at in it.startTime..it.endTime }?.let { state.selectedId = it.id }
+        }
+    }
     if (deskLayout) LaunchedEffect(view) {
         snapshotFlow { state.frame to state.playing }.collect { (_, playing) -> if (playing) view.pagePlayback() else view.revealPlayhead() }
     }
@@ -2849,6 +2859,8 @@ private fun DrawScope.drawBar(outline: Path, left: Float, right: Float, top: Flo
             }
         }
     }
+    // A dark edge keeps two clips that touch apart.
+    drawPath(outline, androidx.compose.ui.graphics.Color.Black, style = Stroke(2.dp.toPx()))
 }
 
 private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: Boolean, frame: Int, time: TimeScale, left: Float, right: Float, centre: Float, outline: Path, accent: androidx.compose.ui.graphics.Color, appear: Float = 1f, held: Int? = null, hoverKey: Int? = null) {

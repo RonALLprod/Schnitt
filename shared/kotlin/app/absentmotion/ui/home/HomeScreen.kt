@@ -1015,8 +1015,7 @@ internal object BarSlide {
         if (side <= 0f) return null
         val at = (if (rtl) width - x else x).coerceIn(0f, width)
         return when {
-            at < side / 2f -> 0
-            at < side -> 3
+            at < side -> 0
             at <= side + gap -> null
             at < side + gap + side / 2f -> 1
             tools -> 2
@@ -1073,7 +1072,8 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
                     }
                 }.padding(top = 12.dp),
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+            // Two shares, like the two tabs across the plus button, so it covers neither.
+            Box(Modifier.weight(2f), contentAlignment = Alignment.TopCenter) {
                 BarItem(stringResource(R.string.home_tab_projects), if (page == 0) HomeIcons.ProjectsTab else HomeIcons.ProjectsTabOff, held && page == 0) { onPage(0) }
             }
             Spacer(Modifier.width(56.dp))
