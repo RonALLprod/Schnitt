@@ -41,6 +41,12 @@ jobs:
           path: third_party/skia
           key: skia-full-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
           restore-keys: skia-full-
+      - name: Restore host SkSL checker cache
+        uses: actions/cache@v4
+        with:
+          path: build/sksl_check
+          key: sksl-check-${{ hashFiles('tools/sksl_check/build.sh', 'tools/build_skia.sh') }}-${{ runner.os }}
+          restore-keys: sksl-check-
       - name: Restore Gradle dependency cache
         uses: actions/cache@v4
         with:
@@ -60,6 +66,8 @@ jobs:
             out="out/android-arm64"; [ "$v" = arm ] && out="out/android-arm"; [ "$v" = compat ] && out="out/android-arm64-compat"; [ "$v" = compat32 ] && out="out/android-arm-compat"
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
+      - name: Build host SkSL checker
+        run: tools/sksl_check/build.sh
       - name: Firma fija
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
@@ -90,6 +98,7 @@ jobs:
         # A release candidate is never published when its automated tests fail.
         env:
           SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
         run: |
           run_tests() { ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1; }
           # A second try covers a download that failed.
