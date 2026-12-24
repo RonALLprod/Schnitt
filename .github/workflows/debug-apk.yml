@@ -67,7 +67,7 @@ jobs:
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
       - name: Build host SkSL checker
-        run: tools/sksl_check/build.sh
+        run: sh tools/sksl_check/build.sh
       - name: Firma fija
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
