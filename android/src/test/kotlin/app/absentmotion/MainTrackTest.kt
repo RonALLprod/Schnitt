@@ -31,10 +31,11 @@ class MainTrackTest {
     }
 
     @Test fun newlyAddedNonOverlappingVideoJoinsMagnetButOverlapStaysOverlay() {
-        val withNext = scene(video(1, 0, 999), video(2, 1000, 1999)).enableMainTrack()
+        val main = video(1, 0, 999).let { it.copy(node = it.node.with("mainTrack", "true")) }
+        val withNext = scene(main, video(2, 1000, 1999))
         val joined = withNext.joinedMainTrack(setOf(1L))
         assertEquals("true", joined.layer(2)!!.node["mainTrack"])
-        val withOverlay = scene(video(1, 0, 999), video(3, 500, 1499)).enableMainTrack()
+        val withOverlay = scene(main, video(3, 500, 1499))
         val checked = withOverlay.joinedMainTrack(setOf(1L))
         assertEquals(null, checked.layer(3)!!.node["mainTrack"])
     }
