@@ -176,7 +176,7 @@ internal object CollabLan {
 
     fun startServer(context: Context, token: String): Server {
         // No silent fallback to plain sockets: without TLS the room does not open.
-        return Server(token, LocalTls.serverSocket(context, PORT))
+        return Server(token, checkNotNull(LocalTls.serverSocket(context, PORT)) { "TLS is not available" })
     }
 
     class Server(val token: String, private val socket: ServerSocket) : Closeable {
