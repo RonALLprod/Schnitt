@@ -51,8 +51,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** Songs the edit can follow: audio layers first, then any video that carries sound. */
-private fun EditorState.songs(): List<Layer> =
-    scene.layers.filter { it.kind == "audio" && it.soundUri != null }
+private fun EditorState.audioSources(): List<Layer> =
+    scene.layers.filter { it.soundUri != null && !it.hidden }
 
 /**
  * "Edit" mode: one place for the whole beat-synced edit. Cuts fall on the chosen drum
@@ -63,9 +63,9 @@ private fun EditorState.songs(): List<Layer> =
 internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val songs = remember(state.scene) { state.songs() }
-    var songId by remember { mutableStateOf(state.selected?.takeIf { it.kind == "audio" }?.id ?: songs.firstOrNull()?.id) }
-    val song = songs.firstOrNull { it.id == songId } ?: songs.firstOrNull()
+    val sources = remember(state.scene) { state.audioSources() }
+    var songId by remember { mutableStateOf(state.selected?.takeIf { it.soundUri != null }?.id ?: sources.firstOrNull()?.id) }
+    val song = sources.firstOrNull { it.id == songId } ?: sources.firstOrNull()
     var analysis by remember(song?.id) { mutableStateOf<BeatAnalysis?>(null) }
     var error by remember(song?.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(song?.id) {
@@ -82,8 +82,10 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
     var sensitivity by remember { mutableFloatStateOf(0.5f) }
     var every by remember { mutableIntStateOf(1) }
     var minPiece by remember { mutableIntStateOf(200) }
-    var loop by remember { mutableStateOf(true) }
+    var loop by remember { mutableStateOf(false) }
     var shuffle by remember { mutableStateOf(false) }
+    var advanced by remember { mutableStateOf(false) }
+    var markers by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     // Bits of [drums]: 808 / kick, snare, hi-hat.
@@ -98,7 +100,7 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
     val clipCount = remember(state.scene, song?.id) { state.scene.montageClips(song?.id ?: -1L).size }
     val status = when {
         song == null -> ""
-        analysis == null && error == null -> "Leyendo ritmo…"
+        analysis == null && error == null -> "Leyendo audio…"
         hits.isEmpty() -> "Sin golpes"
         else -> "${hits.size} golpes · $clipCount clips"
     }
@@ -110,20 +112,21 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
     }
 
     BeatSheetShell(onClose, content = {
-        BeatSheetHeader(title = "Modo Edit", subtitle = song?.shownName() ?: "Añade una canción al proyecto", status = status, onClose = onClose)
+        BeatSheetHeader(title = "Beat Sync", subtitle = song?.shownName() ?: "Selecciona audio de la línea de tiempo", status = status, onClose = onClose)
         Spacer(Modifier.height(10.dp))
         BeatWaveformPreview(analysis, hits, error, height = 58.dp)
-        if (songs.size > 1) {
+        if (sources.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
+            Text("Fuente de audio", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                songs.forEach { s -> BeatTagPill(s.shownName(), selected = s.id == song?.id) { songId = s.id } }
+                sources.forEach { s -> BeatTagPill(s.shownName(), selected = s.id == song?.id) { songId = s.id } }
             }
         }
         Spacer(Modifier.height(12.dp))
         Text("Cómo se corta", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BeatTagPill("Edit por planos", selected = byShots) { byShots = true }
+            BeatTagPill("Ritmo + planos", selected = byShots) { byShots = true }
             BeatTagPill("Solo ritmo", selected = !byShots) { byShots = false }
         }
         Text(
@@ -135,50 +138,53 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
         Text("Golpes", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("808", "Snare", "Hi-hat").forEachIndexed { i, name ->
+            listOf("Bombo", "Caja", "Platos").forEachIndexed { i, name ->
                 BeatTagPill(name, selected = drums and (1 shl i) != 0) { drums = drums xor (1 shl i) }
             }
         }
         Spacer(Modifier.height(8.dp))
         BeatSliderRow(label = "Sensibilidad", valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
         Spacer(Modifier.height(10.dp))
-        Text("Ritmo", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1, 2, 4).forEach { n -> BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n", selected = every == n) { every = n } }
-            listOf(120, 200, 350, 500).forEach { ms -> BeatTagPill("Mín. $ms ms", selected = minPiece == ms) { minPiece = ms } }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
-            BeatTagPill("Mezclar orden", selected = shuffle) { shuffle = !shuffle }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("Herramientas magnéticas", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BeatTagPill("Dividir por planos", selected = false) {
-                if (busy.isEmpty()) scope.launch {
-                    busy = "Detectando planos…"
-                    val shots = shotsOfAll()
-                    val made = state.splitByShots(shots, minPiece)
-                    busy = ""
-                    if (made > 0) {
-                        state.closeGaps(song?.id ?: -1L)
-                        onClose()
-                    } else notice = "No encontré cambios de plano en los clips"
+        BeatTagPill("Más opciones", selected = advanced) { advanced = !advanced }
+        if (advanced) {
+            Spacer(Modifier.height(8.dp))
+            Text("Cadencia y orden", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1, 2, 4).forEach { n -> BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n golpes", selected = every == n) { every = n } }
+                listOf(120, 200, 350, 500).forEach { ms -> BeatTagPill("Mín. $ms ms", selected = minPiece == ms) { minPiece = ms } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
+                BeatTagPill("Orden aleatorio", selected = shuffle) { shuffle = !shuffle }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Herramientas", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BeatTagPill("Dividir por planos", selected = false) {
+                    if (busy.isEmpty()) scope.launch {
+                        busy = "Detectando planos…"
+                        val shots = shotsOfAll()
+                        val made = state.splitByShots(shots, minPiece)
+                        busy = ""
+                        if (made > 0) {
+                            state.closeGaps(song?.id ?: -1L)
+                            onClose()
+                        } else notice = "No encontré cambios de plano en los clips"
+                    }
+                }
+                BeatTagPill("Cerrar huecos", selected = false) {
+                    notice = if (state.closeGaps(song?.id ?: -1L)) "Clips juntos, sin huecos" else "No hay huecos que cerrar"
+                }
+                BeatTagPill("Cortar lo anterior", selected = false) {
+                    if (busy.isEmpty() && state.cutVideoBeforePlayhead(song?.id ?: -1L)) onClose() else notice = "Pon el cabezal sobre un clip"
+                }
+                BeatTagPill("Cortar lo posterior", selected = false) {
+                    if (busy.isEmpty() && state.cutVideoAfterPlayhead(song?.id ?: -1L)) onClose() else notice = "Pon el cabezal sobre un clip"
                 }
             }
-            BeatTagPill("Cerrar huecos", selected = false) {
-                notice = if (state.closeGaps(song?.id ?: -1L)) "Clips juntos, sin huecos" else "No hay huecos que cerrar"
-            }
-            BeatTagPill("Cortar lo anterior", selected = false) {
-                if (busy.isEmpty() && state.cutVideoBeforePlayhead(song?.id ?: -1L)) onClose() else notice = "Pon el cabezal sobre un clip"
-            }
-            BeatTagPill("Cortar lo posterior", selected = false) {
-                if (busy.isEmpty() && state.cutVideoAfterPlayhead(song?.id ?: -1L)) onClose() else notice = "Pon el cabezal sobre un clip"
-            }
         }
+        Spacer(Modifier.height(8.dp))
+        BeatTagPill("Añadir marcadores de ritmo", selected = markers) { markers = !markers }
         if (busy.isNotEmpty()) Text(busy, color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
     }, footer = {
@@ -200,6 +206,10 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
                         source.id, listOf(hits.map { it.atMs.roundToInt() }), shots, every, loop,
                         if (shuffle) kotlin.random.Random.nextInt(1, Int.MAX_VALUE) else 0, aligned = byShots, minPieceMs = minPiece,
                     )
+                    if (markers) {
+                        val marks = sceneMarks(hits.map { it.atMs.roundToInt() }, source.startTime, source.endTime)
+                        if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
+                    }
                     busy = ""
                     if (made > 0) onClose() else notice = "Sin cortes: añade clips más largos, baja el mínimo o sube la sensibilidad"
                 }
