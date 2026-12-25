@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.model.canAnimate
 import app.absentmotion.editor.mainCuts
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +91,8 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
     var join by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     join?.let { (a, b) -> TransitionSheet(state, a, b) { join = null } }
     val cut = state.scene.mainCuts().let { cuts -> cuts.firstOrNull { it.first == layer.id } ?: cuts.firstOrNull { it.second == layer.id } }
+    var animating by remember { mutableStateOf<Long?>(null) }
+    animating?.let { AnimationSheet(state, it) { animating = null } }
     val video = layer.mediaFill?.video == true
     val music = layer.kind == "audio"
     val visual = !music && layer.mediaFill != null
@@ -102,6 +105,7 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
             add(ClipAction("Traer aquí", if (past) ChromeIcons.SkipForward else ChromeIcons.SkipBack, main = true, tag = "tool_split") { state.moveClipEdges(past, false) })
             add(ClipAction("Estirar aquí", if (past) PanelIcons.TrimRight else PanelIcons.TrimLeft) { state.moveClipEdges(past, true) })
         }
+        if (!music && layer.canAnimate) add(ClipAction("Animación", PanelIcons.Animate, tag = "animate") { state.playing = false; animating = layer.id })
         if (cut != null) add(ClipAction("Transición", ChromeIcons.Transition) { state.playing = false; join = cut })
         val others = state.scene.layers.filter { it.id != layer.id && it.node["mainTrack"] == "true" }.map { it.id }.toSet()
         if (layer.effects.isNotEmpty() && others.isNotEmpty()) add(ClipAction("Efectos a todos", PanelIcons.Effects) {

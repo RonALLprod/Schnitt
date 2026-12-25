@@ -319,7 +319,6 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                     // timeline: clicking it cycles the label and the deck
                     // layout follows it.
                     Presence(state.previewPanelOpen) { PreviewModePanel(state, Modifier.align(Alignment.CenterEnd).presence(slideX = 0.4f).tutorialGuard(any = true), showDeckSwitch = true) }
-                    AnimateButton(state, Modifier.align(Alignment.BottomEnd))
                     if (state.settings.transitionInPreview) TransitionButton(state, Modifier.align(Alignment.BottomStart).padding(12.dp).tutorialTarget("transition"))
                     HistoryNotes(state, Modifier.align(Alignment.BottomCenter))
                 }
@@ -539,7 +538,7 @@ internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolea
             MultiSelect.active -> MultiBar(state, lower.height(48.dp))
             state.settings.timelineDeckSwitch && state.timelineDeck != 0 -> Box(Modifier.fillMaxSize())
             state.selectedId == null -> {
-                if (transitionHere && !state.settings.transitionInPreview) TransitionButton(state, Modifier.align(Alignment.BottomEnd).padding(bottom = 58.dp).tutorialTarget("transition"), fromEnd = true)
+                if (top && transitionHere && !state.settings.transitionInPreview) TransitionButton(state, Modifier.align(Alignment.BottomEnd).padding(bottom = 58.dp).tutorialTarget("transition"), fromEnd = true)
                 if (top) AddButton(state, Modifier.align(Alignment.BottomEnd).tutorialTarget("add"))
                 else EditorDock(state, Modifier.align(Alignment.BottomCenter))
             }

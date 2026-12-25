@@ -1,5 +1,10 @@
 package app.absentmotion.ui.editor
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -125,8 +130,11 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
 
     // A clip that is about to be cut gets a new identity, so it cannot also be the animation target.
     val targets = state.scene.layers.filter { it.kind != "audio" && it.kind != "camera" && it.kind != "light" && !(cut && it.id in clipIds) }
-    var targetId by remember(reference.id) { mutableStateOf(firstLink?.targetId) }
-    val target = targets.firstOrNull { it.id == targetId } ?: targets.firstOrNull { it.id == reference.id } ?: targets.lastOrNull()
+    var targetId by remember(reference.id) { mutableStateOf(firstLink?.targetId ?: EveryClip) }
+    val everyClip = targetId == EveryClip
+    val target = if (everyClip) null else targets.firstOrNull { it.id == targetId } ?: targets.firstOrNull { it.id == reference.id } ?: targets.lastOrNull()
+    // Read again while applying: cutting replaces the clips with new ones.
+    fun pictureClips() = state.scene.layers.filter { it.kind != "audio" && it.mediaFill != null && !it.hidden && it.node["lock"] == null }
     var property by remember { mutableIntStateOf(firstLink?.let { properties.indexOf(it.property) }?.coerceAtLeast(0) ?: 0) }
     var strength by remember { mutableFloatStateOf((firstLink?.strength ?: 0.6f).coerceIn(0.1f, 2f)) }
 
@@ -145,7 +153,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         hits.isEmpty() -> stringResource(R.string.beat_none)
         else -> stringResource(R.string.beat_found, hits.size)
     }
-    val canApply = !building && hits.isNotEmpty() && (mark || (cut && clipIds.isNotEmpty()) || (animate && target != null))
+    val canApply = !building && hits.isNotEmpty() && (mark || (cut && clipIds.isNotEmpty()) || (animate && (target != null || everyClip && pictureClips().isNotEmpty())))
 
     fun apply() {
         building = true
@@ -163,10 +171,12 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                     if (cut && clipIds.isNotEmpty()) {
                         made = state.applyMontage(reference.id, listOf(times), shots, every = 1, loop = loop, seed = 0, aligned = atShots, clipIds = clipIds)
                     }
-                    if (animate && target != null) state.applyBeatLinkHits(
-                        sourceId = reference.id, targetId = target.id, hits = hits, band = BeatBand.All, mode = BeatMode.Hits,
-                        sensitivity = sensitivity, property = properties[property], strength = strength, markers = false,
-                    )
+                    if (animate) for (clip in if (everyClip) pictureClips() else listOfNotNull(target)) {
+                        state.applyBeatLinkHits(
+                            sourceId = reference.id, targetId = clip.id, hits = hits, band = BeatBand.All, mode = BeatMode.Hits,
+                            sensitivity = sensitivity, property = properties[property], strength = strength, markers = false,
+                        )
+                    }
                     if (mark) {
                         val marks = sceneMarks(times, reference.startTime, reference.endTime)
                         if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
@@ -183,6 +193,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
         }
     }
+
+    DisposableEffect(Unit) { onDispose { state.playing = false } }
 
     BeatSheetShell(onClose, content = {
         BeatSheetHeader(title = "Ritmo", subtitle = reference.shownName(), status = status, onClose = onClose)
@@ -201,11 +213,24 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             state.playing = false
             state.frame = state.scene.frameAt(reference.startTime + ((x / width).coerceIn(0f, 1f) * length.toFloat()).toInt())
         }
-        Box(
-            Modifier.fillMaxWidth()
-                .pointerInput(reference.id, current) { detectTapGestures { seek(it.x, size.width) } }
-                .pointerInput(reference.id, current) { detectHorizontalDragGestures { change, _ -> seek(change.position.x, size.width) } },
-        ) { BeatWaveformPreview(current, hits, error, height = 58.dp, playheadMs = playheadMs) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Listen while the line runs over the wave, starting at the song when the playhead is elsewhere.
+            Box(
+                Modifier.size(42.dp).clip(CircleShape).background(Am.Field).clickable {
+                    val length = current?.durationMs ?: return@clickable
+                    val at = state.scene.frameTime(state.frame) - reference.startTime
+                    if (!state.playing && (at < 0 || at > length - 100)) state.frame = state.scene.frameAt(reference.startTime)
+                    state.playing = !state.playing
+                },
+                Alignment.Center,
+            ) { Icon(if (state.playing) ChromeIcons.Pause else ChromeIcons.Play, stringResource(R.string.beat_audio_reference), Modifier.size(18.dp), tint = Am.OnDark) }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.weight(1f)
+                    .pointerInput(reference.id, current) { detectTapGestures { seek(it.x, size.width) } }
+                    .pointerInput(reference.id, current) { detectHorizontalDragGestures { change, _ -> seek(change.position.x, size.width) } },
+            ) { BeatWaveformPreview(current, hits, error, height = 58.dp, playheadMs = playheadMs) }
+        }
         Spacer(Modifier.height(8.dp))
         BeatPills {
             listOf("808", "Snare", "Pulso").forEachIndexed { i, name ->
@@ -239,7 +264,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             Spacer(Modifier.height(6.dp))
             BeatLabel(stringResource(R.string.beat_linked))
             BeatPills {
-                for (record in links) {
+                if (links.size > 3) BeatTagPill("Quitar las animaciones de ritmo (${links.size})  ×", selected = true) { state.unlinkAllBeatLinks(reference.id) }
+                else for (record in links) {
                     val name = state.scene.layer(record.targetId)?.shownName() ?: "#${record.targetId}"
                     BeatTagPill("$name · ${propLabels[properties.indexOf(record.property).coerceAtLeast(0)]}  ×", selected = true) {
                         state.unlinkBeatLink(reference.id, record)
@@ -249,7 +275,10 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         }
         if (animate) {
             Spacer(Modifier.height(6.dp))
-            BeatPills { for (layer in targets) BeatTagPill(layer.shownName(), selected = layer.id == target?.id) { targetId = layer.id } }
+            BeatPills {
+                BeatTagPill("Todos los clips", selected = everyClip) { targetId = EveryClip }
+                for (layer in targets) BeatTagPill(layer.shownName(), selected = layer.id == target?.id) { targetId = layer.id }
+            }
             Spacer(Modifier.height(6.dp))
             BeatSegmentedRow(propLabels, selected = property, onSelect = { property = it })
             Spacer(Modifier.height(8.dp))
@@ -291,6 +320,8 @@ private fun BeatToggle(label: String, on: Boolean, onToggle: () -> Unit) {
         PanelSwitch(on) { onToggle() }
     }
 }
+
+private const val EveryClip = -1L
 
 @Composable
 internal fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) {
