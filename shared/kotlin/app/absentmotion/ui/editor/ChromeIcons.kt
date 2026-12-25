@@ -78,6 +78,9 @@ internal object ChromeIcons {
 
     val Undo = icon("Undo", stroke = "M9 14L4 9L9 4M4 9L14.5 9A5.5 5.5 0 0 1 20 14.5A5.5 5.5 0 0 1 14.5 20L11 20")
     val Redo = icon("Redo", stroke = "M15 14L20 9L15 4M20 9L9.5 9A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20L13 20")
+    val TrimStart = icon("TrimStart", stroke = "M5 3L5 21M5 12L12 5M5 12L12 19M16 5L20 5M16 12L20 12M16 19L20 19")
+    val MoveClip = icon("MoveClip", stroke = "M12 3L12 21M3 12L21 12M8 7L12 3L16 7M8 17L12 21L16 17M7 8L3 12L7 16M17 8L21 12L17 16")
+    val TrimEnd = icon("TrimEnd", stroke = "M19 3L19 21M19 12L12 5M19 12L12 19M4 5L8 5M4 12L8 12M4 19L8 19")
     val SkipBack = icon("SkipBack", stroke = "M3 19L3 5M13 6L7 12L13 18M7 12L21 12")
     val SkipForward = icon("SkipForward", stroke = "M17 12L3 12M11 18L17 12L11 6M21 5L21 19")
     val Play = icon("Play", fill = "M6.4 6.4A1.6 1.6 0 0 1 8.806 5.018L18.404 10.616A1.6 1.6 0 0 1 18.406 13.382L8.806 18.982A1.6 1.6 0 0 1 6.4 17.6Z", stroke = "M6.4 6.4A1.6 1.6 0 0 1 8.806 5.018L18.404 10.616A1.6 1.6 0 0 1 18.406 13.382L8.806 18.982A1.6 1.6 0 0 1 6.4 17.6Z", width = 1.2f)
