@@ -90,7 +90,7 @@ jobs:
         run: |
           mkdir -p capturas
           ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || {
-            grep -E '^e: |FAILED|AssertionError|Exception|What went wrong' -A4 test.log | head -100 | tr '\\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+            grep -E '^e: |FAILED|AssertionError|Exception|What went wrong' -A4 test.log | head -100 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
             echo
             tail -100 test.log
             exit 1
