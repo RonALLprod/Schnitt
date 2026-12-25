@@ -220,13 +220,16 @@ object AmEffectImporter {
         val id = decodeEffectId(rawId)
         val strings = shared + strings(xml)
         val params = parseParams(xml, strings).map { if (it.id in Intrinsics) it.copy(id = it.id + "_p") else it }
-        val shaderRaw = Regex("""<shader([^>]*)>\s*<!\[CDATA\[(.*?)\]\]>\s*</shader>""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(xml).map { it.groupValues[1] to it.groupValues[2] }.toList().let { found ->
-                // Prefer the fragment stage; several packs put a vertex shader first.
-                (found.firstOrNull { it.first.contains("fragment", true) }
-                    ?: found.firstOrNull { !it.first.contains("vertex", true) }
-                    ?: found.firstOrNull())?.second
-            }
+        val shaderStages = Regex("""<shader([^>]*)>\s*<!\[CDATA\[(.*?)\]\]>\s*</shader>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val fragmentRaw = shaderStages.firstOrNull { it.first.contains("fragment", true) }?.second
+        val vertexRaw = shaderStages.firstOrNull { it.first.contains("vertex", true) }?.second
+        // A few 3D Alight effects compute matrices in the vertex stage and pass
+        // them through varyings; a runtime shader has no raster vertex stage.
+        val shaderRaw = fragmentRaw?.let { fragment ->
+            if (vertexRaw == null) fragment else linkVertexVaryings(vertexRaw, fragment) ?: return null
+        } ?: shaderStages.firstOrNull { !it.first.contains("vertex", true) }?.second
+            ?: shaderStages.firstOrNull()?.second
         val shader = shaderRaw?.let { raw ->
             parseParams(xml, strings).map { it.id }.filter { it in Intrinsics }
                 .fold(raw) { code, id -> code.replace(Regex("""\b$id\b(?!\s*\()"""), id + "_p") }
@@ -283,6 +286,53 @@ object AmEffectImporter {
         return EffectDefinition(id, key, name, mapCategory(category), note, params, finalSksl?.let(::es3), native = auto || alpha, status = "ok",
             alsoIn = listOf("external"), page = key, passes = finalPasses.map { it.copy(sksl = it.sksl?.let(::es3)) }, resourcePaths = resourcePaths,
             applyToChildren = part)
+    }
+
+    /**
+     * Moves uniform-only vertex varyings into fragment helper functions.
+     * 3D effects such as Torus calculate a matrix in the vertex main and read
+     * it from a fragment varying. Preserve that calculation in the runtime
+     * fragment shader instead of silently dropping the vertex stage.
+     */
+    private fun linkVertexVaryings(vertexRaw: String, fragmentRaw: String): String? {
+        val vertex = common(expandMacros(vertexRaw))
+        val main = Regex("""void\s+main\s*\(\s*\)\s*\{""").find(vertex) ?: return null
+        val open = main.range.last
+        val close = matchingBrace(vertex, open) ?: return null
+        val body = vertex.substring(open + 1, close)
+        val declarations = Regex(
+            """(?m)^[ \t]*(?:varying|out)\s+((?:float|half|int|bool)(?:[234](?:x[234])?)?)\s+(\w+)\s*;"""
+        ).findAll(vertex).toList()
+        if (declarations.isEmpty()) return fragmentRaw
+        var fragment = fragmentRaw
+        val helperNames = HashSet<String>()
+        val helpers = StringBuilder()
+        val preamble = vertex.substring(0, main.range.first).replace(
+            Regex("""(?m)^[ \t]*(?:precision|varying|attribute|uniform|#version|#extension)\b[^\n]*\r?\n?"""), ""
+        ).trim()
+        for (declaration in declarations) {
+            val type = declaration.groupValues[1]
+            val name = declaration.groupValues[2]
+            if (!Regex("""\b""" + Regex.escape(name) + """\b""").containsMatchIn(fragment)) continue
+            val assignment = Regex("""\b""" + Regex.escape(name) + """\s*=\s*([^;]+);""").find(body) ?: return null
+            val prefix = body.substring(0, assignment.range.first)
+                .replace(Regex("""\bvertShaderInit\s*\(\s*\)\s*;?"""), "")
+                .trim()
+            val helper = "__amVertex_" + name
+            if (!helperNames.add(helper)) continue
+            if (preamble.isNotEmpty()) helpers.appendLine(preamble)
+            helpers.appendLine(type + " " + helper + "() {")
+            helpers.appendLine("    " + type + " " + name + ";")
+            if (prefix.isNotEmpty()) helpers.appendLine(prefix)
+            helpers.appendLine("    " + name + " = " + assignment.groupValues[1] + ";")
+            helpers.appendLine("    return " + name + ";")
+            helpers.appendLine("}")
+            fragment = fragment.replace(
+                Regex("""(?m)^[ \t]*(?:varying|in|out)\s+""" + Regex.escape(type) + """\s+""" + Regex.escape(name) + """\s*;\s*\r?\n?"""), ""
+            )
+            fragment = Regex("""\b""" + Regex.escape(name) + """\b""").replace(fragment, helper + "()")
+        }
+        return if (helperNames.isEmpty()) fragmentRaw else helpers.toString() + "\n" + fragment
     }
 
     /** Some community packs store the effect id as ASCII hex instead of text. */
@@ -1048,7 +1098,10 @@ object AmEffectImporter {
     /** Alight exposes orientation as an engine matrix, not a numeric effect parameter. */
     private fun orientationUniformType(source: String): String? {
         if (!Regex("""\borient\b""").containsMatchIn(source)) return null
-        return if (Regex("""\b(?:vec4|float4)\s*\([^)]*\)\s*\*\s*orient\b""").containsMatchIn(source)) "float4x4" else "float3x3"
+        // Alight 3D effects use mat4 even when orientation is multiplied by
+        // another transform (Cube/Torus); 2D affine effects use a 3x3 matrix.
+        return if (Regex("""\b(?:mat4|float4x4)\b""").containsMatchIn(source) ||
+            Regex("""\b(?:vec4|float4)\s*\([^)]*\)\s*\*\s*orient\b""").containsMatchIn(source)) "float4x4" else "float3x3"
     }
 
     private fun header(params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet(), orientation: String? = null): String = buildString {
