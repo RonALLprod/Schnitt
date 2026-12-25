@@ -35,6 +35,7 @@ sk_sp<SkImage> SynthesizeFrame(const GpuContext& context, const sk_sp<SkImage>& 
                                const sk_sp<SkImage>& before = nullptr, const sk_sp<SkImage>& after = nullptr);
 
 sk_sp<SkImage> MotionBlur(const GpuContext& context, const sk_sp<SkImage>& image,
+                          const sk_sp<SkImage>& before, const sk_sp<SkImage>& after,
                           const sk_sp<SkImage>& flow, float t, float length, int divisor);
 
 }
