@@ -1,7 +1,7 @@
 name: APK 4LL Motion
 on:
   push:
-    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul]
+    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul, fix/effect-runtime-and-xml-import]
 permissions:
   contents: write
 concurrency:
@@ -95,19 +95,18 @@ jobs:
             curl -fsSL --retry 5 --retry-all-errors -o /root/.m2/repository/$f https://repo1.maven.org/maven2/$f
           done
       - name: Pruebas
-        # They report problems but never hold back the APK: it is tested on the phone.
-        continue-on-error: true
         env:
           SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
           SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          AM_EFFECT_DIAGNOSTICS: ${{ github.workspace }}/capturas/effect-shader-diagnostics.txt
         run: |
-          run_tests() { ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1; }
-          # A second try covers a download that failed.
-          if ! run_tests && ! run_tests; then
-            grep -E '^e: |What went wrong' -A3 test.log | head -30 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+          mkdir -p capturas
+          ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || {
+            grep -E '^e: |FAILED|AssertionError|Exception|What went wrong' -A4 test.log | head -100 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
             echo
+            tail -80 test.log
             exit 1
-          fi
+          }
       - name: Publicar capturas de la interfaz
         if: always()
         run: |
