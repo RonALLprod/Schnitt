@@ -95,6 +95,26 @@ jobs:
             tail -100 test.log
             exit 1
           }
+      - name: Compare ES2, ES3 and runtime Alight shaders
+        if: always()
+        env:
+          SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          AM_EFFECT_AUDIT_JSON: ${{ github.workspace }}/capturas/am-effect-audit.json
+        run: |
+          python3 tools/audit_am_effects.py "$SCHNITT_SCREENSHOT_DIR/sksl" --checker "$SKSL_CHECK" --json-out "$AM_EFFECT_AUDIT_JSON"
+      - name: Upload test and shader audit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-test-and-shader-diagnostics-${{ github.run_number }}
+          path: |
+            test.log
+            android/build/test-results/testFossDebugUnitTest/
+            android/build/reports/tests/testFossDebugUnitTest/
+            capturas/effect-shader-diagnostics.txt
+            capturas/am-effect-audit.json
+          if-no-files-found: warn
       - name: Signing (project keystore from secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
