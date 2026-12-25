@@ -1217,6 +1217,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
                 editing = !state.lookOnly,
                 multiSelectActive = MultiSelect.active,
                 gestureOpen = state.gestureOpen,
+                sourcePicking = state.sourcePick != null,
+                drawingActive = state.drawing != null,
                 selectedId = state.selectedId,
                 hoveredId = candidate,
             )
@@ -1231,6 +1233,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
         is Hit.Grip -> hit.id
         is Hit.Key -> hit.id
         is Hit.Header -> hit.id
+        is Hit.Handle -> hit.id
         else -> null
     }
 
