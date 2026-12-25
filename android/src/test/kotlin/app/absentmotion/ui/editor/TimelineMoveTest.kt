@@ -307,6 +307,13 @@ class TimelineMoveTest {
         assertEquals(scene.frameEnd(firstFrame), result.time)
         assertEquals(scene.frameEnd(firstFrame), result.layer.endTime)
         assertTrue(scene.showsAnyFrame(result.layer.startTime, result.layer.endTime))
+
+        val maxEdge = (((Int.MAX_VALUE.toLong() + 1L) * scene.fps.toLong() - 1L) / 1000L).toInt()
+        val resultAtMaximum = TimelineMath.trimmedEdge(scene, clip, start = false, wantedMs = Float.MAX_VALUE)
+        assertEquals(maxEdge, resultAtMaximum.edge)
+        assertEquals(scene.frameStart(maxEdge) - 1, resultAtMaximum.time)
+        assertTrue(resultAtMaximum.time <= Int.MAX_VALUE)
+        assertTrue(scene.showsAnyFrame(resultAtMaximum.layer.startTime, resultAtMaximum.layer.endTime))
     }
 
 }
