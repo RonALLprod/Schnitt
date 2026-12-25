@@ -578,7 +578,7 @@ private fun ColumnScope.TranscriptScreen(
                     }
                     if (!editing) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (chunk.text.trim().split(Regex("""\\s+""")).count { it.isNotBlank() } >= 2) {
+                            if (chunk.text.trim().split(Regex("""\s+""")).count { it.isNotBlank() } >= 2) {
                                 Text(
                                     stringResource(R.string.caption_segment_split),
                                     Modifier.clickable { onSplit(index) }.padding(vertical = 3.dp),
