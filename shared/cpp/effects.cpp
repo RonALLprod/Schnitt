@@ -29,6 +29,7 @@
 #include "src/core/SkCanvasPriv.h"
 #include "src/core/SkDevice.h"
 #include "src/core/SkSpecialImage.h"
+#include "src/core/SkRuntimeEffectPriv.h"
 
 #include <regex>
 #include <algorithm>
@@ -1052,6 +1053,13 @@ std::array<float, 9> columns3(const SkM44& m) {
     return {m.rc(0, 0), m.rc(1, 0), m.rc(2, 0), m.rc(0, 1), m.rc(1, 1), m.rc(2, 1), m.rc(0, 2), m.rc(1, 2), m.rc(2, 2)};
 }
 
+std::array<float, 16> columns4(const SkM44& m) {
+    return {m.rc(0, 0), m.rc(1, 0), m.rc(2, 0), m.rc(3, 0),
+            m.rc(0, 1), m.rc(1, 1), m.rc(2, 1), m.rc(3, 1),
+            m.rc(0, 2), m.rc(1, 2), m.rc(2, 2), m.rc(3, 2),
+            m.rc(0, 3), m.rc(1, 3), m.rc(2, 3), m.rc(3, 3)};
+}
+
 sk_sp<SkImageFilter> BoxPass(sk_sp<SkImageFilter> input, float reach, SkV2 dir, SkV2 shift) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(R"(
 uniform shader image;
@@ -1538,11 +1546,19 @@ void Palette::build() const {
     });
 }
 
+static SkRuntimeEffect::Result MakeRuntimeShader(const char* source) {
+    const SkString code(source);
+    if (std::strncmp(source, "#version 300", 12) == 0) {
+        return SkRuntimeEffect::MakeForShader(code, SkRuntimeEffectPriv::ES3Options());
+    }
+    return SkRuntimeEffect::MakeForShader(code);
+}
+
 bool ShaderCompiles(const std::string& sksl) {
-    if (SkRuntimeEffect::MakeForShader(SkString(sksl.c_str())).effect) return true;
+    if (MakeRuntimeShader(sksl.c_str()).effect) return true;
     if (sksl.find("sample") == std::string::npos) return false;
     static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
-    return SkRuntimeEffect::MakeForShader(SkString(std::regex_replace(sksl, oldSample, "$1.eval(").c_str())).effect != nullptr;
+    return MakeRuntimeShader(std::regex_replace(sksl, oldSample, "$1.eval(").c_str()).effect != nullptr;
 }
 
 namespace {
@@ -1970,11 +1986,11 @@ std::string EffectRuntime::load(const std::string& xml) {
         if (pieces3d::IsEffect(id)) NoteOrientedEffect(id);
     } else {
         const auto compile = [](const char* text, sk_sp<SkRuntimeEffect>* out) {
-            auto result = SkRuntimeEffect::MakeForShader(SkString(text));
+            auto result = MakeRuntimeShader(text);
             // Effects from older versions call sample(name, ...): the modern call is name.eval(...).
             if (!result.effect && std::strstr(text, "sample")) {
                 static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
-                auto modern = SkRuntimeEffect::MakeForShader(SkString(std::regex_replace(std::string(text), oldSample, "$1.eval(").c_str()));
+                auto modern = MakeRuntimeShader(std::regex_replace(std::string(text), oldSample, "$1.eval(").c_str());
                 if (modern.effect) result = std::move(modern);
             }
             *out = result.effect;
@@ -2599,7 +2615,10 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         for (int k = 0; k < 64; k++) sum += Value(e, defaults, "frequency", 0, (float)(seconds * (k + 0.5) / 64 * 1000.0 / span), 0);
                         v = {(float)(sum * seconds / 64)};
                     }
-                    else if (automatic && name == "orient") { const auto a = columns3(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                    else if (automatic && name == "orient") {
+                        if (n == 16) { const auto a = columns4(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                        else { const auto a = columns3(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                    }
                     else if (automatic && name == "paletteSize") v = {colors ? (float)colors->colors.size() : 0.0f};
                     else if (automatic && name == "paletteSpread") v = {colors ? colors->spread : 1.0f};
                     else if (automatic && name == "swatches" && colors) {
