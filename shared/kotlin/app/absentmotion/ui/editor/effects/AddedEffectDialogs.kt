@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.absentmotion.R
+import android.provider.OpenableColumns
+import app.absentmotion.effects.AmEffectImporter
+import app.absentmotion.effects.isAlightEffectSource
 import app.absentmotion.effects.sameAddedAuthor
 import app.absentmotion.effects.AddedEffect
 import app.absentmotion.effects.AddedEffectAction
@@ -133,7 +136,27 @@ internal class AddedEffectImport(private val context: Context, private val getEn
 
     suspend fun pick(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        present(withContext(Dispatchers.IO) { uris.mapNotNull { readAddedEffectUri(context, it, fromPicker = true) } })
+        val regular = ArrayList<Result<List<AddedEffect>>>()
+        var importedAlight = 0
+        withContext(Dispatchers.IO) {
+            for (uri in uris) {
+                val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                val mime = context.contentResolver.getType(uri)
+                if (isAlightEffectSource(name, mime)) {
+                    val imported = runCatching { AmEffectImporter.import(context, uri) }.getOrNull()
+                    if (imported != null) importedAlight++ else regular += Result.failure(IllegalArgumentException("Unsupported or invalid Alight effect file"))
+                } else {
+                    regular += readAddedEffectUri(context, uri, fromPicker = true)
+                        ?: Result.failure(IllegalArgumentException("Unsupported effect file"))
+                }
+            }
+        }
+        if (importedAlight > 0) {
+            engine.relabelEffects(context)
+            error = txt(R.string.effects_imported)
+        }
+        present(regular)
     }
 
     suspend fun pickCommunity(file: File, item: CommunityItem, only: Set<String>? = null) {
