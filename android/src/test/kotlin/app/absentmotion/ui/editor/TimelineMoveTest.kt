@@ -191,4 +191,14 @@ class TimelineMoveTest {
         assertTrue(trims.all { scene.showsAnyFrame(it.layer.startTime, it.layer.endTime) })
     }
 
+
+    @Test fun visibleFrameSearchIncludesViewportEdgesAndSkipsOffscreenFrames() {
+        val frames = listOf(0, 10, 20, 30, 40)
+        val visible = TimelineMath.visibleFrames(frames, { it * 10f }, 100f, 300f)
+        assertEquals(1..3, visible)
+
+        val outside = TimelineMath.visibleFrames(frames, { it * 10f }, 410f, 500f)
+        assertTrue(outside.isEmpty())
+    }
+
 }
