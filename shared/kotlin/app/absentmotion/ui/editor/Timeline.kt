@@ -1203,8 +1203,24 @@ private class TimelineView(val state: EditorState, density: Density, private val
     fun hover(at: Offset?) {
         val hit = at?.let { hitAt(it) }
         hoveredId = hit?.let { clipId(it) }
-        // With a mouse, edit mode selects the clip under the pointer.
-        if (!state.lookOnly && !MultiSelect.active && hit is Hit.Bar && state.selectedId != null && state.selectedId != hit.id) state.selectedId = hit.id
+        // Hover is a mouse-only input path. Select clip bodies, trim edges and keyframes,
+        // but never steal a multi-selection or interrupt an in-progress gesture.
+        val selectableId = when (hit) {
+            is Hit.Bar -> hit.id
+            is Hit.Grip -> hit.id
+            is Hit.Key -> hit.id
+            is Hit.Handle -> hit.id
+            else -> null
+        }
+        selectableId?.takeIf { candidate ->
+            shouldSelectTimelineClipOnHover(
+                editing = !state.lookOnly,
+                multiSelectActive = MultiSelect.active,
+                gestureOpen = state.gestureOpen,
+                selectedId = state.selectedId,
+                hoveredId = candidate,
+            )
+        }?.let { state.selectedId = it }
         resizeHover = hit is Hit.Grip || at != null && nearHeaderEdge(at.x)
         handHover = hit is Hit.Eye || hit is Hit.Lock || hit is Hit.Locked || hit is Hit.Header || hit is Hit.Bar || hit is Hit.Key || hit == Hit.Readout || hit == Hit.Ruler
         hoveredKey = (hit as? Hit.Key)?.let { it.id to it.frame }
@@ -2631,9 +2647,15 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     clipRect(top = view.rulerH) {
         for (row in view.visibleRows()) {
             val head = view.layerAt(row) ?: continue
+            val rowClips = view.rows.clips(row)
             // The other clips of a shared row go first, so the row's header stays on top of them.
-            for (clip in view.rows.clips(row)) if (clip.id != head.id && clip.id != view.liftId) paint(row, clip, chrome = false)
+            for (clip in rowClips) if (clip.id != head.id && clip.id != view.liftId) paint(row, clip, chrome = false)
             if (head.id != view.liftId) paint(row, head)
+            // A magnetic join gets its own high-contrast seam. Hide it during movement so
+            // the separator never lags behind a clip being dragged or lifted.
+            if (rowClips.size > 1 && view.moveId == null && view.liftId == null) {
+                drawMagneticSeams(view.rows.touchingBoundaries(row), time, view.rowTop(row))
+            }
         }
         if (desktop) {
             view.liftId?.let { id -> view.rowOf(id)?.let { row -> view.layerAt(row)?.let { layer ->
@@ -2666,6 +2688,30 @@ private fun DrawScope.drawTimeline(view: TimelineView, measurer: TextMeasurer, s
     } else {
         for (ms in marks) drawBookmark(time.x(ms.toFloat()), outline)
         drawPlayhead(time.originX, TimelineMath.timecode(state.playheadFrame, fps), measurer, styles, outline, onBookmark, note = note)
+    }
+}
+
+private fun DrawScope.drawMagneticSeams(boundaries: List<Int>, time: TimeScale, top: Float) {
+    if (boundaries.isEmpty()) return
+    val topY = top + BarInset.toPx()
+    val bottomY = top + (RowHeight - BarInset).toPx()
+    if (bottomY <= topY) return
+
+    val seamWidth = 3.dp.toPx()
+    val highlightWidth = 0.75.dp.toPx()
+    val inset = 1.dp.toPx()
+    for (boundary in boundaries) {
+        val x = time.x(boundary.toFloat())
+        if (x < -seamWidth || x > size.width + seamWidth) continue
+        // The dark core separates touching fills; the fine edge keeps the split legible
+        // over both thumbnails and solid-colour clips without introducing a timeline gap.
+        drawLine(Am.TimelineBg, Offset(x, topY), Offset(x, bottomY), seamWidth)
+        drawLine(
+            Color.White.copy(alpha = 0.68f),
+            Offset(x + seamWidth / 2f, topY + inset),
+            Offset(x + seamWidth / 2f, bottomY - inset),
+            highlightWidth,
+        )
     }
 }
 

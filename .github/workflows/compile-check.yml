@@ -1,7 +1,7 @@
 name: Compilar Kotlin
 on:
   push:
-    branches: [remaster, fix/effect-runtime-and-xml-import]
+    branches: [remaster, fix/effect-runtime-and-xml-import, remaster-timeline-hover-separators]
 permissions:
   contents: read
 concurrency:

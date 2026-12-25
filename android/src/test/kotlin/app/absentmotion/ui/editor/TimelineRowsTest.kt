@@ -4,11 +4,12 @@ import app.absentmotion.model.Layer
 import app.absentmotion.model.XmlNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TimelineRowsTest {
-    private fun layer(id: Long, kind: String = "shape", start: Int = 0, main: Boolean = false): Layer {
-        val attrs = linkedMapOf("id" to "$id", "startTime" to "$start", "endTime" to "${start + 999}")
+    private fun layer(id: Long, kind: String = "shape", start: Int = 0, main: Boolean = false, end: Int = start + 999): Layer {
+        val attrs = linkedMapOf("id" to "$id", "startTime" to "$start", "endTime" to "$end")
         if (main) attrs["mainTrack"] = "true"
         return Layer(XmlNode(kind, attrs))
     }
@@ -62,6 +63,76 @@ class TimelineRowsTest {
             listOf(media(4, 0, 1999).node, media(5, 0, 1999).node),
         ))
         assertEquals(5L, TimelineMath.clipUnderPlayhead(overlays, 15))
+    }
+
+    @Test fun magneticRowsExposeOnlyTrueTouchingClipBoundaries() {
+        val clips = listOf(
+            layer(1, start = 1000, main = true),
+            layer(2, start = 0, main = true),
+            layer(3, start = 2100, main = true, end = 3099), // gap after clip 1
+            layer(4, start = 3100, main = true, end = 4099),
+            layer(5, start = 4000, main = true, end = 4999), // overlaps clip 4
+        )
+        val magnetic = TimelineRows(clips, singleMain = true)
+        assertEquals(listOf(1000, 3100), magnetic.touchingBoundaries(magnetic.rowOf(1L)!!))
+
+        val free = TimelineRows(clips, singleMain = false)
+        assertTrue((0 until free.size).all { free.touchingBoundaries(it).isEmpty() })
+    }
+
+    @Test fun hoverCanSelectTheFirstClipWithoutAnExistingSelection() {
+        assertTrue(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            selectedId = null,
+            hoveredId = 42L,
+        ))
+    }
+
+    @Test fun hoverChangesClipOnlyInEditableSingleSelectionIdleMode() {
+        assertTrue(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = false,
+            multiSelectActive = false,
+            gestureOpen = false,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = true,
+            gestureOpen = false,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = true,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            selectedId = 2L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            selectedId = 1L,
+            hoveredId = null,
+        ))
     }
 
 }

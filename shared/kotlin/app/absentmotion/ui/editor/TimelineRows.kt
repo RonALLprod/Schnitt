@@ -27,7 +27,17 @@ internal class TimelineRows(val layers: List<Layer>, singleMain: Boolean) {
 
     val size: Int get() = rows.size
 
+    // Cache the real joins once per scene snapshot; the timeline reads these on every draw.
+    private val touchingBoundariesByRow: List<List<Int>> = rows.map { clips ->
+        clips.sortedBy { it.startTime }.zipWithNext().mapNotNull { (before, after) ->
+            after.startTime.takeIf { before.endTime.toLong() + 1L == it.toLong() }
+        }
+    }
+
     fun clips(row: Int): List<Layer> = rows.getOrNull(row).orEmpty()
+
+    /** Millisecond positions where consecutive clips in this row touch end-to-start. */
+    fun touchingBoundaries(row: Int): List<Int> = touchingBoundariesByRow.getOrNull(row).orEmpty()
 
     fun rowOf(id: Long): Int? = byId[id]
 
@@ -48,3 +58,17 @@ internal class TimelineRows(val layers: List<Layer>, singleMain: Boolean) {
         return row.coerceIn(allowed.first(), allowed.last())
     }
 }
+
+
+/**
+ * Mouse-hover selection must not steal an explicit multi-selection or interrupt a gesture.
+ * A null current selection is allowed so the first clip under the pointer is selectable too.
+ */
+internal fun shouldSelectTimelineClipOnHover(
+    editing: Boolean,
+    multiSelectActive: Boolean,
+    gestureOpen: Boolean,
+    selectedId: Long?,
+    hoveredId: Long?,
+): Boolean = editing && !multiSelectActive && !gestureOpen &&
+    hoveredId != null && hoveredId != selectedId
