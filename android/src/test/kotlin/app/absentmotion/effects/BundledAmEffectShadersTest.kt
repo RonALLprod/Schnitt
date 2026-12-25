@@ -82,7 +82,32 @@ class BundledAmEffectShadersTest {
                     errors += if (detail.isBlank()) line else "$line: ${detail.take(320)}"
                 }
             }
-            assertTrue("${errors.size} bundled effect shader(s) do not compile: ${errors.take(12)}", errors.isEmpty())
+            val groups = errors.groupBy { error ->
+                val detail = error.substringAfter(": ")
+                Regex("""(?i)unknown identifier ['"]?([A-Za-z_][A-Za-z0-9_]*)""").find(detail)?.groupValues?.get(1)
+                    ?: Regex("""(?i)error: [^:]+: ([^:]+)""").find(detail)?.groupValues?.get(1)?.trim()
+                    ?: "other"
+            }
+            val report = buildString {
+                appendLine("Bundled Alight shader diagnostics")
+                appendLine("Shaders checked: ${shaders.size}")
+                appendLine("Shaders rejected: ${errors.size}")
+                appendLine()
+                appendLine("Grouped causes:")
+                groups.toSortedMap().forEach { (cause, examples) ->
+                    appendLine("- $cause: ${examples.size}")
+                    examples.take(8).forEach { appendLine("  $it") }
+                }
+                appendLine()
+                appendLine("All diagnostics:")
+                errors.forEach(::appendLine)
+            }
+            System.getenv("AM_EFFECT_DIAGNOSTICS")?.takeIf { it.isNotBlank() }?.let { destination ->
+                File(destination).apply { parentFile?.mkdirs() }.writeText(report)
+            }
+            if (errors.isNotEmpty()) System.err.println(report)
+            assertTrue("${errors.size} bundled effect shader(s) do not compile; groups: " +
+                groups.entries.sortedByDescending { it.value.size }.joinToString { "${it.key}=${it.value.size}" }, errors.isEmpty())
         } finally {
             dir.deleteRecursively()
         }
