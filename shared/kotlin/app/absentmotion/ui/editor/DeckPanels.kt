@@ -1455,14 +1455,15 @@ private fun DeckWheelItem(state: EditorState, layer: Layer, index: Int, prefix: 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(IconWheel, null, Modifier.size(15.dp), tint = accentColor)
-            Spacer(Modifier.width(5.dp))
+            Icon(IconWheel, null, Modifier.size(13.dp), tint = accentColor)
+            Spacer(Modifier.width(3.dp))
             Text(
-                label.uppercase(), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f), softWrap = true, maxLines = 2, lineHeight = 12.sp,
+                label.uppercase(), color = Am.HomeInk, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f), softWrap = false, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Am.FieldHi.copy(alpha = 0.45f)).clickable {
+                Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Am.FieldHi.copy(alpha = 0.45f)).clickable {
                     deckSetAll(
                         state, layer, index, "deck-wheel-${layer.id}-$index-$prefix",
                         listOf(
@@ -1474,7 +1475,7 @@ private fun DeckWheelItem(state: EditorState, layer: Layer, index: Int, prefix: 
                     state.endGesture()
                 },
                 Alignment.Center,
-            ) { Icon(IconResetArrow, "Reset $label wheel", Modifier.size(18.dp), tint = Am.HomeMid) }
+            ) { Icon(IconResetArrow, "Reset $label wheel", Modifier.size(16.dp), tint = Am.HomeMid) }
         }
         Spacer(Modifier.height(8.dp))
         ColorWheel(
