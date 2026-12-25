@@ -950,10 +950,12 @@ internal object TimelineMath {
         val edge = if (start) {
             frame.coerceIn(0, from.lastShownFrame(base.endTime).coerceAtLeast(0))
         } else {
-            // Equivalent to max(frame - 1, firstFrame) + 1, without overflowing
-            // when a pointer coordinate saturates nearestFrame at Int.MIN_VALUE.
-            maxOf(frame.toLong(), firstFrame.toLong() + 1L)
-                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            // Keep the exclusive edge in the Int-millisecond domain. This is the
+            // overflow-safe equivalent of max(frame - 1, firstFrame) + 1.
+            val maxEdge = (((Int.MAX_VALUE.toLong() + 1L) * from.fps.toLong() - 1L) / 1000L)
+                .coerceIn(1L, Int.MAX_VALUE.toLong())
+            val minEdge = (firstFrame.toLong() + 1L).coerceAtMost(maxEdge)
+            frame.toLong().coerceIn(minEdge, maxEdge).toInt()
         }
         val time = if (start) from.frameStart(edge) else from.frameEnd(edge - 1)
         val trimmed = from.withEdgeMotions(base, if (start) from.trimmedClip(base, time, base.endTime) else from.trimmedClip(base, base.startTime, time))
