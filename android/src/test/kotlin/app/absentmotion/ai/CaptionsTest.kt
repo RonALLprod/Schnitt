@@ -270,7 +270,7 @@ class CaptionsTest {
             chunks[2],
         ), split.chunks)
         assertEquals(setOf(2), split.excluded)
-        assertEquals(null, splitCaptionTranscript(chunks, emptySet(), 2))
+        assertEquals(null, splitCaptionTranscript(listOf(Chunk("Single", 0, 1000)), emptySet(), 0))
     }
 
     @Test fun mergingCaptionsPreservesTheFullTimeRangeAndKeepsAnOmittedSegmentOmitted() {
