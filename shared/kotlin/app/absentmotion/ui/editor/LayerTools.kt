@@ -237,9 +237,10 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
                 val links = still.beatLinks
                 val audioId = still.id
                 listOf(
-                listOfNotNull(presets, Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true },
-                    Tile(BeatLinkTool, active = links.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true },
-                    Tile(EditModeTool) { state.playing = false; state.editModeOpen = true },
+                listOfNotNull(presets,
+                    Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true }.takeIf { side },
+                    Tile(BeatLinkTool, active = links.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true }.takeIf { side },
+                    Tile(EditModeTool) { state.playing = false; state.editModeOpen = true }.takeIf { side },
                     if (app.absentmotion.platform.PlatformFeatures.ai) Tile(AiTools) { openEffectBrowser(state, "ai") } else null),
                 // Audio effects and split audio share one row, opened as the
                 // same full rack that used to sit inside the volume panel.
@@ -295,10 +296,10 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
             if (app.absentmotion.platform.PlatformFeatures.ai && still?.mediaFill != null) Tile(AiTools) { openEffectBrowser(state, "ai") } else null,
             if (app.absentmotion.platform.PlatformFeatures.ai && video) Tile(CaptionTools) { state.playing = false; captions = true } else null,
             if (app.absentmotion.platform.PlatformFeatures.ai && video) Tile(ReverseTool, enabled = ai.running == null, active = still.reverseMark != null) { state.playing = false; ai.apply(AiAction.Reverse) } else null,
-            if (video) Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true } else null,
-            if (video) Tile(BeatLinkTool, active = still.beatLinks.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true } else null,
-            if (video && app.absentmotion.platform.PlatformFeatures.ai) Tile(RenderTool, active = still.aiMarks.any { it.kind == app.absentmotion.ai.AiKind.Smooth }) { state.playing = false; state.renderOpen = true } else null,
-            if (video) Tile(EditModeTool) { state.playing = false; state.editModeOpen = true } else null,
+            if (side && video) Tile(BeatMarkersTool) { state.playing = false; state.beatMarkersOpen = true } else null,
+            if (side && video) Tile(BeatLinkTool, active = still.beatLinks.isNotEmpty()) { state.playing = false; state.beatLinkOpen = true } else null,
+            if (side && video && app.absentmotion.platform.PlatformFeatures.ai) Tile(RenderTool, active = still.aiMarks.any { it.kind == app.absentmotion.ai.AiKind.Smooth }) { state.playing = false; state.renderOpen = true } else null,
+            if (side && video) Tile(EditModeTool) { state.playing = false; state.editModeOpen = true } else null,
             if (video) Tile(ScreenshotTool, enabled = !shooting) {
                 state.playing = false
                 fun shoot() {

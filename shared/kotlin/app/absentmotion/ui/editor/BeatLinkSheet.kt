@@ -69,49 +69,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/**
+ * One place for everything rhythm: pick the audio, pick which hits count, then mark them, cut
+ * clips to them and animate with them. Each action is optional and "Aplicar" is one undo step.
+ */
 @Composable
 internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Unit) {
     val context = LocalContext.current
-    val candidates = remember(state.scene) {
-        state.scene.layers.filter { it.kind != "audio" && it.kind != "camera" && it.kind != "light" }
-    }
-    // Beat Sync can read either a dedicated audio layer or the soundtrack embedded
-    // in a video clip. Keep the source independent from the visual target.
     val audioSources = remember(state.scene) { state.scene.layers.filter { it.soundUri != null && !it.hidden } }
-    var sourceId by remember(state.scene, source.id) { mutableStateOf(source.id) }
-    val reference = audioSources.firstOrNull { it.id == sourceId }
-        ?: audioSources.firstOrNull { it.id == source.id }
-        ?: source
-    val modes = listOf(BeatMode.Beats, BeatMode.Hits)
-    val bands = listOf(BeatBand.All, BeatBand.Bass, BeatBand.Mid, BeatBand.High)
+    var sourceId by remember(source.id) { mutableStateOf(source.id) }
+    val reference = audioSources.firstOrNull { it.id == sourceId } ?: audioSources.firstOrNull() ?: source
     val properties = listOf(BeatProperty.Scale, BeatProperty.Position, BeatProperty.Rotation, BeatProperty.Opacity)
     val links = reference.beatLinks
     val firstLink = remember(reference.id) { links.firstOrNull() }
-    var targetId by remember(reference.id) { mutableStateOf(firstLink?.targetId) }
-    val target = candidates.firstOrNull { it.id == targetId }
-        ?: candidates.firstOrNull { it.id == reference.id }
-        ?: candidates.lastOrNull()
-    var property by remember(reference.id) {
-        mutableIntStateOf(firstLink?.let { properties.indexOf(it.property) }?.coerceAtLeast(0) ?: 0)
-    }
-    var mode by remember(reference.id) {
-        mutableIntStateOf(firstLink?.let { modes.indexOf(it.mode) }?.coerceAtLeast(0) ?: 0)
-    }
-    var band by remember(reference.id) {
-        mutableIntStateOf(firstLink?.let { bands.indexOf(it.band) }?.coerceAtLeast(0) ?: 0)
-    }
-    var sensitivity by remember(reference.id) {
-        mutableFloatStateOf(firstLink?.sensitivity ?: 0.5f)
-    }
-    var strength by remember(reference.id) {
-        mutableFloatStateOf((firstLink?.strength ?: 0.6f).coerceIn(0.1f, 2f))
-    }
-    var markers by remember(reference.id) { mutableStateOf(firstLink?.markers ?: false) }
+
     var analysis by remember(reference.id) { mutableStateOf<BeatAnalysis?>(null) }
     var error by remember(reference.id) { mutableStateOf<String?>(null) }
     val noSoundText = stringResource(R.string.menu_beats_not_found)
-    val noHitsText = stringResource(R.string.beat_no_hits)
-    val noCutsText = stringResource(R.string.beat_no_cuts)
     val audioKey = remember(reference.node) { beatAudioKey(reference) }
     LaunchedEffect(reference.id, audioKey) {
         analysis = null
@@ -121,269 +95,201 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         analysis = result.getOrNull()
         if (result.isFailure) error = noSoundText
     }
-    var drums by remember(reference.id) { mutableIntStateOf(3) }
-    var useShots by remember(reference.id) { mutableStateOf(true) }
-    var building by remember(reference.id) { mutableStateOf(false) }
-    var notice by remember(reference.id) { mutableStateOf("") }
-    var tab by remember(reference.id) { mutableIntStateOf(0) }
-    val visualSources = remember(state.scene, reference.id) { state.scene.montageClips(reference.id) }
-    var selectedClipIds by remember(state.scene, reference.id) { mutableStateOf(visualSources.map { it.id }.toSet()) }
-    val scope = rememberCoroutineScope()
-    val pickKey = listOf(analysis, mode, band, sensitivity)
-    var picked by remember(reference.id) { mutableStateOf<Pair<List<Any?>, List<BeatHit>>?>(null) }
-    LaunchedEffect(pickKey) {
-        val ready = analysis
-        if (ready == null) {
-            picked = null
-            return@LaunchedEffect
+
+    // Which hits count: 1 = 808, 2 = snare, 4 = the steady pulse of the song.
+    var kinds by remember { mutableIntStateOf(3) }
+    var sensitivity by remember { mutableFloatStateOf(firstLink?.sensitivity ?: 0.5f) }
+    var picked by remember(reference.id) { mutableStateOf<List<BeatHit>?>(null) }
+    LaunchedEffect(analysis, kinds, sensitivity) {
+        val ready = analysis ?: run { picked = null; return@LaunchedEffect }
+        delay(120)
+        picked = withContext(Dispatchers.Default) {
+            buildList {
+                if (kinds and 1 != 0) addAll(ready.drums(false, sensitivity))
+                if (kinds and 2 != 0) addAll(ready.drums(true, sensitivity))
+                if (kinds and 4 != 0) addAll(ready.pick(BeatBand.All, BeatMode.Beats, sensitivity))
+            }.sortedBy { it.atMs }
         }
-        if (picked != null) delay(120)
-        val chosen = withContext(Dispatchers.Default) { ready.pick(bands[band], modes[mode], sensitivity) }
-        picked = pickKey to chosen
     }
-    val hits = picked?.second.orEmpty()
+    val hits = picked.orEmpty()
+
+    var mark by remember { mutableStateOf(true) }
+    var cut by remember { mutableStateOf(false) }
+    var animate by remember { mutableStateOf(links.isNotEmpty()) }
+    var atShots by remember { mutableStateOf(true) }
+    var loop by remember { mutableStateOf(false) }
+
+    val visualSources = remember(state.scene, reference.id) { state.scene.montageClips(reference.id) }
+    var chosenClips by remember(reference.id) { mutableStateOf<Set<Long>?>(null) }
+    val clipIds = visualSources.map { it.id }.filter { chosenClips?.contains(it) != false }.toSet()
+
+    // A clip that is about to be cut gets a new identity, so it cannot also be the animation target.
+    val targets = state.scene.layers.filter { it.kind != "audio" && it.kind != "camera" && it.kind != "light" && !(cut && it.id in clipIds) }
+    var targetId by remember(reference.id) { mutableStateOf(firstLink?.targetId) }
+    val target = targets.firstOrNull { it.id == targetId } ?: targets.firstOrNull { it.id == reference.id } ?: targets.lastOrNull()
+    var property by remember { mutableIntStateOf(firstLink?.let { properties.indexOf(it.property) }?.coerceAtLeast(0) ?: 0) }
+    var strength by remember { mutableFloatStateOf((firstLink?.strength ?: 0.6f).coerceIn(0.1f, 2f)) }
+
+    var building by remember { mutableStateOf(false) }
+    var notice by remember(reference.id) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val propLabels = listOf(
         stringResource(R.string.panel_size),
         stringResource(R.string.beat_prop_shake),
         stringResource(R.string.a11y_tab_rotate),
         stringResource(R.string.beat_prop_flash),
     )
-    val currentAnalysis = analysis
     val status = when {
         error != null -> ""
-        currentAnalysis == null || picked == null -> stringResource(R.string.beat_reading)
+        picked == null -> stringResource(R.string.beat_reading)
         hits.isEmpty() -> stringResource(R.string.beat_none)
-        currentAnalysis.bpm >= 40.0 -> stringResource(R.string.beat_bpm_count, currentAnalysis.bpm.roundToInt().toString(), hits.size.toString())
         else -> stringResource(R.string.beat_found, hits.size)
     }
-    BeatSheetShell(onClose, content = {
-        BeatSheetHeader(
-            title = stringResource(R.string.beat_link),
-            subtitle = reference.shownName(),
-            status = status,
-            onClose = onClose,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.beat_audio_reference), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(5.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (item in audioSources) {
-                BeatTagPill(
-                    label = item.shownName(),
-                    selected = item.id == reference.id,
-                ) { sourceId = item.id }
+    val canApply = !building && hits.isNotEmpty() && (mark || (cut && clipIds.isNotEmpty()) || (animate && target != null))
+
+    fun apply() {
+        building = true
+        notice = ""
+        scope.launch {
+            try {
+                val times = hits.map { it.atMs.roundToInt() }
+                val shots = if (cut && atShots) withContext(Dispatchers.IO) {
+                    // Capped so the phone does not run out of video decoders.
+                    val decoders = Semaphore(3)
+                    visualSources.filter { it.id in clipIds }.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
+                } else emptyMap()
+                var made = 0
+                state.oneStep {
+                    if (cut && clipIds.isNotEmpty()) {
+                        made = state.applyMontage(reference.id, listOf(times), shots, every = 1, loop = loop, seed = 0, aligned = atShots, clipIds = clipIds)
+                    }
+                    if (animate && target != null) state.applyBeatLinkHits(
+                        sourceId = reference.id, targetId = target.id, hits = hits, band = BeatBand.All, mode = BeatMode.Hits,
+                        sensitivity = sensitivity, property = properties[property], strength = strength, markers = false,
+                    )
+                    if (mark) {
+                        val marks = sceneMarks(times, reference.startTime, reference.endTime)
+                        if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
+                    }
+                }
+                if (cut && made == 0) notice = "Marcas y animación listas, pero no salieron cortes: sube la sensibilidad o usa clips más largos"
+                else onClose()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                notice = "No se pudo aplicar: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                building = false
             }
         }
-        Spacer(Modifier.height(8.dp))
-        val currentAnalysis = analysis
-        val playheadMs = currentAnalysis?.let { current ->
-            (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, current.durationMs.roundToInt())
+    }
+
+    BeatSheetShell(onClose, content = {
+        BeatSheetHeader(title = "Ritmo", subtitle = reference.shownName(), status = status, onClose = onClose)
+        Spacer(Modifier.height(10.dp))
+        if (audioSources.size > 1) {
+            BeatLabel(stringResource(R.string.beat_audio_reference))
+            BeatPills { for (item in audioSources) BeatTagPill(item.shownName(), selected = item.id == reference.id) { sourceId = item.id } }
+            Spacer(Modifier.height(8.dp))
         }
+        val current = analysis
+        val playheadMs = current?.let { (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, it.durationMs.roundToInt()) }
         // Touching or dragging the wave moves the playhead, to see where each hit lands.
         fun seek(x: Float, width: Int) {
-            val length = currentAnalysis?.durationMs ?: return
+            val length = current?.durationMs ?: return
             if (width <= 0) return
             state.playing = false
             state.frame = state.scene.frameAt(reference.startTime + ((x / width).coerceIn(0f, 1f) * length.toFloat()).toInt())
         }
         Box(
             Modifier.fillMaxWidth()
-                .pointerInput(reference.id, currentAnalysis) { detectTapGestures { seek(it.x, size.width) } }
-                .pointerInput(reference.id, currentAnalysis) { detectHorizontalDragGestures { change, _ -> seek(change.position.x, size.width) } },
-        ) {
-            BeatWaveformPreview(currentAnalysis, hits, error, height = 58.dp, playheadMs = playheadMs)
+                .pointerInput(reference.id, current) { detectTapGestures { seek(it.x, size.width) } }
+                .pointerInput(reference.id, current) { detectHorizontalDragGestures { change, _ -> seek(change.position.x, size.width) } },
+        ) { BeatWaveformPreview(current, hits, error, height = 58.dp, playheadMs = playheadMs) }
+        Spacer(Modifier.height(8.dp))
+        BeatPills {
+            listOf("808", "Snare", "Pulso").forEachIndexed { i, name ->
+                BeatTagPill(name, selected = kinds and (1 shl i) != 0) { kinds = kinds xor (1 shl i) }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        BeatSegmentedRow(
-            listOf(stringResource(R.string.beat_tab_montage), stringResource(R.string.beat_tab_animate)),
-            selected = tab,
-            onSelect = { tab = it },
-        )
-        if (tab == 1) {
-        if (links.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.beat_linked), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                if (links.size > 1) {
-                    Text(
-                        stringResource(R.string.beat_unlink_all),
-                        Modifier.clickable { state.unlinkAllBeatLinks(reference.id) },
-                        color = Am.Accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+        Spacer(Modifier.height(8.dp))
+        BeatSliderRow(label = stringResource(R.string.beat_sensitivity), valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
+        Spacer(Modifier.height(10.dp))
+
+        BeatToggle("Marcar en la línea de tiempo", mark) { mark = !mark }
+        Spacer(Modifier.height(6.dp))
+        BeatToggle("Cortar clips al ritmo", cut) { cut = !cut }
+        if (cut) {
+            Spacer(Modifier.height(6.dp))
+            if (visualSources.isEmpty()) BeatLabel(stringResource(R.string.beat_no_video_clips))
+            else BeatPills {
+                for (clip in visualSources) BeatTagPill(clip.shownName(), selected = clip.id in clipIds) {
+                    chosenClips = if (clip.id in clipIds) clipIds - clip.id else clipIds + clip.id
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BeatPills {
+                BeatTagPill("Empezar en cambios de plano", selected = atShots) { atShots = !atShots }
+                BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BeatToggle("Animar con cada golpe", animate) { animate = !animate }
+        if (links.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            BeatLabel(stringResource(R.string.beat_linked))
+            BeatPills {
                 for (record in links) {
-                    val name = candidates.firstOrNull { it.id == record.targetId }?.shownName() ?: "#${record.targetId}"
-                    val propIdx = properties.indexOf(record.property).coerceAtLeast(0)
-                    BeatTagPill("$name · ${propLabels[propIdx]}  ×", selected = true) {
+                    val name = state.scene.layer(record.targetId)?.shownName() ?: "#${record.targetId}"
+                    BeatTagPill("$name · ${propLabels[properties.indexOf(record.property).coerceAtLeast(0)]}  ×", selected = true) {
                         state.unlinkBeatLink(reference.id, record)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.beat_target), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        val targetRow = rememberLazyListState(candidates.indexOfFirst { it.id == target?.id }.coerceAtLeast(0))
-        LazyRow(Modifier.fillMaxWidth(), state = targetRow, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(candidates) { layer ->
-                BeatTagPill(layer.shownName(), selected = layer.id == target?.id) { targetId = layer.id }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.beat_property), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        BeatSegmentedRow(propLabels, selected = property, onSelect = { property = it })
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.beat_mode), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        BeatSegmentedRow(
-            labels = listOf(stringResource(R.string.beat_mode_beats), stringResource(R.string.beat_mode_hits)),
-            selected = mode,
-            onSelect = { mode = it },
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.beat_band), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        BeatSegmentedRow(
-            labels = listOf(
-                stringResource(R.string.font_source_all),
-                stringResource(R.string.beat_bass),
-                stringResource(R.string.beat_mid),
-                stringResource(R.string.beat_high),
-            ),
-            selected = band,
-            onSelect = { band = it },
-        )
-        Spacer(Modifier.height(12.dp))
-        BeatSliderRow(
-            label = stringResource(R.string.beat_sensitivity),
-            valueText = "${(sensitivity * 100).roundToInt()}%",
-            value = sensitivity,
-            onChange = { sensitivity = it },
-        )
-        Spacer(Modifier.height(8.dp))
-        BeatSliderRow(
-            label = stringResource(R.string.beat_strength),
-            valueText = "${(strength * 100).roundToInt()}%",
-            value = ((strength - 0.1f) / 1.9f).coerceIn(0f, 1f),
-            onChange = { strength = 0.1f + it * 1.9f },
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Am.Field)
-                .clickable { markers = !markers }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.beat_markers), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            PanelSwitch(markers) { markers = it }
-        }
-        } else {
-            Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.beat_video_sources), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        if (animate) {
             Spacer(Modifier.height(6.dp))
-            if (visualSources.isEmpty()) {
-                Text(stringResource(R.string.beat_no_video_clips), color = Am.OnDarkDim, fontSize = 12.sp)
-            } else {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (clip in visualSources) {
-                        BeatTagPill(clip.shownName(), selected = clip.id in selectedClipIds) {
-                            selectedClipIds = if (clip.id in selectedClipIds) selectedClipIds - clip.id else selectedClipIds + clip.id
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.beat_drums_kick) + " / " + stringResource(R.string.beat_drums_snare), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            BeatPills { for (layer in targets) BeatTagPill(layer.shownName(), selected = layer.id == target?.id) { targetId = layer.id } }
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BeatTagPill(stringResource(R.string.beat_drums_kick), selected = drums and 1 != 0) { drums = drums xor 1 }
-                BeatTagPill(stringResource(R.string.beat_drums_snare), selected = drums and 2 != 0) { drums = drums xor 2 }
-                BeatTagPill(stringResource(R.string.beat_detect_shots), selected = useShots) { useShots = !useShots }
-            }
+            BeatSegmentedRow(propLabels, selected = property, onSelect = { property = it })
             Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field)
-                    .clickable { markers = !markers }.padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.beat_markers_montage), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                PanelSwitch(markers) { markers = it }
-            }
-            Spacer(Modifier.height(12.dp))
-            BeatTagPill(
-                if (building) stringResource(R.string.beat_building) else stringResource(R.string.beat_create_montage),
-                selected = true,
-            ) {
-                val ready = analysis
-                val kinds = listOf(false, true).filterIndexed { i, _ -> drums and (1 shl i) != 0 }
-                if (ready != null && kinds.isNotEmpty() && !building && (selectedClipIds.isNotEmpty() || markers)) {
-                    building = true
-                    scope.launch {
-                        try {
-                            val drumHits = withContext(Dispatchers.Default) {
-                                kinds.map { snare -> ready.drums(snare, sensitivity).map { it.atMs.roundToInt() } }
-                            }
-                            val marks = if (markers) sceneMarks(drumHits.flatten(), reference.startTime, reference.endTime) else emptyList()
-                            val selectedClips = visualSources.filter { it.id in selectedClipIds }
-                            val shots = if (useShots && selectedClips.isNotEmpty()) withContext(Dispatchers.IO) {
-                                val decoders = Semaphore(3)
-                                selectedClips.map { clip -> async { decoders.withPermit { clip.id to detectShots(context, clip) } } }.awaitAll().toMap()
-                            } else emptyMap()
-                            val made = if (selectedClipIds.isNotEmpty()) {
-                                state.applyMontage(reference.id, drumHits, shots, every = 1, loop = false, seed = 0, clipIds = selectedClipIds)
-                            } else 0
-                            if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
-                            if (made > 0 || marks.isNotEmpty()) onClose()
-                            else notice = noHitsText
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            notice = noCutsText
-                        } finally {
-                            building = false
-                        }
-                    }
-                }
-            }
-            if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
+            BeatSliderRow(
+                label = stringResource(R.string.beat_strength), valueText = "${(strength * 100).roundToInt()}%",
+                value = ((strength - 0.1f) / 1.9f).coerceIn(0f, 1f), onChange = { strength = 0.1f + it * 1.9f },
+            )
         }
+        if (notice.isNotEmpty()) Text(notice, color = Am.OnDarkDim, fontSize = 12.sp)
     }, footer = {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action(stringResource(R.string.cancel), Modifier.weight(1f), onClick = onClose)
             Action(
-                label = stringResource(R.string.apply),
-                modifier = Modifier.weight(1.4f),
-                primary = true,
-                enabled = tab == 1 && target != null && analysis != null && picked?.first == pickKey && hits.isNotEmpty(),
-            ) {
-                val chosen = target ?: return@Action
-                state.applyBeatLinkHits(
-                    sourceId = reference.id,
-                    targetId = chosen.id,
-                    hits = hits,
-                    band = bands[band],
-                    mode = modes[mode],
-                    sensitivity = sensitivity,
-                    property = properties[property],
-                    strength = strength,
-                    markers = markers,
-                )
-                onClose()
-            }
+                label = if (building) stringResource(R.string.beat_building) else stringResource(R.string.apply),
+                modifier = Modifier.weight(1.4f), primary = true, enabled = canApply, onClick = ::apply,
+            )
         }
     })
+}
+
+@Composable
+private fun BeatLabel(text: String) {
+    Text(text, Modifier.padding(bottom = 5.dp), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+}
+
+@Composable
+private fun BeatPills(content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { content() }
+}
+
+@Composable
+private fun BeatToggle(label: String, on: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Am.Field).clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 9.dp),
+        Arrangement.SpaceBetween, Alignment.CenterVertically,
+    ) {
+        Text(label, color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        PanelSwitch(on) { onToggle() }
+    }
 }
 
 @Composable
