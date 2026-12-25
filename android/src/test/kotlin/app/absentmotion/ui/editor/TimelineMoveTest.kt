@@ -295,4 +295,18 @@ class TimelineMoveTest {
         assertEquals(following.id, TimelineMath.rollingNeighbour(scene, base, start = false, toleranceMs = 30)?.id)
     }
 
+
+    @Test fun trimmingTheEndAtAnExtremeNegativeTimeCannotUnderflowTheFrameIndex() {
+        val clip = Layer(XmlNode("shape", mapOf("id" to "50", "startTime" to "1000", "endTime" to "1999")))
+        val scene = sceneWith(clip.node)
+        val firstFrame = scene.firstShownFrame(clip.startTime)
+
+        val result = TimelineMath.trimmedEdge(scene, clip, start = false, wantedMs = -Float.MAX_VALUE)
+
+        assertEquals(firstFrame + 1, result.edge)
+        assertEquals(scene.frameEnd(firstFrame), result.time)
+        assertEquals(scene.frameEnd(firstFrame), result.layer.endTime)
+        assertTrue(scene.showsAnyFrame(result.layer.startTime, result.layer.endTime))
+    }
+
 }
