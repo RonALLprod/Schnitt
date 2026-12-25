@@ -47,6 +47,56 @@ data class Word(val text: String, val startMs: Int, val endMs: Int, val glued: B
 
 data class Chunk(val text: String, val startMs: Int, val endMs: Int)
 
+
+internal data class CaptionTranscriptEdit(val chunks: List<Chunk>, val excluded: Set<Int>)
+
+/** Split a reviewed caption at a word boundary and proportionally divide its time range. */
+internal fun splitCaptionTranscript(chunks: List<Chunk>, excluded: Set<Int>, index: Int): CaptionTranscriptEdit? {
+    val chunk = chunks.getOrNull(index) ?: return null
+    val words = chunk.text.trim().split(Regex("""\\s+""")).filter { it.isNotBlank() }
+    if (words.size < 2 || chunk.endMs - chunk.startMs < 2) return null
+    val leftCount = (words.size + 1) / 2
+    val splitAt = chunk.startMs + ((chunk.endMs - chunk.startMs).toLong() * leftCount / words.size).toInt()
+    if (splitAt <= chunk.startMs || splitAt >= chunk.endMs) return null
+    val replacement = listOf(
+        Chunk(words.take(leftCount).joinToString(" "), chunk.startMs, splitAt),
+        Chunk(words.drop(leftCount).joinToString(" "), splitAt, chunk.endMs),
+    )
+    val result = chunks.take(index) + replacement + chunks.drop(index + 1)
+    val omitted = buildSet {
+        excluded.forEach { old ->
+            when {
+                old < index -> add(old)
+                old == index -> { add(index); add(index + 1) }
+                else -> add(old + 1)
+            }
+        }
+    }
+    return CaptionTranscriptEdit(result, omitted)
+}
+
+/** Merge [index] with the preceding segment; an omitted half keeps the result omitted. */
+internal fun mergeCaptionTranscript(chunks: List<Chunk>, excluded: Set<Int>, index: Int): CaptionTranscriptEdit? {
+    if (index <= 0 || index >= chunks.size) return null
+    val left = chunks[index - 1]
+    val right = chunks[index]
+    val mergedText = listOf(left.text.trim(), right.text.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+    val merged = Chunk(mergedText, minOf(left.startMs, right.startMs), maxOf(left.endMs, right.endMs))
+    val at = index - 1
+    val result = chunks.take(at) + merged + chunks.drop(index + 1)
+    val omitted = buildSet {
+        excluded.forEach { old ->
+            when {
+                old < at -> add(old)
+                old == at || old == index -> add(at)
+                old > index -> add(old - 1)
+            }
+        }
+    }
+    return CaptionTranscriptEdit(result, omitted)
+}
+
+
 enum class CaptionPosition { Top, Middle, Bottom }
 
 data class CaptionStyle(
