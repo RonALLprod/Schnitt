@@ -72,7 +72,15 @@ class BundledAmEffectShadersTest {
                 val process = ProcessBuilder(listOf(checker.absolutePath) + batch).directory(checker.parentFile).redirectErrorStream(true).start()
                 val output = process.inputStream.bufferedReader().readLines()
                 process.waitFor()
-                output.filter { it.startsWith("ERR ") }.forEach { errors += it }
+                for (index in output.indices) {
+                    val line = output[index]
+                    if (!line.startsWith("ERR ")) continue
+                    val detail = output.drop(index + 1)
+                        .takeWhile { !it.startsWith("ERR ") && !it.startsWith("OK ") }
+                        .take(5)
+                        .joinToString(" ") { it.trim() }
+                    errors += if (detail.isBlank()) line else "$line: ${detail.take(320)}"
+                }
             }
             assertTrue("${errors.size} bundled effect shader(s) do not compile: ${errors.take(12)}", errors.isEmpty())
         } finally {

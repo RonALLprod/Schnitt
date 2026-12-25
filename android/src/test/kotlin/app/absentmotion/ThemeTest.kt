@@ -26,9 +26,9 @@ class ThemeTest {
         }
     }
 
-    @Test fun lightGreenIsBuiltInWithANavyEditorAndAMintAccent() {
+    @Test fun lightGreenIsBuiltInWithANavyEditorAndAReadableCoralAccent() {
         val green = Palette.BuiltIn.single { it.first == "LightGreen" }.second
-        assertEquals(Color(0xFF00FFA8), green.Accent)
+        assertEquals(Color(0xFFFF8A80), green.Accent)
         assertEquals(Color(0xFF191B27), green.TimelineBg)
         assertEquals(Color(0xFFF6F6F6), green.HomeBg)
         assertTrue(green.TopBar.luminance() < 0.05f && green.HomeBg.luminance() > 0.9f)
@@ -104,7 +104,7 @@ class ThemeTest {
     }
 
     @Test fun builtInPalettesAreListedAndDiffer() {
-        assertEquals(listOf("Schnitt", "Dark", "Daylight", "LightGreen", "Christmas"), Palette.BuiltIn.map { it.first })
+        assertEquals(listOf("4LL Motion", "Dark", "Daylight", "LightGreen", "Christmas"), Palette.BuiltIn.map { it.first })
         assertTrue(Palette.Dark.HomeBg.luminance() < 0.5f)
         assertNotEquals(Palette.Schnitt, Palette.Daylight)
         assertTrue(Palette.Daylight.TopBar.luminance() > 0.5f)

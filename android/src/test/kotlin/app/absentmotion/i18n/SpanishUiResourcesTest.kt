@@ -22,7 +22,7 @@ class SpanishUiResourcesTest {
 
     private fun formatTokens(value: String): List<String> {
         val dollar = Regex.escape(36.toChar().toString())
-        val pattern = Regex("%(?:[0-9]+" + dollar + ")?[-#+ 0,(]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]")
+        val pattern = Regex("(?<!%)%(?!%)(?:[0-9]+" + dollar + ")?[-#+ 0,(]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]")
         return pattern.findAll(value).map { it.value }.sorted().toList()
     }
 

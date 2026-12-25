@@ -7960,5 +7960,28 @@
     <string name="settings_stripes_fixed">Tetap</string>
     <string name="settings_stripes_width">Lebar garis</string>
     <string name="settings_stripes_gap">Jarak garis</string>
+    <string name="import_warning">Beberapa efek atau pengaturan tidak didukung dan akan dihilangkan. Periksa daftarnya sebelum membuka.</string>
+    <string name="aep_unreadable">Proyek After Effects ini tidak dapat dibaca.</string>
+    <string name="aep_report_effects">Efek After Effects, mask, ekspresi, dan layer 3D tidak diimpor. Layer, transformasi, keyframe, teks, solid, dan komposisi prakomposisi akan diimpor.</string>
+    <string name="safe_mode_title">4LL Motion mengalami crash saat dibuka</string>
+    <string name="safe_mode_body">Mode aman aktif: prarender latar belakang, efek yang diimpor, dan rig puppet alfa dinonaktifkan. Proyek terakhir tidak dibuka ulang agar Anda dapat masuk kembali. Pemulihan akan mengembalikan proyek yang berhasil dipulihkan.</string>
+    <string name="safe_mode_rollback">Pulihkan</string>
+    <string name="safe_mode_continue">Lanjutkan dalam mode aman</string>
+    <string name="safe_mode_exit">Keluar dari mode aman</string>
+    <string name="safe_mode_feature_off">Nonaktif dalam mode aman. Keluar dari mode aman melalui dialog awal untuk menggunakan fitur ini.</string>
+    <string name="caption_audio_to_transcribe">1 · Audio yang akan ditranskripsikan</string>
+    <string name="caption_transcription_settings">2 · Transkripsi</string>
+    <string name="caption_visual_style">3 · Tampilan teks</string>
+    <string name="track_motion_camera_skipped">%1$s frame tidak stabil diabaikan agar gerakan kamera tetap mulus.</string>
+    <string name="track_motion_camera_unstable">Pelacakan kamera tidak menemukan perspektif yang stabil dalam klip ini. Lacak permukaan yang memiliki kedalaman, seperti dinding yang terlihat dari sudut, atau tambahkan lebih banyak titik.</string>
+    <string name="puppet_rig_warning">Alfa: tulang, IK, rig otomatis, dan pose masih baru. Pin dapat menekuk puppet secara tidak terduga — Anda selalu dapat membatalkan tindakan.</string>
+    <string name="settings_emoji_custom_choose">Pilih font emoji</string>
+    <string name="settings_emoji_custom_bundled">OpenMoji bawaan</string>
+    <string name="settings_emoji_custom_installed">Font emoji terpasang</string>
+    <string name="settings_emoji_custom_too_large">Ukuran font emoji melebihi 100 MB</string>
+    <string name="settings_emoji_custom_invalid">File tersebut bukan font emoji yang dapat digunakan</string>
+    <string name="opening_elapsed">Telah berlalu %1$ds</string>
+    <string name="add_quick_adjustment">Penyesuaian</string>
+    <string name="add_adjustment_layer">Layer penyesuaian</string>
 </resources>
 

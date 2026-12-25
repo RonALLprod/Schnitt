@@ -1015,7 +1015,8 @@ internal object BarSlide {
         if (side <= 0f) return null
         val at = (if (rtl) width - x else x).coerceIn(0f, width)
         return when {
-            at < side -> 0
+            at < side / 2f -> 0
+            at < side -> 3
             at <= side + gap -> null
             !tools -> 1
             at < side + gap + side / 2f -> 1
