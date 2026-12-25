@@ -292,7 +292,7 @@ class TimelineMoveTest {
         val scene = Scene.create("t", 1080, 1080, fps, 0).let {
             Scene(it.node.copy(children = listOf(following.node, overlapping.node, base.node)))
         }
-        assertEquals(following.id, TimelineMath.rollingNeighbour(scene, base, start = false, toleranceMs = 30))
+        assertEquals(following.id, TimelineMath.rollingNeighbour(scene, base, start = false, toleranceMs = 30)?.id)
     }
 
 }
