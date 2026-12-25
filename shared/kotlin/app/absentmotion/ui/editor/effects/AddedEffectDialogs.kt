@@ -69,6 +69,7 @@ import app.absentmotion.platform.ActivityResultContracts
 import app.absentmotion.platform.Context
 import app.absentmotion.platform.MobileDataRefused
 import app.absentmotion.platform.Uri
+import android.provider.OpenableColumns
 import app.absentmotion.platform.rememberLauncherForActivityResult
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -139,7 +140,10 @@ internal class AddedEffectImport(private val context: Context, private val getEn
         var importedAlight = 0
         withContext(Dispatchers.IO) {
             for (uri in uris) {
-                val name = uri.lastPathSegment
+                val name = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                }.getOrNull() ?: uri.lastPathSegment
                 val mime = context.contentResolver.getType(uri)
                 if (isAlightEffectSource(name, mime)) {
                     val imported = runCatching { AmEffectImporter.import(context, uri) }.getOrNull()
