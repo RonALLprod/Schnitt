@@ -46,6 +46,8 @@ import app.absentmotion.editor.trimStart
 import app.absentmotion.media.mediaDeclaration
 import app.absentmotion.model.Layer
 import app.absentmotion.model.speedable
+import app.absentmotion.model.effects
+import app.absentmotion.model.withEffectsPasted
 import app.absentmotion.model.withReplacedFill
 import app.absentmotion.model.fittedEnd
 import app.absentmotion.ai.meanSpeed
@@ -101,6 +103,12 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
             add(ClipAction("Estirar aquí", if (past) PanelIcons.TrimRight else PanelIcons.TrimLeft) { state.moveClipEdges(past, true) })
         }
         if (cut != null) add(ClipAction("Transición", ChromeIcons.Transition) { state.playing = false; join = cut })
+        val others = state.scene.layers.filter { it.id != layer.id && it.node["mainTrack"] == "true" }.map { it.id }.toSet()
+        if (layer.effects.isNotEmpty() && others.isNotEmpty()) add(ClipAction("Efectos a todos", PanelIcons.Effects) {
+            // One undo step; every other clip of the main track gets a copy of this clip's effects.
+            state.edit { it.withEffectsPasted(others, layer.effects) }
+            android.widget.Toast.makeText(context, "Efectos aplicados a ${others.size} clips", android.widget.Toast.LENGTH_SHORT).show()
+        })
         if (layer.speedable) add(ClipAction("Velocidad", PanelIcons.Speed) { state.panel = EditorPanel.Speed })
         if (!before && !past) {
             add(ClipAction("Borrar antes", PanelIcons.TrimLeft) { state.trimStart() })
