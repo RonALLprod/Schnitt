@@ -68,7 +68,9 @@ internal fun shouldSelectTimelineClipOnHover(
     editing: Boolean,
     multiSelectActive: Boolean,
     gestureOpen: Boolean,
+    sourcePicking: Boolean = false,
+    drawingActive: Boolean = false,
     selectedId: Long?,
     hoveredId: Long?,
-): Boolean = editing && !multiSelectActive && !gestureOpen &&
+): Boolean = editing && !multiSelectActive && !gestureOpen && !sourcePicking && !drawingActive &&
     hoveredId != null && hoveredId != selectedId
