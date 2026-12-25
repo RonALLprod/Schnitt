@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import app.absentmotion.ui.AppDialog
+import app.absentmotion.ui.tr
 import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.theme.Motion
 import androidx.compose.foundation.rememberScrollState
@@ -323,6 +324,8 @@ internal fun EditorRows(settings: AppSettings) {
     DurationRow(settings)
     Divider(16.dp)
     SwitchRow(stringResource(R.string.settings_magnetic_edit), settings.magneticEdit, enabled = true) { settings.magneticEdit = it }
+    SwitchRow(tr("Auto-select clip under playhead", "Seleccionar automáticamente el clip bajo el cabezal"),
+        settings.autoSelectClipAtPlayhead, enabled = true) { settings.autoSelectClipAtPlayhead = it }
     SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
     StripeRows(settings)
     Divider(16.dp)
