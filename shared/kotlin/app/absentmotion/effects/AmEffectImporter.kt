@@ -189,6 +189,9 @@ object AmEffectImporter {
     private val Untranslated = Regex("""\btexelFetch\b|\btextureSize\s*\(\s*inputImg|acEntradaDePe""")
     private val Comments = Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
 
+    /** Alight shaders are written for GLES 3 (uint, array constructors); plain SkSL stops at GLES 2. */
+    private fun es3(sksl: String) = if (sksl.startsWith("#version")) sksl else "#version 300\n$sksl"
+
     internal fun parse(xml: String, shared: Map<String, String> = emptyMap()): EffectDefinition? {
         val effectTag = Regex("""<effect\s([^>]*)>""").find(xml)?.groupValues?.get(1) ?: return null
         fun tagAttr(name: String): String? = Regex("""(?:^|\s)$name="([^"]*)"""").find(effectTag)?.groupValues?.get(1)
@@ -256,8 +259,8 @@ object AmEffectImporter {
         val finalPasses = native.orEmpty().map { it.copy(sksl = it.sksl?.let { code -> polish(code, params, shader.orEmpty()) }) }
         // Data textures (texelFetch and friends) have no equivalent here: such an effect cannot run.
         if ((listOfNotNull(finalSksl) + finalPasses.mapNotNull { it.sksl }).any { Untranslated.containsMatchIn(it.replace(Comments, "")) }) return null
-        return EffectDefinition(id, key, name, mapCategory(category), note, params, finalSksl, native = auto || alpha, status = "ok",
-            alsoIn = listOf("external"), page = key, passes = finalPasses, resourcePaths = resourcePaths,
+        return EffectDefinition(id, key, name, mapCategory(category), note, params, finalSksl?.let(::es3), native = auto || alpha, status = "ok",
+            alsoIn = listOf("external"), page = key, passes = finalPasses.map { it.copy(sksl = it.sksl?.let(::es3)) }, resourcePaths = resourcePaths,
             applyToChildren = part)
     }
 

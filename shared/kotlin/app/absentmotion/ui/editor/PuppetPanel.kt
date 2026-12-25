@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -134,7 +135,7 @@ internal fun PuppetPanel(state: EditorState, modifier: Modifier = Modifier) {
                                         }
                                     },
                                 Alignment.Center,
-                            ) { Text("Auto Sway", color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            ) { Text(tr("Auto Sway", "Balanceo automático"), color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                             Box(
                                 Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(17.dp)).background(Am.Button)
                                     .clickable {

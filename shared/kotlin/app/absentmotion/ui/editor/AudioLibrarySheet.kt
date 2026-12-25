@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -403,7 +404,7 @@ internal fun AudioLibrarySheet(state: EditorState, onClose: () -> Unit) {
                         Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(Am.Accent)
                             .clickable(enabled = search.isNotBlank() && ytdlpReady) { loadYtdlp() }.padding(horizontal = 14.dp),
                         Alignment.Center,
-                    ) { Text("Search", color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(tr("Search", "Buscar"), color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
             }
             if (previewError != null) {
@@ -433,7 +434,7 @@ internal fun AudioLibrarySheet(state: EditorState, onClose: () -> Unit) {
                                     Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Am.Well)
                                         .clickable(enabled = !loading) { failure = null; reload++ }.padding(horizontal = 16.dp),
                                     Alignment.Center,
-                                ) { Text("Retry", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                ) { Text(tr("Retry", "Reintentar"), color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                             }
                             if (failureNeedsInstall) {
                                 Box(
@@ -483,7 +484,7 @@ internal fun AudioLibrarySheet(state: EditorState, onClose: () -> Unit) {
                             Alignment.Center,
                         ) {
                             if (moreLoading) CircularProgressIndicator(Modifier.size(18.dp), color = Am.Accent, strokeWidth = 2.dp)
-                            else Text("Load more", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            else Text(tr("Load more", "Cargar más"), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

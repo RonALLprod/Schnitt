@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -1132,7 +1133,7 @@ internal fun TikTokScreen(onClose: () -> Unit, onImportXml: (Uri) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(TextIcons.Recent, null, Modifier.size(16.dp), tint = Am.HomeDim)
-                    Text("Popular:", color = Am.HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Popular:", "Populares:"), color = Am.HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     TikTokSearchSeeds.forEach { seed ->
                         Box(
                             Modifier.clip(RoundedCornerShape(50)).background(Am.Card)
@@ -1878,7 +1879,7 @@ private fun TikTokPlayerPage(
                                 }
                             }.padding(horizontal = 18.dp, vertical = 10.dp),
                         Alignment.Center,
-                    ) { Text("Retry", color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(tr("Retry", "Reintentar"), color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                 }
                 if (player == null || failed) {
                     AndroidView(
@@ -2022,7 +2023,7 @@ private fun TikTokPlayerPage(
                         ) {
                             Icon(HomeIcons.ImportFile, null, Modifier.size(20.dp), tint = Am.OnAccent)
                             Spacer(Modifier.width(9.dp))
-                            Text("Import Alight preset", color = Am.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Import Alight preset", "Importar ajuste de Alight"), color = Am.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Row(

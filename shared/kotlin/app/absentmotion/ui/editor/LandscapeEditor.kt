@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -547,7 +548,7 @@ private fun LandscapeBin(state: EditorState, addLibrary: AddLibrary, width: Dp, 
             Icon(IconMediaGrid, "Media pool", Modifier.size(18.dp), tint = Am.Accent)
             if (!minimized) {
                 Spacer(Modifier.width(6.dp))
-                Text("Media Pool", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr("Media Pool", "Medios"), color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             } else Spacer(Modifier.weight(1f))
             // Minimize / restore, like a Windows window.
             Box(

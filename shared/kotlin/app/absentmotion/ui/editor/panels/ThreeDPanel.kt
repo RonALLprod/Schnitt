@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor.panels
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,16 +92,16 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
         val implicit = layer.node["threeD"] != "true" && (layer.location.getOrElse(2) { 0f } != 0f ||
             layer.tilt.any { it != 0f } || layer.kind == "model")
         if (implicit) {
-            Text("This layer is already drawn in 3D by its Z, tilt or model. The switch forces it on.",
+            Text(tr("This layer is already drawn in 3D by its Z, tilt or model. The switch forces it on.", "Esta capa ya se dibuja en 3D por su Z, inclinación o modelo. El interruptor lo fuerza."),
                 Modifier.padding(top = 2.dp, bottom = 4.dp), color = Am.Caption, fontSize = 11.sp, lineHeight = 14.sp)
         }
         if (!state.scene.depthOrder) {
-            Text("Depth sorting is off. Turn it on to sort this layer against other 3D layers.", Modifier.padding(top = 2.dp, bottom = 4.dp), color = Am.Caption, fontSize = 11.sp, lineHeight = 14.sp)
+            Text(tr("Depth sorting is off. Turn it on to sort this layer against other 3D layers.", "El orden por profundidad está apagado. Actívalo para ordenar esta capa con las demás capas 3D."), Modifier.padding(top = 2.dp, bottom = 4.dp), color = Am.Caption, fontSize = 11.sp, lineHeight = 14.sp)
             Box(
                 Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(6.dp)).background(Am.Button)
                     .clickable { state.edit { it.withDepthOrder(true) } },
                 Alignment.Center,
-            ) { Text("Enable depth sorting", color = Am.Accent, fontSize = 13.sp) }
+            ) { Text(tr("Enable depth sorting", "Activar orden por profundidad"), color = Am.Accent, fontSize = 13.sp) }
         }
         Spacer(Modifier.height(4.dp))
         Section("Position", Position, state, layer, active, { active = it })
@@ -121,7 +122,7 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
                 }
                 state.cameraMode = true
             }
-            Text("View", Modifier.padding(top = 6.dp), color = Am.Caption, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(tr("View", "Vista"), Modifier.padding(top = 6.dp), color = Am.Caption, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Action("Custom", true, active = !state.cameraMode) { state.cameraMode = false }
                 Action("Active camera", true, active = state.cameraMode) { state.cameraMode = true }
@@ -141,7 +142,7 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
             val fovRef = PropRef(PropRef.Kind.Child, "fov")
             val fovKeyed = layer.onKeyframe(fovRef)
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Field of view", Modifier.width(96.dp), color = Am.OnDark, fontSize = 13.sp)
+                Text(tr("Field of view", "Campo de visión"), Modifier.width(96.dp), color = Am.OnDark, fontSize = 13.sp)
                 NumberBox(
                     "${formatPlain(fov)}°", if (active == 100) Am.Accent else Am.OnDark, Modifier.width(105.dp).height(32.dp),
                     onSelect = {
@@ -181,7 +182,7 @@ internal fun ThreeDPanel(state: EditorState, layer: Layer, modifier: Modifier = 
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Camera tools", color = Am.Caption, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Camera tools", "Herramientas de cámara"), color = Am.Caption, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Text(
             "Track a flat surface with four points, then let the solver animate this camera in 3D. Stabilize locks a clip against shake.",
             Modifier.padding(top = 2.dp, bottom = 6.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 14.sp,

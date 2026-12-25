@@ -129,7 +129,7 @@ internal fun ClipBar(state: EditorState, layer: Layer?) {
             val tint = if (action.main) Am.Accent else Am.OnDark
             val target = action.tag?.let { Modifier.tutorialTarget(it) } ?: Modifier
             Column(
-                target.width(170.px).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(Am.Field).clickable { action.run() },
+                target.width(220.px).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(Am.Field).clickable { action.run() },
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {
                 Icon(action.icon, null, Modifier.size(19.dp), tint = tint)

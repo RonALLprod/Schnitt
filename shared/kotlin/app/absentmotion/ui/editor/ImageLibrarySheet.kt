@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -177,7 +178,7 @@ internal fun ImageLibrarySheet(state: EditorState, onClose: () -> Unit) {
                             Alignment.Center,
                         ) {
                             if (moreLoading) Text("…", color = Am.Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            else Text("Load more", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            else Text(tr("Load more", "Cargar más"), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

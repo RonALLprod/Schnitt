@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,25 +66,25 @@ internal fun PathControllersDialog(state: EditorState, mode: PointMode, open: Bo
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("ANIMATE PATH POINTS", color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("ANIMATE PATH POINTS", "ANIMAR PUNTOS DEL TRAZADO"), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text("${state.scene.layer(mode.layerId)?.label ?: "Path"} · ${existing.size} controllers", color = Am.OnDark, fontSize = 13.sp, maxLines = 1)
                 }
-                Text("CLOSE", Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onDismiss).padding(8.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(tr("CLOSE", "CERRAR"), Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onDismiss).padding(8.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Show nulls", Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
+                Text(tr("Show nulls", "Mostrar nulos"), Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
                 ThinSwitch(show) { on -> show = on; state.setPathControllersVisible(mode.layerId, on) }
             }
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Bezier tangent handles", Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
+                Text(tr("Bezier tangent handles", "Tiradores Bézier"), Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
                 ThinSwitch(handles) { on -> handles = on }
             }
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Parent to layer", Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
+                Text(tr("Parent to layer", "Vincular a una capa"), Modifier.weight(1f), color = Am.OnDark, fontSize = 13.sp)
                 ThinSwitch(parented) { on -> parented = on; scope.launch { state.setPathControllersParented(mode.layerId, on, state.sampleMs) } }
             }
             Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Controller scale", Modifier.widthIn(min = 112.dp), color = Am.OnDark, fontSize = 13.sp)
+                Text(tr("Controller scale", "Escala del controlador"), Modifier.widthIn(min = 112.dp), color = Am.OnDark, fontSize = 13.sp)
                 ThinSlider(scale, { scale = it; state.setPathControllerScale(mode.layerId, it) }, Modifier.weight(1f), valueRange = 0.2f..3f)
                 Text("${(scale * 100).toInt()}%", Modifier.padding(start = 8.dp), color = Am.OnDarkDim, fontSize = 10.sp)
             }

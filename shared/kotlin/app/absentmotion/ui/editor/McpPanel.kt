@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -123,7 +124,7 @@ internal fun McpPanel(state: EditorState) {
                         Icon(PanelIcons.Bot, null, Modifier.size(20.dp), tint = Am.Accent)
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text("AI AGENT", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("AI AGENT", "AGENTE DE IA"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text("Direct AI agent · full project control", color = Am.OnDarkDim, fontSize = 10.sp)
                     }
                     Box(Modifier.size(32.dp).clip(CircleShape).background(Am.Button).clickable { state.mcpOpen = false }, Alignment.Center) {
@@ -188,28 +189,28 @@ private fun SetupAgent(
     saved: Boolean, onSave: () -> Unit, onRemove: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("CONNECT AI PROVIDER", color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("CONNECT AI PROVIDER", "CONECTAR PROVEEDOR DE IA"), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Text(
             "Use your own API key for the selected provider. It is encrypted with Android Keystore and is only sent to that provider's API. It is never written to the project, logs, backups or the local MCP server.",
             Modifier.padding(top = 6.dp, bottom = 14.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp,
         )
-        Text("PROVIDER", color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("PROVIDER", "PROVEEDOR"), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((value, label) in listOf("gemini" to "Gemini", "claude" to "Claude", "deepseek" to "DeepSeek", "openai" to "OpenAI", "custom" to "Custom")) {
                 Tab(label.uppercase(), provider == value) { onProvider(value) }
             }
         }
         if (provider == "custom") {
-            Text("BASE URL", Modifier.padding(top = 10.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(tr("BASE URL", "URL BASE"), Modifier.padding(top = 10.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             BasicTextField(
                 value = baseUrlDraft, onValueChange = onBaseUrl, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Am.Field).padding(horizontal = 10.dp, vertical = 9.dp),
                 textStyle = TextStyle(color = Am.OnDark, fontSize = 11.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(Am.Accent),
                 decorationBox = { inner -> Box { if (baseUrlDraft.isEmpty()) Text("https://your-gateway/v1", color = Am.Caption, fontSize = 11.sp, fontFamily = FontFamily.Monospace); inner() } },
             )
-            Text("Any OpenAI-compatible endpoint works.", Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, lineHeight = 12.sp)
+            Text(tr("Any OpenAI-compatible endpoint works.", "Sirve cualquier servidor compatible con OpenAI."), Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, lineHeight = 12.sp)
         }
-        Text("API KEY", color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("API KEY", "CLAVE API"), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Am.Field).padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value = keyDraft, onValueChange = onKey, modifier = Modifier.weight(1f), singleLine = true,
@@ -223,7 +224,7 @@ private fun SetupAgent(
             )
             Text(if (show) "HIDE" else "SHOW", Modifier.padding(start = 8.dp).clickable(onClick = toggleShow), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
-        Text("MODEL", Modifier.padding(top = 12.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("MODEL", "MODELO"), Modifier.padding(top = 12.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         BasicTextField(
             value = modelDraft, onValueChange = onModel, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Am.Field).padding(horizontal = 10.dp, vertical = 9.dp),
@@ -236,7 +237,7 @@ private fun SetupAgent(
             if (saved) Action("REMOVE", enabled = true, onClick = onRemove, quiet = true)
         }
         Spacer(Modifier.height(12.dp))
-        Text("The agent can read and edit layers, keyframes, expressions, effects, media, audio, text and the full project XML. You can also attach a reference video and ask it to recreate the whole edit.", color = Am.OnDarkDim, fontSize = 10.sp, lineHeight = 14.sp)
+        Text(tr("The agent can read and edit layers, keyframes, expressions, effects, media, audio, text and the full project XML. You can also attach a reference video and ask it to recreate the whole edit.", "El agente puede leer y editar capas, fotogramas clave, expresiones, efectos, medios, audio, texto y el XML del proyecto. También puedes adjuntar un video de referencia y pedirle que recree la edición."), color = Am.OnDarkDim, fontSize = 10.sp, lineHeight = 14.sp)
     }
 }
 
@@ -250,12 +251,12 @@ private fun AgentChat(
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (AiAgent.busy) Am.Accent else Color(0xFF4CD07D)))
             Text(if (AiAgent.busy) AiAgent.status.ifBlank { "Working…" } else "Ready · $model", Modifier.padding(start = 7.dp).weight(1f), color = Am.OnDarkDim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("KEY OK", color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(tr("KEY OK", "CLAVE CORRECTA"), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         if (messages.isEmpty()) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp)) {
-                Text("What should we make?", color = Am.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Ask for edits, effects, titles, animation, audio work, a full project rebuild, or attach a reference video to replicate.", Modifier.padding(top = 6.dp, bottom = 18.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
+                Text(tr("What should we make?", "¿Qué hacemos?"), color = Am.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Ask for edits, effects, titles, animation, audio work, a full project rebuild, or attach a reference video to replicate.", "Pide cortes, efectos, títulos, animación, audio, rehacer el proyecto o adjunta un video de referencia para imitarlo."), Modifier.padding(top = 6.dp, bottom = 18.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
                 for (prompt in listOf(
                     "Make a punchy 10-second kinetic type intro using this project's title.",
                     "Review the whole project and fix timing, empty gaps and weak transitions.",
@@ -288,7 +289,7 @@ private fun AgentChat(
                 textStyle = TextStyle(color = Am.OnDark, fontSize = 12.sp, lineHeight = 17.sp), cursorBrush = SolidColor(Am.Accent),
                 maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Tell the agent what to change…", color = Am.Caption, fontSize = 12.sp); inner() } },
+                decorationBox = { inner -> Box { if (draft.isEmpty()) Text(tr("Tell the agent what to change…", "Dile al agente qué cambiar…"), color = Am.Caption, fontSize = 12.sp); inner() } },
             )
             Spacer(Modifier.size(7.dp))
             Box(
@@ -342,7 +343,7 @@ private fun ServerTab(
             val context = LocalContext.current
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Simple connect URL", color = Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Simple connect URL", "URL de conexión simple"), color = Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "One copy-paste URL with the token built in — no certificate or header setup in Claude/Codex clients on this network. Plain HTTP, so prefer HTTPS mode for anything sensitive.",
                         color = Am.OnDarkDim, fontSize = 10.sp, lineHeight = 14.sp,
@@ -389,8 +390,8 @@ private fun ServerTab(
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Ask before every edit", color = Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Confirm each non-read tool call in the editor", color = Am.OnDarkDim, fontSize = 9.sp)
+                Text(tr("Ask before every edit", "Preguntar antes de cada edición"), color = Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Confirm each non-read tool call in the editor", "Confirmar cada cambio que haga en el editor"), color = Am.OnDarkDim, fontSize = 9.sp)
             }
             ThinSwitch(state.settings.mcpAskEveryEdit, onChange = { state.settings.mcpAskEveryEdit = it })
         }
@@ -416,7 +417,7 @@ private fun ServerTab(
             Modifier.padding(top = 4.dp, bottom = 8.dp), color = Am.OnDarkDim, fontSize = 10.sp, lineHeight = 14.sp,
         )
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("TOOLS", Modifier.weight(1f), color = Am.Caption, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(tr("TOOLS", "HERRAMIENTAS"), Modifier.weight(1f), color = Am.Caption, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text("${tools.size}", color = Am.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         for ((name, description) in tools) {
@@ -472,7 +473,7 @@ private fun Value(text: String, mono: Boolean, onCopy: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f), color = Am.OnDark, fontSize = 10.sp, fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, lineHeight = 14.sp)
-        Text("COPY", Modifier.padding(start = 8.dp), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("COPY", "COPIAR"), Modifier.padding(start = 8.dp), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 

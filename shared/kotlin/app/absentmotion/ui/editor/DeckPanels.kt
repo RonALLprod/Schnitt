@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -396,7 +397,7 @@ internal fun ColorDeck(state: EditorState, modifier: Modifier = Modifier, docked
                     ) {
                         Icon(IconNodes, null, Modifier.size(16.dp), tint = Am.Accent)
                         Spacer(Modifier.width(5.dp))
-                        Text("NODES", color = Am.HomeMid, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                        Text(tr("NODES", "NODOS"), color = Am.HomeMid, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
                     }
                     nodes.forEachIndexed { nodePos, (effectIndex, panelIndex, label) ->
                         if (nodePos > 0) Icon(IconChevronRight, null, Modifier.size(14.dp), tint = Am.HomeMid.copy(alpha = 0.7f))
@@ -682,11 +683,11 @@ private fun MatchPanel(state: EditorState, layer: Layer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(IconFilm, null, Modifier.size(15.dp), tint = Am.Accent)
             Spacer(Modifier.width(6.dp))
-            Text("REFERENCE", color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(tr("REFERENCE", "REFERENCIA"), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(4.dp))
         if (refs.isEmpty()) {
-            Text("Add another media layer to match against it.", color = Am.HomeMid, fontSize = 12.sp)
+            Text(tr("Add another media layer to match against it.", "Añade otra capa de medios para igualarla."), color = Am.HomeMid, fontSize = 12.sp)
         } else {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (ref in refs) {
@@ -893,7 +894,7 @@ private fun HdrPanel(state: EditorState, layer: Layer) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("Soft clip", color = Am.HomeInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text("Highlight roll-off", color = Am.HomeMid, fontSize = 9.sp)
+                Text(tr("Highlight roll-off", "Suavizado de luces"), color = Am.HomeMid, fontSize = 9.sp)
             }
             Box(
                 Modifier.width(46.dp).height(26.dp).clip(RoundedCornerShape(50))
@@ -1067,7 +1068,7 @@ private fun HslRangeBars(state: EditorState, layer: Layer, index: Int) {
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("SATURATION", color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(tr("SATURATION", "SATURACIÓN"), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             DeckReadoutChip("%.2f–%.2f".format(satLo, satHi))
         }
         Spacer(Modifier.height(4.dp))
@@ -1112,7 +1113,7 @@ private fun QualifierPanel(state: EditorState, layer: Layer) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(IconEyedropper, null, Modifier.size(18.dp), tint = Am.Accent)
                     Spacer(Modifier.width(6.dp))
-                    Text("Tap frame to pick HSL", color = Am.HomeInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = true, modifier = Modifier.weight(1f))
+                    Text(tr("Tap frame to pick HSL", "Toca el fotograma para elegir el color"), color = Am.HomeInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = true, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
                 Box(
@@ -1188,7 +1189,7 @@ private fun QualifierPanel(state: EditorState, layer: Layer) {
                         }
                     }.padding(vertical = 7.dp),
                 Alignment.Center,
-            ) { Text("Invert", color = if (inv) Am.OnAccent else Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false) }
+            ) { Text(tr("Invert", "Invertir"), color = if (inv) Am.OnAccent else Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false) }
         }
         Spacer(Modifier.height(8.dp))
         DeckSliderRow("Hue Center", deckValue(layer, index, "hueC", 210f), 0f..360f, reset = 210f, onFinished = { state.endGesture() }, state = state, layer = layer, keyRef = PropRef.effect(index, "hueC"), fallback = "0") { deckSet(state, layer, index, "hueC", "angle", it) }
@@ -1278,7 +1279,7 @@ private fun EnsureEffectRow(state: EditorState, layer: Layer, index: Int, defini
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = 2, lineHeight = 16.sp)
-            Text("Node not added", color = Am.HomeMid, fontSize = 10.sp, softWrap = true)
+            Text(tr("Node not added", "Nodo sin añadir"), color = Am.HomeMid, fontSize = 10.sp, softWrap = true)
         }
         Box(
             Modifier.clip(RoundedCornerShape(50)).background(Am.Accent).clickable {
@@ -1289,7 +1290,7 @@ private fun EnsureEffectRow(state: EditorState, layer: Layer, index: Int, defini
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(IconPlusMark, null, Modifier.size(13.dp), tint = Am.OnAccent)
                 Spacer(Modifier.width(4.dp))
-                Text("ADD", color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(tr("ADD", "AÑADIR"), color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -2081,7 +2082,7 @@ internal fun ScopesPanel(state: EditorState, layer: Layer) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(IconScopes, null, Modifier.size(28.dp), tint = Am.HomeMid)
                     Spacer(Modifier.height(6.dp))
-                    Text("Reading frame…", color = Am.HomeMid, fontSize = 11.sp)
+                    Text(tr("Reading frame…", "Leyendo fotograma…"), color = Am.HomeMid, fontSize = 11.sp)
                 }
             }
             return@Column
@@ -2785,7 +2786,7 @@ private fun CurvesPanel(state: EditorState, layer: Layer) {
                 }
             }
         }
-        Text("Drag points to reshape.", color = Am.Caption, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(tr("Drag points to reshape.", "Arrastra los puntos para dar forma."), color = Am.Caption, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -2813,7 +2814,7 @@ private fun WarperPanel(state: EditorState, layer: Layer) {
                     onDragEnd = { state.endGesture() },
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("CENTER", color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                Text(tr("CENTER", "CENTRO"), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
                 DeckReadoutChip("%.0f° · %.2f".format(deckValue(layer, index, "hueC", 150f), deckValue(layer, index, "amount", 0.7f)))
             }
         }
@@ -2958,7 +2959,7 @@ private fun SpacePanel(state: EditorState, layer: Layer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(IconSearchBadge, null, Modifier.size(14.dp), tint = Am.Accent)
                         Spacer(Modifier.width(6.dp))
-                        Text("Read metadata", color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                        Text(tr("Read metadata", "Leer metadatos"), color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, softWrap = false)
                     }
                 }
                 }
@@ -3090,7 +3091,7 @@ private fun MeterBridge(state: EditorState, dockedRight: Boolean = false, reserv
                 Icon(IconSpeaker, null, Modifier.size(24.dp), tint = Am.Accent)
                 if (!compactH) {
                     Spacer(Modifier.height(4.dp))
-                    Text("MAIN", color = Am.HomeMid, fontSize = 8.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                    Text(tr("MAIN", "PRINCIPAL"), color = Am.HomeMid, fontSize = 8.sp, fontWeight = FontWeight.Bold, softWrap = false)
                 }
             }
         }
@@ -3195,7 +3196,7 @@ internal fun MixerStrips(state: EditorState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(IconMixer, null, Modifier.size(24.dp), tint = Am.Accent)
             Spacer(Modifier.width(8.dp))
-            Text("Mixer", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false)
+            Text(tr("Mixer", "Mezclador"), color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = false)
             Spacer(Modifier.width(8.dp))
             DeckReadoutChip("${tracks.size} CH", IconAudioWave)
         }
@@ -4005,7 +4006,7 @@ private fun FairlightExtras(state: EditorState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(IconStarPreset, null, Modifier.size(15.dp), tint = Am.Accent)
                 Spacer(Modifier.width(6.dp))
-                Text("PRESETS", color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(tr("PRESETS", "AJUSTES"), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -4019,7 +4020,7 @@ private fun FairlightExtras(state: EditorState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(IconMic, null, Modifier.size(15.dp), tint = Am.Accent)
                 Spacer(Modifier.width(6.dp))
-                Text("VOICE PRESETS", color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                Text(tr("VOICE PRESETS", "AJUSTES DE VOZ"), color = Am.HomeInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, softWrap = false)
             }
             Spacer(Modifier.height(4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -4061,7 +4062,7 @@ private fun FairlightExtras(state: EditorState) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(IconCheckMark, null, Modifier.size(16.dp), tint = Am.Accent)
                             Spacer(Modifier.width(4.dp))
-                            Text("Apply", color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Apply", "Aplicar"), color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.width(6.dp))
@@ -4072,7 +4073,7 @@ private fun FairlightExtras(state: EditorState) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(IconTrash, null, Modifier.size(16.dp), tint = Color(0xFFE5484D))
                             Spacer(Modifier.width(4.dp))
-                            Text("Delete", color = Color(0xFFE5484D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Delete", "Eliminar"), color = Color(0xFFE5484D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -4148,7 +4149,7 @@ private fun FairlightExtras(state: EditorState) {
         run {
             val tracks = state.scene.layers.filter { it.kind == "audio" || it.mediaFill?.video == true }
             if (tracks.isEmpty()) {
-                Text("No audio tracks yet — record or add one above.", color = Am.HomeMid, fontSize = 12.sp)
+                Text(tr("No audio tracks yet — record or add one above.", "Aún no hay pistas de audio: graba o añade una arriba."), color = Am.HomeMid, fontSize = 12.sp)
             } else {
                 for (t in tracks) {
                     val media = t.mediaFill?.let { state.scene.media(it.uri) }
@@ -4253,7 +4254,7 @@ private fun BusSection(state: EditorState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(IconCheckMark, null, Modifier.size(14.dp), tint = Am.OnAccent)
                 Spacer(Modifier.width(6.dp))
-                Text("Apply bus gains", color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                Text(tr("Apply bus gains", "Aplicar ganancias del bus"), color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, softWrap = false)
             }
         }
         Text(
@@ -4524,7 +4525,7 @@ private fun NodeGraphPanel(state: EditorState, layer: Layer, onJump: (Int) -> Un
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(IconTrash, null, Modifier.size(15.dp), tint = if (canMove) Color.White else Am.HomeMid)
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete", color = if (canMove) Color.White else Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Delete", "Eliminar"), color = if (canMove) Color.White else Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (canMove) DeckReadoutChip(nodes.firstOrNull { it.effectIndex == selected }?.label?.take(12) ?: "", IconNodes)
@@ -4533,7 +4534,7 @@ private fun NodeGraphPanel(state: EditorState, layer: Layer, onJump: (Int) -> Un
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(IconPlusMark, null, Modifier.size(14.dp), tint = Am.Accent)
             Spacer(Modifier.width(6.dp))
-            Text("ADD NODE", color = Am.HomeInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(tr("ADD NODE", "AÑADIR NODO"), color = Am.HomeInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         Row(
@@ -4735,7 +4736,7 @@ private fun LutPanel(state: EditorState, layer: Layer) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(IconGradientColumns, null, Modifier.size(15.dp), tint = Am.OnAccent)
                     Spacer(Modifier.width(6.dp))
-                    Text("Pick .cube", color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Pick .cube", "Elegir .cube"), color = Am.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (lutName.isNotBlank()) {
@@ -4886,7 +4887,7 @@ private fun LutPanel(state: EditorState, layer: Layer) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(IconShareNodes, null, Modifier.size(15.dp), tint = Am.Accent)
                     Spacer(Modifier.width(6.dp))
-                    Text("Export .cube", color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Export .cube", "Exportar .cube"), color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

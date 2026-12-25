@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -132,7 +133,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
                 item(key = "community-header") {
                     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Community", Modifier.weight(1f), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Community", "Comunidad"), Modifier.weight(1f), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("AbsentMotion community", color = Am.HomeDim, fontSize = 10.sp)
                         }
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -159,7 +160,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
                     }
                 }
                 item(key = "presets-header") {
-                    Text("Built-in presets", Modifier.padding(top = 12.dp), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Built-in presets", "Ajustes incluidos"), Modifier.padding(top = 12.dp), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
                 items(shown, key = { it.id }) { preset ->
                     PresetCard(preset, catalog) { if (catalog != null) onUse(buildScene(preset, catalog)) }

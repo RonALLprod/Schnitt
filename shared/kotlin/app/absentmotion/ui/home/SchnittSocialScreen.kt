@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
@@ -1410,7 +1411,7 @@ private fun PostCard(
                 Icon(HomeIcons.More, null, Modifier.size(20.dp).clickable { menuOpen = true }.padding(horizontal = 4.dp, vertical = 4.dp), tint = Am.HomeMid)
                 androidx.compose.material3.DropdownMenu(menuOpen, { menuOpen = false }, containerColor = Am.Card) {
                   CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Am.HomeInk) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Share", color = Am.HomeInk) }, onClick = { menuOpen = false; share() })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Share", "Compartir"), color = Am.HomeInk) }, onClick = { menuOpen = false; share() })
                     if (post.media != null) androidx.compose.material3.DropdownMenuItem(
                         text = { Text(stringResource(R.string.social_save_to_gallery), color = Am.HomeInk) },
                         onClick = { menuOpen = false; saveMediaToGallery() },
@@ -1543,7 +1544,7 @@ private fun PostCard(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(Icons.Filled.Share, null, Modifier.size(17.dp), tint = Am.HomeMid)
-                Text("Share", color = Am.HomeMid, fontSize = 13.sp)
+                Text(tr("Share", "Compartir"), color = Am.HomeMid, fontSize = 13.sp)
             }
             if (false) Text(
                 "💬 " + post.comments,
@@ -1632,7 +1633,7 @@ private fun ReportDialog(kind: String, id: String, onClose: () -> Unit) {
             }
         },
         confirmButton = {},
-        dismissButton = { Text("Cancel", modifier = Modifier.clickable { onClose() }.padding(10.dp), color = Am.HomeMid) },
+        dismissButton = { Text(tr("Cancel", "Cancelar"), modifier = Modifier.clickable { onClose() }.padding(10.dp), color = Am.HomeMid) },
     )
 }
 
@@ -1851,7 +1852,7 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                         }
                     }
                     if (cursor != null) item(key = "more-comments") {
-                        Text("Load more", color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { load(false) }.padding(12.dp))
+                        Text(tr("Load more", "Cargar más"), color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { load(false) }.padding(12.dp))
                     }
                 }
             }
@@ -2163,7 +2164,7 @@ private fun ProfileListDialog(profileId: String, kind: String, onClose: () -> Un
                         }
                     }
                     if (cursor != null) item(key = "more-people") {
-                        Text("Load more", color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { loadMore() }.padding(12.dp))
+                        Text(tr("Load more", "Cargar más"), color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { loadMore() }.padding(12.dp))
                     }
                 }
             }
@@ -2366,7 +2367,7 @@ private fun NotificationsDialog(onClose: () -> Unit, onOpenPost: (String) -> Uni
                         }
                     }
                     if (cursor != null) item(key = "more-notices") {
-                        Text("Load more", color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { load(false) }.padding(12.dp))
+                        Text(tr("Load more", "Cargar más"), color = Am.Accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { load(false) }.padding(12.dp))
                     }
                 }
             }
@@ -2583,7 +2584,7 @@ private fun AccountDialog(me: SchnittMe?, onClose: () -> Unit, onOpenProfile: (S
             title = { Text(stringResource(R.string.social_delete_account)) },
             text = { Text(stringResource(R.string.social_delete_account_body)) },
             confirmButton = {
-                Text("Delete", color = Color(0xFFE5484D), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                Text(tr("Delete", "Eliminar"), color = Color(0xFFE5484D), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                     showDelete = false
                     scope.launch(Dispatchers.IO) {
                         runCatching { SchnittAuthApi.deleteAccount(SchnittSession.token) }
@@ -2592,7 +2593,7 @@ private fun AccountDialog(me: SchnittMe?, onClose: () -> Unit, onOpenProfile: (S
                     }
                 }.padding(10.dp))
             },
-            dismissButton = { Text("Cancel", modifier = Modifier.clickable { showDelete = false }.padding(10.dp), color = Am.HomeMid) },
+            dismissButton = { Text(tr("Cancel", "Cancelar"), modifier = Modifier.clickable { showDelete = false }.padding(10.dp), color = Am.HomeMid) },
         )
     }
 }

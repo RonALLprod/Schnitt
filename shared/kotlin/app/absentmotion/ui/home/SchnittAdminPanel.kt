@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -200,7 +201,7 @@ internal fun SchnittAdminPanel(onClose: () -> Unit) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(loadError, color = Am.HomeMid, fontSize = 14.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text("Retry", color = Am.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { loadError = ""; load() }.padding(10.dp))
+                        Text(tr("Retry", "Reintentar"), color = Am.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { loadError = ""; load() }.padding(10.dp))
                     }
                 }
             } else {
@@ -563,7 +564,7 @@ private fun AdminBadges(onChanged: () -> Unit) {
                     }
                 }.padding(horizontal = 16.dp, vertical = 10.dp),
                 Alignment.Center,
-            ) { Text("Search", color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(tr("Search", "Buscar"), color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
         if (searched && results.isEmpty()) {
             Text(stringResource(R.string.admin_badges_none), color = Am.HomeMid, fontSize = 14.sp)

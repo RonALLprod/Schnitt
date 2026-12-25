@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -2477,7 +2478,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 color = Am.HomeMid, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(14.dp))
-            Text("UPSCALE FIRST (OPTIONAL)", color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(tr("UPSCALE FIRST (OPTIONAL)", "ESCALAR PRIMERO (OPCIONAL)"), color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Chips(listOf("Off", "GM Anime", "GM Soul"), upscaleChoice, busy == null) { upscaleChoice = it }
             if (upscaleChoice > 0) {
@@ -2521,7 +2522,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("ENCODER PRESET (RE-ENCODE ONLY)", color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(tr("ENCODER PRESET (RE-ENCODE ONLY)", "AJUSTE DEL CODIFICADOR (SOLO AL RECODIFICAR)"), color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Chips(EncPresets.map { it.label }, encPreset, busy == null) { encPreset = it }
             if (encPreset > 0) {
@@ -2640,17 +2641,17 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 val chosen = coverMs
                 if (chosen == null) {
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Am.Card).clickable { coverMs = previewPosMs }.padding(horizontal = 14.dp, vertical = 8.dp), Alignment.Center) {
-                        Text("Use frame as cover", color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Use frame as cover", "Usar como portada"), color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Am.Accent).padding(horizontal = 14.dp, vertical = 8.dp), Alignment.Center) {
                         Text("Cover at " + fmtClock(chosen), color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Am.Card).clickable { coverMs = null }.padding(horizontal = 12.dp, vertical = 8.dp), Alignment.Center) {
-                        Text("Reset", color = Am.HomeInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Reset", "Restablecer"), color = Am.HomeInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Scrub to a frame, then set it as the post cover.", color = Am.HomeMid, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(tr("Scrub to a frame, then set it as the post cover.", "Ve a un fotograma y úsalo como portada."), color = Am.HomeMid, fontSize = 11.sp, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             TikField(stringResource(R.string.tiktok_caption), caption) { caption = it.take(2200) }
@@ -4596,7 +4597,7 @@ private fun TikTokCheckPane(appSettings: AppSettings?, original: TikProbeFull?, 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(HomeIcons.Download, null, Modifier.size(18.dp), tint = Am.Accent)
                             Spacer(Modifier.width(8.dp))
-                            Text("Download video permanently", color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Download video permanently", "Descargar el video para siempre"), color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

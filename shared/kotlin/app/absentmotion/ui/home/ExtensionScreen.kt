@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.app.Activity
 import android.content.ContextWrapper
 import android.net.Uri
@@ -83,7 +84,7 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
     ToolSheet(
         stringResource(R.string.tools_extensions), onClose,
         bottom = {
-            if (importing) Text("Reading extension…", Modifier.padding(horizontal = 16.dp), color = Am.HomeDim, fontSize = 13.sp)
+            if (importing) Text(tr("Reading extension…", "Leyendo extensión…"), Modifier.padding(horizontal = 16.dp), color = Am.HomeDim, fontSize = 13.sp)
             if (changed) {
                 Spacer(Modifier.height(8.dp))
                 BigButton(stringResource(R.string.extension_restart_to_apply), Modifier.fillMaxWidth().padding(horizontal = 16.dp), HomeIcons.Download) {
@@ -201,7 +202,7 @@ private fun ExtensionCard(
                     "Remove", color = Am.HomeAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.clickable { store.remove(extension.id); onChanged() },
                 )
-                if (extension.bundled) Text("Bundled example", color = Am.HomeDim, fontSize = 12.sp)
+                if (extension.bundled) Text(tr("Bundled example", "Ejemplo incluido"), color = Am.HomeDim, fontSize = 12.sp)
                 Text(
                     extension.manifest.capabilities.joinToString(" · ").ifBlank { "declarative extension" },
                     color = Am.HomeFaint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

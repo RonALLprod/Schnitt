@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
@@ -154,8 +155,8 @@ internal fun PluginSheet(state: EditorState, onClose: () -> Unit) {
     if (passwordOpen) {
         Dialog({ passwordOpen = false; pendingUri = null }, DialogProperties(usePlatformDefaultWidth = true)) {
             Column(Modifier.width(340.dp).clip(RoundedCornerShape(18.dp)).background(Am.Panel).padding(18.dp)) {
-                Text("Encrypted plug-in", color = Am.OnDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Enter the archive password to continue reading the plug-in.", Modifier.padding(top = 6.dp), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(tr("Encrypted plug-in", "Plugin cifrado"), color = Am.OnDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Enter the archive password to continue reading the plug-in.", "Escribe la contraseña del archivo para seguir leyendo el plugin."), Modifier.padding(top = 6.dp), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 17.sp)
                 BasicTextField(
                     value = password,
                     onValueChange = { password = it; passwordWrong = false },
@@ -164,9 +165,9 @@ internal fun PluginSheet(state: EditorState, onClose: () -> Unit) {
                     cursorBrush = SolidColor(Am.Accent),
                     modifier = Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(Am.Well).padding(horizontal = 10.dp, vertical = 9.dp),
                 )
-                if (passwordWrong) Text("Wrong password. Try again.", Modifier.padding(top = 7.dp), color = Am.Warning, fontSize = 12.sp)
+                if (passwordWrong) Text(tr("Wrong password. Try again.", "Contraseña incorrecta. Inténtalo de nuevo."), Modifier.padding(top = 7.dp), color = Am.Warning, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End) {
-                    Text("Cancel", Modifier.clickable { passwordOpen = false; pendingUri = null }.padding(8.dp), color = Am.OnDarkDim, fontSize = 13.sp)
+                    Text(tr("Cancel", "Cancelar"), Modifier.clickable { passwordOpen = false; pendingUri = null }.padding(8.dp), color = Am.OnDarkDim, fontSize = 13.sp)
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Am.Accent).clickable {
                         val uri = pendingUri ?: return@clickable
@@ -174,7 +175,7 @@ internal fun PluginSheet(state: EditorState, onClose: () -> Unit) {
                         beginImport(uri, password)
                         pendingUri = null
                     }.padding(horizontal = 14.dp), Alignment.Center) {
-                        Text("Continue", color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Continue", "Continuar"), color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -294,7 +295,7 @@ private fun PluginDetail(state: EditorState, plugin: Plugin, catalog: EffectCata
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Layer", color = Am.OnDarkDim, fontSize = 11.sp)
+            Text(tr("Layer", "Capa"), color = Am.OnDarkDim, fontSize = 11.sp)
             Box(Modifier.padding(start = 8.dp)) {
                 Text(
                     state.scene.layer(targetId)?.label?.ifBlank { state.scene.layer(targetId)?.kind.orEmpty() } ?: "Select",
@@ -340,7 +341,7 @@ private fun PluginDetail(state: EditorState, plugin: Plugin, catalog: EffectCata
                 .clickable(enabled = generated != null) { apply(generated?.id.orEmpty()) },
             Alignment.Center,
         ) { Text(if (generated == null) "Preparing shader…" else stringResource(R.string.plugins_apply), color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-        Text("Generated Android effect", Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp), color = Am.OnDarkDim, fontSize = 12.sp)
+        Text(tr("Generated Android effect", "Efecto generado para Android"), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp), color = Am.OnDarkDim, fontSize = 12.sp)
         Column(
             Modifier.then(if (plugin.panel) Modifier.heightIn(max = 280.dp) else Modifier.weight(1f)).fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
@@ -372,7 +373,7 @@ private fun PluginDetail(state: EditorState, plugin: Plugin, catalog: EffectCata
 @Composable
 private fun PluginParameterList(definition: app.absentmotion.effects.EffectDefinition, values: MutableMap<String, String>) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text("Properties", Modifier.padding(top = 4.dp, bottom = 4.dp), color = Am.OnDarkDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Properties", "Propiedades"), Modifier.padding(top = 4.dp, bottom = 4.dp), color = Am.OnDarkDim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         definition.params.take(40).forEach { param ->
             when (param.kind) {
                 "switch" -> {

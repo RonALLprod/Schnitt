@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.background
@@ -64,14 +65,14 @@ fun DebugLogScreen(onClose: () -> Unit) {
                             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Schnitt debug log", text))
                         }.padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Copy all", color = Am.OnNavy, fontSize = 14.sp) }
+                    ) { Text(tr("Copy all", "Copiar todo"), color = Am.OnNavy, fontSize = 14.sp) }
                     Box(
                         Modifier.height(38.dp).clip(RoundedCornerShape(13.dp)).background(Am.Accent).clickable {
                             cleared++
                             scope.launch(Dispatchers.IO) { DebugLog.clear(context) }
                         }.padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Clear", color = Am.OnAccent, fontSize = 14.sp) }
+                    ) { Text(tr("Clear", "Limpiar"), color = Am.OnAccent, fontSize = 14.sp) }
                 }
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {

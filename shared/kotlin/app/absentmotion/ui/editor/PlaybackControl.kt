@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +132,7 @@ private fun PrerenderSection(state: EditorState, context: android.content.Contex
             Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(if (adaptive) Am.Accent else Am.Well)
                 .clickable { state.settings.adaptivePreview = !adaptive }.padding(horizontal = 8.dp),
             Alignment.Center,
-        ) { Text("Adaptive", color = if (adaptive) Am.OnAccent else Am.OnDark, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(tr("Adaptive", "Adaptativo"), color = if (adaptive) Am.OnAccent else Am.OnDark, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         val loop = state.settings.loopingPlay
         Box(
             Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(if (loop) Am.Accent else Am.Well)

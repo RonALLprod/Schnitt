@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context as AndroidContext
@@ -451,7 +452,7 @@ internal fun CollabPanel(state: EditorState) {
                 Spacer(Modifier.height(14.dp))
 
                 if (!live) {
-                    Text("HOST — SAME WI-FI (PINNED TLS)", color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("HOST — SAME WI-FI (PINNED TLS)", "ANFITRIÓN: MISMA WI-FI (TLS)"), color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.collab_link_hint), color = Am.Caption, fontSize = 12.sp, lineHeight = 16.sp)
                     Spacer(Modifier.height(10.dp))
@@ -471,12 +472,12 @@ internal fun CollabPanel(state: EditorState) {
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("NEARBY HOSTS", color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(tr("NEARBY HOSTS", "ANFITRIONES CERCANOS"), color = Am.HomeMid, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Box(
                             Modifier.clip(RoundedCornerShape(50)).background(Am.Card)
                                 .clickable { CollabRuntime.discover(context) }.padding(horizontal = 14.dp, vertical = 8.dp),
                             Alignment.Center,
-                        ) { Text("Refresh", color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text(tr("Refresh", "Actualizar"), color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
                     for ((deviceName, deviceUrl) in CollabRuntime.discovered) {
                         Box(

@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -91,7 +92,7 @@ internal fun FloatingCard(storageKey: String, onMinimize: () -> Unit, content: @
                     Box(Modifier.weight(1f).fillMaxHeight().pointerInput(storageKey) {
                         detectDragGestures(onDragEnd = { save() }) { change, amount -> change.consume(); drag(amount.x, amount.y) }
                     }, contentAlignment = Alignment.CenterStart) {
-                        Text("Drag", color = Am.OnDarkDim, fontSize = 10.sp)
+                        Text(tr("Drag", "Arrastra"), color = Am.OnDarkDim, fontSize = 10.sp)
                     }
                     Text("↺", Modifier.clickable { reset() }.pad(4.dp), color = Am.OnDarkDim, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("—", Modifier.clickable { onMinimize() }.pad(4.dp), color = Am.OnDarkDim, fontSize = 16.sp, fontWeight = FontWeight.Bold)

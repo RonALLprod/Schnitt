@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor.panels
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +111,7 @@ internal fun ExpressionDialog(state: EditorState) {
         ) {
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.clip(CircleShape).background(Am.Accent.copy(alpha = 0.15f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                        Text("EXPRESSION", color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("EXPRESSION", "EXPRESIÓN"), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("  ${state.expressionLabel}", Modifier.weight(1f), color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Box(Modifier.clip(CircleShape).clickable { state.expressionOpen = false }.padding(6.dp), Alignment.Center) {
@@ -284,11 +285,11 @@ internal fun ExpressionDialog(state: EditorState) {
                     Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Am.Caption, fontSize = 10.sp, lineHeight = 14.sp,
                 )
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (stored != null) Text("REMOVE", Modifier.clickable { state.removeExpression() }.padding(horizontal = 12.dp, vertical = 9.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (stored != null) Text(tr("REMOVE", "QUITAR"), Modifier.clickable { state.removeExpression() }.padding(horizontal = 12.dp, vertical = 9.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Text("CANCEL", Modifier.clip(RoundedCornerShape(7.dp)).clickable { state.expressionOpen = false }.padding(horizontal = 12.dp, vertical = 9.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("CANCEL", "CANCELAR"), Modifier.clip(RoundedCornerShape(7.dp)).clickable { state.expressionOpen = false }.padding(horizontal = 12.dp, vertical = 9.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Am.Accent).clickable { state.applyExpression() }.padding(horizontal = 13.dp, vertical = 9.dp)) {
-                        Text("ADD EXPRESSION", color = Am.OnAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("ADD EXPRESSION", "AÑADIR EXPRESIÓN"), color = Am.OnAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
         }

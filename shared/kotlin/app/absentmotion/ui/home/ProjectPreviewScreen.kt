@@ -1,5 +1,6 @@
 package app.absentmotion.ui.home
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -214,7 +215,7 @@ fun ProjectPreviewScreen(store: ProjectStore, engine: EngineThread, projectId: S
             item(key = "assets") {
                 if (slots.isEmpty()) {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(Am.Card).padding(14.dp)) {
-                        Text("All assets are embedded in this project.", color = Am.HomeDim, fontSize = 13.sp)
+                        Text(tr("All assets are embedded in this project.", "Todos los recursos están guardados en este proyecto."), color = Am.HomeDim, fontSize = 13.sp)
                     }
                 } else {
                     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -232,7 +233,7 @@ fun ProjectPreviewScreen(store: ProjectStore, engine: EngineThread, projectId: S
             }
             item(key = "effects_header") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Imported effects", Modifier.weight(1f), color = Am.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Imported effects", "Efectos importados"), Modifier.weight(1f), color = Am.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     val known = catalog
                     val unsupported = effectIds.filter { id -> known != null && known.find(id)?.available != true }
                     if (unsupported.isNotEmpty()) TextButton({ remapping = listOf(ImportReport(projectId, template.title, false, emptyList(), gaps = unsupported.map {
@@ -244,7 +245,7 @@ fun ProjectPreviewScreen(store: ProjectStore, engine: EngineThread, projectId: S
             if (effectIds.isEmpty()) {
                 item(key = "effects_empty") {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(Am.Card).padding(14.dp)) {
-                        Text("No layer effects found in this import.", color = Am.HomeDim, fontSize = 13.sp)
+                        Text(tr("No layer effects found in this import.", "No se encontraron efectos de capa en lo importado."), color = Am.HomeDim, fontSize = 13.sp)
                     }
                 }
             } else {

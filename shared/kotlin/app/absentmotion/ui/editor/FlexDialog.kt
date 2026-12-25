@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,21 +62,21 @@ internal fun FlexDialog(state: EditorState, ids: Set<Long>, open: Boolean, onDis
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("FLEX LAYOUT", color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("FLEX LAYOUT", "DISEÑO FLEX"), color = Am.Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text("${ids.size} layers · line and grid rig", color = Am.OnDark, fontSize = 13.sp)
                 }
-                Text("CLOSE", Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onDismiss).padding(8.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(tr("CLOSE", "CERRAR"), Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onDismiss).padding(8.dp), color = Am.OnDarkDim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Number("Spacing", spacing, 0f..200f) { spacing = it }
             Number("Padding", padding, 0f..160f) { padding = it }
             Number("Wrap width", wrap, 0f..4096f) { wrap = it }
             Number("Growth", growth, 0.25f..3f) { growth = it }
-            Text("ALIGNMENT", Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(tr("ALIGNMENT", "ALINEACIÓN"), Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             ChoiceRow(listOf("Start", "Middle", "End"), alignment) { alignment = it }
-            Text("DISTRIBUTION", Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(tr("DISTRIBUTION", "DISTRIBUCIÓN"), Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             ChoiceRow(listOf("Packed", "Between", "Around", "Evenly"), distribution) { distribution = it }
             Spacer(Modifier.height(6.dp))
-            Text("APPLY FLEX", Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Am.Accent).clickable { apply() }
+            Text(tr("APPLY FLEX", "APLICAR FLEX"), Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Am.Accent).clickable { apply() }
                 .padding(vertical = 11.dp), color = Am.OnAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
