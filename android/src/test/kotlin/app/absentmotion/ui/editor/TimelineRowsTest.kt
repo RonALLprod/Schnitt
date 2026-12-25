@@ -135,4 +135,33 @@ class TimelineRowsTest {
         ))
     }
 
+
+    @Test fun hoverDoesNotChangeSelectionWhilePickingSourcesOrDrawing() {
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            sourcePicking = true,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = true,
+            multiSelectActive = false,
+            gestureOpen = false,
+            drawingActive = true,
+            selectedId = 1L,
+            hoveredId = 2L,
+        ))
+        assertFalse(shouldSelectTimelineClipOnHover(
+            editing = false,
+            multiSelectActive = false,
+            gestureOpen = false,
+            sourcePicking = true,
+            drawingActive = true,
+            selectedId = null,
+            hoveredId = 2L,
+        ))
+    }
+
 }
