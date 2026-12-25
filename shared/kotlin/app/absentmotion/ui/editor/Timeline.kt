@@ -903,25 +903,45 @@ internal object TimelineMath {
     fun edgeMs(layer: Layer, start: Boolean): Float = (if (start) layer.startTime else layer.endTime + 1).toFloat()
 
     /**
-     * Finds the clip at the opposite side of a rolling cut. Resolve by nearest edge,
-     * not scene insertion order: overlays may contain several clips within one frame.
+     * Finds the clip at the opposite side of a rolling cut. The neighbour must be
+     * on the correct side of the cut and closest in time; scene insertion order is
+     * not a reliable proxy because overlays can be interleaved in the saved scene.
+     *
      * Audio and the magnetic main track are kept separate from other timeline layers.
+     * Equidistant candidates are ambiguous, so leave the cut unpaired rather than
+     * silently editing an arbitrary layer.
      */
     fun rollingNeighbour(from: Scene, base: Layer, start: Boolean, toleranceMs: Int): Layer? {
         if (toleranceMs < 0) return null
         val mainTrack = base.node["mainTrack"] == "true"
         val audio = base.kind == "audio"
         val target = if (start) base.startTime.toLong() else base.endTime.toLong() + 1L
-        return from.layers.asSequence()
-            .filter { it.id != base.id }
-            .filter { (it.node["mainTrack"] == "true") == mainTrack && (it.kind == "audio") == audio }
-            .map { layer ->
-                val edge = if (start) layer.endTime.toLong() + 1L else layer.startTime.toLong()
-                layer to kotlin.math.abs(edge - target)
+        var nearest: Layer? = null
+        var nearestDistance = Long.MAX_VALUE
+        var ambiguous = false
+
+        for (candidate in from.layers) {
+            if (candidate.id == base.id) continue
+            if ((candidate.node["mainTrack"] == "true") != mainTrack || (candidate.kind == "audio") != audio) continue
+
+            val edge = if (start) candidate.endTime.toLong() + 1L else candidate.startTime.toLong()
+            val offset = edge - target
+            // A start trim rolls against the preceding clip; an end trim rolls
+            // against the following clip. An overlap on the opposite side is not a cut.
+            if (start && offset > 0L || !start && offset < 0L) continue
+            val distance = kotlin.math.abs(offset)
+            if (distance > toleranceMs.toLong()) continue
+
+            when {
+                distance < nearestDistance -> {
+                    nearest = candidate
+                    nearestDistance = distance
+                    ambiguous = false
+                }
+                distance == nearestDistance -> ambiguous = true
             }
-            .filter { (_, distance) -> distance <= toleranceMs.toLong() }
-            .minByOrNull { (_, distance) -> distance }
-            ?.first
+        }
+        return nearest.takeUnless { ambiguous }
     }
 
     fun trimmedEdge(from: Scene, base: Layer, start: Boolean, wantedMs: Float): EdgeTrim {
