@@ -76,6 +76,10 @@ internal fun shouldSelectTimelineClipOnHover(
 ): Boolean = editing && !multiSelectActive && !gestureOpen && !sourcePicking && !drawingActive &&
     hoveredId != null && hoveredId != selectedId
 
+/** Keeps hover provenance until an explicit action changes the selected layer. */
+internal fun retainedHoverSelectionId(hoverSelectedId: Long?, selectedId: Long?): Long? =
+    hoverSelectedId?.takeIf { it == selectedId }
+
 /** A first click must keep a clip selected when hover selected it just before the press. */
 internal fun shouldClearDesktopSelectionOnRelease(
     plain: Boolean,
