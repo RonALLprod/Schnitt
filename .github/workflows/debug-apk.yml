@@ -1,7 +1,7 @@
 name: APK 4LL Motion
 on:
   push:
-    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul]
+    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul, fix/effect-runtime-and-xml-import]
 permissions:
   contents: write
 concurrency:
@@ -138,6 +138,7 @@ jobs:
 
   publicar:
     needs: android
+    if: github.ref == 'refs/heads/montaje-magnetico'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
