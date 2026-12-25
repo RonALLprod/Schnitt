@@ -117,6 +117,13 @@ internal fun <T, R> parallelEffectMap(items: List<T>, transform: (T) -> R): List
     }
 }
 
+internal fun resolveEffectThumbnailAlias(path: String, aliases: Map<String, String>): String {
+    var current = path
+    val seen = HashSet<String>()
+    while (seen.add(current)) current = aliases[current] ?: return current
+    return path
+}
+
 data class EffectCatalog(
     val definitions: List<EffectDefinition> = emptyList(),
     val message: String? = null,
@@ -211,6 +218,16 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
             shownAddedEffects = store.shownEffects, shownAddedCreators = store.shownCreators, mergedPacks = store.mergedPacks)
     }
 
+    private val thumbnailAliases: Map<String, String> by lazy {
+        runCatching {
+            val input = open?.invoke("thumb-aliases.json") ?: return@lazy emptyMap()
+            input.bufferedReader().use { reader ->
+                val json = JSONObject(reader.readText())
+                buildMap { json.keys().forEach { key -> put(key, json.getString(key)) } }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     // Compressed preset art is read repeatedly while the effect browser and
     // parameter sheets scroll; keep a small bounded copy of the bytes instead
     // of re-reading the pack (or the custom tool file) on every rebind.
@@ -225,10 +242,12 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
 
     fun bytes(path: String?): ByteArray? {
         if (path == null) return null
-        synchronized(bytesCache) { bytesCache[path]?.let { return it } }
-        val bytes = runCatching { (addedPictures[path]?.inputStream() ?: open?.invoke(path))?.use { it.readBytes() } }.getOrNull() ?: return null
+        val stored = addedPictures[path]
+        val resolved = if (stored != null) path else resolveEffectThumbnailAlias(path, thumbnailAliases)
+        synchronized(bytesCache) { bytesCache[resolved]?.let { return it } }
+        val bytes = runCatching { (stored?.inputStream() ?: open?.invoke(resolved))?.use { it.readBytes() } }.getOrNull() ?: return null
         synchronized(bytesCache) {
-            bytesCache.held += bytes.size - (bytesCache.put(path, bytes)?.size ?: 0)
+            bytesCache.held += bytes.size - (bytesCache.put(resolved, bytes)?.size ?: 0)
         }
         return bytes
     }
@@ -238,7 +257,8 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
         if (path == null) return false
         if (addedPictures.containsKey(path)) return true
         val source = open ?: return false
-        return runCatching { source(path).close(); true }.getOrDefault(false)
+        val resolved = resolveEffectThumbnailAlias(path, thumbnailAliases)
+        return runCatching { source(resolved).close(); true }.getOrDefault(false)
     }
 
     fun drawable(path: String?): Drawable? = bytes(path)?.let { bytes ->

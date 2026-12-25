@@ -140,4 +140,18 @@ class BundledAmEffectShadersTest {
         assertFalse("Torus must not keep an uninitialized varying", Regex("""\bvarying\b""").containsMatchIn(torus))
     }
 
+    @Test fun duplicateEffectThumbnailsResolveToExistingCanonicalAssets() {
+        val root = File("../shared/assets/effects")
+        val manifest = File(root, "thumb-aliases.json")
+        assertTrue("thumbnail alias manifest is missing", manifest.isFile)
+        val json = org.json.JSONObject(manifest.readText())
+        assertTrue("expected hundreds of duplicate thumbnail aliases", json.length() > 1_000)
+        val aliases = buildMap { json.keys().forEach { put(it, json.getString(it)) } }
+        for ((alias, canonical) in aliases) {
+            assertTrue("alias did not resolve: $alias", resolveEffectThumbnailAlias(alias, aliases) == canonical)
+            assertTrue("canonical thumbnail is missing: $canonical", File(root, canonical).isFile)
+            assertTrue("duplicate thumbnail was not removed: $alias", !File(root, alias).exists())
+        }
+    }
+
 }
