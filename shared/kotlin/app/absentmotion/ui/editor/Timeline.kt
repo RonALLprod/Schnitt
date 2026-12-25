@@ -1262,9 +1262,9 @@ private class TimelineView(val state: EditorState, density: Density, private val
             is Hit.Handle -> hit.id
             else -> null
         }
-        val stillSelectedByHover = selectableId != null &&
-            selectableId == hoverSelectedId && state.selectedId == selectableId
-        if (!stillSelectedByHover) hoverSelectedId = null
+        // Keep the origin marker while the pointer leaves the clip/window.
+        // It is cleared only when the selected id changes or an explicit action consumes it.
+        if (hoverSelectedId != null && state.selectedId != hoverSelectedId) hoverSelectedId = null
         selectableId?.takeIf { candidate ->
             shouldSelectTimelineClipOnHover(
                 editing = !state.lookOnly,
