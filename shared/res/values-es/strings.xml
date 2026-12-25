@@ -2419,7 +2419,7 @@
 
     <string name="caption_words_per_caption">Palabras por subtítulo</string>
 
-    <string name="caption_generate">Transcribir con IA</string>
+    <string name="caption_generate">Transcribir voz</string>
 
     <string name="caption_import_srt">Importar SRT</string>
 
@@ -5079,7 +5079,7 @@
 
     <string name="caption_progress">%1$s%%</string>
 
-    <string name="caption_model">Modelo de IA para voz</string>
+    <string name="caption_model">Modelo de reconocimiento de voz</string>
 
     <string name="caption_model_standard">Estándar · 264 MB</string>
 
@@ -8420,6 +8420,8 @@
     <string name="extension_description">Las extensiones son paquetes .sc que contienen solo datos: no ejecutan código ni acceden a la red o a los archivos internos de 4LL Motion.</string>
     <string name="extension_restart_note">Reinicia 4LL Motion después de instalar o cambiar una extensión. El paquete y los valores de sus propiedades se conservan.</string>
     <string name="caption_segment_edit">Editar texto</string>
+    <string name="caption_segment_split">Dividir</string>
+    <string name="caption_segment_merge">Unir con anterior</string>
     <string name="caption_segment_save">Guardar texto</string>
     <string name="caption_segment_cancel">Cancelar edición</string>
     <string name="beat_tab_montage">Montaje al ritmo</string>
