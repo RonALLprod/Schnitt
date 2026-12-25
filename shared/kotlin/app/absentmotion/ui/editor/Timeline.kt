@@ -946,7 +946,15 @@ internal object TimelineMath {
 
     fun trimmedEdge(from: Scene, base: Layer, start: Boolean, wantedMs: Float): EdgeTrim {
         val frame = nearestFrame(wantedMs, from.fps)
-        val edge = if (start) frame.coerceIn(0, from.lastShownFrame(base.endTime).coerceAtLeast(0)) else (frame - 1).coerceAtLeast(from.firstShownFrame(base.startTime)) + 1
+        val firstFrame = from.firstShownFrame(base.startTime).coerceAtLeast(0)
+        val edge = if (start) {
+            frame.coerceIn(0, from.lastShownFrame(base.endTime).coerceAtLeast(0))
+        } else {
+            // Equivalent to max(frame - 1, firstFrame) + 1, without overflowing
+            // when a pointer coordinate saturates nearestFrame at Int.MIN_VALUE.
+            maxOf(frame.toLong(), firstFrame.toLong() + 1L)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }
         val time = if (start) from.frameStart(edge) else from.frameEnd(edge - 1)
         val trimmed = from.withEdgeMotions(base, if (start) from.trimmedClip(base, time, base.endTime) else from.trimmedClip(base, base.startTime, time))
         return EdgeTrim(trimmed, edge, time, if (start) trimmed.startTime > time else trimmed.endTime < time)
