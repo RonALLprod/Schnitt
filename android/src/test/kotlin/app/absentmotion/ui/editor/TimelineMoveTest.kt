@@ -165,4 +165,30 @@ class TimelineMoveTest {
             assertEquals(VideoTiming(layer).mediaMs(offset.toDouble()), VideoTiming(moved).mediaMs(offset.toDouble()), 1e-6)
         }
     }
+
+    @Test fun trimmingAtEitherLimitKeepsAtLeastOneVisibleFrame() {
+        val clip = Layer(XmlNode("shape", mapOf("id" to "1", "startTime" to "1000", "endTime" to "1999")))
+        val scene = sceneWith(clip.node)
+
+        val startAtEnd = TimelineMath.trimmedEdge(scene, clip, start = true, wantedMs = 1_000_000f).layer
+        assertEquals(scene.frameStart(scene.lastShownFrame(clip.endTime)), startAtEnd.startTime)
+        assertTrue(scene.showsAnyFrame(startAtEnd.startTime, startAtEnd.endTime))
+
+        val endAtStart = TimelineMath.trimmedEdge(scene, clip, start = false, wantedMs = -1_000_000f).layer
+        assertEquals(scene.frameEnd(scene.firstShownFrame(clip.startTime)), endAtStart.endTime)
+        assertTrue(scene.showsAnyFrame(endAtStart.startTime, endAtStart.endTime))
+    }
+
+    @Test fun trimmingASelectionGroupKeepsTheOriginalEdgeSpacing() {
+        val first = Layer(XmlNode("shape", mapOf("id" to "1", "startTime" to "1000", "endTime" to "1999")))
+        val second = Layer(XmlNode("shape", mapOf("id" to "2", "startTime" to "3000", "endTime" to "3999")))
+        val scene = sceneWith(first.node).let { Scene(it.node.copy(children = it.node.children + second.node)) }
+
+        val trims = TimelineMath.trimmedEdges(scene, first, listOf(second), start = true, wantedMs = 1200f)
+        assertEquals(1200, trims[0].time)
+        assertEquals(3200, trims[1].time)
+        assertEquals(2000, trims[1].time - trims[0].time)
+        assertTrue(trims.all { scene.showsAnyFrame(it.layer.startTime, it.layer.endTime) })
+    }
+
 }
