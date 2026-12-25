@@ -1590,6 +1590,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     fun showTouchToolbar(id: Long, at: Offset) {
         if (deskLayout || state.lookOnly || MultiSelect.active || state.scene.layer(id)?.locked == true) return
+        if (touchToolbarLayerId != id) touchTool = TouchClipTool.Move
         touchToolbarLayerId = id
         touchToolbarAt = at
     }
