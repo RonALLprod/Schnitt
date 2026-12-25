@@ -260,4 +260,28 @@ class CaptionsTest {
             listOf("├", "╨", "αñ", "Σ╕", "Tiß", "Rom├").any(label::contains)
         })
     }
+    @Test fun manualCaptionSplitDividesTextAndTimeAndPreservesExclusions() {
+        val chunks = listOf(Chunk("Keep this part", 0, 1000), Chunk("Skip this one", 1000, 2000), Chunk("Last part", 2000, 3000))
+        val split = splitCaptionTranscript(chunks, setOf(1), 0)!!
+        assertEquals(listOf(
+            Chunk("Keep this", 0, 666),
+            Chunk("part", 666, 1000),
+            chunks[1],
+            chunks[2],
+        ), split.chunks)
+        assertEquals(setOf(2), split.excluded)
+        assertEquals(null, splitCaptionTranscript(chunks, emptySet(), 2))
+    }
+
+    @Test fun mergingCaptionsPreservesTheFullTimeRangeAndKeepsAnOmittedSegmentOmitted() {
+        val chunks = listOf(Chunk("First part", 0, 900), Chunk("Second part", 900, 1800), Chunk("Third", 1800, 2700))
+        val merged = mergeCaptionTranscript(chunks, setOf(1), 1)!!
+        assertEquals(listOf(Chunk("First part Second part", 0, 1800), chunks[2]), merged.chunks)
+        assertEquals(setOf(0), merged.excluded)
+        val next = mergeCaptionTranscript(merged.chunks, merged.excluded, 1)!!
+        assertEquals(listOf(Chunk("First part Second part Third", 0, 2700)), next.chunks)
+        assertEquals(setOf(0), next.excluded)
+        assertEquals(null, mergeCaptionTranscript(chunks, emptySet(), 0))
+    }
+
 }
