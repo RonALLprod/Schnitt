@@ -50,7 +50,7 @@ jobs:
           fi
       - name: Pruebas del remaster
         run: |
-          if ! ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --tests 'app.absentmotion.Remaster*' --tests 'app.absentmotion.MainTrackTest' --tests 'app.absentmotion.effects.TwinShaderImportTest' --tests 'app.absentmotion.ui.editor.TimelineRowsTest' --tests 'app.absentmotion.ai.CaptionsTest' --tests 'app.absentmotion.i18n.AppLanguageTest' --no-daemon > test.log 2>&1; then
+          if ! ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --tests 'app.absentmotion.Remaster*' --tests 'app.absentmotion.MainTrackTest' --tests 'app.absentmotion.effects.TwinShaderImportTest' --tests 'app.absentmotion.ui.editor.TimelineRowsTest' --tests 'app.absentmotion.ui.editor.TimelineMoveTest' --tests 'app.absentmotion.ai.CaptionsTest' --tests 'app.absentmotion.i18n.AppLanguageTest' --no-daemon > test.log 2>&1; then
             grep -E 'FAILED|Test.*>|AssertionError|Exception|What went wrong' -A3 test.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
             echo
             exit 1
