@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import app.absentmotion.R
-import android.provider.OpenableColumns
 import app.absentmotion.effects.AmEffectImporter
 import app.absentmotion.effects.isAlightEffectSource
 import app.absentmotion.effects.sameAddedAuthor
@@ -140,8 +139,7 @@ internal class AddedEffectImport(private val context: Context, private val getEn
         var importedAlight = 0
         withContext(Dispatchers.IO) {
             for (uri in uris) {
-                val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                val name = uri.lastPathSegment
                 val mime = context.contentResolver.getType(uri)
                 if (isAlightEffectSource(name, mime)) {
                     val imported = runCatching { AmEffectImporter.import(context, uri) }.getOrNull()
