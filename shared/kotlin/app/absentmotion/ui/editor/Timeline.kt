@@ -2703,11 +2703,18 @@ private fun DrawScope.drawMagneticSeams(boundaries: List<Int>, time: TimeScale, 
     val seamWidth = 3.dp.toPx()
     val highlightWidth = 0.75.dp.toPx()
     val inset = 1.dp.toPx()
-    for (boundary in boundaries) {
-        val x = time.x(boundary.toFloat())
-        if (x < -seamWidth || x > size.width + seamWidth) continue
-        // The dark core separates touching fills; the fine edge keeps the split legible
-        // over both thumbnails and solid-colour clips without introducing a timeline gap.
+    // Boundaries are time-sorted, so binary-search the viewport instead of scanning
+    // every clip on every frame of the timeline draw loop.
+    val visible = TimelineMath.visibleFrames(
+        boundaries,
+        { time.x(it.toFloat()) },
+        -seamWidth,
+        size.width + seamWidth,
+    )
+    for (index in visible) {
+        val x = time.x(boundaries[index].toFloat())
+        // The background-coloured core separates touching fills; the fine edge keeps
+        // the split legible over thumbnails and solid clips without introducing a gap.
         drawLine(Am.TimelineBg, Offset(x, topY), Offset(x, bottomY), seamWidth)
         drawLine(
             Am.OnDark.copy(alpha = 0.68f),
