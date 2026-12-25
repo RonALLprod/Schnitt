@@ -133,6 +133,21 @@ class TimelineMoveTest {
         assertEquals(setOf(0, scene.firstShownFrame(c.startTime), scene.lastShownFrame(c.endTime) + 1), targets)
     }
 
+    @Test fun touchToolbarStaysNearTheFingerAndInsideTheViewport() {
+        val viewport = IntSize(1080, 1920)
+        val width = 252f
+        val height = 58f
+        val above = TouchEditToolbarMath.position(Offset(540f, 900f), viewport, width, height, 120f, 24f)
+        assertEquals(414, above.x)
+        assertEquals(818, above.y)
+        val below = TouchEditToolbarMath.position(Offset(540f, 100f), viewport, width, height, 120f, 24f)
+        assertEquals(124, below.y)
+        val rightEdge = TouchEditToolbarMath.position(Offset(1075f, 500f), viewport, width, height, 120f, 24f)
+        assertTrue(rightEdge.x + width <= viewport.width - 24f)
+        val leftEdge = TouchEditToolbarMath.position(Offset(1f, 500f), viewport, width, height, 120f, 24f)
+        assertEquals(24, leftEdge.x)
+    }
+
     @Test fun aSpeedRampKeepsItsMediaPositionsWhenTheClipMoves() {
         val clip = Layer(XmlNode("shape", linkedMapOf("id" to "1", "startTime" to "1000", "endTime" to "4999",
             "fillType" to "media", "fillVideo" to "content://v", "inTime" to "500")))
