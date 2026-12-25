@@ -18,6 +18,15 @@ import kotlinx.coroutines.withContext
  * Effects that are pure JavaScript with no fragment stage still need a native
  * implementation; they are never silently replaced with an unrelated shader.
  */
+internal fun isAlightEffectSource(displayName: String?, mimeType: String?): Boolean {
+    val name = displayName.orEmpty().substringAfterLast('/').lowercase()
+    if (name.endsWith(".json") || name.endsWith(".abmfx") || name.endsWith(".aureaplugin")) return false
+    val mime = mimeType.orEmpty().substringBefore(';').trim().lowercase()
+    return name.endsWith(".xml") || name.endsWith(".zip") ||
+        mime == "application/xml" || mime == "text/xml" ||
+        mime == "application/zip" || mime == "application/x-zip-compressed"
+}
+
 object AmEffectImporter {
     private const val FOLDER = "am-effects"
     private const val MaxImportBytes = 64 * 1024 * 1024
