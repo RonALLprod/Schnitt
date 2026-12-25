@@ -74,7 +74,7 @@ void main() {
         definition!!
         assertFalse(definition.params.any { it.id == "orient" })
         assertTrue(definition.sksl.orEmpty().contains("uniform float4x4 orient;"))
-        assertFalse(definition.runtimeXml().contains("name=\\"orient\\""))
+        assertFalse(definition.runtimeXml().contains("name=\"orient\""))
     }
 
     @Test fun recognisesAlightXmlAndZipButLeavesOtherEffectFormatsAlone() {
