@@ -3,6 +3,7 @@ package app.absentmotion.effects
 import android.content.Context
 import android.net.Uri
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
@@ -19,6 +20,9 @@ import kotlinx.coroutines.withContext
  */
 object AmEffectImporter {
     private const val FOLDER = "am-effects"
+    private const val MaxImportBytes = 64 * 1024 * 1024
+    private const val MaxPackEntryBytes = 16 * 1024 * 1024
+    private const val MaxPackExpandedBytes = 128L * 1024 * 1024
     private val NonAlphanumeric = Regex("[^a-z0-9]+")
     private val AutoEffects = setOf("oscillate", "oscillate2", "oscillate3", "spin", "pulsate", "pulsate2",
         "swing", "swing2", "jitter", "randomdisplace", "shake", "shake2", "scaleassist")
@@ -32,12 +36,14 @@ object AmEffectImporter {
     )
 
     suspend fun import(context: Context, uri: Uri): EffectDefinition? = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBounded(MaxImportBytes) }
+        }.getOrNull() ?: return@withContext null
         if (bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
             return@withContext importPack(context, bytes)
         }
         val text = bytes.toString(Charsets.UTF_8)
-        val def = parse(text, globals(context)) ?: return@withContext null
+        val def = parse(text, globals(context))?.takeIf { it.builds() } ?: return@withContext null
         val folder = File(context.filesDir, FOLDER).apply { mkdirs() }
         File(folder, digest(def.id).take(16) + ".xml").writeText(text)
         def.withImages(context)
@@ -53,10 +59,11 @@ object AmEffectImporter {
             temp.writeBytes(bytes)
             ZipFile(temp).use { zip ->
                 var entries = 0
+                var expandedBytes = 0L
                 for (entry in zip.entries()) {
                     if (entry.isDirectory) continue
-                    if (++entries > 2_000) break
-                    if (entry.size > 32 shl 20) continue
+                    if (++entries > 2_000) return null
+                    if (entry.size > MaxPackEntryBytes) continue
                     val original = entry.name.replace('\\', '/')
                     if (original.startsWith("/") || original.split('/').any { it == ".." }) continue
                     val relative = when {
@@ -65,9 +72,17 @@ object AmEffectImporter {
                         original.startsWith("effects/") -> original.removePrefix("effects/")
                         else -> original
                     }
-                    if (relative.endsWith(".xml", true)) {
-                        val text = zip.getInputStream(entry).bufferedReader().use { it.readText() }
-                        val parsed = runCatching { parse(text, globals(context)) }.getOrNull() ?: continue
+                    val isXml = relative.endsWith(".xml", true)
+                    val isTexture = relative.startsWith("resource/") || relative.startsWith("textures/") ||
+                        relative.endsWith(".png", true) || relative.endsWith(".webp", true) ||
+                        relative.endsWith(".jpg", true) || relative.endsWith(".jpeg", true)
+                    if (!isXml && !isTexture) continue
+                    val entryBytes = zip.getInputStream(entry).use { it.readBounded(MaxPackEntryBytes) }
+                    expandedBytes += entryBytes.size
+                    require(expandedBytes <= MaxPackExpandedBytes) { "Effect pack expands beyond the import limit" }
+                    if (isXml) {
+                        val text = entryBytes.toString(Charsets.UTF_8)
+                        val parsed = runCatching { parse(text, globals(context)) }.getOrNull()?.takeIf { it.builds() } ?: continue
                         val name = relative.substringAfterLast('/')
                         val target = File(folder, name)
                         if (target.isFile && target.readText() != text) {
@@ -76,9 +91,7 @@ object AmEffectImporter {
                             target.writeText(text)
                         }
                         if (first == null) first = parsed
-                    } else if (relative.startsWith("resource/") || relative.startsWith("textures/") ||
-                        relative.endsWith(".png", true) || relative.endsWith(".webp", true) ||
-                        relative.endsWith(".jpg", true) || relative.endsWith(".jpeg", true)) {
+                    } else {
                         // Packs nest textures under their own folder (mypack/textures/...);
                         // keep them where the effect XML looks for them.
                         val texRelative = when {
@@ -86,10 +99,9 @@ object AmEffectImporter {
                             "/resource/" in relative -> "resource/" + relative.substringAfter("/resource/")
                             else -> relative
                         }
-                        val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                        File(folder, texRelative).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+                        File(folder, texRelative).apply { parentFile?.mkdirs() }.writeBytes(entryBytes)
                         val bare = texRelative.substringAfterLast('/')
-                        if ('/' in texRelative) File(folder, bare).writeBytes(bytes)
+                        if ('/' in texRelative) File(folder, bare).writeBytes(entryBytes)
                     }
                 }
             }
@@ -111,7 +123,7 @@ object AmEffectImporter {
         val files = if (folder.isDirectory) folder.listFiles { f -> f.extension == "xml" }.orEmpty() else emptyArray()
         val stamp = files.sumOf { it.lastModified() xor it.length() }
         val custom = if (files.isEmpty()) emptyList() else customCache?.takeIf { it.first == stamp }?.second ?: files.mapNotNull { f ->
-            runCatching { parse(f.readText(), words) }.getOrNull()?.withImages(context)
+            runCatching { parse(f.readText(), words)?.withImages(context)?.takeIf { it.builds() } }.getOrNull()
         }.also { customCache = stamp to it }
         val builtIn = bundled ?: run {
             // The bundled XMLs ship in the APK and cannot change within a version,
@@ -296,6 +308,8 @@ object AmEffectImporter {
             val attrs = m.groupValues[2]
             fun attr(n: String): String? = Regex("""(?:^|\s)$n="([^"]*)"""").find(attrs)?.groupValues?.get(1)
             val id = attr("id") ?: continue
+            // Alight's <orient> is an engine-provided matrix, not an editable scalar parameter.
+            if (kind == "orient") continue
             if (kind == "texture" && id in setOf("inputImg", "comp", "image", "input", "output", "src", "hblur", "vblur", "xDistBuf", "yDistBuf",
                     "blurBuf", "downImg", "ds1", "ds2", "surfBuf", "hdist", "hstreak", "vstreak", "blurImg", "content", "edge", "rgbanoise")) continue
             val rawDefault = attr("default") ?: attr("value") ?: ""
@@ -479,6 +493,7 @@ object AmEffectImporter {
     private fun nativePasses(id: String, source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): List<Stage>? {
         // Helpers that take a sampler2D are specialised once, so every pass sees the same renamed copies.
         val clean = specializeSampler(common(expandMacros(source)))
+        val orientType = orientationUniformType(clean)
         val allTargets = passes.mapNotNull { it.target?.takeIf { t -> t.isNotBlank() && t != "image" && t != "comp" } }.distinct()
         if (!clean.contains("acPass")) {
             val images = textures - allTargets.toSet()
@@ -504,7 +519,7 @@ object AmEffectImporter {
                 stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
                 stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
                 stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-                val shader = header(params, images, twins) + targetHeader + helperCode(helpers, images, seen, allTargets - seen.toSet()) +
+                val shader = header(params, images, twins, orientation = orientType) + targetHeader + helperCode(helpers, images, seen, allTargets - seen.toSet()) +
                     "half4 main(float2 coord) {\namCoord = coord;\n" + stage + "\n}\n"
                 out += Stage(skslSafe(shader, params), pass.target?.takeIf { it.isNotBlank() })
             }
@@ -538,7 +553,7 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
             stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-            val shader = header(params, images, twins) + targetHeader + Regex("""\\bacPass\\b""").replace(helperCode(splitMain(specializeSampler(clean)).first, images, seen, targets - seen.toSet()), i.toString()) +
+            val shader = header(params, images, twins, orientation = orientType) + targetHeader + Regex("""\\bacPass\\b""").replace(helperCode(splitMain(specializeSampler(clean)).first, images, seen, targets - seen.toSet()), i.toString()) +
                 "half4 main(float2 coord) {\namCoord = coord;\n" + stage + "\n}\n"
             out += Stage(skslSafe(shader, params), passes[i].target?.takeIf { it.isNotBlank() })
         }
@@ -595,6 +610,7 @@ object AmEffectImporter {
 
     private fun translatePasses(source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): String? {
         val clean = common(expandMacros(source))
+        val orientType = orientationUniformType(clean)
         if (clean.contains("acPass")) return null
         val main = Regex("""void\s+main\s*\(\s*\)\s*\{""").find(clean) ?: return null
         val open = main.range.last
@@ -618,7 +634,7 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
             stages += stage
         }
-        val out = StringBuilder(header(params, images, twins))
+        val out = StringBuilder(header(params, images, twins, orientation = orientType))
         for (i in stages.indices) out.append("half4 pass").append(i).append("(float2 uv);\n")
         for (i in stages.indices) {
             out.append("half4 pass").append(i).append("(float2 uv) {\n")
@@ -994,6 +1010,7 @@ object AmEffectImporter {
     }
 
     private fun translate(source: String, params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet()): String? {
+        val orientType = orientationUniformType(source)
         var s = expandMacros(source)
         s = common(s)
         s = specializeSampler(s)
@@ -1007,7 +1024,7 @@ object AmEffectImporter {
             b = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(b, "return $1;")
             b.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
         }
-        return skslSafe(header(params, textures, twins, cycles) + s, params)
+        return skslSafe(header(params, textures, twins, cycles, orientType) + s, params)
     }
 
     private fun textureIds(source: String): Set<String> =
@@ -1019,7 +1036,13 @@ object AmEffectImporter {
             id.takeIf { id != "inputImg" && src != "buffer" }
         }.toSet()
 
-    private fun header(params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet()): String = buildString {
+    /** Alight exposes orientation as an engine matrix, not a numeric effect parameter. */
+    private fun orientationUniformType(source: String): String? {
+        if (!Regex("""\borient\b""").containsMatchIn(source)) return null
+        return if (Regex("""\b(?:vec4|float4)\s*\([^)]*\)\s*\*\s*orient\b""").containsMatchIn(source)) "float4x4" else "float3x3"
+    }
+
+    private fun header(params: List<EffectParam>, textures: Set<String>, twins: Set<String> = emptySet(), cycles: Set<String> = emptySet(), orientation: String? = null): String = buildString {
         appendLine("uniform shader image;")
         appendLine("uniform float2 amSize;")
         appendLine("uniform float4 screen;")
@@ -1040,6 +1063,7 @@ object AmEffectImporter {
         appendLine("uniform float3x3 acLayerToScreen;")
         appendLine("uniform float3x3 acScreenToLayer;")
         appendLine("uniform float acLayerSizeNorm;")
+        orientation?.let { appendLine("uniform $it orient;") }
         appendLine("uniform float amTime;")
         appendLine("uniform float amDuration;")
         appendLine("uniform float amDivisor;")
