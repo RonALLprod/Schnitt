@@ -1,7 +1,7 @@
 name: APK 4LL Motion
 on:
   push:
-    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul, fix/effect-runtime-and-xml-import]
+    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul]
 permissions:
   contents: write
 concurrency:
