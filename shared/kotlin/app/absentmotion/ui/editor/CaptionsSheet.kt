@@ -223,6 +223,18 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         if (included.isNotEmpty()) state.addCaptions(included, style, fonts)
         onClose()
     }
+    fun splitTranscript(index: Int) {
+        app.absentmotion.ai.splitCaptionTranscript(transcriptChunks, excludedSegments, index)?.let {
+            transcriptChunks = it.chunks
+            excludedSegments = it.excluded
+        }
+    }
+    fun mergeTranscript(index: Int) {
+        app.absentmotion.ai.mergeCaptionTranscript(transcriptChunks, excludedSegments, index)?.let {
+            transcriptChunks = it.chunks
+            excludedSegments = it.excluded
+        }
+    }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
         if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
@@ -281,6 +293,8 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         excluded = excludedSegments,
                         onToggle = { i -> excludedSegments = if (i in excludedSegments) excludedSegments - i else excludedSegments + i },
                         onEditText = { i, text -> transcriptChunks = transcriptChunks.mapIndexed { index, chunk -> if (index == i) chunk.copy(text = text) else chunk } },
+                        onSplit = ::splitTranscript,
+                        onMerge = ::mergeTranscript,
                         onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); excludedSegments = emptySet() },
                         onConfirm = ::confirmTranscript,
                         minHeight = minOf(sheetMax, 420.dp),
@@ -515,6 +529,8 @@ private fun ColumnScope.TranscriptScreen(
     excluded: Set<Int>,
     onToggle: (Int) -> Unit,
     onEditText: (Int, String) -> Unit,
+    onSplit: (Int) -> Unit,
+    onMerge: (Int) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     minHeight: Dp,
@@ -558,6 +574,24 @@ private fun ColumnScope.TranscriptScreen(
                                 stringResource(if (off) R.string.caption_segment_restore else R.string.caption_segment_cut),
                                 color = if (off) Am.OnAccent else Am.OnDark, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             )
+                        }
+                    }
+                    if (!editing) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (chunk.text.trim().split(Regex("""\\s+""")).count { it.isNotBlank() } >= 2) {
+                                Text(
+                                    stringResource(R.string.caption_segment_split),
+                                    Modifier.clickable { onSplit(index) }.padding(vertical = 3.dp),
+                                    color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            if (index > 0) {
+                                Text(
+                                    stringResource(R.string.caption_segment_merge),
+                                    Modifier.clickable { onMerge(index) }.padding(vertical = 3.dp),
+                                    color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                     if (editing) {
