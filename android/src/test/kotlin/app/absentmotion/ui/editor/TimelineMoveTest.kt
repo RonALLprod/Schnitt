@@ -254,4 +254,45 @@ class TimelineMoveTest {
         assertEquals(audioNeighbour.id, TimelineMath.rollingNeighbour(audioScene, audioBase, start = false, toleranceMs = 30)?.id)
     }
 
+
+    @Test fun rollingStartTrimRejectsOverlappingAndEquidistantCandidates() {
+        fun clip(id: Long, start: Int, end: Int) = Layer(XmlNode(
+            "shape",
+            mapOf("id" to "$id", "startTime" to "$start", "endTime" to "$end", "mainTrack" to "true"),
+        ))
+        val base = clip(30, 2000, 2999)
+        val preceding = clip(31, 0, 1994) // edge at 1995
+        val overlapping = clip(32, 1500, 2004) // edge at 2005, after the cut
+        val scene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(overlapping.node, base.node, preceding.node)))
+        }
+        assertEquals(preceding.id, TimelineMath.rollingNeighbour(scene, base, start = true, toleranceMs = 30)?.id)
+
+        val tiedA = clip(33, 0, 1989)
+        val tiedB = clip(34, 500, 1989)
+        val ambiguous = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(tiedA.node, base.node, tiedB.node)))
+        }
+        assertEquals(null, TimelineMath.rollingNeighbour(ambiguous, base, start = true, toleranceMs = 30))
+
+        val onlyOverlap = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(base.node, overlapping.node)))
+        }
+        assertEquals(null, TimelineMath.rollingNeighbour(onlyOverlap, base, start = true, toleranceMs = 30))
+    }
+
+    @Test fun rollingEndTrimDoesNotChooseAClipThatStartsBeforeTheCut() {
+        fun clip(id: Long, start: Int, end: Int) = Layer(XmlNode(
+            "shape",
+            mapOf("id" to "$id", "startTime" to "$start", "endTime" to "$end", "mainTrack" to "true"),
+        ))
+        val base = clip(40, 2000, 2999)
+        val overlapping = clip(41, 2995, 3500)
+        val following = clip(42, 3004, 4000)
+        val scene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(following.node, overlapping.node, base.node)))
+        }
+        assertEquals(following.id, TimelineMath.rollingNeighbour(scene, base, start = false, toleranceMs = 30))
+    }
+
 }
