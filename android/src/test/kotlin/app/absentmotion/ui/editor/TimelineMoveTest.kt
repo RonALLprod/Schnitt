@@ -1,5 +1,8 @@
 package app.absentmotion.ui.editor
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+
 import app.absentmotion.model.KeyScope
 import app.absentmotion.model.Layer
 import app.absentmotion.model.Scene
