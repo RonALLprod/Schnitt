@@ -58,4 +58,32 @@ void main() {
         assertFalse(sksl.contains("acProgress"))
         assertTrue(sksl.contains("amTime"))
     }
+    @Test fun importsAlightOrientationAsAnAutomaticMatrixNotAScalar() {
+        val source = """<effect id="com.example.oriented" name="Oriented">
+          <params><orient id="orient" label="Orientation" /></params>
+          <shader type="fragment"><![CDATA[
+            void main() {
+                vec3 xyz = vec3(1.0, 0.0, 0.0);
+                mat4 rotate = mat4(1.0);
+                gl_FragColor = vec4((vec4(xyz, 0.0) * orient * rotate).xyz, 1.0);
+            }
+          ]]></shader>
+        </effect>"""
+        val definition = AmEffectImporter.parse(source)
+        assertNotNull(definition)
+        definition!!
+        assertFalse(definition.params.any { it.id == "orient" })
+        assertTrue(definition.sksl.orEmpty().contains("uniform float4x4 orient;"))
+        assertFalse(definition.runtimeXml().contains("name=\\"orient\\""))
+    }
+
+    @Test fun recognisesAlightXmlAndZipButLeavesOtherEffectFormatsAlone() {
+        assertTrue(isAlightEffectSource("My Effect.XML", null))
+        assertTrue(isAlightEffectSource("pack.zip", "application/octet-stream"))
+        assertTrue(isAlightEffectSource("download", "application/x-zip-compressed"))
+        assertFalse(isAlightEffectSource("effect.json", "application/json"))
+        assertFalse(isAlightEffectSource("effect.abmfx", "application/octet-stream"))
+        assertFalse(isAlightEffectSource("pack.aureaplugin", "application/zip"))
+    }
+
 }
