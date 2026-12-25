@@ -902,6 +902,28 @@ internal object TimelineMath {
 
     fun edgeMs(layer: Layer, start: Boolean): Float = (if (start) layer.startTime else layer.endTime + 1).toFloat()
 
+    /**
+     * Finds the clip at the opposite side of a rolling cut. Resolve by nearest edge,
+     * not scene insertion order: overlays may contain several clips within one frame.
+     * Audio and the magnetic main track are kept separate from other timeline layers.
+     */
+    fun rollingNeighbour(from: Scene, base: Layer, start: Boolean, toleranceMs: Int): Layer? {
+        if (toleranceMs < 0) return null
+        val mainTrack = base.node["mainTrack"] == "true"
+        val audio = base.kind == "audio"
+        val target = if (start) base.startTime.toLong() else base.endTime.toLong() + 1L
+        return from.layers.asSequence()
+            .filter { it.id != base.id }
+            .filter { (it.node["mainTrack"] == "true") == mainTrack && (it.kind == "audio") == audio }
+            .map { layer ->
+                val edge = if (start) layer.endTime.toLong() + 1L else layer.startTime.toLong()
+                layer to kotlin.math.abs(edge - target)
+            }
+            .filter { (_, distance) -> distance <= toleranceMs.toLong() }
+            .minByOrNull { (_, distance) -> distance }
+            ?.first
+    }
+
     fun trimmedEdge(from: Scene, base: Layer, start: Boolean, wantedMs: Float): EdgeTrim {
         val frame = nearestFrame(wantedMs, from.fps)
         val edge = if (start) frame.coerceIn(0, from.lastShownFrame(base.endTime).coerceAtLeast(0)) else (frame - 1).coerceAtLeast(from.firstShownFrame(base.startTime)) + 1
@@ -1979,11 +2001,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
         var rollingTrim: EdgeTrim? = null
         if (mode == 2) {
             val tolerance = (1000f / fps).roundToInt().coerceAtLeast(1)
-            val neighbour = if (start) {
-                from.layers.firstOrNull { it.id != base.id && abs(it.endTime - base.startTime) <= tolerance }
-            } else {
-                from.layers.firstOrNull { it.id != base.id && abs(it.startTime - base.endTime) <= tolerance }
-            }
+            val neighbour = TimelineMath.rollingNeighbour(from, base, start, tolerance)
             if (neighbour != null) rollingTrim = TimelineMath.trimmedEdge(from, neighbour, !start, trims[0].time.toFloat())
         }
         val changed = bases.indices.filter { i -> shown.layer(bases[i].id)?.let { trims[i].time != if (start) it.startTime else it.endTime } == true }
