@@ -147,6 +147,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import app.absentmotion.editor.hasMainTrack
 import app.absentmotion.editor.renameLayer
 import app.absentmotion.editor.copySelected
 import app.absentmotion.editor.deleteChosen
@@ -402,12 +403,11 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
             view.rowOf(id)?.let { row -> view.followLayer(row, autoScroll) }
         }
     }
-    // Follow the visual clip below the playhead only until the user makes
-    // a manual selection. Clearing the selection re-enables automatic follow.
-    LaunchedEffect(view, state.settings.autoSelectClipAtPlayhead) {
-        snapshotFlow { state.selectedId to state.frame }.collect { (selectedId, frame) ->
-            view.lockManualSelection(selectedId)
-            view.followClipAtPlayhead(frame)
+    // In edit mode (a clip is selected) the selection moves with the playhead.
+    LaunchedEffect(view) {
+        var last = state.frame
+        snapshotFlow { state.frame }.collect { frame ->
+            if (frame != last) { last = frame; view.followClipAtPlayhead(frame) }
         }
     }
     if (deskLayout) LaunchedEffect(view) {
@@ -1028,10 +1028,6 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var limits by mutableStateOf<Map<Long, Boolean>>(emptyMap())
         private set
     var onTick: () -> Unit = {}
-    var autoSelectionLocked by mutableStateOf(false)
-        private set
-    var autoSelectedId by mutableStateOf<Long?>(null)
-        private set
     var snapAt by mutableStateOf<Int?>(null)
         private set
     private var snapTargets = emptySet<Int>()
@@ -1207,13 +1203,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
     fun hover(at: Offset?) {
         val hit = at?.let { hitAt(it) }
         hoveredId = hit?.let { clipId(it) }
-        // Mouse hover is an intentional layer choice and must not be replaced
-        // by playhead-follow selection.
-        if (!state.lookOnly && !MultiSelect.active && hit is Hit.Bar && state.selectedId != hit.id) {
-            autoSelectionLocked = true
-            autoSelectedId = null
-            state.selectedId = hit.id
-        }
+        // With a mouse, edit mode selects the clip under the pointer.
+        if (!state.lookOnly && !MultiSelect.active && hit is Hit.Bar && state.selectedId != null && state.selectedId != hit.id) state.selectedId = hit.id
         resizeHover = hit is Hit.Grip || at != null && nearHeaderEdge(at.x)
         handHover = hit is Hit.Eye || hit is Hit.Lock || hit is Hit.Locked || hit is Hit.Header || hit is Hit.Bar || hit is Hit.Key || hit == Hit.Readout || hit == Hit.Ruler
         hoveredKey = (hit as? Hit.Key)?.let { it.id to it.frame }
@@ -1573,12 +1564,12 @@ private class TimelineView(val state: EditorState, density: Density, private val
             is Hit.Locked -> state.hint(R.string.layer_locked_hint)
             is Hit.Header -> { closeTouchToolbar(); select(hit.id, toggle = true) }
             is Hit.Bar -> {
+                // The first tap only selects; tapping the selected clip again brings the finger tools.
                 if (!deskLayout && state.selectedId == hit.id && !MultiSelect.active) {
-                    showTouchToolbar(hit.id, at)
+                    if (touchToolbarLayerId == hit.id) closeTouchToolbar() else showTouchToolbar(hit.id, at)
                 } else {
+                    closeTouchToolbar()
                     select(hit.id, toggle = true)
-                    if (!deskLayout && state.selectedId == hit.id && !MultiSelect.active) showTouchToolbar(hit.id, at)
-                    else closeTouchToolbar()
                 }
             }
             is Hit.Key -> { closeTouchToolbar(); select(hit.id) }
@@ -1648,35 +1639,19 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private fun select(id: Long, toggle: Boolean = false) {
         if (state.scene.layer(id)?.locked == true) return state.hint(R.string.layer_locked_hint)
-        autoSelectionLocked = true
-        autoSelectedId = null
         if (MultiSelect.active) MultiSelect.toggle(id) else if (toggle && state.selectedId == id) state.clearSelection() else {
             state.switchLayer(id)
         }
     }
 
     fun followClipAtPlayhead(frame: Int) {
-        if (!state.settings.autoSelectClipAtPlayhead || autoSelectionLocked || MultiSelect.active || state.gestureOpen) return
-        val next = TimelineMath.clipUnderPlayhead(state.scene, frame)
-        if (next == state.selectedId) {
-            autoSelectedId = next
-            return
-        }
-        // Only replace the current selection when it is still the one this
-        // automatic behavior selected (or nothing is selected).
-        if (state.selectedId == null || state.selectedId == autoSelectedId) {
-            autoSelectedId = next
-            state.selectedId = next
-        }
-    }
-
-    fun lockManualSelection(selectedId: Long?) {
-        if (selectedId == null) {
-            autoSelectionLocked = false
-            autoSelectedId = null
-        } else if (selectedId != autoSelectedId) {
-            autoSelectionLocked = true
-        }
+        if (!state.settings.autoSelectClipAtPlayhead || MultiSelect.active || state.gestureOpen) return
+        // With nothing selected the main toolbar must stay, so only an existing selection moves.
+        val chosen = state.selectedId?.let(state.scene::layer) ?: return
+        // Text, audio and overlays stay selected: only a clip of the main sequence hands over.
+        if (chosen.mediaFill == null || chosen.kind == "audio" || state.scene.hasMainTrack && chosen.node["mainTrack"] != "true") return
+        if (state.scene.frameTime(frame) in chosen.startTime..chosen.endTime) return
+        TimelineMath.clipUnderPlayhead(state.scene, frame)?.let { state.selectedId = it }
     }
 
     private fun keyNear(layer: Layer, x: Float, time: TimeScale): Int? {
