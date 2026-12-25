@@ -201,4 +201,57 @@ class TimelineMoveTest {
         assertTrue(outside.isEmpty())
     }
 
+
+    @Test fun rollingStartTrimChoosesTheNearestMainTrackNeighbourNotTheFirstMatch() {
+        fun clip(id: Long, start: Int, end: Int, main: Boolean) = Layer(XmlNode(
+            "shape",
+            buildMap {
+                put("id", "$id")
+                put("startTime", "$start")
+                put("endTime", "$end")
+                if (main) put("mainTrack", "true")
+            },
+        ))
+        val base = clip(10, 2000, 2999, main = true)
+        val farther = clip(11, 0, 1979, main = true) // 20 ms from the cut
+        val nearest = clip(12, 0, 1994, main = true) // 5 ms from the cut
+        val otherTrack = clip(13, 0, 1999, main = false) // exact time, but not the main track
+        val scene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(otherTrack.node, farther.node, base.node, nearest.node)))
+        }
+
+        assertEquals(nearest.id, TimelineMath.rollingNeighbour(scene, base, start = true, toleranceMs = 30)?.id)
+        assertEquals(null, TimelineMath.rollingNeighbour(scene, base, start = true, toleranceMs = 4))
+    }
+
+    @Test fun rollingEndTrimChoosesTheNearestFollowingClipAndKeepsAudioSeparate() {
+        fun clip(id: Long, kind: String, start: Int, end: Int, main: Boolean = false) = Layer(XmlNode(
+            kind,
+            buildMap {
+                put("id", "$id")
+                put("startTime", "$start")
+                put("endTime", "$end")
+                if (main) put("mainTrack", "true")
+            },
+        ))
+        val base = clip(20, "shape", 2000, 2999, main = true)
+        val farther = clip(21, "shape", 3025, 4000, main = true)
+        val nearest = clip(22, "shape", 3004, 4000, main = true)
+        val otherTrack = clip(23, "shape", 3000, 4000)
+        val audio = clip(24, "audio", 3000, 4000)
+        val scene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(otherTrack.node, audio.node, farther.node, base.node, nearest.node)))
+        }
+
+        assertEquals(nearest.id, TimelineMath.rollingNeighbour(scene, base, start = false, toleranceMs = 30)?.id)
+
+        val audioBase = clip(25, "audio", 1000, 1999)
+        val audioNeighbour = clip(26, "audio", 2000, 2999)
+        val visualNeighbour = clip(27, "shape", 2000, 2999)
+        val audioScene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(visualNeighbour.node, audioBase.node, audioNeighbour.node)))
+        }
+        assertEquals(audioNeighbour.id, TimelineMath.rollingNeighbour(audioScene, audioBase, start = false, toleranceMs = 30)?.id)
+    }
+
 }
