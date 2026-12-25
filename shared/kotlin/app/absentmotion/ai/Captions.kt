@@ -53,7 +53,7 @@ internal data class CaptionTranscriptEdit(val chunks: List<Chunk>, val excluded:
 /** Split a reviewed caption at a word boundary and proportionally divide its time range. */
 internal fun splitCaptionTranscript(chunks: List<Chunk>, excluded: Set<Int>, index: Int): CaptionTranscriptEdit? {
     val chunk = chunks.getOrNull(index) ?: return null
-    val words = chunk.text.trim().split(Regex("""\\s+""")).filter { it.isNotBlank() }
+    val words = chunk.text.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
     if (words.size < 2 || chunk.endMs - chunk.startMs < 2) return null
     val leftCount = (words.size + 1) / 2
     val splitAt = chunk.startMs + ((chunk.endMs - chunk.startMs).toLong() * leftCount / words.size).toInt()
