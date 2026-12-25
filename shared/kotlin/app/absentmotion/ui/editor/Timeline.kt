@@ -1037,6 +1037,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var rubber by mutableStateOf<Rect?>(null)
     var resizingHeader by mutableStateOf(false)
     var hoveredId by mutableStateOf<Long?>(null)
+    private var hoverSelectedId: Long? = null
     var resizeHover by mutableStateOf(false)
     var handHover by mutableStateOf(false)
     var hoveredKey by mutableStateOf<Pair<Long, Int>?>(null)
@@ -1264,6 +1265,9 @@ private class TimelineView(val state: EditorState, density: Density, private val
             is Hit.Handle -> hit.id
             else -> null
         }
+        val stillSelectedByHover = selectableId != null &&
+            selectableId == hoverSelectedId && state.selectedId == selectableId
+        if (!stillSelectedByHover) hoverSelectedId = null
         selectableId?.takeIf { candidate ->
             shouldSelectTimelineClipOnHover(
                 editing = !state.lookOnly,
@@ -1274,10 +1278,20 @@ private class TimelineView(val state: EditorState, density: Density, private val
                 selectedId = state.selectedId,
                 hoveredId = candidate,
             )
-        }?.let { state.selectedId = it }
+        }?.let {
+            state.selectedId = it
+            hoverSelectedId = it
+        }
         resizeHover = hit is Hit.Grip || at != null && nearHeaderEdge(at.x)
         handHover = hit is Hit.Eye || hit is Hit.Lock || hit is Hit.Locked || hit is Hit.Header || hit is Hit.Bar || hit is Hit.Key || hit == Hit.Readout || hit == Hit.Ruler
         hoveredKey = (hit as? Hit.Key)?.let { it.id to it.frame }
+    }
+
+    /** True only when the current selection was created by hover, not by a prior click. */
+    fun consumeHoverSelection(id: Long?): Boolean {
+        val fromHover = id != null && hoverSelectedId == id
+        hoverSelectedId = null
+        return fromHover
     }
 
     fun clipId(hit: Hit): Long? = when (hit) {
@@ -1303,6 +1317,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var desktopDragging by mutableStateOf(false)
     private var desktopAnchor: Long? = null
     fun selectDesktop(id: Long, toggle: Boolean, range: Boolean) {
+        hoverSelectedId = null
         val anchor = state.selectedId ?: desktopAnchor?.takeIf { it in MultiSelect.ids } ?: MultiSelect.ids.firstOrNull()
         val a = if (range) anchor?.let { rowOf(it) } else null
         if (a == null) desktopAnchor = id
@@ -1628,6 +1643,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private fun edgeZone(left: Float, right: Float) = min(6.dp.px, (right - left) / 3f)
 
     fun tap(hit: Hit, at: Offset = Offset.Zero) {
+        hoverSelectedId = null
         if (state.lookOnly) return
         when (hit) {
             is Hit.Eye -> if (MultiSelect.active) select(hit.id) else state.toggleHidden(hit.id)
@@ -2434,7 +2450,14 @@ private suspend fun PointerInputScope.desktopTimelineGestures(view: TimelineView
                 view.desktopCancel = false
                 view.desktopDragging = true
                 val pressedId = (hit as? Hit.Bar)?.id ?: (hit as? Hit.Header)?.id
-                wasSelected = plain && !MultiSelect.active && pressedId != null && pressedId == view.state.selectedId
+                val selectedByHover = view.consumeHoverSelection(pressedId)
+                wasSelected = shouldClearDesktopSelectionOnRelease(
+                    plain = plain,
+                    multiSelectActive = MultiSelect.active,
+                    pressedId = pressedId,
+                    selectedId = view.state.selectedId,
+                    selectedByHover = selectedByHover,
+                )
                 if (!resizing) when (val h = hit) {
                     is Hit.Eye -> view.state.toggleHidden(h.id)
                     is Hit.Locked -> view.state.hint(R.string.layer_locked_hint)
