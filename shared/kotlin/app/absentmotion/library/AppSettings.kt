@@ -307,6 +307,12 @@ class AppSettings(private val context: Context) {
         get() = magneticEditState
         set(value) { magneticEditState = value; prefs.edit().putBoolean("magneticEdit", value).apply() }
 
+    /** Select the visual main-track clip below the playhead until the user chooses a layer manually. */
+    private var autoSelectClipAtPlayheadState by mutableStateOf(prefs.getBoolean("autoSelectClipAtPlayhead", true))
+    var autoSelectClipAtPlayhead: Boolean
+        get() = autoSelectClipAtPlayheadState
+        set(value) { autoSelectClipAtPlayheadState = value; prefs.edit().putBoolean("autoSelectClipAtPlayhead", value).apply() }
+
     // Magnetic snapping to beat-link markers on the ruler.
     private var beatSnapState by mutableStateOf(prefs.getBoolean("beatSnap", true))
     var beatSnap: Boolean
