@@ -112,4 +112,32 @@ class BundledAmEffectShadersTest {
             dir.deleteRecursively()
         }
     }
+    @Test fun priorityEffectsKeepTheirNativeStagesAndAutomaticMatrices() {
+        val cases = listOf(
+            "glow.xml" to "com.alightcreative.glow",
+            "2Dreambloom.xml" to "com.alightcreative.effects.dream_bloom",
+            "fisheye.xml" to "nova.effect.fisheye",
+            "bcc halation.xml" to "com.alightcreative.effects.bcchalation",
+            "cube.xml" to "com.alightcreative.effects.cube",
+            "s3d-torus.xml" to "com.alightcreative.effects.torus",
+            "maskblur.xml" to "com.alightcreative.effects.maskblur",
+        )
+        val definitions = cases.map { (fileName, id) ->
+            val file = File(pack, fileName)
+            assertTrue("missing priority Alight effect: $fileName", file.isFile)
+            val definition = AmEffectImporter.parse(file.readText())
+            org.junit.Assert.assertNotNull("effect failed to translate: $fileName", definition)
+            definition!!.also {
+                assertTrue("wrong id in $fileName", it.id == id)
+                assertTrue("effect has no shader stages: $fileName",
+                    !it.sksl.isNullOrBlank() || it.passes.any { pass -> !pass.sksl.isNullOrBlank() })
+            }
+        }
+        val cube = definitions[4].sksl.orEmpty()
+        val torus = definitions[5].sksl.orEmpty()
+        assertTrue("Cube must use the native 4x4 orientation matrix", cube.contains("uniform float4x4 orient;"))
+        assertTrue("Torus must preserve its vertex-stage orientation calculation", torus.contains("__amVertex_invOrient()"))
+        assertFalse("Torus must not keep an uninitialized varying", Regex("""\\bvarying\\b""").containsMatchIn(torus))
+    }
+
 }
