@@ -80,6 +80,21 @@ jobs:
             out="out/android-arm64"; [ "$v" = arm ] && out="out/android-arm"; [ "$v" = compat ] && out="out/android-arm64-compat"; [ "$v" = compat32 ] && out="out/android-arm-compat"
             if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
           done
+      - name: Build host SkSL checker
+        run: sh tools/sksl_check/build.sh
+      - name: Run blocking unit and shader tests
+        env:
+          SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          AM_EFFECT_DIAGNOSTICS: ${{ github.workspace }}/capturas/effect-shader-diagnostics.txt
+        run: |
+          mkdir -p capturas
+          ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || {
+            grep -E '^e: |FAILED|AssertionError|Exception|What went wrong' -A4 test.log | head -100 | tr '\\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+            echo
+            tail -100 test.log
+            exit 1
+          }
       - name: Signing (project keystore from secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
