@@ -41,4 +41,27 @@ class TimelineRowsTest {
         assertEquals(1, rows.dragTarget(4L, 9))
         assertEquals(2, rows.dragTarget(2L, 0))
     }
+    @Test fun playheadClipPrefersMagneticMainTrackAndOtherwiseTopmostVisualClip() {
+        fun media(id: Long, start: Int, end: Int, main: Boolean = false) = Layer(
+            XmlNode("shape", buildMap {
+                put("id", "$id")
+                put("startTime", "$start")
+                put("endTime", "$end")
+                put("fillType", "media")
+                put("fillVideo", "clip-$id.mp4")
+                if (main) put("mainTrack", "true")
+            }),
+        )
+        val magnetic = app.absentmotion.model.Scene(XmlNode(
+            "scene", mapOf("width" to "1080", "height" to "1920", "fps" to "30", "totalTime" to "3000"),
+            listOf(media(1, 0, 999, main = true).node, media(2, 1000, 1999, main = true).node, media(3, 1000, 1999).node),
+        ))
+        assertEquals(2L, TimelineMath.clipUnderPlayhead(magnetic, 30))
+        val overlays = app.absentmotion.model.Scene(XmlNode(
+            "scene", mapOf("width" to "1080", "height" to "1920", "fps" to "30", "totalTime" to "3000"),
+            listOf(media(4, 0, 1999).node, media(5, 0, 1999).node),
+        ))
+        assertEquals(5L, TimelineMath.clipUnderPlayhead(overlays, 15))
+    }
+
 }
