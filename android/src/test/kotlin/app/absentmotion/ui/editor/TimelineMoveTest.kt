@@ -251,7 +251,14 @@ class TimelineMoveTest {
         val audioScene = Scene.create("t", 1080, 1080, fps, 0).let {
             Scene(it.node.copy(children = listOf(visualNeighbour.node, audioBase.node, audioNeighbour.node)))
         }
-        assertEquals(audioNeighbour.id, TimelineMath.rollingNeighbour(audioScene, audioBase, start = false, toleranceMs = 30)?.id)
+        assertEquals(null, TimelineMath.rollingNeighbour(audioScene, audioBase, start = false, toleranceMs = 30))
+
+        val overlayBase = clip(28, "shape", 1000, 1999)
+        val overlayNeighbour = clip(29, "shape", 2000, 2999)
+        val overlayScene = Scene.create("t", 1080, 1080, fps, 0).let {
+            Scene(it.node.copy(children = listOf(overlayBase.node, overlayNeighbour.node)))
+        }
+        assertEquals(null, TimelineMath.rollingNeighbour(overlayScene, overlayBase, start = false, toleranceMs = 30))
     }
 
 
