@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -474,6 +475,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
         RowSemantics(view)
         TimingStrip(view)
         KeyNav(view, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+        TouchEditToolbar(view)
         if (view.timingId == null && !state.lookOnly) {
             Row(
                 Modifier.align(Alignment.TopEnd).zIndex(3f)
@@ -947,6 +949,19 @@ private sealed interface Hit {
 
 private enum class Drag(val edit: Boolean = false) { Scrub, Scroll, Pinch, Spent, Select, TrimStart(true), TrimEnd(true), Reorder(true), Lift(true), Key(true) }
 
+internal enum class TouchClipTool { TrimStart, Move, TrimEnd }
+
+internal object TouchEditToolbarMath {
+    fun position(anchor: Offset, viewport: IntSize, width: Float, height: Float, topInset: Float, margin: Float): IntOffset {
+        val maxX = (viewport.width - width - margin).coerceAtLeast(margin)
+        val x = (anchor.x - width / 2f).coerceIn(margin, maxX)
+        val maxY = (viewport.height - height - margin).coerceAtLeast(topInset)
+        val above = anchor.y - height - margin
+        val y = if (above >= topInset) above.coerceAtMost(maxY) else (anchor.y + margin).coerceIn(topInset, maxY)
+        return IntOffset(x.roundToInt(), y.roundToInt())
+    }
+}
+
 private const val KEY_MOVE = "keyframe-move"
 private const val MOVE_EDIT = "clip-move"
 
@@ -976,6 +991,12 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var menuId by mutableStateOf<Long?>(null)
     var renameId by mutableStateOf<Long?>(null)
     var lockMenu by mutableStateOf<Pair<Long, Offset>?>(null)
+    var touchToolbarLayerId by mutableStateOf<Long?>(null)
+        private set
+    var touchToolbarAt by mutableStateOf(Offset.Zero)
+        private set
+    var touchTool by mutableStateOf(TouchClipTool.Move)
+        private set
     var snapDisabled = false
     private var lockHint: Int? = null
 
@@ -1473,7 +1494,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
         scrollPx = TimelineMath.centredScroll(row, rowH, rulerH, rowsBottom)
     }
 
-    fun isCovered(at: Offset): Boolean = (covered && at.y >= maxOf(panelTop, rowsBottom)) || (multiBar > 0f && at.y >= size.height - multiBar) || overKeyNav(at)
+    fun isCovered(at: Offset): Boolean = (covered && at.y >= maxOf(panelTop, rowsBottom)) ||
+        (multiBar > 0f && at.y >= size.height - multiBar) || overKeyNav(at) || overTouchToolbar(at)
 
     private fun overKeyNav(at: Offset): Boolean {
         if (layers.isEmpty() || state.lookOnly || at.y >= rulerH || timingId != null) return false
@@ -1542,20 +1564,84 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private fun edgeZone(left: Float, right: Float) = min(6.dp.px, (right - left) / 3f)
 
-    fun tap(hit: Hit) {
+    fun tap(hit: Hit, at: Offset = Offset.Zero) {
         if (state.lookOnly) return
         when (hit) {
             is Hit.Eye -> if (MultiSelect.active) select(hit.id) else state.toggleHidden(hit.id)
             is Hit.Lock -> state.toggleLock(hit.id)
             is Hit.Locked -> state.hint(R.string.layer_locked_hint)
-            is Hit.Header -> select(hit.id, toggle = true)
-            is Hit.Bar -> select(hit.id, toggle = true)
-            is Hit.Key -> select(hit.id)
+            is Hit.Header -> { closeTouchToolbar(); select(hit.id, toggle = true) }
+            is Hit.Bar -> {
+                if (!deskLayout && state.selectedId == hit.id && !MultiSelect.active) {
+                    showTouchToolbar(hit.id, at)
+                } else {
+                    select(hit.id, toggle = true)
+                    if (!deskLayout && state.selectedId == hit.id && !MultiSelect.active) showTouchToolbar(hit.id, at)
+                    else closeTouchToolbar()
+                }
+            }
+            is Hit.Key -> { closeTouchToolbar(); select(hit.id) }
             Hit.Readout -> state.toggleBookmark()
-            Hit.Empty, Hit.Ruler, is Hit.Row -> state.clearSelection()
+            Hit.Empty, Hit.Ruler, is Hit.Row -> { closeTouchToolbar(); state.clearSelection() }
             is Hit.Grip -> if (!deskLayout) state.scene.layer(hit.id)?.let { state.jumpAlong(it, later = !hit.start) }
             Hit.Corner, is Hit.Handle -> Unit
         }
+    }
+
+    fun showTouchToolbar(id: Long, at: Offset) {
+        if (deskLayout || state.lookOnly || MultiSelect.active || state.scene.layer(id)?.locked == true) return
+        touchToolbarLayerId = id
+        touchToolbarAt = at
+    }
+
+    fun closeTouchToolbar() {
+        touchToolbarLayerId = null
+    }
+
+    fun chooseTouchTool(id: Long, tool: TouchClipTool) {
+        if (touchToolbarLayerId == id && state.selectedId == id) touchTool = tool
+    }
+
+    fun touchHit(hit: Hit): Hit {
+        if (deskLayout || state.lookOnly || MultiSelect.active) return hit
+        val id = touchToolbarLayerId ?: return hit
+        if (state.selectedId != id || state.scene.layer(id)?.locked == true) return hit
+        val matches = when (hit) {
+            is Hit.Bar -> hit.id == id
+            is Hit.Grip -> hit.id == id
+            else -> false
+        }
+        if (!matches) return hit
+        return when (touchTool) {
+            TouchClipTool.TrimStart -> Hit.Grip(id, start = true)
+            TouchClipTool.Move -> Hit.Bar(id)
+            TouchClipTool.TrimEnd -> Hit.Grip(id, start = false)
+        }
+    }
+
+    fun followTouchToolbar(at: Offset) {
+        val id = touchToolbarLayerId ?: return
+        if (state.selectedId == id && !MultiSelect.active && !deskLayout) touchToolbarAt = at
+    }
+
+    private fun touchToolbarSize(): Pair<Float, Float> = 252f * scale to 58f * scale
+
+    fun touchToolbarPosition(): IntOffset {
+        val (width, height) = touchToolbarSize()
+        return TouchEditToolbarMath.position(
+            touchToolbarAt, size, minOf(width, (size.width - 12f * scale).coerceAtLeast(0f)), height,
+            rulerH + 8f * scale, 6f * scale,
+        )
+    }
+
+    private fun overTouchToolbar(at: Offset): Boolean {
+        if (deskLayout || touchToolbarLayerId != state.selectedId || state.selectedId == null) return false
+        val (rawWidth, height) = touchToolbarSize()
+        val width = minOf(rawWidth, (size.width - 12f * scale).coerceAtLeast(0f))
+        if (width < 176f * scale) return false
+        val topLeft = touchToolbarPosition()
+        return at.x in topLeft.x.toFloat()..(topLeft.x + width) &&
+            at.y in topLeft.y.toFloat()..(topLeft.y + height)
     }
 
     private fun select(id: Long, toggle: Boolean = false) {
@@ -1690,8 +1776,12 @@ private class TimelineView(val state: EditorState, density: Density, private val
         MultiSelect.ids = picked - layers.filter { it.locked }.map { it.id }.toSet()
     }
 
-    fun beginDrag(hit: Hit, moved: Offset, from: Offset = Offset.Zero): Drag {
+    fun beginDrag(hit: Hit, moved: Offset, from: Offset = Offset.Zero, touchSlop: Float = 0f): Drag {
         dragFrom = from
+        if (!deskLayout && hit is Hit.Bar && touchToolbarLayerId == hit.id &&
+            state.selectedId == hit.id && touchTool == TouchClipTool.Move) {
+            return if (lift(hit.id, from, touchSlop, moves = true)) Drag.Lift else Drag.Spent
+        }
         return when {
             hit is Hit.Grip && !state.lookOnly -> {
                 state.playing = false
@@ -1728,6 +1818,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     fun dragBy(drag: Drag, delta: Offset, at: Offset) {
         if (drag == Drag.Spent) showLockHint()
+        if (drag == Drag.TrimStart || drag == Drag.TrimEnd) followTouchToolbar(at)
         when (drag) {
             Drag.Scrub -> { state.transitionButtonDismissed = false; scrubBy(delta.x) }
             Drag.Scroll -> scrollBy(delta.y)
@@ -2104,6 +2195,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     }
 
     fun liftDrag(at: Offset, pushing: Boolean) {
+        followTouchToolbar(at)
         liftFinger = at.y
         liftPush = pushing
         if (abs(at.y - liftStart) > liftSlop) liftArmed = true
@@ -2398,7 +2490,7 @@ private suspend fun PointerInputScope.timelineGestures(view: TimelineView, onLon
     val down = awaitFirstDown()
     view.stopMotion()
     if (view.isCovered(down.position)) return@awaitEachGesture
-    val hit = view.hitAt(down.position)
+    val hit = view.touchHit(view.hitAt(down.position))
     val tracker = VelocityTracker().apply { addPointerInputChange(down) }
     var drag: Drag? = null
     var lifted = false
@@ -2468,7 +2560,7 @@ private suspend fun PointerInputScope.timelineGestures(view: TimelineView, onLon
                 drag == null -> {
                     val moved = first.position - down.position
                     if (moved.getDistance() > viewConfiguration.touchSlop) {
-                        drag = view.beginDrag(hit, moved, down.position)
+                        drag = view.beginDrag(hit, moved, down.position, viewConfiguration.touchSlop)
                         first.consume()
                     }
                 }
@@ -2481,9 +2573,58 @@ private suspend fun PointerInputScope.timelineGestures(view: TimelineView, onLon
         lifted = TimelineMath.released(last)
     } finally {
         if (lifted && (drag == null && !held || drag == Drag.Lift && hit is Hit.Bar && !view.liftMoved)) {
-            if (dismissing) view.dismissAddMenu() else view.tap(hit)
+            if (dismissing) view.dismissAddMenu() else view.tap(hit, down.position)
         }
         view.endDrag(drag, if (lifted) tracker.calculateVelocity() else Velocity.Zero, lifted)
+    }
+}
+
+@Composable
+private fun BoxScope.TouchEditToolbar(view: TimelineView) {
+    if (deskLayout || view.state.lookOnly) return
+    val id = view.touchToolbarLayerId ?: return
+    if (view.state.selectedId != id || MultiSelect.active || view.state.scene.layer(id)?.locked == true) return
+    val density = LocalDensity.current
+    val width = with(density) { minOf(252.dp, (view.size.width.toDp() - 12.dp).coerceAtLeast(0.dp)) }
+    if (width < 176.dp) return
+    val height = 58.dp
+    val position = with(density) {
+        TouchEditToolbarMath.position(
+            view.touchToolbarAt, view.size, width.toPx(), height.toPx(),
+            view.rulerH + 8.dp.toPx(), 6.dp.toPx(),
+        )
+    }
+    Row(
+        Modifier.offset { position }.width(width).height(height).zIndex(8f)
+            .clip(RoundedCornerShape(18.dp)).background(Am.Panel.copy(alpha = 0.97f)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TouchToolButton(view, id, TouchClipTool.TrimStart, ChromeIcons.TrimStart, stringResource(R.string.timeline_touch_trim_start))
+        TouchToolButton(view, id, TouchClipTool.Move, ChromeIcons.MoveClip, stringResource(R.string.timeline_touch_move))
+        TouchToolButton(view, id, TouchClipTool.TrimEnd, ChromeIcons.TrimEnd, stringResource(R.string.timeline_touch_trim_end))
+    }
+}
+
+@Composable
+private fun RowScope.TouchToolButton(
+    view: TimelineView,
+    id: Long,
+    tool: TouchClipTool,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+) {
+    val active = view.touchTool == tool
+    Column(
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(13.dp))
+            .background(if (active) Am.Accent else Am.Field)
+            .clickable { view.chooseTouchTool(id, tool) }
+            .padding(horizontal = 2.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = if (active) Am.OnAccent else Am.OnDark)
+        Text(label, color = if (active) Am.OnAccent else Am.OnDark, fontSize = 10.sp, maxLines = 1)
     }
 }
 
