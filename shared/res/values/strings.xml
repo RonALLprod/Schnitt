@@ -8613,5 +8613,8 @@
     <string name="beat_markers_added">Added %1$d beat markers to the timeline.</string>
     <string name="beat_audio_reference">Reference audio</string>
     <string name="beat_no_video_clips">No video clips available on the timeline.</string>
+    <string name="timeline_touch_trim_start">Start</string>
+    <string name="timeline_touch_move">Move</string>
+    <string name="timeline_touch_trim_end">End</string>
 </resources>
 
