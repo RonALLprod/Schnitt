@@ -1,5 +1,8 @@
 package app.absentmotion.ui.editor
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -176,7 +179,20 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         val playheadMs = currentAnalysis?.let { current ->
             (state.scene.frameTime(state.frame) - reference.startTime).coerceIn(0, current.durationMs.roundToInt())
         }
-        BeatWaveformPreview(currentAnalysis, hits, error, height = 58.dp, playheadMs = playheadMs)
+        // Touching or dragging the wave moves the playhead, to see where each hit lands.
+        fun seek(x: Float, width: Int) {
+            val length = currentAnalysis?.durationMs ?: return
+            if (width <= 0) return
+            state.playing = false
+            state.frame = state.scene.frameAt(reference.startTime + ((x / width).coerceIn(0f, 1f) * length.toFloat()).toInt())
+        }
+        Box(
+            Modifier.fillMaxWidth()
+                .pointerInput(reference.id, currentAnalysis) { detectTapGestures { seek(it.x, size.width) } }
+                .pointerInput(reference.id, currentAnalysis) { detectHorizontalDragGestures { change, _ -> seek(change.position.x, size.width) } },
+        ) {
+            BeatWaveformPreview(currentAnalysis, hits, error, height = 58.dp, playheadMs = playheadMs)
+        }
         Spacer(Modifier.height(12.dp))
         BeatSegmentedRow(
             listOf(stringResource(R.string.beat_tab_montage), stringResource(R.string.beat_tab_animate)),

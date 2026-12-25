@@ -206,10 +206,13 @@ half4 main(float2 p) {
     if (s2 < best) { best = s2; v = c2; }
     if (s3 < best) { best = s3; v = c3; }
     if (s4 < best) { best = s4; v = c4; }
+    // Where neighbouring vectors disagree the flow is guesswork (cuts, flashes), and
+    // blurring along it flickers, so the trail fades out there.
+    v /= 1.0 + 0.5 * max(best * 0.25 - 1.5, 0.0);
     v *= d * abs(k);
     float len = length(v);
     if (len < 0.5) return half4(image.eval(p));
-    float limit = 0.25 * max(size.x, size.y);
+    float limit = 0.08 * max(size.x, size.y);
     if (len > limit) v *= limit / len;
     // About one sample every 1.5 px, so long trails stay continuous.
     float n = clamp(ceil(min(len, limit) / 1.5), 8.0, 96.0);

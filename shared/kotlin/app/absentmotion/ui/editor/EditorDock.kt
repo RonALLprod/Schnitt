@@ -63,6 +63,7 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(false) }
     var joins by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
+    var animate by remember { mutableStateOf<Set<Long>>(emptySet()) }
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun add(tab: Int) { state.playing = false; state.addTab = tab; state.addOpen = true }
     fun onClip(then: () -> Unit) {
@@ -82,6 +83,11 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
             val cuts = state.scene.mainCuts()
             if (cuts.isEmpty()) say("Pon dos clips seguidos") else { state.playing = false; joins = cuts }
         },
+        DockItem("Animar todo", ChromeIcons.Transition) {
+            val clips = state.scene.layers.filter { it.kind != "audio" && it.mediaFill != null && it.node["lock"] == null }.map { it.id }.toSet()
+            if (clips.isEmpty()) say("Añade un clip primero") else { state.playing = false; animate = clips }
+        },
+        DockItem("Subtítulos", ChromeIcons.Captions) { state.playing = false; state.captionsOpen = true },
         DockItem("Ritmo", AudioIcons.Beat) {
             val songs = state.scene.layers.filter { it.soundUri != null && !it.hidden }
             val song = songs.firstOrNull { state.sampleMs in it.startTime..it.endTime } ?: songs.firstOrNull()
@@ -113,4 +119,5 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
     }
     // From here a choice applies to every cut at once.
     if (joins.isNotEmpty()) TransitionSheet(state, joins) { joins = emptyList() }
+    if (animate.isNotEmpty()) AnimationSheet(state, animate) { animate = emptySet() }
 }
