@@ -903,26 +903,23 @@ internal object TimelineMath {
     fun edgeMs(layer: Layer, start: Boolean): Float = (if (start) layer.startTime else layer.endTime + 1).toFloat()
 
     /**
-     * Finds the clip at the opposite side of a rolling cut. The neighbour must be
-     * on the correct side of the cut and closest in time; scene insertion order is
-     * not a reliable proxy because overlays can be interleaved in the saved scene.
+     * Finds the clip at the opposite side of a rolling cut on the magnetic main track.
+     * Overlay and audio layers are independent rows, not a shared sequence; pairing them
+     * by proximity would silently trim an unrelated layer.
      *
-     * Audio and the magnetic main track are kept separate from other timeline layers.
-     * Equidistant candidates are ambiguous, so leave the cut unpaired rather than
-     * silently editing an arbitrary layer.
+     * The neighbour must be on the correct side of the cut and closest in time. Scene
+     * insertion order is not a reliable proxy because overlays can be interleaved in XML.
+     * Equidistant candidates are ambiguous, so leave the cut unpaired.
      */
     fun rollingNeighbour(from: Scene, base: Layer, start: Boolean, toleranceMs: Int): Layer? {
-        if (toleranceMs < 0) return null
-        val mainTrack = base.node["mainTrack"] == "true"
-        val audio = base.kind == "audio"
+        if (toleranceMs < 0 || base.node["mainTrack"] != "true") return null
         val target = if (start) base.startTime.toLong() else base.endTime.toLong() + 1L
         var nearest: Layer? = null
         var nearestDistance = Long.MAX_VALUE
         var ambiguous = false
 
         for (candidate in from.layers) {
-            if (candidate.id == base.id) continue
-            if ((candidate.node["mainTrack"] == "true") != mainTrack || (candidate.kind == "audio") != audio) continue
+            if (candidate.id == base.id || candidate.node["mainTrack"] != "true") continue
 
             val edge = if (start) candidate.endTime.toLong() + 1L else candidate.startTime.toLong()
             val offset = edge - target
