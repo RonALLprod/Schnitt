@@ -1269,7 +1269,7 @@ bool EngineImpl::interpolateVideo(const std::string& uri, int64_t layerId, const
             image = std::move(mixed);
         }
         if (r.blur != 0) {
-            auto blurred = MotionBlur(this->gpuContext(), image, field, r.t, r.blur, params.divisor);
+            auto blurred = MotionBlur(this->gpuContext(), image, first, second, field, r.t, r.blur, params.divisor);
             if (!blurred) return fail("motion blur returned no image");
             image = std::move(blurred);
         }
