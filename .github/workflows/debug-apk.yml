@@ -107,6 +107,14 @@ jobs:
             tail -80 test.log
             exit 1
           }
+      - name: Compare ES2, ES3 and runtime Alight shaders
+        if: always()
+        env:
+          SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          AM_EFFECT_AUDIT_JSON: ${{ github.workspace }}/capturas/am-effect-audit.json
+        run: |
+          python3 tools/audit_am_effects.py "$SCHNITT_SCREENSHOT_DIR/sksl" --checker "$SKSL_CHECK" --json-out "$AM_EFFECT_AUDIT_JSON"
       - name: Publicar capturas de la interfaz
         if: always()
         run: |
