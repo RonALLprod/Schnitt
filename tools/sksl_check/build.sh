@@ -13,7 +13,7 @@ SRC="$SRC src/core/SkArenaAlloc.cpp src/core/SkBlockAllocator.cpp src/core/SkChe
  src/core/SkSafeMath.cpp src/core/SkSemaphore.cpp src/core/SkStream.cpp src/core/SkString.cpp src/core/SkStringUtils.cpp
  src/core/SkThreadID.cpp src/core/SkUTF.cpp src/core/SkUtils.cpp src/ports/SkLog_stdio.cpp src/ports/SkMemory_malloc.cpp
  src/ports/SkOSFile_stdio.cpp src/ports/SkOSFile_posix.cpp src/utils/SkLogHandler.cpp src/utils/SkOSPath.cpp src/utils/SkParse.cpp
- src/utils/SkShaderUtils.cpp src/utils/SkGetExecutablePath_mac.cpp src/gpu/ganesh/GrMemoryPool.cpp"
+ src/utils/SkShaderUtils.cpp src/utils/SkGetExecutablePath_linux.cpp src/gpu/ganesh/GrMemoryPool.cpp"
 FLAGS="-std=c++20 -O1 -w -fno-exceptions -fno-rtti -DSKSL_STANDALONE -DSK_DISABLE_TRACING -DSK_COMPILE_WITH_GN -DSK_RELEASE -I$SKIA -I$SKIA/include/config"
 export SKIA OUT FLAGS
 for f in $SRC; do echo "$f"; done | xargs -P 10 -n 1 sh -c '
