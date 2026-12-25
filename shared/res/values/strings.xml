@@ -2439,7 +2439,7 @@
 
     <string name="caption_words_per_caption">Words per caption</string>
 
-    <string name="caption_generate">Transcribe with AI</string>
+    <string name="caption_generate">Transcribe speech</string>
 
     <string name="caption_import_srt">Import SRT</string>
 
@@ -5113,7 +5113,7 @@
 
     <string name="caption_progress">%1$s%%</string>
 
-    <string name="caption_model">AI speech model</string>
+    <string name="caption_model">Speech recognition model</string>
 
     <string name="caption_model_standard">Standard · 264 MB</string>
 
@@ -8594,6 +8594,8 @@
     <string name="extension_description">Extensions are data-only .sc bundles: they contain no executable code and cannot access the network or 4LL Motion internal files.</string>
     <string name="extension_restart_note">Restart 4LL Motion after installing or changing an extension. Your bundle and property values are kept.</string>
     <string name="caption_segment_edit">Edit text</string>
+    <string name="caption_segment_split">Split</string>
+    <string name="caption_segment_merge">Merge with previous</string>
     <string name="caption_segment_save">Save text</string>
     <string name="caption_segment_cancel">Cancel edit</string>
     <string name="beat_tab_montage">Beat montage</string>
