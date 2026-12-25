@@ -400,14 +400,12 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
             view.rowOf(id)?.let { row -> view.followLayer(row, autoScroll) }
         }
     }
-    // While a main-track clip is selected, the selection moves with the playhead.
-    LaunchedEffect(state) {
-        snapshotFlow { state.frame }.collect { frame ->
-            val chosen = state.selectedId?.let(state.scene::layer) ?: return@collect
-            if (MultiSelect.active || state.gestureOpen || chosen.node["mainTrack"] != "true") return@collect
-            val at = state.scene.frameTime(frame)
-            if (at in chosen.startTime..chosen.endTime) return@collect
-            state.scene.layers.firstOrNull { it.node["mainTrack"] == "true" && at in it.startTime..it.endTime }?.let { state.selectedId = it.id }
+    // Follow the visual clip below the playhead only until the user makes
+    // a manual selection. Clearing the selection re-enables automatic follow.
+    LaunchedEffect(view, state.settings.autoSelectClipAtPlayhead) {
+        snapshotFlow { state.selectedId to state.frame }.collect { (selectedId, frame) ->
+            view.lockManualSelection(selectedId)
+            view.followClipAtPlayhead(frame)
         }
     }
     if (deskLayout) LaunchedEffect(view) {
@@ -781,6 +779,15 @@ internal object TimelineMath {
         return "${two(frame / fps / 60)}:${two(frame / fps % 60)}:${two(frame % fps)}"
     }
 
+    /** Main-track clip takes priority; without one, choose the topmost visual media clip. */
+    fun clipUnderPlayhead(scene: Scene, frame: Int): Long? {
+        val at = scene.frameTime(frame)
+        val active = scene.layers.asReversed().filter { layer ->
+            layer.mediaFill != null && !layer.hidden && at in layer.startTime..layer.endTime
+        }
+        return active.firstOrNull { it.node["mainTrack"] == "true" }?.id ?: active.firstOrNull()?.id
+    }
+
     fun keyPercent(offsetMs: Int, spanMs: Int, locale: java.util.Locale): String = "(" + String.format(locale, "%.1f", offsetMs * 100.0 / spanMs) + "%)"
 
     fun tickStep(fps: Int, dpPerSecond: Float): Int =
@@ -999,6 +1006,10 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var limits by mutableStateOf<Map<Long, Boolean>>(emptyMap())
         private set
     var onTick: () -> Unit = {}
+    var autoSelectionLocked by mutableStateOf(false)
+        private set
+    var autoSelectedId by mutableStateOf<Long?>(null)
+        private set
     var snapAt by mutableStateOf<Int?>(null)
         private set
     private var snapTargets = emptySet<Int>()
@@ -1174,9 +1185,11 @@ private class TimelineView(val state: EditorState, density: Density, private val
     fun hover(at: Offset?) {
         val hit = at?.let { hitAt(it) }
         hoveredId = hit?.let { clipId(it) }
-        // Mouse hover follows the clip under the pointer in edit mode. Touch
-        // selection remains explicit, and multi-selection is never disturbed.
+        // Mouse hover is an intentional layer choice and must not be replaced
+        // by playhead-follow selection.
         if (!state.lookOnly && !MultiSelect.active && hit is Hit.Bar && state.selectedId != hit.id) {
+            autoSelectionLocked = true
+            autoSelectedId = null
             state.selectedId = hit.id
         }
         resizeHover = hit is Hit.Grip || at != null && nearHeaderEdge(at.x)
@@ -1547,8 +1560,34 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private fun select(id: Long, toggle: Boolean = false) {
         if (state.scene.layer(id)?.locked == true) return state.hint(R.string.layer_locked_hint)
+        autoSelectionLocked = true
+        autoSelectedId = null
         if (MultiSelect.active) MultiSelect.toggle(id) else if (toggle && state.selectedId == id) state.clearSelection() else {
             state.switchLayer(id)
+        }
+    }
+
+    fun followClipAtPlayhead(frame: Int) {
+        if (!state.settings.autoSelectClipAtPlayhead || autoSelectionLocked || MultiSelect.active || state.gestureOpen) return
+        val next = TimelineMath.clipUnderPlayhead(state.scene, frame)
+        if (next == state.selectedId) {
+            autoSelectedId = next
+            return
+        }
+        // Only replace the current selection when it is still the one this
+        // automatic behavior selected (or nothing is selected).
+        if (state.selectedId == null || state.selectedId == autoSelectedId) {
+            autoSelectedId = next
+            state.selectedId = next
+        }
+    }
+
+    fun lockManualSelection(selectedId: Long?) {
+        if (selectedId == null) {
+            autoSelectionLocked = false
+            autoSelectedId = null
+        } else if (selectedId != autoSelectedId) {
+            autoSelectionLocked = true
         }
     }
 
