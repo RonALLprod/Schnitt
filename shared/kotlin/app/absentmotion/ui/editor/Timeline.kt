@@ -2707,7 +2707,7 @@ private fun DrawScope.drawMagneticSeams(boundaries: List<Int>, time: TimeScale, 
         // over both thumbnails and solid-colour clips without introducing a timeline gap.
         drawLine(Am.TimelineBg, Offset(x, topY), Offset(x, bottomY), seamWidth)
         drawLine(
-            Color.White.copy(alpha = 0.68f),
+            Am.OnDark.copy(alpha = 0.68f),
             Offset(x + seamWidth / 2f, topY + inset),
             Offset(x + seamWidth / 2f, bottomY - inset),
             highlightWidth,
