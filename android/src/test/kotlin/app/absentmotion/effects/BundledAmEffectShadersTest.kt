@@ -137,7 +137,7 @@ class BundledAmEffectShadersTest {
         val torus = definitions[5].sksl.orEmpty()
         assertTrue("Cube must use the native 4x4 orientation matrix", cube.contains("uniform float4x4 orient;"))
         assertTrue("Torus must preserve its vertex-stage orientation calculation", torus.contains("__amVertex_invOrient()"))
-        assertFalse("Torus must not keep an uninitialized varying", Regex("""\\bvarying\\b""").containsMatchIn(torus))
+        assertFalse("Torus must not keep an uninitialized varying", Regex("""\bvarying\b""").containsMatchIn(torus))
     }
 
 }
