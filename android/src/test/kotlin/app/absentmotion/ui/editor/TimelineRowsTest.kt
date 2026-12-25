@@ -164,4 +164,36 @@ class TimelineRowsTest {
         ))
     }
 
+
+    @Test fun firstDesktopClickKeepsAClipThatWasSelectedByHover() {
+        assertFalse(shouldClearDesktopSelectionOnRelease(
+            plain = true,
+            multiSelectActive = false,
+            pressedId = 7L,
+            selectedId = 7L,
+            selectedByHover = true,
+        ))
+        assertTrue(shouldClearDesktopSelectionOnRelease(
+            plain = true,
+            multiSelectActive = false,
+            pressedId = 7L,
+            selectedId = 7L,
+            selectedByHover = false,
+        ))
+        assertFalse(shouldClearDesktopSelectionOnRelease(
+            plain = false,
+            multiSelectActive = false,
+            pressedId = 7L,
+            selectedId = 7L,
+            selectedByHover = false,
+        ))
+        assertFalse(shouldClearDesktopSelectionOnRelease(
+            plain = true,
+            multiSelectActive = true,
+            pressedId = 7L,
+            selectedId = 7L,
+            selectedByHover = false,
+        ))
+    }
+
 }
