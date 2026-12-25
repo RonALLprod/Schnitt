@@ -355,6 +355,7 @@ private fun SetupScreen(
     onImport: () -> Unit,
     onClose: () -> Unit,
 ) {
+    var transcriptionOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -376,7 +377,10 @@ private fun SetupScreen(
             Spacer(Modifier.height(8.dp))
             }
             val optionsContent: @Composable () -> Unit = {
-            GroupTitle(stringResource(R.string.caption_transcription_settings))
+            Line(stringResource(R.string.caption_transcription_settings), Modifier.clickable { transcriptionOpen = !transcriptionOpen }) {
+                Icon(if (transcriptionOpen) ChromeIcons.ChevronDown else ChromeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.OnDark)
+            }
+            if (transcriptionOpen) {
             Line(stringResource(R.string.settings_language)) {
                 val languages = app.absentmotion.ai.CAPTION_LANGUAGES
                 val selected = languages.indexOfFirst { it.first == style.language }.coerceAtLeast(0)
@@ -396,6 +400,7 @@ private fun SetupScreen(
                     Choices(models.map { i -> stringResource(if (i == 0) R.string.caption_model_standard else R.string.caption_model_precision).let { if (installed[i]) modelName(it) else it } },
                         models.indexOf(if (style.highPrecision) 1 else 0)) { onStyle(style.copy(highPrecision = models[it] == 1)) }
                 }
+            }
             }
             GroupTitle(stringResource(R.string.caption_visual_style))
             PreviewSample(style, state.engine.fonts)
