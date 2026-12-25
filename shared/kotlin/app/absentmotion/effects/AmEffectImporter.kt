@@ -1148,40 +1148,44 @@ object AmEffectImporter {
         }
     }
 
-    /** Turns a helper that takes sampler2D into a concrete helper per source
-     *  buffer. SkSL has no sampler function parameters, but Alight uses that
-     *  pattern for gaussian-style blur and average helpers. The old version
-     *  only handled one buffer; effects such as GM Color Link pass two. */
+    /** SkSL has no sampler parameters, so every helper that takes a sampler2D becomes one
+     *  concrete copy per image it is called with, wherever the call is, including calls
+     *  made from inside another such helper. */
     private fun specializeSampler(source: String): String {
         if (!source.contains("sampler2D")) return source
-        var s = source
-        val signature = Regex("""\b(vec3|vec4|float|float3|float4)\s+(\w+)\s*\(\s*sampler2D\s+(\w+)\s*(?:,\s*([^)]*))?\)\s*\{""")
-        while (true) {
-            val match = signature.find(s) ?: break
-            val returnType = match.groupValues[1]
-            val helper = match.groupValues[2]
-            val sampler = match.groupValues[3]
-            val extras = match.groupValues[4].trim()
-            val open = match.range.last
-            val close = matchingBrace(s, open) ?: break
-            val body = s.substring(open + 1, close)
-            val tail = s.substring(close + 1)
-            val sources = Regex("""\b${Regex.escape(helper)}\s*\(\s*(\w+)\.texture""")
-                .findAll(tail).map { it.groupValues[1] }.distinct().toList()
-            val defs = StringBuilder()
-            for (buffer in sources) {
-                val concrete = Regex("""\b${Regex.escape(sampler)}\b""").replace(body, buffer)
-                val args = extras.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
-                defs.append("\n").append(returnType).append(' ').append(helper).append('_').append(buffer)
-                    .append('(').append(args).append(") {").append(concrete).append("}\n")
-            }
-            var rewritten = tail
-            for (buffer in sources) {
-                rewritten = Regex("""\b${Regex.escape(helper)}\s*\(\s*${Regex.escape(buffer)}\.texture\s*(,\s*)?""")
-                    .replace(rewritten) { m -> helper + "_" + buffer + "(" }
-            }
-            s = s.substring(0, match.range.first) + defs + rewritten
+        class Helper(val type: String, val sampler: String, val extras: String, val body: String, val marker: String) {
+            val copies = LinkedHashMap<String, String>()
         }
+        val signature = Regex("""\b(void|float|int|bool|[iub]?vec[234]|float[234]|half[234]?|mat[234])\s+(\w+)\s*\(\s*(?:(?:const|in|highp|mediump|lowp)\s+)*sampler2D\s+(\w+)\s*(?:,\s*([^)]*))?\)\s*\{""")
+        val helpers = LinkedHashMap<String, Helper>()
+        var s = source
+        var from = 0
+        while (true) {
+            val match = signature.find(s, from) ?: break
+            val close = matchingBrace(s, match.range.last)
+            if (close == null) { from = match.range.last; continue }
+            val (type, name, sampler, extras) = match.destructured
+            // A marker keeps the place, so the copies stay in the order GLSL declared them.
+            val marker = "/*am-helper-${helpers.size}*/"
+            helpers[name] = Helper(type, sampler, extras.trim(), s.substring(match.range.last + 1, close), marker)
+            s = s.substring(0, match.range.first) + marker + s.substring(close + 1)
+            from = match.range.first + marker.length
+        }
+        if (helpers.isEmpty()) return source
+        val call = Regex("""\b(${helpers.keys.joinToString("|")})\s*\(\s*(\w+)(?:\.texture)?\s*([,)])""")
+        fun resolve(text: String, depth: Int): String = call.replace(text) { m ->
+            val (name, image, after) = m.destructured
+            val helper = helpers.getValue(name)
+            val copy = "${name}_$image"
+            if (image !in helper.copies && depth < 8) {
+                helper.copies[image] = ""
+                val body = Regex("""\b${Regex.escape(helper.sampler)}\b""").replace(helper.body) { image }
+                helper.copies[image] = "\n${helper.type} $copy(${helper.extras}) {${resolve(body, depth + 1)}}\n"
+            }
+            if (after == ",") "$copy(" else "$copy()"
+        }
+        s = resolve(s, 0)
+        for (helper in helpers.values) s = s.replace(helper.marker, helper.copies.values.joinToString(""))
         return s
     }
 
