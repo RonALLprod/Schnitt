@@ -304,37 +304,49 @@ object AmEffectImporter {
             """(?m)^[ \t]*(?:varying|out)\s+((?:float|half|int|bool)(?:[234](?:x[234])?)?)\s+(\w+)\s*;"""
         ).findAll(vertex).toList()
         if (declarations.isEmpty()) return fragmentRaw
-        var fragment = fragmentRaw
-        val helperNames = HashSet<String>()
-        val helpers = StringBuilder()
+        val linked = declarations.filter { declaration ->
+            val name = declaration.groupValues[2]
+            Regex("""\b""" + Regex.escape(name) + """\b""").containsMatchIn(fragmentRaw)
+        }
+        if (linked.isEmpty()) return fragmentRaw
+
         val preamble = vertex.substring(0, main.range.first).replace(
             Regex("""(?m)^[ \t]*(?:precision|varying|attribute|uniform|#version|#extension)\b[^\n]*\r?\n?"""), ""
         ).trim()
-        for (declaration in declarations) {
+        val helpers = StringBuilder()
+        if (preamble.isNotEmpty()) helpers.appendLine(preamble)
+        for (declaration in linked) {
             val type = declaration.groupValues[1]
             val name = declaration.groupValues[2]
-            if (!Regex("""\b""" + Regex.escape(name) + """\b""").containsMatchIn(fragment)) continue
             val assignment = Regex("""\b""" + Regex.escape(name) + """\s*=\s*([^;]+);""").find(body) ?: return null
             val prefix = body.substring(0, assignment.range.first)
                 .replace(Regex("""\bvertShaderInit\s*\(\s*\)\s*;?"""), "")
                 .trim()
+            // Raster built-ins/attributes are not available to a Skia runtime
+            // shader. Refuse that varying rather than generate a broken effect.
+            if (Regex("""\b(?:gl_Position|gl_PointSize|gl_VertexID|gl_InstanceID)\b""").containsMatchIn(prefix)) return null
             val helper = "__amVertex_" + name
-            if (!helperNames.add(helper)) continue
-            if (preamble.isNotEmpty()) helpers.appendLine(preamble)
             helpers.appendLine(type + " " + helper + "() {")
-            helpers.appendLine("    " + type + " " + name + ";")
+            for (local in declarations) {
+                helpers.appendLine("    " + local.groupValues[1] + " " + local.groupValues[2] + ";")
+            }
             if (prefix.isNotEmpty()) helpers.appendLine(prefix)
             helpers.appendLine("    " + name + " = " + assignment.groupValues[1] + ";")
             helpers.appendLine("    return " + name + ";")
             helpers.appendLine("}")
-            fragment = fragment.replace(
-                Regex("""(?m)^[ \t]*(?:varying|in|out)\s+""" + Regex.escape(type) + """\s+""" + Regex.escape(name) + """\s*;\s*\r?\n?"""), ""
-            )
-            fragment = Regex("""\b""" + Regex.escape(name) + """\b""").replace(fragment, helper + "()")
         }
-        return if (helperNames.isEmpty()) fragmentRaw else helpers.toString() + "\n" + fragment
-    }
 
+        var fragment = fragmentRaw
+        for (declaration in linked) {
+            val type = declaration.groupValues[1]
+            val name = declaration.groupValues[2]
+            fragment = fragment.replace(
+                Regex("""(?m)^[ \t]*(?:varying|in|out)\s+[^;\n]*\b""" + Regex.escape(name) + """\s*;\s*\r?\n?"""), ""
+            )
+            fragment = Regex("""\b""" + Regex.escape(name) + """\b""").replace(fragment, "__amVertex_" + name + "()")
+        }
+        return helpers.toString() + "\n" + fragment
+    }
     /** Some community packs store the effect id as ASCII hex instead of text. */
     private fun decodeEffectId(raw: String): String {
         if (raw.length < 16 || raw.length % 2 != 0) return raw
