@@ -179,6 +179,8 @@ half4 main(float2 q) { return p.eval(q) * half(w.x) + a.eval(q) * half(w.y) + b.
 
 const char* const kMotionBlur = R"(
 uniform shader image;
+uniform shader before;
+uniform shader after;
 uniform shader flow;
 uniform float t;
 uniform float k;
@@ -209,6 +211,18 @@ half4 main(float2 p) {
     // Where neighbouring vectors disagree the flow is guesswork (cuts, flashes), and
     // blurring along it flickers, so the trail fades out there.
     v /= 1.0 + 0.5 * max(best * 0.25 - 1.5, 0.0);
+    // Check that the estimated motion actually aligns the two source frames.
+    // A cut or a flash can produce a smooth but meaningless flow field; comparing
+    // the frames after warping them with that field suppresses blur in those pixels.
+    float2 motionPixels = v * d;
+    float2 beforeAt = clamp(p - t * motionPixels, float2(0.5), size - float2(0.5));
+    float2 afterAt = clamp(p + (1.0 - t) * motionPixels, float2(0.5), size - float2(0.5));
+    float3 beforeColor = float3(before.eval(beforeAt).rgb);
+    float3 afterColor = float3(after.eval(afterAt).rgb);
+    float mismatch = max(max(abs(beforeColor.r - afterColor.r), abs(beforeColor.g - afterColor.g)),
+                         abs(beforeColor.b - afterColor.b));
+    float confidence = 1.0 - smoothstep(0.18, 0.46, mismatch);
+    v *= confidence;
     v *= d * abs(k);
     float len = length(v);
     if (len < 0.5) return half4(image.eval(p));
@@ -515,12 +529,15 @@ sk_sp<SkImage> SynthesizeFrame(const GpuContext& context, const sk_sp<SkImage>& 
 }
 
 sk_sp<SkImage> MotionBlur(const GpuContext& context, const sk_sp<SkImage>& image,
+                          const sk_sp<SkImage>& before, const sk_sp<SkImage>& after,
                           const sk_sp<SkImage>& flow, float t, float length, int divisor) {
     static const sk_sp<SkRuntimeEffect> blur = Compile(kMotionBlur);
-    if (!blur || !image || !flow) return nullptr;
+    if (!blur || !image || !before || !after || !flow) return nullptr;
     Gpu gpu(context);
     SkRuntimeShaderBuilder builder(blur);
     builder.child("image") = Sample(image);
+    builder.child("before") = Sample(before);
+    builder.child("after") = Sample(after);
     builder.child("flow") = Sample(flow);
     builder.uniform("t") = t;
     builder.uniform("k") = length;
