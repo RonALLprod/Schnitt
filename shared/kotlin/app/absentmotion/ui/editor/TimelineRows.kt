@@ -27,9 +27,10 @@ internal class TimelineRows(val layers: List<Layer>, singleMain: Boolean) {
 
     val size: Int get() = rows.size
 
-    // Cache the real joins once per scene snapshot; the timeline reads these on every draw.
+    // The only multi-clip row is [main], already sorted by start time. Cache its
+    // real joins once per scene snapshot; do not sort the same row a second time.
     private val touchingBoundariesByRow: List<List<Int>> = rows.map { clips ->
-        clips.sortedBy { it.startTime }.zipWithNext().mapNotNull { (before, after) ->
+        clips.zipWithNext().mapNotNull { (before, after) ->
             after.startTime.takeIf { before.endTime.toLong() + 1L == it.toLong() }
         }
     }
