@@ -196,4 +196,13 @@ class TimelineRowsTest {
         ))
     }
 
+
+    @Test fun hoverSelectionOriginSurvivesPointerExitUntilTheSelectionChanges() {
+        // Pointer exit/entry does not change selectedId, so the first click still
+        // knows the selection came from hover rather than a previous explicit click.
+        assertEquals(7L, retainedHoverSelectionId(7L, 7L))
+        assertEquals(null, retainedHoverSelectionId(7L, 8L))
+        assertEquals(null, retainedHoverSelectionId(7L, null))
+    }
+
 }
