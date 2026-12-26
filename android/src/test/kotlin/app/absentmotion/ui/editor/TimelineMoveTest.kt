@@ -323,4 +323,44 @@ class TimelineMoveTest {
         assertTrue(scene.showsAnyFrame(resultAtMaximum.layer.startTime, resultAtMaximum.layer.endTime))
     }
 
+    @Test fun slipWindowPositiveExtremeDeltaStopsAtTheMediaTail() {
+        assertEquals(
+            SlipWindow(1_600_000_000, 1_700_000_000),
+            TimelineMath.slipWindow(
+                inTime = 1_500_000_000,
+                outTime = 1_600_000_000,
+                mediaLengthMs = 1_700_000_000L,
+                deltaMs = Int.MAX_VALUE,
+            ),
+        )
+    }
+
+    @Test fun slipWindowNegativeExtremeDeltaStopsAtTheMediaHead() {
+        assertEquals(
+            SlipWindow(0, 100_000_000),
+            TimelineMath.slipWindow(
+                inTime = 1_500_000_000,
+                outTime = 1_600_000_000,
+                mediaLengthMs = 1_700_000_000L,
+                deltaMs = Int.MIN_VALUE,
+            ),
+        )
+    }
+
+    @Test fun slipWindowNormalizesMalformedRangesBeforeApplyingTheDelta() {
+        assertEquals(
+            SlipWindow(0, 5_000),
+            TimelineMath.slipWindow(
+                inTime = Int.MIN_VALUE,
+                outTime = Int.MAX_VALUE,
+                mediaLengthMs = 5_000L,
+                deltaMs = Int.MIN_VALUE,
+            ),
+        )
+        assertEquals(
+            SlipWindow(0, 0),
+            TimelineMath.slipWindow(inTime = 100, outTime = 200, mediaLengthMs = -1L, deltaMs = Int.MAX_VALUE),
+        )
+    }
+
 }

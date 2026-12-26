@@ -941,6 +941,18 @@ internal object TimelineMath {
         return nearest.takeUnless { ambiguous }
     }
 
+    /**
+     * Slides a source window without changing its duration or overflowing Int.
+     * Invalid source windows are normalized to the available media range first.
+     */
+    fun slipWindow(inTime: Int, outTime: Int, mediaLengthMs: Long, deltaMs: Int): SlipWindow {
+        val mediaEnd = mediaLengthMs.coerceIn(0L, Int.MAX_VALUE.toLong())
+        val length = (outTime.toLong() - inTime.toLong()).coerceIn(0L, mediaEnd)
+        val maxIn = mediaEnd - length
+        val nextIn = (inTime.toLong() + deltaMs.toLong()).coerceIn(0L, maxIn)
+        return SlipWindow(nextIn.toInt(), (nextIn + length).toInt())
+    }
+
     fun trimmedEdge(from: Scene, base: Layer, start: Boolean, wantedMs: Float): EdgeTrim {
         val frame = nearestFrame(wantedMs, from.fps)
         val firstFrame = from.firstShownFrame(base.startTime).coerceAtLeast(0)
@@ -968,6 +980,8 @@ internal object TimelineMath {
 internal data class MoveTarget(val frame: Int, val snap: Int?)
 
 internal class EdgeTrim(val layer: Layer, val edge: Int, val time: Int, val limited: Boolean)
+
+internal data class SlipWindow(val inTime: Int, val outTime: Int)
 
 private data class StripWindow(val rows: IntRange, val fromMs: Float, val toMs: Float)
 
@@ -2027,9 +2041,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
                     val mediaMs = from.mediaLengthMs(layer)
                     val inT = layer.node["inTime"]?.toIntOrNull() ?: 0
                     val outT = layer.node["outTime"]?.toIntOrNull() ?: mediaMs
-                    val len = (outT - inT).coerceAtLeast(0)
-                    val newIn = (inT + delta).coerceIn(0, (mediaMs - len).coerceAtLeast(0))
-                    layer.copy(node = layer.node.with("inTime", newIn.toString()).with("outTime", (newIn + len).toString()))
+                    val window = TimelineMath.slipWindow(inT, outT, mediaMs.toLong(), delta)
+                    layer.copy(node = layer.node.with("inTime", window.inTime.toString()).with("outTime", window.outTime.toString()))
                 }
                 val changedIdx = bases.indices.filter { i -> shown.layer(bases[i].id)?.node != slipped[i].node }
                 if (changedIdx.isNotEmpty()) state.edit("slip") { s -> changedIdx.fold(s) { acc, i -> acc.withClip(bases[i].id, slipped[i], from) } }
