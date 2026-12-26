@@ -101,6 +101,8 @@ class EditorState(
     val saver: ProjectSaver,
     val lookOnly: Boolean = false,
 ) {
+    /** The editor screen's AI tools. Panels share them so closing a panel does not cancel a render. */
+    internal var sharedAi: app.absentmotion.ai.AiTools? = null
     private var root by mutableStateOf(initial.withMattesFollowing().let { if (settings.magneticEdit) it.enableMainTrack() else it.disableMainTrack() })
 
     var groupPath by mutableStateOf<List<Long>>(emptyList())
