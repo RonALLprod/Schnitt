@@ -9,6 +9,29 @@ import kotlin.math.sqrt
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
+private fun Double.toBoundedInt(fallback: Int = 0): Int = when {
+    isNaN() -> fallback
+    this >= Int.MAX_VALUE.toDouble() -> Int.MAX_VALUE
+    this <= Int.MIN_VALUE.toDouble() -> Int.MIN_VALUE
+    else -> roundToInt()
+}
+
+private fun Double.toBoundedLong(fallback: Long = 0L): Long = when {
+    isNaN() -> fallback
+    this >= Long.MAX_VALUE.toDouble() -> Long.MAX_VALUE
+    this <= Long.MIN_VALUE.toDouble() -> Long.MIN_VALUE
+    else -> roundToLong()
+}
+
+private fun saturatedAdd(a: Long, b: Long): Long = when {
+    b > 0L && a > Long.MAX_VALUE - b -> Long.MAX_VALUE
+    b < 0L && a < Long.MIN_VALUE - b -> Long.MIN_VALUE
+    else -> a + b
+}
+
+private fun Int.plusBounded(delta: Long): Int =
+    saturatedAdd(toLong(), delta).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
 val SpeedRef = PropRef(PropRef.Kind.Child, "speedMap")
 val RemapRef = PropRef(PropRef.Kind.Child, "timeRemap")
 
@@ -55,8 +78,12 @@ class VideoTiming(layer: Layer) {
     private val remap = layer.node.child("timeRemap")
     private val span = (layer.endTime.toLong() - layer.startTime.toLong()).toDouble().coerceAtLeast(1.0)
 
-    private fun remapped(localMs: Double): Double? =
-        remap?.let { (it.valueAt((localMs / span).toFloat())?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: 0.0) * 1000 }
+    private fun remapped(localMs: Double): Double? = remap?.let {
+        val local = if (localMs.isFinite()) localMs else 0.0
+        val progress = (local / span).coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
+        val value = it.valueAt(progress)?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: 0.0
+        (value * 1000.0).takeIf(Double::isFinite) ?: 0.0
+    }
 
     init {
         val map = layer.node.child("speedMap")
@@ -107,22 +134,36 @@ class VideoTiming(layer: Layer) {
         return a.media + a.speed * elapsed + (b.speed - a.speed) * elapsed * elapsed / (2 * (b.item - a.item))
     }
 
-    fun mediaMs(localMs: Double): Double = remapped(localMs) ?: mediaAt(itemAt(origin) + localMs)
-    fun localMs(mediaMs: Double): Double {
-        if (remap == null) return itemAt(mediaMs) - itemAt(origin)
-        return (0..400).map { span * it / 400 }.minBy { abs(remapped(it)!! - mediaMs) }
+    fun mediaMs(localMs: Double): Double {
+        val local = if (localMs.isFinite()) localMs else 0.0
+        val value = remapped(local) ?: mediaAt(itemAt(origin) + local)
+        return value.takeIf(Double::isFinite) ?: origin
     }
+
+    fun localMs(mediaMs: Double): Double {
+        val media = if (mediaMs.isFinite()) mediaMs else origin
+        if (remap == null) return (itemAt(media) - itemAt(origin)).takeIf(Double::isFinite) ?: 0.0
+        return (0..400).asSequence()
+            .map { span * it / 400.0 }
+            .minByOrNull { abs(remapped(it)!! - media) } ?: 0.0
+    }
+
     fun speed(localMs: Double): Float {
+        val local = if (localMs.isFinite()) localMs else 0.0
         if (remap != null) {
-            val at = localMs.coerceIn(1.0, maxOf(1.0, span - 1))
-            return (abs(remapped(at + 1)!! - remapped(at - 1)!!) / 2).toFloat()
+            val at = local.coerceIn(1.0, maxOf(1.0, span - 1.0))
+            val speed = abs(remapped(at + 1.0)!! - remapped(at - 1.0)!!) / 2.0
+            return speed.takeIf(Double::isFinite)?.coerceAtMost(FASTEST_SPEED.toDouble())?.toFloat() ?: FASTEST_SPEED
         }
-        val item = itemAt(origin) + localMs
+        val item = itemAt(origin) + local
         if (item <= points.first().item) return points.first().speed.toFloat()
         if (item >= points.last().item) return points.last().speed.toFloat()
         val next = points.indexOfFirst { it.item > item }
+        if (next <= 0) return points.first().speed.toFloat()
         val a = points[next - 1]; val b = points[next]
-        return (a.speed + (b.speed - a.speed) * (item - a.item) / (b.item - a.item)).toFloat()
+        val value = a.speed + (b.speed - a.speed) * (item - a.item) / (b.item - a.item)
+        return value.takeIf(Double::isFinite)?.coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())?.toFloat()
+            ?: a.speed.toFloat()
     }
 }
 
@@ -140,12 +181,18 @@ val Layer.videoTiming: VideoTiming
 
 fun Layer.steppedMs(timeMs: Double): Double {
     val effect = effects.firstOrNull { it["id"] == "absent.timequant" && it["hidden"] != "true" } ?: return timeMs
-    if (endTime <= startTime) return timeMs
-    val fps = effect.effectProperty("fps")?.valueAt(((timeMs - startTime) / (endTime - startTime)).toFloat())?.finiteFloat() ?: 8f
-    if (!(fps > 0f)) return timeMs
-    if ((effect.effectProperty("style")?.valueAt(0f)?.finiteFloat() ?: 0f) > 0.5f)
-        return startTime + (maxOf(kotlin.math.ceil((timeMs - startTime) * fps / 1000 - 1e-6) - 1, 0.0) + 0.5) * 1000 / fps
-    return startTime + kotlin.math.floor((timeMs - startTime) * fps / 1000 + 1e-4) * 1000 / fps
+    if (!timeMs.isFinite()) return timeMs
+    val span = endTime.toLong() - startTime.toLong()
+    if (span <= 0L) return timeMs
+    val offset = timeMs - startTime.toDouble()
+    val progress = (offset / span.toDouble()).coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
+    val fps = effect.effectProperty("fps")?.valueAt(progress)?.finiteFloat() ?: 8f
+    if (!(fps > 0f) || !fps.isFinite()) return timeMs
+    val frameOffset = offset * fps.toDouble() / 1000.0
+    val stepped = if ((effect.effectProperty("style")?.valueAt(0f)?.finiteFloat() ?: 0f) > 0.5f)
+        (maxOf(kotlin.math.ceil(frameOffset - 1e-6) - 1.0, 0.0) + 0.5) * 1000.0 / fps
+    else kotlin.math.floor(frameOffset + 1e-4) * 1000.0 / fps
+    return (startTime.toDouble() + stepped).takeIf(Double::isFinite) ?: timeMs
 }
 
 fun Layer.videoTimeUs(timeMs: Int, scene: Scene, timing: VideoTiming = videoTiming): Long {
@@ -167,7 +214,10 @@ private fun Layer.bounded(fill: MediaFill, mapped: Double): Double {
     return from + ((mapped - from) % span + span) % span
 }
 
-fun exportFrameMs(timeMs: Int, fps: Int): Double = ((((timeMs + 1L) * fps + 999) / 1000) - 1) * 1000.0 / fps
+fun exportFrameMs(timeMs: Int, fps: Int): Double {
+    val rate = fps.coerceAtLeast(1)
+    return frameOfMs(timeMs.toLong(), rate).toDouble() * 1000.0 / rate
+}
 
 internal fun Layer.localMs(timeMs: Double, scene: Scene): Double {
     val first = scene.frameAt(startTime)
@@ -195,8 +245,10 @@ internal class Around(val pair: FramePair, val gap: Long)
 
 private const val PAIR_SNAP = 0.005
 
-fun Layer.framePair(timeMs: Double, scene: Scene, stamps: LongArray): FramePair =
-    pairAround(timeMs, scene, stamps)?.pair ?: FramePair(stamps.first(), stamps.first(), 0f)
+fun Layer.framePair(timeMs: Double, scene: Scene, stamps: LongArray): FramePair {
+    val first = stamps.firstOrNull() ?: return FramePair(0L, 0L, 0f)
+    return pairAround(timeMs, scene, stamps)?.pair ?: FramePair(first, first, 0f)
+}
 
 internal fun Layer.pairAround(timeMs: Double, scene: Scene, stamps: LongArray): Around? {
     val fill = mediaFill ?: return null
@@ -236,23 +288,37 @@ fun Layer.trimmedTo(start: Int, end: Int, mediaMs: Int = Int.MAX_VALUE, childMed
     var from = start
     var to = end
     if (timing != null) {
-        if (start < startTime) from = maxOf(start, startTime + minOf(0, timing.localMs(0.0).roundToInt()))
-        if (end > endTime && mediaMs != Int.MAX_VALUE && node["loop"] != "true") to =minOf(end, maxOf(endTime, startTime + timing.localMs(mediaMs.toDouble()).roundToInt()))
+        if (start < startTime) {
+            val earliest = (startTime.toDouble() + minOf(0.0, timing.localMs(0.0))).toBoundedInt(startTime)
+            from = maxOf(start, earliest)
+        }
+        if (end > endTime && mediaMs != Int.MAX_VALUE && node["loop"] != "true") {
+            val latest = (startTime.toDouble() + timing.localMs(mediaMs.toDouble())).toBoundedInt(endTime)
+            to = minOf(end, maxOf(endTime, latest))
+        }
     }
     var trimmed = withTimes(from, to)
     if (nested != null && from != startTime) {
-        val cut = (oldCut + from - oldStart).coerceAtLeast(0)
+        val cut = (oldCut.toLong() + from.toLong() - oldStart.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
         trimmed = trimmed.copy(node = trimmed.node.with("inTime", cut.takeIf { it > 0 }?.toString()))
     }
     if (timing != null) {
         val loopEnd = node["outTime"]?.toIntOrNull()
         val window = loopStart?.takeIf { loopEnd != null }
         if (from != startTime) {
-            val media = timing.mediaMs((from - startTime).toDouble()).roundToInt()
+            val media = timing.mediaMs((from.toLong() - startTime.toLong()).toDouble()).toBoundedInt()
             trimmed = trimmed.copy(node = if (window == null || loopEnd == null) trimmed.node.with("inTime", "${media.coerceAtLeast(0)}")
-                else trimmed.node.with("inTime", "${window + Math.floorMod(media - window, (loopEnd - window).coerceAtLeast(1))}").with("loopIn", "$window"))
+                else {
+                    val windowLength = (loopEnd.toLong() - window.toLong()).coerceAtLeast(1L)
+                    val offset = Math.floorMod(media.toLong() - window.toLong(), windowLength)
+                    trimmed.node.with("inTime", "${saturatedAdd(window.toLong(), offset).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())}")
+                        .with("loopIn", "$window")
+                })
         }
-        if (to != endTime && node["loop"] != "true") trimmed = trimmed.copy(node = trimmed.node.with("outTime", "${timing.mediaMs((to - startTime).toDouble()).roundToInt().coerceAtMost(mediaMs)}"))
+        if (to != endTime && node["loop"] != "true") {
+            val out = timing.mediaMs((to.toLong() - startTime.toLong()).toDouble()).toBoundedInt().coerceAtMost(mediaMs)
+            trimmed = trimmed.copy(node = trimmed.node.with("outTime", "$out"))
+        }
     }
     return trimmed.extendedNested(oldStart, oldEnd, oldCut, childMediaMs)
 }
@@ -269,16 +335,16 @@ private fun Layer.extendedNested(oldStart: Int, oldEnd: Int, oldCut: Int, childM
     val frameMs = (1000 / inner.fps.coerceAtLeast(1)).coerceAtLeast(1)
     var children = inner.node.children
     var total = inner.totalTime
-    val leftExtraHost = if (startTime < oldStart) (oldStart - startTime - oldCut).coerceAtLeast(0) else 0
-    if (leftExtraHost > 0) {
-        val shift = (leftExtraHost * speed).roundToInt()
-        if (shift > 0) {
-            total += shift
+    val leftExtraHost = if (startTime < oldStart) (oldStart.toLong() - startTime.toLong() - oldCut.toLong()).coerceAtLeast(0L) else 0L
+    if (leftExtraHost > 0L) {
+        val shift = (leftExtraHost.toDouble() * speed).toBoundedLong().coerceIn(0L, Int.MAX_VALUE.toLong())
+        if (shift > 0L) {
+            total = saturatedAdd(total.toLong(), shift).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
             children = children.map { child ->
                 if (child.name !in Scene.LAYER_TAGS) child
                 else {
                     val item = Layer(child)
-                    val shifted = item.movedTo(item.startTime + shift)
+                    val shifted = item.movedTo(item.startTime.plusBounded(shift))
                     if (item.startTime <= frameMs && !item.timingLocked) {
                         shifted.trimmedTo(0, shifted.endTime, childMediaMs?.invoke(shifted) ?: Int.MAX_VALUE, childMediaMs).node
                     } else shifted.node
@@ -287,14 +353,16 @@ private fun Layer.extendedNested(oldStart: Int, oldEnd: Int, oldCut: Int, childM
         }
     }
     val innerScene = Scene(inner.node.with("totalTime", "$total").copy(children = children))
-    val neededEnd = ((nestedCut + endTime - startTime) * speed).roundToInt()
+    val requiredInnerMs = (nestedCut.toLong() + endTime.toLong() - startTime.toLong()).coerceAtLeast(0L).toDouble() * speed
+    val neededEnd = requiredInnerMs.toBoundedInt(0).coerceAtLeast(0)
     val oldInnerEnd = maxOf(innerScene.totalTime, innerScene.layers.maxOfOrNull { it.endTime } ?: 0)
     if (neededEnd > oldInnerEnd) {
+        val lastExtendableStart = (oldInnerEnd.toLong() - frameMs.toLong()).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
         children = children.map { child ->
             if (child.name !in Scene.LAYER_TAGS) child
             else {
                 val item = Layer(child)
-                if (item.endTime >= oldInnerEnd - frameMs && !item.timingLocked) {
+                if (item.endTime >= lastExtendableStart && !item.timingLocked && neededEnd > item.startTime) {
                     item.trimmedTo(item.startTime, neededEnd, childMediaMs?.invoke(item) ?: Int.MAX_VALUE, childMediaMs).node
                 } else child
             }
@@ -306,7 +374,8 @@ private fun Layer.extendedNested(oldStart: Int, oldEnd: Int, oldCut: Int, childM
         node.withChild("scene", inner.node.with("totalTime", "$total").copy(children = children))
     } else node
     val pinned = nextNode["retimeLength"]?.toIntOrNull()
-    if (pinned != null && pinned < nestedCut + endTime - startTime) nextNode = nextNode.with("retimeLength", null)
+    val requiredHostMs = nestedCut.toLong() + endTime.toLong() - startTime.toLong()
+    if (pinned != null && pinned.toLong() < requiredHostMs) nextNode = nextNode.with("retimeLength", null)
     return if (nextNode === node) this else copy(node = nextNode)
 }
 
@@ -363,24 +432,36 @@ fun Scene.withSplit(layer: Layer, frame: Int, newId: Long, nextId: () -> Long = 
 fun Layer.retimedVideo(start: Int, wanted: Int): Layer {
     if (wanted <= start) return this
     val timing = VideoTiming(this)
-    val length = endTime - startTime
-    if (length <= 0) return copy(node = node.with("startTime", "$start").with("endTime", "$wanted"))
+    val length = endTime.toLong() - startTime.toLong()
+    if (length <= 0L) return copy(node = node.with("startTime", "$start").with("endTime", "$wanted"))
+    val wantedLength = wanted.toLong() - start.toLong()
+    if (wantedLength <= 0L) return this
     val span = timing.mediaMs(length.toDouble()) - timing.mediaMs(0.0)
+    val safeSpan = span.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
     val keyed = node.child("speedMap")?.takeIf { it.isKeyframed }
-    val top = keyed?.keyframes?.mapNotNull { it.v.finiteFloat() }?.maxOrNull() ?: 0f
-    val raw = span / (wanted - start)
-    val end = when {
-        keyed != null -> if (top * length / (wanted - start) > FASTEST_SPEED) start + ceil(top * length / FASTEST_SPEED).toInt() else wanted
-        span <= 0.0 || raw in SLOWEST_SPEED.toDouble()..FASTEST_SPEED.toDouble() -> wanted
-        else -> start + (span / raw.coerceIn(SLOWEST_SPEED.toDouble(), FASTEST_SPEED.toDouble())).roundToInt().coerceAtLeast(1)
+    val top = keyed?.keyframes?.mapNotNull { it.v.finiteFloat()?.takeIf(Float::isFinite) }?.maxOrNull()?.toDouble() ?: 0.0
+    val raw = safeSpan / wantedLength.toDouble()
+    val maxLength = (Int.MAX_VALUE.toLong() - start.toLong()).coerceAtLeast(1L)
+    val actualLength = when {
+        keyed != null && top > 0.0 && top * length.toDouble() / FASTEST_SPEED > wantedLength.toDouble() ->
+            ceil(top * length.toDouble() / FASTEST_SPEED).toBoundedLong().coerceIn(1L, maxLength)
+        safeSpan <= 0.0 || raw in SLOWEST_SPEED.toDouble()..FASTEST_SPEED.toDouble() ->
+            wantedLength.coerceAtMost(maxLength)
+        else ->
+            (safeSpan / raw.coerceIn(SLOWEST_SPEED.toDouble(), FASTEST_SPEED.toDouble()))
+                .toBoundedLong().coerceIn(1L, maxLength)
     }
-    val speed = (span / (end - start)).toFloat().coerceIn(SLOWEST_SPEED, FASTEST_SPEED)
-    val k = length.toFloat() / (end - start)
+    val end = start.plusBounded(actualLength)
+    val duration = (end.toLong() - start.toLong()).coerceAtLeast(1L)
+    val speed = (safeSpan / duration.toDouble()).toFloat().let {
+        if (it.isFinite()) it.coerceIn(SLOWEST_SPEED, FASTEST_SPEED) else SLOWEST_SPEED
+    }
+    val scale = length.toDouble() / duration.toDouble()
     var n = node.with("startTime", "$start").with("endTime", "$end")
     n = if (keyed != null) n.withChild("speedMap", keyed.withKeyframes(keyed.keyframes.map { key ->
-        key.v.finiteFloat()?.let { key.copy(v = (it * k).coerceAtLeast(MIN_SPEED.toFloat()).toString()) } ?: key
+        key.v.finiteFloat()?.let { key.copy(v = (it.toDouble() * scale).coerceAtLeast(MIN_SPEED).toFloat().toString()) } ?: key
     })).with("speed", null)
-        else n.withChild("speedMap", null).with("speed", speed.toString())
+    else n.withChild("speedMap", null).with("speed", speed.toString())
     return copy(node = n)
 }
 
@@ -388,10 +469,12 @@ fun Layer.timeStretchedTo(end: Int): Layer {
     if (end <= startTime || end == endTime) return this
     if (remapped) return copy(node = node.with("endTime", "$end"))
     var n = retimedVideo(startTime, end).node
-    val k = ((n["endTime"]?.toIntOrNull() ?: end) - startTime).toDouble() / (endTime - startTime)
-    if (nested != null) {
-        n["inTime"]?.toIntOrNull()?.let { n = n.with("inTime", "${(it * k).roundToInt()}") }
-        n["retimeLength"]?.toIntOrNull()?.let { n = n.with("retimeLength", "${(it * k).roundToInt()}") }
+    val oldLength = (endTime.toLong() - startTime.toLong()).coerceAtLeast(1L).toDouble()
+    val newEnd = n["endTime"]?.toIntOrNull() ?: end
+    val scale = (newEnd.toLong() - startTime.toLong()).toDouble() / oldLength
+    if (nested != null && scale.isFinite()) {
+        n["inTime"]?.toIntOrNull()?.let { n = n.with("inTime", (it.toDouble() * scale).toBoundedInt(it).coerceAtLeast(0).toString()) }
+        n["retimeLength"]?.toIntOrNull()?.let { n = n.with("retimeLength", (it.toDouble() * scale).toBoundedInt(it).coerceAtLeast(0).toString()) }
     }
     return copy(node = n)
 }
@@ -400,16 +483,26 @@ fun Layer.withVideoSpeedMap(map: XmlNode): Layer {
     val old = VideoTiming(this)
     var changed = copy(node = node.withChild("speedMap", map).with("speed", null))
     val timing = VideoTiming(changed)
-    val duration = (timing.localMs(old.mediaMs((endTime - startTime + 1).toDouble())).coerceIn(2.0, maxOf(2.0, (Int.MAX_VALUE.toLong() - startTime).toDouble())).roundToInt() - 1).coerceAtLeast(1)
+    val oldLengthExclusive = (endTime.toLong() - startTime.toLong() + 1L).coerceAtLeast(1L)
+    val available = (Int.MAX_VALUE.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val mappedDuration = timing.localMs(old.mediaMs(oldLengthExclusive.toDouble()))
+    val duration = (if (mappedDuration.isFinite()) mappedDuration else oldLengthExclusive.toDouble())
+        .coerceIn(2.0, maxOf(2.0, available.toDouble()))
+        .roundToLong().coerceAtLeast(2L).minus(1L).coerceIn(1L, available)
+    val newEnd = startTime.plusBounded(duration)
+
     fun adjust(n: XmlNode): XmlNode {
         if (n.name == "speedMap" || n.name == "scene") return n
         if (n.name == "kf") {
-            val local = (n["t"]?.finiteDouble() ?: 0.0) * (endTime - startTime)
-            return n.with("t", (timing.localMs(old.mediaMs(local)) / duration).toString())
+            val local = (n["t"]?.finiteDouble() ?: 0.0) * (endTime.toLong() - startTime.toLong()).toDouble()
+            val mapped = timing.localMs(old.mediaMs(local))
+            val normalized = if (mapped.isFinite()) mapped / duration.toDouble() else 0.0
+            return n.with("t", normalized.toString())
         }
         return n.copy(children = n.children.map(::adjust))
     }
-    changed = changed.copy(node = adjust(changed.node).with("endTime", "${startTime + duration}"))
+
+    changed = changed.copy(node = adjust(changed.node).with("endTime", "$newEnd"))
     val keys = map.keyframes
     if (keys.isEmpty()) {
         val value = map["value"] ?: "1"
@@ -421,18 +514,27 @@ fun Layer.withVideoSpeedMap(map: XmlNode): Layer {
 
 fun Layer.atVideoTime(timeMs: Int, fps: Int): Layer {
     val timing = VideoTiming(this)
-    val frame = frameOfMs(timeMs.toLong(), fps)
-    fun ns(ms: Double) = (timing.mediaMs(ms - startTime) * 1_000_000).toFloat()
-    return copy(t = ns(timeMs.toDouble()), snap = ns(frame * 1000 / fps - 0.5)..ns((frame + 1) * 1000 / fps - 0.5))
+    val rate = fps.coerceAtLeast(1)
+    val frame = frameOfMs(timeMs.toLong(), rate)
+    fun ns(ms: Double): Float {
+        val value = timing.mediaMs(ms - startTime.toDouble()) * 1_000_000.0
+        return (if (value.isFinite()) value else 0.0).coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
+    }
+    fun frameEdge(at: Long) = at.toDouble() * 1000.0 / rate - 0.5
+    return copy(t = ns(timeMs.toDouble()), snap = ns(frameEdge(frame))..ns(frameEdge(frame + 1L)))
 }
 
-private fun Layer.speedKeyFrame(timing: VideoTiming, key: Keyframe, fps: Int): Long =
-    frameOfMs((startTime + timing.localMs(key.t.toDouble() / 1_000_000)).roundToLong(), fps)
+private fun Layer.speedKeyFrame(timing: VideoTiming, key: Keyframe, fps: Int): Long {
+    val projectMs = startTime.toDouble() + timing.localMs(key.t.toDouble() / 1_000_000.0)
+    return frameOfMs(projectMs.toBoundedLong(startTime.toLong()), fps.coerceAtLeast(1))
+}
 
 fun Layer.withSpeedKeyframeToggled(projectTime: Int, fps: Int): Layer {
-    val local = (projectTime - startTime).toDouble()
+    val local = (projectTime.toLong() - startTime.toLong()).toDouble()
     val timing = VideoTiming(this)
-    val media = (timing.mediaMs(local) * 1_000_000).toFloat()
+    val media = (timing.mediaMs(local) * 1_000_000.0).let {
+        (if (it.isFinite()) it else 0.0).coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
+    }
     val map = node.child("speedMap") ?: XmlNode("speedMap", mapOf("value" to (node["speed"] ?: "1")))
     val keys = map.keyframes
     val here = keys.indexOfFirst { speedKeyFrame(timing, it, fps) == frameOfMs(projectTime.toLong(), fps) }
@@ -471,7 +573,7 @@ private const val HOLD_SPAN_NS = 500_000f
 
 fun Layer.withFreezeFrame(projectTime: Int, holdMs: Int, fps: Int): Layer? {
     if (projectTime <= startTime || projectTime >= endTime || holdMs <= 0) return null
-    val local = (projectTime - startTime).toDouble()
+    val local = (projectTime.toLong() - startTime.toLong()).toDouble()
     val timing = VideoTiming(this)
     val near = node.child("speedMap")?.keyframes.orEmpty().firstOrNull { speedKeyFrame(timing, it, fps) == frameOfMs(projectTime.toLong(), fps) }
     val keyed = if (near != null) this else withSpeedKeyframeToggled(projectTime, fps)
@@ -579,9 +681,10 @@ fun Layer.withSlowestSpeed(): Layer {
     if (map?.isKeyframed == true) return this
     val raw = (map?.get("value") ?: node["speed"])?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return this
     if (raw >= SLOWEST_SPEED - 1e-6) return this
-    val length = (endTime - startTime).toLong()
-    val shorter = (length * raw / SLOWEST_SPEED).roundToLong().coerceIn(1L, length.coerceAtLeast(1L))
-    var n = node.with("endTime", "${startTime + shorter}")
+    val length = (endTime.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val available = (Int.MAX_VALUE.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val shorter = (length.toDouble() * raw / SLOWEST_SPEED).toBoundedLong(1L).coerceIn(1L, minOf(length, available))
+    var n = node.with("endTime", "${startTime.plusBounded(shorter)}")
     n = if (map != null) n.withChild("speedMap", map.with("value", SLOWEST_SPEED.toString())) else n.with("speed", SLOWEST_SPEED.toString())
     return copy(node = n)
 }

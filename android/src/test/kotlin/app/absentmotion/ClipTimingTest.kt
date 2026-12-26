@@ -95,6 +95,54 @@ class ClipTimingTest {
         assertEquals(listOf(s.frameEnd(60) - 5000), s.endShifts(listOf(1), 60, s.frameTime(60)))
     }
 
+    @Test fun sourceWindowMathSaturatesAtBothIntLimits() {
+        val upper = Layer(XmlNode("shape", mapOf(
+            "id" to "90",
+            "startTime" to (Int.MAX_VALUE - 1000).toString(),
+            "endTime" to (Int.MAX_VALUE - 1).toString(),
+            "fillType" to "media",
+            "fillVideo" to "v",
+            "inTime" to "0",
+            "outTime" to "2147483647",
+        )))
+        val extended = upper.trimmedTo(upper.startTime, Int.MAX_VALUE, mediaMs = 2_000_000_000)
+        assertEquals(Int.MAX_VALUE, extended.endTime)
+
+        val lower = Layer(XmlNode("shape", mapOf(
+            "id" to "91",
+            "startTime" to (Int.MIN_VALUE + 1000).toString(),
+            "endTime" to (Int.MIN_VALUE + 5000).toString(),
+            "fillType" to "media",
+            "fillVideo" to "v",
+            "inTime" to Int.MAX_VALUE.toString(),
+        )))
+        val trimmed = lower.trimmedTo(Int.MIN_VALUE, lower.endTime)
+        assertEquals(Int.MIN_VALUE, trimmed.startTime)
+        assertTrue(trimmed.endTime >= trimmed.startTime)
+    }
+
+    @Test fun extendingANestedGroupDoesNotWrapItsInnerClock() {
+        val inner = """<scene width="100" height="100" fps="30" totalTime="1000"><shape id="2" startTime="0" endTime="999"/></scene>"""
+        val group = Scene.parse("""<scene width="100" height="100" fps="30"><embedScene id="1" startTime="1000" endTime="1999">$inner</embedScene></scene>""")
+            .layer(1)!!
+        val extended = group.trimmedTo(Int.MIN_VALUE, group.endTime)
+        assertEquals(Int.MAX_VALUE, extended.nested!!.totalTime)
+    }
+
+    @Test fun speedMapRebuildKeepsAClipThatSpansTheFullIntDomain() {
+        val full = Layer(XmlNode("shape", mapOf(
+            "id" to "92",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+            "fillType" to "media",
+            "fillVideo" to "v",
+            "inTime" to "0",
+        )))
+        val rebuilt = full.withVideoSpeedMap(XmlNode("speedMap", mapOf("value" to "1")))
+        assertEquals(Int.MIN_VALUE, rebuilt.startTime)
+        assertEquals(Int.MAX_VALUE, rebuilt.endTime)
+    }
+
     @Test fun extendingToThePlayheadOnlyMovesEdgesOutwardAndStopsAtTheSourceEnd() {
         val s = Scene.parse("""<scene width="100" height="100" fps="30"><media uri="v" duration="5000000"/>
             <shape id="1" startTime="0" endTime="4999" fillType="media" fillVideo="v"/><shape id="2" startTime="6000" endTime="7999"/></scene>""")
