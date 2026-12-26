@@ -6082,9 +6082,9 @@
 
     <string name="desk_shortcut_reset">Reset to default</string>
 
-    <string name="desk_key_back_10">Back 10 frames</string>
+    <string name="desk_key_back_10">Back 1 second</string>
 
-    <string name="desk_key_forward_10">Forward 10 frames</string>
+    <string name="desk_key_forward_10">Forward 1 second</string>
 
     <string name="desk_key_previous_keyframe">Previous keyframe</string>
 
@@ -8629,5 +8629,6 @@
     <string name="caption_translate">Translate:</string>
     <string name="caption_translating">Translating…</string>
     <string name="caption_translate_changed">You edited the captions while waiting. Translate again.</string>
+    <string name="desk_key_deselect">Deselect</string>
 </resources>
 

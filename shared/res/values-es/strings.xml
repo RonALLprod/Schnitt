@@ -6049,9 +6049,9 @@
 
     <string name="desk_shortcut_reset">Restablecer predeterminado</string>
 
-    <string name="desk_key_back_10">Retroceder 10 fotogramas</string>
+    <string name="desk_key_back_10">Retroceder 1 segundo</string>
 
-    <string name="desk_key_forward_10">Avanzar 10 fotogramas</string>
+    <string name="desk_key_forward_10">Avanzar 1 segundo</string>
 
     <string name="desk_key_previous_keyframe">Fotograma clave anterior</string>
 
@@ -8455,5 +8455,6 @@
     <string name="caption_translate">Traducir:</string>
     <string name="caption_translating">Traduciendo…</string>
     <string name="caption_translate_changed">Editaste los subtítulos mientras tanto. Vuelve a traducir.</string>
+    <string name="desk_key_deselect">Quitar selección</string>
 </resources>
 

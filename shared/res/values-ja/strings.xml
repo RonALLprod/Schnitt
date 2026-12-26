@@ -5898,9 +5898,7 @@
 
     <string name="desk_shortcut_reset">デフォルトに戻す</string>
 
-    <string name="desk_key_back_10">10フレーム戻る</string>
 
-    <string name="desk_key_forward_10">10フレーム進む</string>
 
     <string name="desk_key_previous_keyframe">前のキーフレーム</string>
 

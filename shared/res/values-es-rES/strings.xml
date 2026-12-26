@@ -6046,9 +6046,9 @@
 
     <string name="desk_shortcut_reset">Restablecer predeterminado</string>
 
-    <string name="desk_key_back_10">Retroceder 10 fotogramas</string>
+    <string name="desk_key_back_10">Retroceder 1 segundo</string>
 
-    <string name="desk_key_forward_10">Avanzar 10 fotogramas</string>
+    <string name="desk_key_forward_10">Avanzar 1 segundo</string>
 
     <string name="desk_key_previous_keyframe">Fotograma clave anterior</string>
 
@@ -8135,5 +8135,6 @@
     <string name="settings_stripes_fixed">Fijo</string>
     <string name="settings_stripes_width">Ancho de franja</string>
     <string name="settings_stripes_gap">Separación de franjas</string>
+    <string name="desk_key_deselect">Quitar selección</string>
 </resources>
 
