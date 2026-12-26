@@ -233,7 +233,7 @@ private fun EditorBody(state: EditorState, onExit: () -> Unit) {
         }
         val renderContext = LocalContext.current
         val renderScope = rememberCoroutineScope()
-        val renderTools = remember(state) { app.absentmotion.ai.AiTools(renderContext.applicationContext, state, renderScope) }
+        val renderTools = remember(state) { app.absentmotion.ai.AiTools(renderContext.applicationContext, state, renderScope).also { state.sharedAi = it } }
         if (state.renderOpen) state.selected?.takeIf { it.mediaFill?.video == true }?.let { RenderSheet(state, it, renderTools) { state.renderOpen = false } }
         app.absentmotion.ui.editor.effects.AiProgressDialog(renderTools)
     }

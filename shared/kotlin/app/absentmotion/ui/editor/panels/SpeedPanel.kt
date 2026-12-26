@@ -129,7 +129,7 @@ import app.absentmotion.ui.HoldName
 fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ai = remember(state, context, scope) { AiTools(context.applicationContext, state, scope) }
+    val ai = remember(state, context, scope) { state.sharedAi ?: AiTools(context.applicationContext, state, scope) }
     val video = layer.mediaFill?.video == true
     var tab by remember(layer.id) { mutableIntStateOf(if (layer.remapped && video) 2 else if (layer.node.child("speedMap")?.isKeyframed == true) 1 else 0) }
     var editing by remember(layer.id) { mutableStateOf<List<CurvePoint>?>(null) }
@@ -167,7 +167,7 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
         }
     }
     AiSmoothDialog(ai, state.scene)
-    AiProgressDialog(ai)
+    if (ai !== state.sharedAi) AiProgressDialog(ai)
 }
 
 @Composable

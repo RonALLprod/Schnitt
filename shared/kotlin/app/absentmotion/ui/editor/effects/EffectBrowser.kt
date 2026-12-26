@@ -201,7 +201,7 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
     val catalog by state.engine.effects.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ai = remember(state, context, scope) { AiTools(context.applicationContext, state, scope) }
+    val ai = remember(state, context, scope) { state.sharedAi ?: AiTools(context.applicationContext, state, scope) }
     val history = remember { context.getSharedPreferences("effects", 0) }
     var recent by remember { mutableStateOf(history.getString("recent", "")!!.split('|').filter { it.isNotEmpty() }) }
     var favourites by remember { mutableStateOf(history.getStringSet("favourites", emptySet())!!.toSet()) }
@@ -759,7 +759,7 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
     AiCutoutDialog(ai, state.scene)
     AiRemoveDialog(ai, state.scene)
     AiEnhanceDialog(ai, state.scene) { catalog.find(QUICK_SHARPEN)?.let(::pick) }
-    AiProgressDialog(ai)
+    if (ai !== state.sharedAi) AiProgressDialog(ai)
     captionClip?.let { id -> CaptionsSheet(state, clipId = id) { captionClip = null; close() } }
 }
 

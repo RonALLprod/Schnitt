@@ -181,7 +181,7 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
     var depthSetup by remember(state.selectedId) { mutableStateOf<Layer?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ai = remember(state, context, scope) { app.absentmotion.ai.AiTools(context.applicationContext, state, scope) }
+    val ai = remember(state, context, scope) { state.sharedAi ?: app.absentmotion.ai.AiTools(context.applicationContext, state, scope) }
     if (captions) CaptionsSheet(state, clipId = state.selectedId) { captions = false }
     androidx.compose.runtime.LaunchedEffect(state.selectedId) { state.loopOpen = false }
     if (state.loopOpen) still?.let { LoopSheet(state, it) { state.loopOpen = false } }
@@ -356,7 +356,7 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
             }
         }
     }
-    AiProgressDialog(ai)
+    if (ai !== state.sharedAi) AiProgressDialog(ai)
 }
 
 private val ToolPageEdge = 28.dp

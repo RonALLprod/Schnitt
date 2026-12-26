@@ -106,10 +106,10 @@ internal fun HistoryNotes(state: EditorState, modifier: Modifier = Modifier) {
 private fun SmoothUpdates(state: EditorState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val tools = remember(state, context, scope) { AiTools(context.applicationContext, state, scope) }
+    val tools = remember(state, context, scope) { state.sharedAi ?: AiTools(context.applicationContext, state, scope) }
     val keeper = remember(state, tools) { SmoothKeeper(state, tools) }
     LaunchedEffect(keeper) { keeper.watch() }
-    AiProgressDialog(tools)
+    if (tools !== state.sharedAi) AiProgressDialog(tools)
 }
 
 @Composable

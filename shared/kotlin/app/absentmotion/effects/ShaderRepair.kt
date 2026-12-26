@@ -8,6 +8,10 @@ private val HostValues = mapOf(
     "acCamera3D" to "const int acCamera3D = 0;",
     "acCamadaPropria" to "const int acCamadaPropria = 0;",
     "acAmostras" to "const int acAmostras = 4;",
+    "acVelocidadeDoAm" to "const float2 acVelocidadeDoAm = float2(0.0);",
+    "acPivoDoAm" to "const float2 acPivoDoAm = float2(0.0);",
+    "acIterationCount" to "const int acIterationCount = 1;",
+    "acIteration" to "const int acIteration = 0;",
 )
 
 private val Function = Regex("""(?m)^[ \t]*(?:void|float|int|bool|uint|[iub]?vec[234]|float[234](?:x[234])?|half[234]?|int[234]|uint[234]|mat[234])[ \t]+(\w+)[ \t]*\(([^()]*)\)\s*\{""")
@@ -16,7 +20,10 @@ private val GuidesAsBool = Regex("""\bif\s*\(\s*acShowGuides\s*\)""")
 private val ScalarHelper = Regex("""(?m)^[ \t]*int (amClampI|amMaxI|amMinI)\(int [^\n]*$""")
 private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
 private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
-private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(32 - n\)|\(n - 32\)|n\b)""")
+private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(\s*32 - [a-z]\s*\)|\(\s*[a-z] - 32\s*\)|[ns]\b)""")
+private val LoopBreak = Regex("""\bif\s*\(\s*([A-Za-z_][\w.]*)\s*>=\s*(\w+)\s*\)\s*break\b""")
+private val FloatUniform = Regex("""\buniform\s+float\s+(\w+)\s*;""")
+private val IntExtreme = Regex("""(?m)^[ \t]*int (amMaxI|amMinI)\(int [^\n]*$""")
 
 /** Fixes what GLSL accepts and SkSL does not in a translated shader. */
 internal fun repairShader(source: String): String {
@@ -24,6 +31,15 @@ internal fun repairShader(source: String): String {
     s = s.replace(VectorShift) { "${it.groupValues[1]} ${it.groupValues[2]} uint(${it.groupValues[3]})" }
     s = s.replace(GuidesAsBool, "if (acShowGuides > 0.5)")
     s = s.replace(ScalarHelper) { it.value + "\n" + vectorOverloads(it.groupValues[1]) }
+    // A loop counter compared with a float setting.
+    val floats = FloatUniform.findAll(s).map { it.groupValues[1] }.toSet()
+    s = s.replace(LoopBreak) { if (it.groupValues[2] in floats) "if (float(${it.groupValues[1]}) >= ${it.groupValues[2]}) break" else it.value }
+    s = s.replace(IntExtreme) {
+        val name = it.groupValues[1]
+        "${it.value}\nfloat $name(float a, float b) { return ${if (name == "amMaxI") "max" else "min"}(a, b); }"
+    }
+    // The GM packs hand this to a float4 out parameter.
+    s = s.replace("half4 gmGenerated=", "float4 gmGenerated=")
     s = withoutRepeatedFunctions(s)
     val missing = HostValues.filter { (name, _) ->
         Regex("""\b$name\b""").containsMatchIn(s) && !Regex("""\b(?:uniform|const|float2?|int)\s+(?:float2?\s+|int\s+)?$name\b""").containsMatchIn(s)
