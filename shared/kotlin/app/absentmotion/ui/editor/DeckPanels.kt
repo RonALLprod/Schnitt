@@ -1689,7 +1689,7 @@ private fun MixerPanel(state: EditorState, layer: Layer) {
         DeckSectionHeader("Channel Mixer", IconMixer, "Per-channel gamma + offset")
         if (!EnsureEffectRow(state, layer, index, definition, "Channel Mixer")) return@Column
         val channels = listOf(
-            Triple("Gamma R", "gammaRed", Color(0xFFE5484D)),
+            Triple("Gamma R", "gammaRed", Color(0xFFE53935)),
             Triple("Gamma G", "gammaGreen", Color(0xFF35C759)),
             Triple("Gamma B", "gammaBlue", Color(0xFF4E9BE6)),
         )
@@ -2195,7 +2195,7 @@ internal fun ScopesPanel(state: EditorState, layer: Layer) {
                                 drawLine(color, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
                             }
                         }
-                        channel(data.parRMin, data.parRMax, Color(0xFFE5484D))
+                        channel(data.parRMin, data.parRMax, Color(0xFFE53935))
                         channel(data.parGMin, data.parGMax, Color(0xFF35C759))
                         channel(data.parBMin, data.parBMax, Color(0xFF4E9BE6))
                         drawRoundRect(Am.HomeLine.copy(alpha = 0.35f), Offset.Zero, size, CornerRadius(14.dp.toPx()), style = Stroke(1.dp.toPx()))
@@ -2514,8 +2514,8 @@ internal fun AudioDeck(state: EditorState, modifier: Modifier = Modifier, docked
                                         }
                                         if (capable) Box(
                                             Modifier.padding(start = 6.dp).size(34.dp).clip(RoundedCornerShape(9.dp))
-                                                .background(if (muted) Color(0xFFE5484D) else Am.PanelInset)
-                                                .border(1.dp, if (muted) Color(0xFFE5484D) else Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                                                .background(if (muted) Color(0xFFE53935) else Am.PanelInset)
+                                                .border(1.dp, if (muted) Color(0xFFE53935) else Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                                                 .clickable {
                                                     state.selectedId = track.id
                                                     if (muted) state.setGain(previousGain[track.id] ?: 1f)
@@ -3352,8 +3352,8 @@ internal fun MixerStrips(state: EditorState) {
                     val muted = gain <= 0f
                     Box(
                         Modifier.padding(top = 5.dp).size(width = 44.dp, height = 28.dp).clip(RoundedCornerShape(9.dp))
-                            .background(if (muted) Color(0xFFE5484D) else Am.PanelInset)
-                            .border(1.dp, if (muted) Color(0xFFE5484D) else Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                            .background(if (muted) Color(0xFFE53935) else Am.PanelInset)
+                            .border(1.dp, if (muted) Color(0xFFE53935) else Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                             .clickable {
                                 state.selectedId = track.id
                                 if (muted) state.setGain(previousGain[track.id] ?: 1f)
@@ -3467,7 +3467,7 @@ private fun DeckEqCurve(fx: AudioFx) {
         if (fx.bypass || fx.mix < 0.999f) {
             Text(
                 if (fx.bypass) "BYPASSED" else "MIX %.0f%%".format(fx.mix * 100),
-                color = if (fx.bypass) Color(0xFFE5484D) else Am.HomeInk, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                color = if (fx.bypass) Color(0xFFE53935) else Am.HomeInk, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Am.HomeBg.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 2.dp),
             )
@@ -3912,7 +3912,7 @@ private fun FairlightExtras(state: EditorState) {
                                     if (fx.bypass) IconEyeOff else IconEyeView,
                                     if (fx.bypass) "Turn effect on" else "Bypass effect",
                                     Modifier.size(19.dp),
-                                    tint = if (fx.bypass) Color(0xFFE5484D) else Am.HomeInk,
+                                    tint = if (fx.bypass) Color(0xFFE53935) else Am.HomeInk,
                                 )
                             }
                             Spacer(Modifier.width(6.dp))
@@ -3924,7 +3924,7 @@ private fun FairlightExtras(state: EditorState) {
                                         }
                                     },
                                 Alignment.Center,
-                            ) { Icon(IconTrash, "Remove effect", Modifier.size(19.dp), tint = Color(0xFFE5484D)) }
+                            ) { Icon(IconTrash, "Remove effect", Modifier.size(19.dp), tint = Color(0xFFE53935)) }
                         }
                         Spacer(Modifier.height(6.dp))
                         DeckSliderRow("Mix", fx.mix, 0f..1f, reset = 1f, valueText = "%.0f%%".format(fx.mix * 100f), onFinished = { state.endGesture() }) { v ->
@@ -4071,9 +4071,9 @@ private fun FairlightExtras(state: EditorState) {
                         Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(IconTrash, null, Modifier.size(16.dp), tint = Color(0xFFE5484D))
+                            Icon(IconTrash, null, Modifier.size(16.dp), tint = Color(0xFFE53935))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Delete", "Eliminar"), color = Color(0xFFE5484D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Delete", "Eliminar"), color = Color(0xFFE53935), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -4513,7 +4513,7 @@ private fun NodeGraphPanel(state: EditorState, layer: Layer, onJump: (Int) -> Un
                 ) { Icon(moveIcon, null, Modifier.size(20.dp), tint = if (canMove) Am.HomeInk else Am.HomeMid) }
             }
             Box(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(if (canMove) Color(0xFFE5484D) else Am.Card.copy(alpha = 0.5f))
+                Modifier.clip(RoundedCornerShape(12.dp)).background(if (canMove) Color(0xFFE53935) else Am.Card.copy(alpha = 0.5f))
                     .clickable(enabled = canMove) {
                         state.editSelected { current ->
                             if (current.id != layer.id) current else current.removeEffect(selected)

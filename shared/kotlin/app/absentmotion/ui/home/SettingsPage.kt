@@ -306,7 +306,7 @@ private fun SupportCard(onCrashLogs: () -> Unit) {
     val links = LocalUriHandler.current
     val found = rememberReportLinks()
     val rows = listOf(
-        Triple("flag", R.string.settings_report_issue, Color(0xFFE5484D)) to { runCatching { links.openUri(found.form) }; Unit },
+        Triple("flag", R.string.settings_report_issue, Color(0xFFE53935)) to { runCatching { links.openUri(found.form) }; Unit },
         Triple("bulb", R.string.settings_suggest_feature, Color(0xFFE0A100)) to { runCatching { links.openUri(found.feature) }; Unit },
         Triple("chat", R.string.join_telegram, Color(0xFF2AABEE)) to { runCatching { links.openUri(found.chat) }; Unit },
         Triple("alert", R.string.crash_logs, Color(0xFF8A8F98)) to onCrashLogs,

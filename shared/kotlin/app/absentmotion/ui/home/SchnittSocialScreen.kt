@@ -282,7 +282,7 @@ private fun ProfileBadges(profile: SchnittProfile) {
         if (profile.staff) add(Icons.Filled.Check to Color(0xFF116149))
         profile.badges.forEach { key ->
             when (key) {
-                "donator" -> add(HomeIcons.Heart to Color(0xFFE5484D))
+                "donator" -> add(HomeIcons.Heart to Color(0xFFE53935))
                 "creator" -> add(HomeIcons.Video to Color(0xFFFF9500))
                 "partner" -> add(Icons.Filled.Person to Color(0xFF2196F3))
             }
@@ -605,7 +605,7 @@ internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> E
             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { notificationsOpen = true }.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(stringResource(R.string.social_activity), color = Am.HomeMid, fontSize = 13.sp)
                 if (unread > 0) Box(
-                    Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(Color(0xFFE5484D)),
+                    Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(Color(0xFFE53935)),
                     Alignment.Center,
                 ) { Text("$unread", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
             }
@@ -1436,7 +1436,7 @@ private fun PostCard(
                         },
                     )
                     if (mine) androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.social_delete_post), color = Color(0xFFE5484D)) },
+                        text = { Text(stringResource(R.string.social_delete_post), color = Color(0xFFE53935)) },
                         onClick = {
                             menuOpen = false
                             scope.launch(Dispatchers.IO) {
@@ -1447,7 +1447,7 @@ private fun PostCard(
                         },
                     )
                     if (staff && !mine) androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.social_remove_post), color = Color(0xFFE5484D)) },
+                        text = { Text(stringResource(R.string.social_remove_post), color = Color(0xFFE53935)) },
                         onClick = {
                             menuOpen = false
                             scope.launch(Dispatchers.IO) {
@@ -1522,8 +1522,8 @@ private fun PostCard(
                 }.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null, Modifier.size(19.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }, tint = if (liked) Color(0xFFE5484D) else Am.HomeMid)
-                Text("$likeCount", color = if (liked) Color(0xFFE5484D) else Am.HomeMid, fontSize = 14.sp)
+                Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null, Modifier.size(19.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }, tint = if (liked) Color(0xFFE53935) else Am.HomeMid)
+                Text("$likeCount", color = if (liked) Color(0xFFE53935) else Am.HomeMid, fontSize = 14.sp)
             }
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable { onComments() }.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1811,9 +1811,9 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                                         Icon(
                                             if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
                                             Modifier.size(16.dp),
-                                            tint = if (liked) Color(0xFFE5484D) else Am.HomeMid,
+                                            tint = if (liked) Color(0xFFE53935) else Am.HomeMid,
                                         )
-                                        Text("$likeCount", color = if (liked) Color(0xFFE5484D) else Am.HomeMid, fontSize = 12.sp)
+                                        Text("$likeCount", color = if (liked) Color(0xFFE53935) else Am.HomeMid, fontSize = 12.sp)
                                     }
                                     Row(
                                         Modifier.clip(RoundedCornerShape(8.dp)).clickable { replyTo = comment }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1830,7 +1830,7 @@ private fun CommentsSheet(post: SchnittPost, myProfileId: String?, onClose: () -
                                   CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Am.HomeInk) {
                                     if (comment.author?.id == myProfileId) {
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.social_delete_comment), color = Color(0xFFE5484D)) },
+                                            text = { Text(stringResource(R.string.social_delete_comment), color = Color(0xFFE53935)) },
                                             onClick = {
                                                 menu = false
                                                 scope.launch(Dispatchers.IO) {
@@ -2358,7 +2358,7 @@ private fun NotificationsDialog(onClose: () -> Unit, onOpenPost: (String) -> Uni
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (notice.unread) Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFE5484D)))
+                            if (notice.unread) Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFE53935)))
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(label, color = Am.HomeInk, fontSize = 14.sp)
@@ -2503,7 +2503,7 @@ private fun AccountDialog(me: SchnittMe?, onClose: () -> Unit, onOpenProfile: (S
                 }
                 SocialField(stringResource(R.string.social_email), email) { email = it }
                 SocialField(stringResource(R.string.social_password), password, password = true) { password = it }
-                if (error.isNotBlank()) Text(error, color = Color(0xFFE5484D), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                if (error.isNotBlank()) Text(error, color = Color(0xFFE53935), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(16.dp))
                 SocialPill(stringResource(if (signupMode) R.string.social_sign_up else R.string.social_sign_in), Am.Accent, Am.OnAccent, Modifier.fillMaxWidth(), busy = busy) {
                     if (busy) return@SocialPill
@@ -2572,7 +2572,7 @@ private fun AccountDialog(me: SchnittMe?, onClose: () -> Unit, onOpenProfile: (S
                 Spacer(Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.social_delete_account),
-                    color = Color(0xFFE5484D), fontSize = 14.sp,
+                    color = Color(0xFFE53935), fontSize = 14.sp,
                     modifier = Modifier.clickable { showDelete = true }.padding(10.dp),
                 )
             }
@@ -2584,7 +2584,7 @@ private fun AccountDialog(me: SchnittMe?, onClose: () -> Unit, onOpenProfile: (S
             title = { Text(stringResource(R.string.social_delete_account)) },
             text = { Text(stringResource(R.string.social_delete_account_body)) },
             confirmButton = {
-                Text(tr("Delete", "Eliminar"), color = Color(0xFFE5484D), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                Text(tr("Delete", "Eliminar"), color = Color(0xFFE53935), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                     showDelete = false
                     scope.launch(Dispatchers.IO) {
                         runCatching { SchnittAuthApi.deleteAccount(SchnittSession.token) }

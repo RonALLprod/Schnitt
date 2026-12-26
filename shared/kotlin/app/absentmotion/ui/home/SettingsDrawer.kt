@@ -503,7 +503,7 @@ internal fun ScreenRecorderRows(settings: AppSettings) {
         Box(
             Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 15.dp, vertical = 2.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (recording) Color(0xFFE5484D) else Am.Accent)
+                .background(if (recording) Color(0xFFE53935) else Am.Accent)
                 .clickable {
                     if (recording) app.absentmotion.recorder.DesktopScreenRecorder.stop()
                     else app.absentmotion.recorder.DesktopScreenRecorder.start(context)
@@ -518,7 +518,7 @@ internal fun ScreenRecorderRows(settings: AppSettings) {
         if (recording) {
             Text(
                 stringResource(R.string.settings_recorder_recording),
-                Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Color(0xFFE5484D), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Color(0xFFE53935), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             )
         } else if (!savedMessage.isNullOrBlank()) {
             Text(
@@ -610,7 +610,7 @@ internal fun ScreenRecorderRows(settings: AppSettings) {
     Box(
         Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 15.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (recording) Color(0xFFE5484D) else Am.Accent)
+            .background(if (recording) Color(0xFFE53935) else Am.Accent)
             .clickable {
                 if (recording) ScreenRecorderService.stop(context) else startRecording()
             },
@@ -624,7 +624,7 @@ internal fun ScreenRecorderRows(settings: AppSettings) {
     if (recording) {
         Text(
             stringResource(R.string.settings_recorder_recording),
-            Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Color(0xFFE5484D), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            Modifier.padding(horizontal = 15.dp, vertical = 6.dp), color = Color(0xFFE53935), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         )
     } else if (!savedMessage.isNullOrBlank()) {
         Text(

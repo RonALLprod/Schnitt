@@ -184,7 +184,7 @@ internal fun SchnittAdminPanel(onClose: () -> Unit) {
                             if (counts[index] > 0) {
                                 Spacer(Modifier.width(6.dp))
                                 Box(
-                                    Modifier.size(18.dp).clip(CircleShape).background(Color(0xFFE5484D)),
+                                    Modifier.size(18.dp).clip(CircleShape).background(Color(0xFFE53935)),
                                     Alignment.Center,
                                 ) {
                                     Text("${counts[index]}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -421,7 +421,7 @@ private fun AdminPresets(pending: List<SchnittPendingPreset>, onChanged: () -> U
                         Alignment.Center,
                     ) { Text(stringResource(R.string.admin_approve), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                     Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(Am.HomeBg).border(1.dp, Color(0xFFE5484D).copy(alpha = 0.5f), RoundedCornerShape(50)).clickable {
+                        Modifier.clip(RoundedCornerShape(50)).background(Am.HomeBg).border(1.dp, Color(0xFFE53935).copy(alpha = 0.5f), RoundedCornerShape(50)).clickable {
                             scope.launch(Dispatchers.IO) {
                                 runCatching { SchnittCommunityApi(SchnittSession.token).rejectPreset(item.id) }
                                     .onSuccess { withContext(Dispatchers.Main) { Toast.makeText(context, "Rejected", Toast.LENGTH_SHORT).show(); onChanged() } }
@@ -429,7 +429,7 @@ private fun AdminPresets(pending: List<SchnittPendingPreset>, onChanged: () -> U
                             }
                         }.padding(horizontal = 18.dp, vertical = 9.dp),
                         Alignment.Center,
-                    ) { Text(stringResource(R.string.admin_reject), color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(stringResource(R.string.admin_reject), color = Color(0xFFE53935), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -483,7 +483,7 @@ private fun AdminPosts(pending: List<SchnittPost>, onChanged: () -> Unit) {
                         Alignment.Center,
                     ) { Text(stringResource(R.string.admin_approve), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                     Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(Am.HomeBg).border(1.dp, Color(0xFFE5484D).copy(alpha = 0.5f), RoundedCornerShape(50)).clickable {
+                        Modifier.clip(RoundedCornerShape(50)).background(Am.HomeBg).border(1.dp, Color(0xFFE53935).copy(alpha = 0.5f), RoundedCornerShape(50)).clickable {
                             scope.launch(Dispatchers.IO) {
                                 runCatching { SchnittCommunityApi(SchnittSession.token).deletePost(post.id) }
                                     .onSuccess { withContext(Dispatchers.Main) { Toast.makeText(context, "Post removed", Toast.LENGTH_SHORT).show(); onChanged() } }
@@ -491,7 +491,7 @@ private fun AdminPosts(pending: List<SchnittPost>, onChanged: () -> Unit) {
                             }
                         }.padding(horizontal = 18.dp, vertical = 9.dp),
                         Alignment.Center,
-                    ) { Text(stringResource(R.string.admin_remove), color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(stringResource(R.string.admin_remove), color = Color(0xFFE53935), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -643,7 +643,7 @@ private fun AdminBadges(onChanged: () -> Unit) {
                         Modifier.clip(RoundedCornerShape(50)).background(Am.Card).clickable { customId = null; customFile = null }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                         Alignment.Center,
-                    ) { Text(stringResource(R.string.admin_remove), color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(stringResource(R.string.admin_remove), color = Color(0xFFE53935), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
             Box(
@@ -687,11 +687,11 @@ private fun AdminReports(reports: List<SchnittReport>, onChanged: () -> Unit) {
                     .enterFade(12.dp, delayMs = index.coerceAtMost(6) * 50),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE5484D)))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         report.reason.replaceFirstChar { it.uppercaseChar() },
-                        color = Color(0xFFE5484D), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE53935), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -707,7 +707,7 @@ private fun AdminReports(reports: List<SchnittReport>, onChanged: () -> Unit) {
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (report.kind == "post" || report.kind == "comment") {
                         Box(
-                            Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE5484D)).clickable {
+                            Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE53935)).clickable {
                                 scope.launch(Dispatchers.IO) {
                                     runCatching {
                                         val api = SchnittCommunityApi(SchnittSession.token)

@@ -2334,7 +2334,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                     Text("TikTok spec check", color = Am.HomeInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     for (r in specResults) {
                         val mark = if (r.ok) "OK" else if (r.hard) "FAIL" else "!"
-                        val tint = when { r.ok -> Am.HomeMid; r.hard -> Color(0xFFE5484D); else -> Color(0xFFB7791F) }
+                        val tint = when { r.ok -> Am.HomeMid; r.hard -> Color(0xFFE53935); else -> Color(0xFFB7791F) }
                         Text("$mark ${r.name}: ${r.measured} (needs ${r.required})", color = tint, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -2354,7 +2354,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                 }
             }
             error?.let {
-                Text(it, color = Color(0xFFE5484D), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(it, color = Color(0xFFE53935), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
             done?.let {
                 Text(it, color = Am.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
@@ -2445,7 +2445,7 @@ internal fun TikTokUploadScreen(settings: AppSettings, onClose: () -> Unit) {
                     )
                     if (optimizeNote.isNotBlank()) {
                         Text(
-                            optimizeNote, color = Color(0xFFE5484D), fontSize = 12.sp, lineHeight = 16.sp,
+                            optimizeNote, color = Color(0xFFE53935), fontSize = 12.sp, lineHeight = 16.sp,
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -4604,7 +4604,7 @@ private fun TikTokCheckPane(appSettings: AppSettings?, original: TikProbeFull?, 
                 if (s.visibilityTitle.isNotBlank()) {
                     Spacer(Modifier.height(14.dp))
                     val visColor = when {
-                        s.visibilityTitle.contains("shadow", true) || s.visibilityTitle.contains("restricted", true) || s.visibilityTitle.contains("Not reachable", true) -> Color(0xFFE5484D)
+                        s.visibilityTitle.contains("shadow", true) || s.visibilityTitle.contains("restricted", true) || s.visibilityTitle.contains("Not reachable", true) -> Color(0xFFE53935)
                         s.visibilityTitle.contains("Suspicious", true) -> Color(0xFFFFCC00)
                         else -> Color(0xFF35C759)
                     }
@@ -4822,10 +4822,10 @@ private fun CheckCompareRow(label: String, served: String, original: String, ver
         if (verdict != null) {
             val held = verdict.contains("Held")
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (held) Color(0xFF2E9E63).copy(alpha = 0.16f) else Color(0xFFE5484D).copy(alpha = 0.14f))
+                Modifier.clip(RoundedCornerShape(50)).background(if (held) Color(0xFF2E9E63).copy(alpha = 0.16f) else Color(0xFFE53935).copy(alpha = 0.14f))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Text(verdict, color = if (held) Color(0xFF2E9E63) else Color(0xFFE5484D), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(verdict, color = if (held) Color(0xFF2E9E63) else Color(0xFFE53935), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

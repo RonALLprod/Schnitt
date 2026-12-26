@@ -3,6 +3,7 @@ package app.absentmotion.effects
 /** Values the original host computed for a few effects. Neutral ones let the effect compile and run. */
 private val HostValues = mapOf(
     "acGiroPorQuadroDoAm" to "const float acGiroPorQuadroDoAm = 0.0;",
+    "acEscalaPorQuadroDoAm" to "const float acEscalaPorQuadroDoAm = 0.0;",
     "acProporcaoDoNode" to "const float2 acProporcaoDoNode = float2(1.0);",
     "acCamera3D" to "const int acCamera3D = 0;",
     "acCamadaPropria" to "const int acCamadaPropria = 0;",
@@ -11,6 +12,8 @@ private val HostValues = mapOf(
 
 private val Function = Regex("""(?m)^[ \t]*(?:void|float|int|bool|uint|[iub]?vec[234]|float[234](?:x[234])?|half[234]?|int[234]|uint[234]|mat[234])[ \t]+(\w+)[ \t]*\(([^()]*)\)\s*\{""")
 private val WholeScreenSize = Regex("""\bgetTexSize\s*\(\s*screen\.zw\s*\)""")
+private val GuidesAsBool = Regex("""\bif\s*\(\s*acShowGuides\s*\)""")
+private val ScalarHelper = Regex("""(?m)^[ \t]*int (amClampI|amMaxI|amMinI)\(int [^\n]*$""")
 private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
 private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
 private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(32 - n\)|\(n - 32\)|n\b)""")
@@ -19,6 +22,8 @@ private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(32 - n\)|\(n -
 internal fun repairShader(source: String): String {
     var s = source.replace(WholeScreenSize, "(screen.zw)").replace(AllBitsInt, "(-1)").replace(BareAllBits, "4294967295u")
     s = s.replace(VectorShift) { "${it.groupValues[1]} ${it.groupValues[2]} uint(${it.groupValues[3]})" }
+    s = s.replace(GuidesAsBool, "if (acShowGuides > 0.5)")
+    s = s.replace(ScalarHelper) { it.value + "\n" + vectorOverloads(it.groupValues[1]) }
     s = withoutRepeatedFunctions(s)
     val missing = HostValues.filter { (name, _) ->
         Regex("""\b$name\b""").containsMatchIn(s) && !Regex("""\b(?:uniform|const|float2?|int)\s+(?:float2?\s+|int\s+)?$name\b""").containsMatchIn(s)
@@ -26,6 +31,14 @@ internal fun repairShader(source: String): String {
     if (missing.isEmpty()) return s
     if (!s.startsWith("#version")) return missing + s
     return s.substringBefore('\n') + "\n" + missing + s.substringAfter('\n')
+}
+
+/** GLSL packs call the int helpers with vectors too. */
+private fun vectorOverloads(name: String): String = (2..4).joinToString("\n") { n ->
+    val v = "ivec$n"
+    val parts = "xyzw".take(n).map { c -> if (name == "amClampI") "$name(x.$c, lo, hi)" else "$name(a.$c, b.$c)" }.joinToString(", ")
+    val args = if (name == "amClampI") "$v x, int lo, int hi" else "$v a, $v b"
+    "$v $name($args) { return $v($parts); }"
 }
 
 /** A helper emitted twice with the same parameter types is kept once. */
