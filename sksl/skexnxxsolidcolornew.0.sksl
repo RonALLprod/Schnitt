@@ -1,0 +1,182 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color;
+uniform float alpha;
+uniform float bright_p;
+uniform float blendMode;
+uniform float alphab;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float3 hsv2rgb(half3 c)
+{
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+float3 rgb2hsv(half3 c)
+{
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+ float3x3 rgb2yuv = float3x3(
+0.299,     0.587,    0.114,
+-0.14713,  -0.28886,  0.436,
+0.615,    -0.51499, -0.10001
+);
+ float3x3 yuv2rgb = float3x3(
+1.0,  0.0,      1.13983,
+1.0, -0.39465, -0.58060,
+1.0,  2.03211,  0.0
+);
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+return mix(texColor,color,alpha);
+half4 factor = mix(texColorX,amColor,1.0);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * bright_p) * texColor.a;
+} else if( blendMode==1 ) {
+factor *= bright_p;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+} else if(blendMode==3 ) {
+factor *= bright_p;
+half3 t = smoothstep(0.5,0.5,texColor.rgb);
+half3 result =
+t * (1. - (1.-2.*(texColor.rgb-0.5)) * (1.-factor.rgb)) +
+(1.-t) * ((2.*texColor.rgb) * factor.rgb);
+resultfinal = float4(result, texColor.a) * texColor.a;
+} else if(blendMode==4 ) {
+float3 colorBlend = float3( (texColor.rgb * rgb2yuv).r, (factor.rgb * rgb2yuv).gb) * yuv2rgb;
+resultfinal = float4(colorBlend,texColor.a) * texColor.a;
+} else if(blendMode==5 ) {
+factor *=bright_p;
+resultfinal = max(factor,texColor) * texColor.a;
+} else if(blendMode==6 ) {
+factor *=bright_p;
+resultfinal = texColor / (1.0-factor) * texColor.a;
+} else if(blendMode==7 ) {
+factor *=bright_p;
+resultfinal = (1. - (1.-texColor) / factor) * texColor.a;
+} else if(blendMode==8 ) {
+factor *=bright_p;
+resultfinal = (texColor + factor) * texColor.a;
+} else if(blendMode==9 ) {
+factor *=bright_p;
+resultfinal = (texColor + factor - 1.0) * texColor.a;
+} else if(blendMode==10 ) {
+half3 t = smoothstep(0.5,0.5,factor.rgb);
+half3 linearLight =
+t * (texColor.rgb + 2.*(factor.rgb-0.5)) +
+(1.-t) * (texColor.rgb + 2.*factor.rgb - 1.);
+resultfinal = float4(linearLight,texColor.a) * texColor.a;
+} else if(blendMode==11 ) {
+factor *=bright_p;
+resultfinal = min(factor,texColor) * texColor.a;
+} else if(blendMode==12 ) {
+factor *=bright_p;
+half3 darkenColor = length(luminanceWeighting * factor.rgb) > length(luminanceWeighting * texColor.rgb) ? texColor.rgb : factor.rgb;
+resultfinal = float4(darkenColor,texColor.a) * texColor.a;
+} else if(blendMode==13 ) {
+factor *=bright_p;
+half3 lightenColor = length(luminanceWeighting * factor.rgb) > length(luminanceWeighting * texColor.rgb) ? factor.rgb : texColor.rgb;
+resultfinal = float4(lightenColor,texColor.a) * texColor.a;
+} else if(blendMode==14 ) {
+factor *=bright_p;
+half3 t = smoothstep(0.5,0.5,factor.rgb);
+half3 softLight =
+t * (1. - (1.-texColor.rgb) * (1.-(factor.rgb-0.5))) +
+(1.-t) * (texColor.rgb * (factor.rgb+0.5));
+resultfinal = float4(softLight,texColor.a) * texColor.a;
+} else if(blendMode==15 ) {
+factor *=bright_p;
+half3 t = smoothstep(0.5,0.5,texColor.rgb);
+half3 softOver =
+t * (1. - (1.-texColor.rgb) * (1.-(factor.rgb-0.5))) +
+(1.-t) * (texColor.rgb * (factor.rgb+0.5));
+resultfinal = float4(softOver,texColor.a) * texColor.a;
+} else if(blendMode==16 ) {
+factor *=bright_p;
+half3 t = smoothstep(0.5,0.5,factor.rgb);
+half3 hardLight =
+t * (1. - (1.-texColor.rgb) * (1.-2.*(factor.rgb-0.5))) +
+(1.-t) * (texColor.rgb * (2.*factor.rgb));
+resultfinal = float4(hardLight,texColor.a) * texColor.a;
+} else if(blendMode==17 ) {
+factor *=bright_p;
+half3 hueB = hsv2rgb(float3(rgb2hsv(factor.rgb).r, rgb2hsv(texColor.rgb).gb));
+resultfinal = float4(hueB,texColor.a) * texColor.a;
+} else if(blendMode==18 ) {
+factor *=bright_p;
+resultfinal = float4(abs(texColor.rgb*texColor.a - factor.rgb),texColor.a);
+} else if(blendMode==19 ) {
+factor *=bright_p;
+float3 lumin = float3( (factor.rgb * rgb2yuv).r, (texColor.rgb * rgb2yuv).gb) * yuv2rgb;
+resultfinal = float4(lumin,texColor.a) * texColor.a;
+} else if(blendMode==20 ) {
+factor *=bright_p;
+half3 bot_hsv = rgb2hsv(texColor.rgb);
+half3 satBlend = hsv2rgb(float3(bot_hsv.r, rgb2hsv(factor.rgb).g, bot_hsv.b));
+resultfinal = float4(satBlend,texColor.a) * texColor.a;
+} else if(blendMode==21 ) {
+factor *=bright_p;
+half3 t = smoothstep(0.5,0.5,factor.rgb);
+half3 vividLight =
+t * (1. - (1.-texColor.rgb) * (2.*(factor.rgb-0.5))) +
+(1.-t) * (texColor.rgb * (1.-2.*factor.rgb));
+resultfinal = float4(vividLight,texColor.a) * texColor.a;
+} else if(blendMode==22 ) {
+factor *=bright_p;
+half3 t = smoothstep(0.5,0.5,factor.rgb);
+half3 pinLight =
+t * (max(texColor.rgb,2.*(factor.rgb-0.5))) +
+(1.-t) * (min(texColor.rgb,2.*factor.rgb));
+resultfinal = float4(pinLight,texColor.a) * texColor.a;
+} else if(blendMode==23 ) {
+factor *=bright_p;
+resultfinal = (texColor / factor) * texColor.a;
+} else if(blendMode==24 ) {
+factor *=bright_p;
+resultfinal = (texColor - factor) * texColor.a;
+}
+return mix(amColor, resultfinal, alphab) * texColor.a;
+
+return amColor;
+}

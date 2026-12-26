@@ -1,0 +1,71 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radialStrength;
+uniform float radialCenterX;
+uniform float radialCenterY;
+uniform float radialSamples;
+uniform float radialFalloff;
+uniform float gmMix;
+uniform float gmClip;
+void gmGeneratedMainImage(out float4 fragColor, float2 fragCoord)
+{
+float2 uv = fragCoord / float3(acScreenSize, 1.0).xy;
+float2 center = float2(radialCenterX, radialCenterY);
+if (false) {
+center = float4(acScreenSize * 0.5, 0.0, 0.0).xy / float3(acScreenSize, 1.0).xy;
+}
+float blurStrength = radialStrength;
+const int NUM_SAMPLES = 32;
+half4 color = float4(0.0);
+float totalWeight = 0.0;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < NUM_SAMPLES)) break; 
+if(i >= radialSamples) break; float t = float(i) / max(float(radialSamples - 1),1.0);
+float2 directionToCenter = center - uv;
+float2 sampleUV = uv + directionToCenter * t * blurStrength;
+float4 sampleColor = image.eval((sampleUV) * screen.zw + screen.xy);
+float weight = 1.0 - t * radialFalloff;
+color += sampleColor * weight;
+totalWeight += weight;
+}
+fragColor = color / totalWeight;
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}

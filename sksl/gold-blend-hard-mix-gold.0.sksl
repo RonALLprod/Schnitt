@@ -1,0 +1,51 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+float3 colorBurn(half3 base, half3 blend) {
+half3 safeBlend = max(blend, float3(0.000001));
+return 1.0 - min(float3(1.0), (1.0 - base) / safeBlend);
+}
+float3 colorDodge(half3 base, half3 blend) {
+half3 safeInvBlend = max(1.0 - blend, float3(0.000001));
+return min(float3(1.0), base / safeInvBlend);
+}
+half4 main(float2 coord) {
+float4 topSample = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float4 baseSample = backdrop.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half3 top = clamp(topSample.rgb, 0.0, 1.0);
+half3 base = clamp(baseSample.rgb, 0.0, 1.0);
+half3 lowBranch = colorBurn(base, clamp(2.0 * top, 0.0, 1.0));
+half3 highBranch = colorDodge(base, clamp(2.0 * (top - 0.5), 0.0, 1.0));
+half3 vivid = mix(lowBranch, highBranch, step(float3(0.5), top));
+half3 hardMix = step(float3(0.5), vivid);
+return float4(hardMix * topSample.a, topSample.a);
+}

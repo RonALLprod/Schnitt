@@ -1,0 +1,93 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float hue;
+uniform float hueRange;
+uniform float satMin;
+uniform float satMax;
+uniform float lightMin;
+uniform float lightMax;
+uniform float softness;
+uniform float invert;
+uniform float showMask;
+
+
+// A mesma conversão RGB↔HSV de `replace-color.xml` — provada ali, repetida
+// aqui porque cada efeito deste catálogo é autocontido (sem import entre
+// arquivos de shader).
+float3 paraHsv(half3 c) {
+    half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+    half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+/** Uma faixa [min,max] com rampa suave nos dois lados, largura `soft`. */
+float faixaSuave(float valor, float minimo, float maximo, float suave) {
+    float rampa = max(suave, 0.001);
+    float subindo = smoothstep(minimo - rampa, minimo + rampa, valor);
+    float descendo = 1.0 - smoothstep(maximo - rampa, maximo + rampa, valor);
+    return clamp(subindo, 0.0, 1.0) * clamp(descendo, 0.0, 1.0);
+}
+
+half4 main(float2 coord) {
+    float4 cor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 hsv = paraHsv(clamp(cor.rgb, 0.0, 1.0));
+
+    // Matiz: distância circular até o centro escolhido, em voltas (0..1).
+    float alvoHue = hue / 360.0;
+    float dh = abs(hsv.x - alvoHue);
+    dh = min(dh, 1.0 - dh);
+    float faixaHueNorm = clamp(hueRange, 0.0, 180.0) / 360.0;
+    float suaveHue = max(softness, 0.001) * 0.5;
+    float mHue = 1.0 - smoothstep(faixaHueNorm - suaveHue, faixaHueNorm + suaveHue, dh);
+
+    // Pixel pouco saturado: o matiz é ruído, então a faixa de matiz para de
+    // opinar e a seleção passa a depender só de saturação/luminosidade.
+    mHue = mix(1.0, mHue, smoothstep(0.0, 0.15, hsv.y));
+
+    float mSat = faixaSuave(hsv.y, satMin, satMax, softness);
+    float mLight = faixaSuave(hsv.z, lightMin, lightMax, softness);
+
+    float selecao = clamp(mHue * mSat * mLight, 0.0, 1.0);
+    if (invert > 0.5) selecao = 1.0 - selecao;
+
+    if (showMask > 0.5) {
+        return float4(float3(selecao), 1.0);
+        return half4(0.0);
+    }
+
+    return float4(cor.rgb, cor.a * selecao);
+}
+
+    

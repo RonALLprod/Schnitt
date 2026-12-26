@@ -1,0 +1,141 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 shadowColor;
+uniform float shadowStrength;
+uniform float shadowRange;
+uniform float4 midColor;
+uniform float midStrength;
+uniform float midRange;
+uniform float midWidth;
+uniform float4 highlightColor;
+uniform float highlightStrength;
+uniform float highlightRange;
+uniform float blendMode;
+uniform float tonerMix;
+uniform float preserveLuminance;
+uniform float contrast;
+uniform float saturation;
+uniform float gamma;
+uniform float overallStrength;
+uniform float tonerOnly;
+const float PI = 3.14159265358979323846;
+float luminance(half3 c){
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 c){
+half3 cut = step(float3(0.04045), c);
+return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), cut);
+}
+float3 linearToSrgb(half3 c){
+c = max(c, float3(0.0));
+half3 cut = step(float3(0.0031308), c);
+return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, cut);
+}
+float3 applyColorGrade(half3 col, float cont, float sat, float gam){
+float lum = luminance(col);
+col = mix(float3(lum), col, sat);
+col = (col - 0.5) * cont + 0.5;
+col = pow(clamp(col, 0.0001, 1.0), float3(1.0 / max(gam, 0.001)));
+return clamp(col, 0.0, 1.0);
+}
+float3 applyToner(
+half3 col,
+float lum,
+half3 shadCol, float shadStr, float shadRange,
+half3 midCol,  float midStr,  float midCtr, float midW,
+half3 hiCol,   float hiStr,   float hiRange
+){
+float shadowMask    = smoothstep(shadRange, 0.0, lum);
+float highlightMask = smoothstep(hiRange, 1.0, lum);
+float midMask       = smoothstep(0.0, midW, lum - (midCtr - midW))
+* smoothstep(0.0, midW, (midCtr + midW) - lum);
+half3 toned = col;
+toned = mix(toned, shadCol, shadowMask    * shadStr);
+toned = mix(toned, midCol,  midMask       * midStr);
+toned = mix(toned, hiCol,   highlightMask * hiStr);
+return toned;
+}
+float3 blendOverlay(half3 base, half3 blend){
+half3 low  = 2.0 * base * blend;
+half3 high = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
+return mix(low, high, step(0.5, base));
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 col = src.rgb;
+half3 colLin = srgbToLinear(col);
+float lum = luminance(colLin);
+lum = pow(clamp(lum, 0.0, 1.0), 1.0 / max(gamma, 0.001));
+half3 toned = applyToner(
+col,
+lum,
+shadowColor.rgb,    shadowStrength,    shadowRange,
+midColor.rgb,       midStrength,       midRange,    midWidth,
+highlightColor.rgb, highlightStrength, highlightRange
+);
+half3 result;
+float bmf = float(blendMode);
+if(bmf < 1.5){
+float tonedLum = luminance(srgbToLinear(toned));
+result = toned;
+if (preserveLuminance > 0.5){
+float origLum = luminance(colLin);
+float scale = origLum / max(tonedLum, 0.0001);
+result = clamp(toned * scale, 0.0, 1.0);
+}
+} else if(bmf < 2.5){
+float origLum = luminance(colLin);
+half3 tonedLin = srgbToLinear(toned);
+float tonedLumV = luminance(tonedLin);
+half3 chromaToned = tonedLin / max(tonedLumV, 0.0001);
+result = linearToSrgb(clamp(chromaToned * origLum, 0.0, 1.0));
+} else {
+result = blendOverlay(col, toned);
+}
+result = mix(result, toned, tonerMix);
+result = applyColorGrade(result, contrast, saturation, 1.0);
+result = mix(col, result, overallStrength);
+if (tonerOnly > 0.5){
+float lumOnly = luminance(srgbToLinear(col));
+float shadowM    = smoothstep(shadowRange, 0.0, lumOnly);
+float highlightM = smoothstep(highlightRange, 1.0, lumOnly);
+float midM       = smoothstep(0.0, midWidth, lumOnly - (midRange - midWidth))
+* smoothstep(0.0, midWidth, (midRange + midWidth) - lumOnly);
+half3 zones = shadowM * float3(0.2, 0.0, 0.8)
++ midM    * float3(0.0, 0.8, 0.2)
++ highlightM * float3(0.9, 0.8, 0.0);
+return float4(clamp(zones, 0.0, 1.0), src.a);
+return half4(0.0);
+}
+return float4(result, src.a);
+}

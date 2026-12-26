@@ -1,0 +1,41 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float columns;
+uniform float glyphDetail;
+uniform float contrast;
+uniform float scan;
+uniform float evolution;
+uniform float4 backgroundColor;
+uniform float4 glyphColor;
+uniform float sourceTint;
+uniform float mixAmount;
+float h(float2 p){return fract(sin(dot(p,float2(127.1,311.7))+evolution)*43758.5453);}half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float rows=columns*acScreenSize.y/max(acScreenSize.x,1.0);float2 grid=float2(columns,rows),cell=floor(uv*grid),f=fract(uv*grid)-.5;float4 src=image.eval(((cell+.5)/grid) * screen.zw + screen.xy);float l=clamp((dot(src.rgb,float3(.2126,.7152,.0722))-.5)*contrast+.5,0.0,1.0);float code=floor(h(cell)*max(glyphDetail,2.0));float stroke=0.0;stroke+=1.0-smoothstep(.08,.16,abs(f.x+sin((f.y+code)*6.0)*.16));stroke+=1.0-smoothstep(.07,.15,abs(f.y-code*.035));stroke*=step(h(cell+code),l);stroke=clamp(stroke,0.0,1.0);float scanGlow=scan*pow(.5+.5*sin((uv.y+amTime*.08)*rows*.7),8.0);half3 result=mix(backgroundColor.rgb,glyphColor.rgb*mix(float3(1),src.rgb,sourceTint)*(1.0+scanGlow),stroke);return float4(mix(image.eval((uv) * screen.zw + screen.xy).rgb,result,mixAmount),image.eval((uv) * screen.zw + screen.xy).a);}

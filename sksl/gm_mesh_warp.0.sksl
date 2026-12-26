@@ -1,0 +1,173 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float gridX;
+uniform float gridY;
+uniform float smoothMesh;
+uniform float fieldType;
+uniform float amount;
+uniform float fieldScale;
+uniform float speed;
+uniform float angle;
+uniform float seed;
+uniform float2 centre;
+uniform float pinch;
+uniform float pinchRadius;
+uniform float turbulence;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+float gT = 0.0;
+
+// LAYER -> SCREEN. The mesh is defined layer space, so it deforms the layer
+// itself and inherits the layer's transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 1.93, float2(127.1, 311.7))) * 43758.5453123); }
+
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm(float2 p){
+float s = 0.0;
+float amp = 0.5;
+for (int i = 0; i < 4; i++){
+s += amp * vnoise(p);
+p *= 2.07;
+amp *= 0.5;
+}
+return s;
+}
+
+// The displacement, layer units, at one mesh vertex.
+float2 fieldAt(float2 p){
+float ra = radians(angle);
+float2  ax = float2(cos(ra), sin(ra));
+float2  d  = p - float2(0.5);
+
+if (fieldType <= 0){
+float n1 = fbm(p * fieldScale + float2(gT, 0.0));
+float n2 = fbm(p * fieldScale + float2(0.0, gT) + 31.7);
+return (float2(n1, n2) - 0.5) * 2.0;
+} else if (fieldType <= 1){
+float w = sin(dot(p, ax) * fieldScale * 6.0 + gT * 2.0);
+return ax * w;
+} else if (fieldType <= 2){
+float r = max(length(d), 1.0e-4);
+return (d / r) * sin(r * fieldScale * 6.0 + gT * 2.0);
+} else if (fieldType <= 3){
+float r = max(length(d), 1.0e-4);
+return (float2(-d.y, d.x) / r) * exp(-r * r * fieldScale * 0.6);
+} else if (fieldType <= 4){
+return ax * (fbm(p * fieldScale + gT) * 2.0 - 1.0);
+}
+float r = max(length(d), 1.0e-4);
+return (d / r) * sin(r * fieldScale * 8.0 - gT * 3.0);
+}
+
+// Bilinear across the quad, with the interpolant optionally smoothed. Linear
+// keeps the faceted mesh look at low resolutions; smoothstep removes it.
+float2 meshAt(float2 p){
+float2 gs = float2(max(gridX, 2.0), max(gridY, 2.0));
+float2 g  = p * gs;
+float2 i  = floor(g);
+float2 f  = fract(g);
+float sm = clamp(smoothMesh, 0.0, 1.0);
+f = mix(f, f * f * (3.0 - 2.0 * f), sm);
+
+float2 v00 = fieldAt((i + float2(0.0, 0.0)) / gs);
+float2 v10 = fieldAt((i + float2(1.0, 0.0)) / gs);
+float2 v01 = fieldAt((i + float2(0.0, 1.0)) / gs);
+float2 v11 = fieldAt((i + float2(1.0, 1.0)) / gs);
+
+return mix(mix(v00, v10, f.x), mix(v01, v11, f.x), f.y);
+}
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+gT = amTime * speed;
+
+float2 disp = meshAt(lp);
+
+// ---- control point ------------------------------------------------------
+// A Gaussian falloff around the pinch centre, pushed along the radius so the
+// same control gives a bulge when positive and a pinch when negative.
+if (abs(pinch) > 0.001){
+float2  pc = centre - float2(0.5);
+float2  d  = lp - float2(0.5) - pc;
+float r  = max(length(d), 1.0e-4);
+float infl = exp(-r * r / max(pinchRadius * pinchRadius, 1.0e-4));
+disp += (d / r) * pinch * infl * 0.55;
+}
+
+// ---- fine turbulence ----------------------------------------------------
+if (turbulence > 0.001){
+float n1 = vnoise(lp * 9.0 + float2(gT * 1.7, gT * 1.1));
+float n2 = vnoise(lp * 9.0 + float2(gT * 1.1, -gT * 1.7) + 5.3);
+disp += (float2(n1, n2) - 0.5) * turbulence * 0.35;
+}
+
+float2 dpos = lp + disp * amount;
+float4 got  = image.eval((clamp(lpToScreen(edgeFix(dpos)), 0.0, 1.0)) * screen.zw + screen.xy);
+float ga  = max(got.a, 1.0e-4);
+half3 gc   = got.rgb / ga;
+
+half3  col = mix(sc, gc, mixAmt);
+float oA  = got.a * opacity;
+return float4(col * oA, oA);
+}

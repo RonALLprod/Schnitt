@@ -1,0 +1,153 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+int amMaxI(int a, int b) { return a > b ? a : b; }
+ivec2 amMaxI(ivec2 a, ivec2 b) { return ivec2(amMaxI(a.x, b.x), amMaxI(a.y, b.y)); }
+ivec3 amMaxI(ivec3 a, ivec3 b) { return ivec3(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z)); }
+ivec4 amMaxI(ivec4 a, ivec4 b) { return ivec4(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z), amMaxI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader ondaImg;
+uniform float2 ondaImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 startPoint;
+uniform float2 endPoint;
+uniform float samples;
+uniform float maxHeight;
+uniform float duration;
+uniform float offset;
+uniform float thickness;
+uniform float softness;
+uniform float seed;
+uniform float4 insideColor;
+uniform float4 outsideColor;
+uniform float channels;
+uniform float display;
+uniform float composite;
+
+// A largura da textura de pontos (`WaveformTexture.LARGURA`) e quantos pontos, no máximo, um pixel olha.
+const int LARGURA = 256;
+const int VIZINHOS = 64;
+
+/** O texel `i` da textura de pontos, desempacotado: dois números de 16 bits. */
+float2 par(int i) {
+    half4 b = floor(ondaImg.eval(vec2(ivec2(i % LARGURA, i / LARGURA)) + 0.5) * 255.0 + 0.5);
+    return float2(b.r * 256.0 + b.g, b.b * 256.0 + b.a);
+}
+
+/** Quantos px o ponto fica do caminho: o valor de 16 bits vezes a altura, cortado para o zero. */
+float altura(float bruto) { return trunc((bruto - 32768.0) / 65535.0 * maxHeight); }
+
+float aoSegmento(float2 p, float2 a, float2 b) {
+    float2 v = b - a;
+    float l2 = dot(v, v);
+    float t = l2 > 0.0 ? clamp(dot(p - a, v) / l2, 0.0, 1.0) : 0.0;
+    return length(p - a - t * v);
+}
+
+float4 sobre(half4 baixo, half4 cima) {
+    float a = cima.a + baixo.a * (1.0 - cima.a);
+    if (a <= 0.0) return float4(0.0);
+    return float4((cima.rgb * cima.a + baixo.rgb * baixo.a * (1.0 - cima.a)) / a, a);
+}
+
+half4 main(float2 coord) {
+    float4 fundo = (composite > 0.5) ? image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy) : float4(0.0);
+
+    float2 cabecalho = par(0);
+    int quantos = int(cabecalho.x + 0.5);
+    int divisor = amMaxI(int(cabecalho.y + 0.5), 1);
+    if (thickness <= 0.0 || quantos <= 0) { return fundo; return half4(0.0); }
+
+    // Tudo em px da COMPOSIÇÃO: a prévia em meia resolução desenha o mesmo traço, menor.
+    float2 tamanho = acPreviewSize / (acLayerSize.x / max(screen.zw.x, 1.0));
+    float2 inicio = startPoint * tamanho;
+    float2 caminho = endPoint * tamanho - inicio;
+    float comprimento = length(caminho);
+    // O AE trata a coordenada do ponto como o CENTRO do pixel: daí o meio px.
+    float2 rel = AcScreenNorm(coord) * tamanho - inicio - 0.5;
+
+    float T = max(thickness, 1.0);
+    float macio = 1.0 + softness * 0.01 * (T - 1.0);
+    float alcance = 0.5 * (T + macio);
+    bool linhas = display == 1;
+
+    float d = 1.0e9;
+    if (comprimento < 1.0e-6) {
+        // Start e End no mesmo lugar: todos os pontos caem ali.
+        if (!linhas || quantos > 1 || samples < 1.5) d = length(rel);
+    } else {
+        float2 ao = caminho / comprimento;
+        float2 normal = float2(caminho.y, -caminho.x) / comprimento;
+        float2 passo = caminho / float(divisor);
+        float a = dot(rel, ao);
+        float q = dot(rel, normal);
+
+        if (abs(q) <= 0.5 * maxHeight + 1.0 + alcance) {
+            float espaco = max(comprimento / float(divisor), 1.0e-4);
+            float de = clamp(ceil((a - alcance) / espaco), -1.0, 70000.0);
+            float ate = clamp(floor((a + alcance) / espaco), -2.0, 70000.0);
+            int k0 = amMaxI(int(de) - (linhas ? 1 : 0), 0);
+            int k1 = amMinI(int(ate), quantos - (linhas ? 2 : 1));
+            // Com milhares de amostras e traço grosso passam de VIZINHOS: aí o pixel olha um a cada `salto`.
+            int salto = amMaxI((k1 - k0 + VIZINHOS) / VIZINHOS, 1);
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < VIZINHOS)) break; 
+                int k = k0 + i * salto;
+                if (k > k1) break;
+                float2 v = par(k + 1);
+                float2 base = float(k) * passo;
+                if (display == 0) {
+                    d = min(d, aoSegmento(rel, base - altura(v.x) * normal, base - altura(v.y) * normal));
+                } else if (display == 2) {
+                    d = min(d, length(rel - base + altura(v.x) * normal));
+                } else {
+                    float seguinte = altura(par(k + 2).x);
+                    d = min(d, aoSegmento(rel, base - altura(v.x) * normal, base + passo - seguinte * normal));
+                }
+            }
+            // Uma amostra só, em linha: o AE liga o Start Point ao ponto.
+            if (linhas && quantos == 1 && samples < 1.5) {
+                d = min(d, aoSegmento(rel, float2(0.0), -altura(par(1).x) * normal));
+            }
+        }
+    }
+
+    // A régua do traço, medida: abaixo de 1 px ele é o de 1 px, mais transparente.
+    float alfa = clamp(0.5 + (0.5 * T - d) / macio, 0.0, 1.0) * min(thickness, 1.0);
+    float meia = max(0.5 * thickness, 2.0);
+    float m0 = (meia - 0.5 * thickness) / (2.0 * meia);
+    half3 cor = mix(insideColor.rgb, outsideColor.rgb, min(m0 + d / meia, 1.0 - m0));
+
+    return (composite > 0.5) ? sobre(fundo, float4(cor, alfa)) : float4(cor, alfa);
+}
+
+    

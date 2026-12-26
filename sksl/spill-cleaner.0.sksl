@@ -1,0 +1,115 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform shader blurImg;
+uniform shader hstreak;
+uniform shader vstreak;
+float2 amCoord;
+
+        
+        float4 sampleTex(float2 uv) {
+            if( 0==1 ) {
+                return blurImg.eval((uv) * screen.zw + screen.xy);
+            } else {
+                return hstreak.eval((uv) * screen.zw + screen.xy);
+            }
+        }
+        
+        float4 xstreak() {
+            float texelSize = 1.0 / acScreenSize.x;
+            float dist = strength * 0.05;
+            int nSamples = int(clamp(dist/texelSize,1.01,100.01));
+            half4 c = float4(0.);
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < nSamples)) break; 
+                float offset = dist * (float(i)/float(nSamples-1) - 0.5);
+                float2 sampleCoord = AcScreenNorm(amCoord) + float2(offset,0.);
+                float4 tc = sampleTex(sampleCoord);
+                if( offset < 0. ) {
+                    c = c * (1.-tc.a) + tc;
+                } else {
+                    c = tc * (1.-c.a) + c;
+                }
+            }
+            return c;
+        }
+        
+        float4 ystreak() {
+            float texelSize = 1.0 / acScreenSize.y;
+            float dist = strength * 0.05;
+            int nSamples = int(clamp(dist/texelSize,1.01,100.01));
+            half4 c = float4(0.);
+            for (int __n1 = 0; __n1 < 256; __n1++) { int i = (1) + (1) * __n1; if (!(i < nSamples)) break; 
+                float offset = dist * (float(i)/float(nSamples-1) - 0.5);
+                float2 sampleCoord = AcScreenNorm(amCoord) + float2(0.,offset);
+                float4 tc = sampleTex(sampleCoord);
+                if( offset < 0. ) {
+                    c = c * (1.-tc.a) + tc;
+                } else {
+                    c = tc * (1.-c.a) + c;
+                }
+            }
+            return c;
+        }
+        
+        float4 composite( half4 a, half4 b) {
+            return a * (1. - b.a) + b;
+        }
+
+         float3x3 rgb2yuv = float3x3(
+             0.299,     0.587,    0.114,
+            -0.14713,  -0.28886,  0.436,
+             0.615,    -0.51499, -0.10001
+        );
+         float3x3 yuv2rgb = float3x3(
+            1.0,  0.0,      1.13983,
+            1.0, -0.39465, -0.58060,
+            1.0,  2.03211,  0.0
+        );
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+                float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+                float4 blur = blurImg.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+                float4 streak = vstreak.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+                half4 c = streak * saturate((1.-blur.a)*2.) * base.a;
+                float3 baseYUV = (base.rgb/max(0.00001,base.a)) * rgb2yuv;
+                float3 cYUV = (c.rgb/max(0.00001,c.a)) * rgb2yuv;
+                cYUV.x = baseYUV.x;
+                c = float4(cYUV * yuv2rgb,1.) * c.a;
+                return composite(base,c);
+            
+        
+}

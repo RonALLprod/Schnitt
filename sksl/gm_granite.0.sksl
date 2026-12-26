@@ -1,0 +1,168 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float stoneMode;
+uniform float scale;
+uniform float detail;
+uniform float seed;
+uniform float crystalSize;
+uniform float speckle;
+uniform float speckleSize;
+uniform float veinStrength;
+uniform float veinTurb;
+uniform float roughness;
+uniform float lightAngle;
+uniform float contrast;
+uniform float4 stoneCol;
+uniform float4 mineralCol;
+uniform float sourceMix;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. The stone is generated from layer coordinates, so it is
+// pinned to the layer and inherits its transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 2.11, float2(127.1, 311.7))) * 43758.5453123); }
+float h22(float2 p){ return fract(sin(dot(p + seed * 2.11, float2(269.5, 183.3))) * 43758.5453123); }
+
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm(float2 p){
+float s = 0.0;
+float amp = 0.5;
+for (int i = 0; i < 6; i++){
+if (float(i) >= float(detail)) break;
+s += amp * vnoise(p);
+p *= 2.03;
+amp *= 0.5;
+}
+return s;
+}
+
+// Cellular F1 - distance to the nearest feature point. This is the crystal
+// grain: quantising it is what makes granite look like granite.
+float worley(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+float d = 8.0;
+for (int j = -1; j <= 1; j++){
+for (int k = -1; k <= 1; k++){
+float2 n  = float2(float(k), float(j));
+float2 pt = n + float2(h21(i + n), h22(i + n));
+d = min(d, length(pt - f));
+}
+}
+return d;
+}
+
+// The raw stone value at a layer position, before colour and before lighting.
+float stoneAt(float2 lp){
+float2  sp = lp * max(scale, 0.05);
+float w  = worley(sp * max(crystalSize, 0.10));
+float fb = fbm(sp);
+float grit = h21(floor(sp * (4.0 + speckleSize * 30.0))) - 0.5;
+float base;
+
+if (stoneMode <= 0){
+base = w + grit * speckle * 0.9;
+} else if (stoneMode <= 1){
+// Marble - a sine driven sideways by turbulence. The pow() sharpens the
+// crest so the veins read as thin bright threads, not as broad waves.
+float t = fb * veinTurb * 6.0;
+base = 0.5 + 0.5 * sin((sp.x * 0.6 + sp.y * 0.35 + t) * 2.2);
+base = pow(max(base, 0.0), 3.0) * (0.55 + 0.90 * veinStrength);
+} else if (stoneMode <= 2){
+// Sandstone - horizontal beds, softened by noise so they are not ruled lines.
+base = 0.5 + 0.5 * sin(sp.y * 1.6 + fb * 2.4);
+base = mix(base, base * base, 0.40);
+} else if (stoneMode <= 3){
+// Basalt - the cellular field pushed hard so the joints become columns.
+base = pow(clamp(w * 1.70, 0.0, 1.0), 1.40);
+} else {
+base = fb * 0.85 + grit * speckle * 0.70;
+}
+
+return clamp(base, 0.0, 1.0);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+// ---- pattern + bump ----------------------------------------------------
+float e  = 1.6 / max(acLayerSize.y, 1.0);
+float b0 = stoneAt(lp);
+float bx = stoneAt(lp + float2(e, 0.0));
+float by = stoneAt(lp + float2(0.0, e));
+
+// Finite difference of the pattern IS the surface normal. Scaling the xy terms
+// by roughness is what turns a flat texture into a carved one.
+float2 gg = float2((bx - b0) / e, (by - b0) / e) * roughness * 0.06;
+half3 n  = normalize(float3(-gg, 1.0));
+
+float la = radians(lightAngle);
+half3  L  = normalize(float3(cos(la) * 0.75, sin(la) * 0.75, 0.66));
+float sh = clamp(dot(n, L), 0.0, 1.0);
+float shade = 0.42 + 1.00 * sh;
+
+// ---- colour ------------------------------------------------------------
+float bc = clamp((b0 - 0.5) * (1.0 + contrast) + 0.5, 0.0, 1.0);
+half3  c  = mix(stoneCol.rgb, mineralCol.rgb, bc) * shade;
+
+// Source modulation keeps the stone tied to the layer's own picture instead of
+// covering it with an unrelated texture.
+c *= mix(1.0, 0.50 + 0.95 * lum(sc), clamp(sourceMix, 0.0, 1.0));
+
+c = sat3v(c);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

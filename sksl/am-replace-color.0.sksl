@@ -1,0 +1,104 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 oldcolor;
+uniform float4 newcolor;
+uniform float threshold;
+uniform float feather;
+uniform float alpha;
+uniform float lockLuminance;
+
+// k ÷ 255 com o arredondamento certo: o float EXATO que a textura de 8 bits devolve (o AM lê a camada assim). A
+// divisão do shader vai pelo recíproco e erra o último bit em metade dos k — e a distância à cor procurada decide
+// "troca ou não" num degrau de 0,001. n·2^e ÷ 255 pelo mais perto, em 24 bits, montado direto nos bits do float (o
+// mesmo do Equilíbrio de cor e do Deslocar matiz).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+half4 main(float2 coord) {
+    // As matrizes do AM (BT.601), escritas como ele escreve: vetor × matriz.
+     float3x3 rgb2yuv = float3x3(
+         0.299,     0.587,    0.114,
+        -0.14713,  -0.28886,  0.436,
+         0.615,    -0.51499, -0.10001
+    );
+     float3x3 yuv2rgb = float3x3(
+        1.0,  0.0,      1.13983,
+        1.0, -0.39465, -0.58060,
+        1.0,  2.03211,  0.0
+    );
+
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float a = camada.a;
+    // Transparente: no AM, 0 ÷ 0 e a saída vazia.
+    if (a <= 0.0) { return float4(0.0); return half4(0.0); }
+    // A camada do AM chega pré-multiplicada EM 8 BITS: arredondada aqui do mesmo jeito (o premul do Android, pelo
+    // mais perto). No opaco a cor já é o float da textura, bit a bit.
+    half3 pre = camada.rgb;
+    if (a < 1.0) {
+        half3 k = floor(camada.rgb * a * 255.0 + 0.5);
+        pre = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+    }
+    half4 texColor = float4(pre, a);
+
+    // Daqui até a mistura, a conta do AM na mesma ordem.
+    half3 srcColor = texColor.rgb / texColor.a;
+    float3 oldColorYUV = oldcolor.rgb * rgb2yuv;
+    float3 srcColorYUV = srcColor * rgb2yuv;
+    float3 diffYUV = abs(oldColorYUV - srcColorYUV);
+    diffYUV.yz *= 4.0;
+    diffYUV.x *= 0.5;
+    float diff = length(diffYUV);
+    float b = max(threshold - max(feather, 0.0005), 0.);
+    float a2 = min(threshold + max(feather, 0.0005), 4.);
+    float p = smoothstep(a2, min(b, a2 - 0.0005), diff);
+    half3 newColorAdjRGB = newcolor.rgb / newcolor.a;
+    if (lockLuminance > 0.5) {
+        float3 newColorAdjYUV = newColorAdjRGB * rgb2yuv;
+        newColorAdjYUV.x = srcColorYUV.x;
+        newColorAdjRGB = newColorAdjYUV * yuv2rgb;
+    } else {
+        newColorAdjRGB = srcColor - (oldcolor.rgb / oldcolor.a) + newColorAdjRGB;
+    }
+    half4 res = mix(texColor, float4(mix(srcColor, newColorAdjRGB, p), 1.0) * texColor.a, newcolor.a * alpha);
+
+    half3 saida = clamp(res.rgb, 0.0, 1.0);                       // o buffer de 8 bits do AM corta em 0 e 1
+    return float4(min(saida / a, float3(1.0)), a);
+}
+    

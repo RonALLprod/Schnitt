@@ -1,0 +1,118 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lumaShrink;
+uniform float chromaShrink;
+uniform float unsharpAmount;
+uniform float unsharpRadius;
+uniform float unsharpThreshold;
+uniform float blackLevel;
+uniform float whiteLevel;
+uniform float saturation;
+uniform float4 shadowTint;
+uniform float sourceFps;
+uniform float lineHeight;
+uniform float noiseGrain;
+uniform float noiseBlend;
+uniform float trackingSpeed;
+uniform float trackingOffset;
+uniform float trackingJitter;
+uniform float waveFreq;
+uniform float waveOffset;
+uniform float bottomWarpH;
+uniform float bottomWarpOff;
+uniform float bottomWarpJit;
+uniform float noiseLineThick;
+uniform float noiseLineOpac;
+uniform float showOriginal;
+const float PI = 3.14159265358979323846;
+const half3 W = float3(0.2126, 0.7152, 0.0722);
+float lum(half3 c){ return dot(c, W); }
+float lum4(half4 c){ return dot(c.rgb, W); }
+float gold(float2 xy, float seed){ return fract(sin(dot(xy*seed, float2(12.9898,78.233))) * 43758.5453); }
+float soft(float b, float l){ return (l<0.5)?(2.0*b*l + b*b*(1.0-2.0*l)):(sqrt(b)*(2.0*l-1.0)+2.0*b*(1.0-l)); }
+float4 soft4(half4 base, half4 blend){ return float4(soft(base.r,blend.r), soft(base.g,blend.g), soft(base.b,blend.b), 1.0); }
+float3 clipColor(half3 c){ float l = lum(c); float n = min(c.r, min(c.g, c.b)); float x = max(c.r, max(c.g, c.b)); if(n<0.0){ c.r = l + ((c.r - l) * l) / (l - n); c.g = l + ((c.g - l) * l) / (l - n); c.b = l + ((c.b - l) * l) / (l - n); } if(x>1.0){ c.r = l + ((c.r - l) * (1.0 - l)) / (x - l); c.g = l + ((c.g - l) * (1.0 - l)) / (x - l); c.b = l + ((c.b - l) * (1.0 - l)) / (x - l); } return c; }
+float3 setLum(half3 c, float l){ float d = l - lum(c); c += float3(d); return clipColor(c); }
+float4 blendColor(half4 base, half4 blend){ half3 c = setLum(blend.rgb, lum4(base)); return float4(c, blend.a); }
+float4 blendLum(half4 base, half4 blend){ half3 c = setLum(base.rgb, lum4(blend)); return float4(c, blend.a); }
+float4 sample(float2 uv){ return image.eval((uv) * screen.zw + screen.xy); }
+float4 shrink(float2 fragCoord, float shrinkRatio){ float scale = 1.0/acScreenSize.x; float numBands = acScreenSize.x * shrinkRatio; float bandWidth = acScreenSize.x / numBands; float t = mod(fragCoord.x, bandWidth) / bandWidth; float2 uv = fragCoord / acScreenSize; float4 a = sample(uv); uv.x += bandWidth * scale; float4 b = sample(uv); return mix(a, b, t); }
+float4 gaussianBlur(float2 uv, float radius){ float2 s = 1.0 / acScreenSize; float r = max(radius, 0.5); half4 c = float4(0.0); float wsum = 0.0; for(int j=-4;j<=4;j++){ for(int i=-4;i<=4;i++){ float dx=float(i), dy=float(j); float w = exp(-(dx*dx+dy*dy)/(2.0*r*r)); c += sample(uv + float2(dx*s.x, dy*s.y)) * w; wsum += w; } } return c/wsum; }
+float2 trackingUV(float speed, float offset, float jitter, float2 fragCoord){ float t = 1.0 - mod(amTime, speed)/speed; float start = mod(t*acScreenSize.y, acScreenSize.y); float j = gold(float2(5000.0,5000.0), 10.0 + fract(amTime)) * jitter; start += j; float2 uv; if(fragCoord.y > start) uv = (fragCoord + float2(offset,0.0))/acScreenSize; else uv = fragCoord/acScreenSize; return uv; }
+float2 waveUV(float freq, float offset, float2 fragCoord, float2 uv){ float phase = floor(fragCoord.y / (acScreenSize.y / freq)); float onm = gold(float2(1.0 + phase, phase), 10.0); float off = sin((uv.y + fract(amTime*0.05)) * PI * 2.0 * freq) * ((offset * onm) / acScreenSize.x); return uv + float2(off, 0.0); }
+float4 warpBottom(float height, float offset, float jitter, float2 uv){ float h = height / acScreenSize.y; if(uv.y > h) return sample(uv); float t = uv.y / h; float off = t * (offset / acScreenSize.x); float j = (gold(float2(500.0,500.0), fract(amTime)) * jitter) / acScreenSize.x; float2 u = float2(uv.x - off - j, uv.y); half4 px = sample(u); return px * t; }
+float4 whiteNoise(float thick, float opac, float4 px, float2 fragCoord){ if(gold(float2(600.0,500.0), fract(amTime) * 10.0) > 0.97){ float start = floor(gold(float2(800.0,50.0), fract(amTime)) * acScreenSize.y); float endv = floor(start + thick); if(floor(fragCoord.y) >= start && floor(fragCoord.y) < endv){ float freq = gold(float2(850.0,50.0), fract(amTime)) * 3.0 + 1.0; float off = gold(float2(900.0,51.0), fract(amTime)); float x = floor(fragCoord.x) / floor(acScreenSize.x) + off; float w = pow(cos(PI * fract(x * freq) / 2.0), 10.0) * opac; float grit = gold(float2(floor(fragCoord.x / 3.0), 800.0), fract(amTime)); w = max(w - grit * 0.3, 0.0); return px + w; } } return px; }
+half4 main(float2 coord){
+if (showOriginal > 0.5) { float4 o = sample(AcScreenNorm(coord)); return o; return half4(0.0); }
+float2 fragCoord = AcScreenNorm(coord) * acScreenSize;
+float2 uv = trackingUV(trackingSpeed, trackingOffset, trackingJitter, fragCoord);
+uv = waveUV(waveFreq, waveOffset, fragCoord, uv);
+float4 luma = shrink(fragCoord, lumaShrink);
+luma = blendLum(float4(0.5,0.5,0.5,1.0), luma);
+float4 chroma = shrink(fragCoord, chromaShrink);
+chroma = blendColor(luma, chroma);
+half4 pre = chroma;
+float4 blur = gaussianBlur(uv, unsharpRadius);
+float ld = abs(lum4(pre) - lum4(blur));
+float4 pixel = pre;
+if (ld >= unsharpThreshold) pixel = pre + (pre - blur) * unsharpAmount;
+pixel = mix(pixel, float4(1.0), blackLevel);
+pixel = mix(pixel, float4(0.0,0.0,0.0,1.0), 1.0 - whiteLevel);
+half3 inten = float3(dot(pixel.rgb, W));
+pixel = float4(mix(inten, pixel.rgb, saturation), 1.0);
+half3 st = shadowTint.rgb;
+float powr = 1.5;
+if (st.r > 0.0) pixel.r = mix(pixel.r, 1.0 - pow(abs(pixel.r - 1.0), powr), st.r);
+if (st.g > 0.0) pixel.g = mix(pixel.g, 1.0 - pow(abs(pixel.g - 1.0), powr), st.g);
+if (st.b > 0.0) pixel.b = mix(pixel.b, 1.0 - pow(abs(pixel.b - 1.0), powr), st.b);
+float fps = sourceFps;
+bool updateOdd = mod(floor(fract(amTime) * fps), 2.0) < 1.0;
+bool oddLine = mod(floor(fragCoord.y), 2.0 * lineHeight) >= lineHeight;
+half4 noisePx = pixel;
+if ((oddLine && updateOdd) || (!oddLine && !updateOdd)) noisePx = pixel; else noisePx = pixel;
+float grainSize = max(1.0, noiseGrain);
+float seed = fps > 0.0 ? floor(fract(amTime) * fps) / fps : amTime;
+float2 uvNoise = fragCoord / acScreenSize;
+half4 grain;
+if (grainSize > 1.0){ uvNoise.x = floor(fragCoord.x / grainSize) / acScreenSize.x; uvNoise.y = floor(fragCoord.y / grainSize) / acScreenSize.y; }
+float r = gold(uvNoise * (seed + 1.0), 1.0);
+float g = r;
+float b = r;
+grain = float4(r,g,b,1.0);
+noisePx = soft4(noisePx, grain) * noiseBlend + noisePx * (1.0 - noiseBlend);
+float4 warped = warpBottom(bottomWarpH, bottomWarpOff, bottomWarpJit, uv);
+half4 outPx = noisePx;
+outPx = whiteNoise(noiseLineThick, noiseLineOpac, outPx, fragCoord);
+float vign = pow(uv.x * (1.0 - uv.x) * uv.y * (1.0 - uv.y), 0.25) * 2.2;
+outPx *= vign;
+return outPx;
+}

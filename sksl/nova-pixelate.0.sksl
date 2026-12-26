@@ -1,0 +1,70 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float size;
+uniform float mode;
+uniform float gap;
+
+
+half4 main(float2 coord) {
+    // Tamanho do bloco em coordenada normalizada. Dividir a resolução pelo
+    // tamanho e arredondar garante blocos de tamanho igual, sem uma fileira
+    // torta na borda.
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 blocks = max(floor(acPreviewSize / (size * (acLayerSize.x / max(screen.zw.x, 1.0)))), float2(1.0));
+    float2 blockSize = 1.0 / blocks;
+
+    float2 blockIndex = floor(AcScreenNorm(coord) * blocks);
+    float2 blockCenter = (blockIndex + 0.5) * blockSize;
+
+    // Amostrar no CENTRO do bloco, não no canto: amostrar no canto desloca a
+    // imagem inteira meio bloco para cima e para a esquerda.
+    float4 color = image.eval((blockCenter) * screen.zw + screen.xy);
+
+    // Posição dentro do bloco, de -1 a 1, para desenhar a forma.
+    float2 local = (fract(AcScreenNorm(coord) * blocks) - 0.5) * 2.0;
+
+    float mask = 1.0;
+    float limit = 1.0 - gap;
+
+    if (mode == 1) {
+        mask = 1.0 - smoothstep(limit - 0.15, limit, length(local));
+    } else if (mode == 2) {
+        mask = 1.0 - smoothstep(limit - 0.15, limit, abs(local.x) + abs(local.y));
+    } else if (gap > 0.0) {
+        mask = 1.0 - smoothstep(limit - 0.05, limit, max(abs(local.x), abs(local.y)));
+    }
+
+    return float4(color.rgb, color.a * mask);
+}
+
+    

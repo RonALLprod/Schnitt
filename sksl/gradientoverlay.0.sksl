@@ -1,0 +1,84 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float4 color2;
+uniform float angle;
+uniform float2 offset;
+uniform float scale;
+uniform float alpha;
+uniform float gradType;
+uniform float blendMode;
+
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float a = angle * 0.0174533;
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st -= (offset*float2(1,-1)) / 500.;
+            st *= scale;
+            st *= float2x2(
+                sin(a), -cos(a),
+                cos(a), sin(a)
+            );
+            st += 0.5;
+            float t;
+
+            if( gradType == 0 ) {
+                t = st.x;
+            } else if ( gradType == 1 ) {
+                t = length( st - 0.5 ) * 2.0;
+            } else if ( gradType == 2 ) {
+                float2 xy = st - 0.5;
+                float2 zw = float2(0,1.0);
+                float a = atan(xy.x, xy.y);
+                float b = atan(zw.x, zw.y);
+                t = mod(((a-b)+6.28),6.28)/6.28;
+            } else {
+                t = st.x;
+            }
+
+            t = clamp(t,0.0,1.0);
+
+            half4 color = mix(color1, color2, t);
+            half4 result;
+            if( blendMode==1 ) {
+                result = float4((texColor.rgb/texColor.a)*color.rgb,1.0) * texColor.a;
+            } else if( blendMode==2 ) {
+                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-color.rgb)),1.0) * texColor.a;
+            } else {
+                result = float4(color.rgb,1.0)*texColor.a;
+            }
+            return mix(texColor,result,alpha);
+        }
+
+    

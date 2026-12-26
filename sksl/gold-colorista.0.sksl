@@ -1,0 +1,135 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 shadowsWheel;
+uniform float3 midtonesWheel;
+uniform float3 highlightsWheel;
+uniform float temperature;
+uniform float tint;
+uniform float exposure;
+uniform float contrast;
+uniform float saturation;
+uniform float hueShift;
+uniform float curveShadow;
+uniform float curveMid;
+uniform float curveHigh;
+uniform float liftR;
+uniform float liftG;
+uniform float liftB;
+uniform float strength;
+uniform float blend;
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz)*6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p-K.xxx, 0.0, 1.0), c.y);
+}
+float3 rgb2hsv(half3 c) {
+half4 K = float4(0.0,-1.0/3.0,2.0/3.0,-1.0);
+half4 p = mix(float4(c.bg,K.wz), float4(c.gb,K.xy), step(c.b,c.g));
+half4 q = mix(float4(p.xyw,c.r), float4(c.r,p.yzx), step(p.x,c.r));
+float d = q.x - min(q.w,q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w-q.y)/(6.0*d+e)), d/(q.x+e), q.x);
+}
+float luma(half3 c) { return dot(c, float3(0.2126,0.7152,0.0722)); }
+float3 toLinear(half3 c) {
+return mix(c/12.92, pow(max((c+0.055)/1.055,float3(0.0001)),float3(2.4)),
+step(float3(0.04045),c));
+}
+float3 toSRGB(half3 c) {
+c = max(c,float3(0.0));
+return mix(c*12.92, 1.055*pow(c,float3(1.0/2.4))-0.055,
+step(float3(0.0031308),c));
+}
+float3 wheelToOffset(half3 wheel) {
+float hue = wheel.x / 360.0;
+float sat = wheel.y;
+float bias = wheel.z;
+if (sat < 0.001) return float3(0.0);
+half3 col = hsv2rgb(float3(hue, sat, 1.0));
+return (col - 0.5) * sat * 0.15;
+}
+float applyCurve(float v) {
+float s = curveShadow + 0.0;
+float m = curveMid;
+float h = curveHigh;
+if (v < 0.5) {
+return mix(s, m, v * 2.0);
+} else {
+return mix(m, h, (v - 0.5) * 2.0);
+}
+}
+float3 applyWhiteBalance(half3 col, float temp, float tintV) {
+float t = temp / 100.0;
+float g = tintV / 100.0;
+col.r += t * 0.1;
+col.b -= t * 0.1;
+col.g += g * 0.05;
+col.r -= g * 0.025;
+col.b -= g * 0.025;
+return col;
+}
+half4 main(float2 coord) {
+float2 uv  = AcScreenNorm(coord);
+float4 src = image.eval((clamp(uv,0.0,1.0)) * screen.zw + screen.xy);
+half3 col = src.rgb;
+half3 raw = col;
+half3 lin = toLinear(col);
+lin *= pow(2.0, exposure);
+if (abs(contrast) > 0.001) {
+float pivot = 0.18;
+lin = (lin - pivot) * (1.0 + contrast) + pivot;
+}
+col = toSRGB(max(lin, float3(0.0)));
+float lum = luma(col);
+float shadowMask    = 1.0 - smoothstep(0.0, 0.5, lum);
+float highlightMask = smoothstep(0.5, 1.0, lum);
+float midtoneMask   = 1.0 - shadowMask - highlightMask;
+midtoneMask = max(midtoneMask, 0.0);
+float3 shadowOffset    = wheelToOffset(float3(shadowsWheel.x,    shadowsWheel.y,    shadowsWheel.z));
+float3 midtoneOffset   = wheelToOffset(float3(midtonesWheel.x,   midtonesWheel.y,   midtonesWheel.z));
+float3 highlightOffset = wheelToOffset(float3(highlightsWheel.x, highlightsWheel.y, highlightsWheel.z));
+col += shadowOffset    * shadowMask;
+col += midtoneOffset   * midtoneMask;
+col += highlightOffset * highlightMask;
+col = applyWhiteBalance(col, temperature, tint);
+float masterR = applyCurve(col.r) + liftR;
+float masterG = applyCurve(col.g) + liftG;
+float masterB = applyCurve(col.b) + liftB;
+col = float3(masterR, masterG, masterB);
+half3 hsv = rgb2hsv(clamp(col, 0.0, 1.0));
+hsv.x = fract(hsv.x + hueShift/360.0);
+hsv.y = clamp(hsv.y * saturation, 0.0, 1.0);
+col = hsv2rgb(hsv);
+col = clamp(col, 0.0, 1.0);
+col = mix(raw, col, strength);
+return float4(mix(raw, col, blend), src.a);
+}

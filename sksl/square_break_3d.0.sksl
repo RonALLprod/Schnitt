@@ -1,0 +1,137 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float colCount;
+uniform float rowCount;
+uniform float gapSize;
+uniform float progress;
+uniform float zDepth;
+uniform float speedVar;
+uniform float delaySpread;
+uniform float breakOrder;
+uniform float fadeOut;
+float hash1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float hash2(float2 p){  return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
+float4 sampleTex(float2 uv){
+return image.eval((clamp(uv,0.0,1.0)) * screen.zw + screen.xy);
+}
+float tileDelay(float2 id, float2 grid){
+float2 norm = id / max(grid-1.0, 1.0);
+float2 c    = norm - 0.5;
+if(breakOrder==0) return hash2(id);
+if(breakOrder==1) return length(c)*1.414;
+if(breakOrder==2) return norm.x;
+if(breakOrder==3) return norm.y;
+return length(norm)*1.414;
+}
+half4 main(float2 coord){
+float2  uv     = AcScreenNorm(coord);
+float aspect = acScreenSize.x / acScreenSize.y;
+float2  grid   = float2(colCount, rowCount);
+float cols   = colCount;
+float rows   = rowCount;
+float cellW = 1.0 / cols;
+float cellH = 1.0 / rows;
+half4 bg = float4(0.0);
+half4  bestColor = bg;
+float bestZ     = -1.0;
+float searchR = ceil(max(cols,rows) * 0.5);
+float2  approxCell = uv * grid;
+float ix0 = max(floor(approxCell.x) - 3.0, 0.0);
+float ix1 = min(floor(approxCell.x) + 3.0, cols-1.0);
+float iy0 = max(floor(approxCell.y) - 3.0, 0.0);
+float iy1 = min(floor(approxCell.y) + 3.0, rows-1.0);
+for (int __i0 = 0; __i0 < 512; __i0++) { float cy = (0.0) + (1.0) * float(__i0); if (!(cy < 30.0)) break; 
+if(cy > rowCount-1.0) break;
+float iy = cy;
+for (int __i1 = 0; __i1 < 512; __i1++) { float cx = (0.0) + (1.0) * float(__i1); if (!(cx < 30.0)) break; 
+if(cx > colCount-1.0) break;
+float ix = cx;
+float2 cellID = float2(ix, iy);
+float2 origCenter = (cellID + 0.5) / grid;
+float rnd     = hash2(cellID);
+float rndSpd  = 1.0 + (rnd - 0.5)*2.0*speedVar;
+float del     = tileDelay(cellID, grid) * delaySpread;
+float tileT   = clamp(
+(progress - del) / max(1.0 - del, 0.001),
+0.0, 1.0
+);
+float eased   = tileT * tileT * (3.0 - 2.0*tileT);
+float zPos    = eased * zDepth * rndSpd;
+float focalLen = 2.0;
+float scale    = focalLen / max(focalLen - zPos * 0.5, 0.001);
+float2  parallaxDir = origCenter - 0.5;
+float2  projCenter  = 0.5 + parallaxDir * scale;
+float halfW = cellW * 0.5 * scale;
+float halfH = cellH * 0.5 * scale;
+float gap = gapSize * 0.5;
+float2  diff = uv - projCenter;
+float inW  = halfW - gap;
+float inH  = halfH - gap;
+if(abs(diff.x) <= inW && abs(diff.y) <= inH){
+if(zPos > bestZ){
+bestZ = zPos;
+float2 localUV  = (uv - projCenter) / scale + origCenter;
+float4 tileCol  = sampleTex(localUV);
+float fade    = 1.0 - eased * fadeOut;
+tileCol.a    *= clamp(fade, 0.0, 1.0);
+tileCol.rgb   = clamp(tileCol.rgb, 0.0, 1.0);
+bestColor     = tileCol;
+}
+}
+}
+}
+if(bestZ < 0.0){
+if (acShowGuides > 0.5){
+float2  gridUV   = fract(uv * float2(colCount, rowCount));
+float gridLine = 1.0 - step(gapSize + 0.01, min(
+min(gridUV.x, 1.0 - gridUV.x),
+min(gridUV.y, 1.0 - gridUV.y)
+));
+return float4(1.0, 1.0, 1.0, gridLine * 0.5);
+} else {
+return float4(0.0);
+}
+} else {
+float a = bestColor.a;
+if (acShowGuides > 0.5){
+float2  cellID2  = floor(uv * float2(colCount, rowCount));
+float2  cellFr   = fract(uv * float2(colCount, rowCount));
+float edge     = 1.0 - smoothstep(0.0, 0.06,
+min(min(cellFr.x, 1.0-cellFr.x),
+min(cellFr.y, 1.0-cellFr.y)));
+half3  guideCol = mix(bestColor.rgb, float3(0.0, 0.8, 1.0), edge * 0.6);
+return float4(guideCol * a, a);
+} else {
+return float4(bestColor.rgb * a, a);
+}
+}
+}

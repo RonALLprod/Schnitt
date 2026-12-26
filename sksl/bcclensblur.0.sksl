@@ -1,0 +1,141 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float ITERATIONS;
+uniform float progressa;
+uniform float RADIUS;
+uniform float GAMMA;
+uniform float IRIS_MODE;
+uniform float IRIS_SIDES;
+uniform float IRIS_CURVATURE;
+uniform float IRIS_ROTATION;
+uniform float SCALE_X;
+uniform float SCALE_Y;
+uniform float BOKEH_SHADING;
+uniform float FOCUS_X;
+uniform float FOCUS_Y;
+uniform float FOCUS_RADIUS;
+uniform float FOCUS_SOFTNESS;
+uniform float bright_p;
+uniform float alpha;
+uniform float blendMode;
+float2x2 rot2m(float a) {
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float irisMask(float2 p, float sides, float curvature) {
+float r = length(p);
+if (r == 0.0) return 1.0;
+float angle = atan(p.y, p.x);
+float sector = 2.0 * 3.14159265359 / sides;
+float a = mod(angle, sector) - 0.5 * sector;
+float radiusEdge = cos(0.5 * sector) / cos(a);
+float t = clamp(curvature * 0.5 + 0.5, 0.0, 1.0);
+radiusEdge = mix(radiusEdge, 1.0, t);
+float m = smoothstep(radiusEdge, radiusEdge - 0.02, r);
+return m;
+}
+float focusFactor(float2 uv) {
+if (FOCUS_RADIUS <= 0.0) return 1.0;
+float2 focusPoint = float2(FOCUS_X, FOCUS_Y);
+float d = distance(uv, focusPoint);
+float inner = FOCUS_RADIUS;
+float outer = FOCUS_RADIUS + FOCUS_SOFTNESS;
+outer = max(outer, inner + 0.001);
+return smoothstep(inner, outer, d);
+}
+
+float3 LensBokeh_inputImg(float2 uv, float radiusNorm) {
+if (radiusNorm <= 0.0) {
+return image.eval((uv) * screen.zw + screen.xy).rgb;
+}
+float iter = max(1.0, float(ITERATIONS));
+float2 vangle = float2(0.0, radiusNorm / sqrt(iter));
+half3 acc = float3(0.0);
+half3 div = float3(0.0);
+float r = 1.0;
+float sides = max(3.0, IRIS_SIDES);
+bool usePolygon = (IRIS_MODE == 1);
+float irisRad = radians(IRIS_ROTATION);
+float2x2 irisRotM = rot2m(irisRad);
+float2x2 rot = rot2m(2.3999632);
+for (int __i0 = 0; __i0 < 512; __i0++) { float j = (0.0) + (1.0) * float(__i0); if (!(j < float(ITERATIONS))) break; 
+r += 1.0 / r;
+vangle = rot * vangle;
+float2 offset = (r - 1.0) * vangle;
+float2 pNorm = offset / radiusNorm;
+pNorm *= float2(SCALE_X, SCALE_Y);
+pNorm = irisRotM * pNorm;
+float mask = 1.0;
+if (usePolygon) {
+mask = irisMask(pNorm, sides, IRIS_CURVATURE);
+}
+if (mask <= 0.0) continue;
+float dist = clamp(length(pNorm), 0.0, 1.0);
+float shade = mix(1.0, 1.0 - dist, BOKEH_SHADING);
+float3 col = image.eval((uv + offset) * screen.zw + screen.xy).rgb;
+half3 w = pow(col, float3(GAMMA));
+acc += col * w * mask * shade;
+div += w * mask * shade;
+}
+float divSum = div.x + div.y + div.z;
+if (divSum <= 0.0) {
+return image.eval((uv) * screen.zw + screen.xy).rgb;
+}
+return acc / div;
+}
+
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+float baseRadiusNorm = RADIUS * progressa * 0.01;
+float fFactor = focusFactor(uv);
+float radiusNorm = baseRadiusNorm * fFactor;
+float3 blurRGB = LensBokeh_inputImg( uv, radiusNorm);
+half4 blurColor = float4(blurRGB, texColor.a);
+half4 factor = mix(texColor, blurColor, alpha);
+half4 resultfinal;
+if (blendMode == 0) {
+resultfinal = factor * bright_p;
+resultfinal.a = texColor.a;
+} else if (blendMode == 1) {
+factor *= bright_p;
+half4 c = factor + float4(1.0) * (1.0 - factor.a);
+resultfinal = float4((texColor.rgb / max(texColor.a, 1e-3)) * c.rgb, 1.0) * texColor.a;
+} else if (blendMode == 2) {
+factor *= bright_p;
+half3 src = texColor.rgb / max(texColor.a, 1e-3);
+half3 scr = 1.0 - ((1.0 - src) * (1.0 - factor.rgb));
+resultfinal = float4(scr, 1.0) * texColor.a;
+}
+return resultfinal;
+}

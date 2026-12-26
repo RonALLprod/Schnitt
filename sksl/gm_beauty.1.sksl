@@ -1,0 +1,47 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radiusPx;
+uniform float smoothness;
+uniform float detailPreserve;
+uniform float skinOnly;
+uniform float skinRange;
+uniform float warmth;
+uniform float brightness;
+uniform float mixAmount;
+float2 amCoord;
+float gmSkinMask(half3 c){float cb=0.5-0.168736*c.r-0.331264*c.g+0.5*c.b;float cr=0.5+0.5*c.r-0.418688*c.g-0.081312*c.b;float2 q=(float2(cb,cr)-float2(0.36,0.60))/float2(0.11,0.16);return 1.0-smoothstep(skinRange,skinRange+0.35,dot(q,q));}
+float gmRangeWeight(half3 a,half3 b){float sigma=mix(0.004,0.09,smoothness);return exp(-dot(a-b,a-b)/max(2.0*sigma*sigma,0.000001));}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 uv=AcScreenNorm(coord);float2 texSize=max(acLayerSize,float2(1.0));float2 texel=1.0/texSize;float radius=max(radiusPx,1.0);float4 center=image.eval((uv) * screen.zw + screen.xy);half4 sum=float4(0.0);float wsum=0.0;for(int i=-8;i<=8;i++){float f=float(i)/8.0;float spatial=exp(-0.5*f*f*4.0);float4 s=image.eval((clamp(uv+float2(f*radius*texel.x,0.0),0.0,1.0)) * screen.zw + screen.xy);float w=spatial*gmRangeWeight(center.rgb,s.rgb);sum+=s*w;wsum+=w;}return sum/max(wsum,0.0001);return half4(0.0);
+}

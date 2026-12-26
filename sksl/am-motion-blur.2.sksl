@@ -1,0 +1,170 @@
+#version 300
+const float acGiroPorQuadroDoAm = 0.0;
+const float acEscalaPorQuadroDoAm = 0.0;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float tune;
+uniform float usePos;
+uniform float useScale;
+uniform float useAngle;
+uniform shader pre;
+float2 amCoord;
+
+// ------------------------------------------------------------------ a ponte para a tela do Nova
+
+// O `(float3(uv, 1.0) * acLayerToScreen).xy` do AM: a coordenada da camada (Y para cima) levada ao buffer (o Y volta
+// para baixo) e, na tela, pela `acLayerToScreen` (sem a divisão da perspectiva quando ela é afim, como a matriz do
+// AM); no filho de grupo, a própria UV do buffer.
+float2 camadaParaTelaDoAm(float2 uv) {
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 b = 0.5 + (float2(uv.x, 1.0 - uv.y) - 0.5) * conteudo / acScreenSize;
+    if (acLayerToScreen != float3x3(1.0)) return b;
+    half3 c = acLayerToScreen * float3(b, 1.0);
+    bool afim = acLayerToScreen[0].z == 0.0 && acLayerToScreen[1].z == 0.0 && acLayerToScreen[2].z == 1.0;
+    return afim ? c.xy : c.xy / c.z;
+}
+
+// O `AcLayerNorm(amCoord)` do AM: o pixel na tela levado à coordenada da camada (o retângulo do conteúdo de 0 a 1), com o Y
+// para CIMA.
+float2 camadaDoPixelAm() {
+    float3 c = inverse(acLayerToScreen) * float3(acTela(AcScreenNorm(amCoord)), 1.0);
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 st = 0.5 + (c.xy / c.z - 0.5) * acScreenSize / conteudo;
+    return float2(st.x, 1.0 - st.y);
+}
+
+// ------------------------------------------------------------------ o script do AM (`animate`)
+
+// Cada passe só roda quando o movimento dele passa de 0,0001 (e a chave dele está ligada).
+bool giroLigado() { return (useAngle > 0.5) && abs(acGiroPorQuadroDoAm) > 0.0001; }
+bool escalaLigada() { return (useScale > 0.5) && abs(acEscalaPorQuadroDoAm) > 0.0001; }
+bool posicaoLigada() { return (usePos > 0.5) && (abs(acVelocidadeDoAm.x) > 0.0001 || abs(acVelocidadeDoAm.y) > 0.0001); }
+
+// Um buffer do mesmo tamanho, pixel por pixel (no meio do texel o filtro linear devolve o próprio texel).
+
+float4 copia_inputImg() { return image.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy); }
+
+float4 copia_pre() { return pre.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy); }
+
+float4 copia_giro() { return half4(0.0); }
+
+float4 copia_escala() { return half4(0.0); }
+
+
+// ------------------------------------------------------------------ os três grupos do AM, na ordem dele
+
+// Grupo 0: o GIRO.
+
+float4 passeDoGiro_pre() {
+    float angle = abs(acGiroPorQuadroDoAm*tune);
+    float cx = 0.5 + acPivoDoAm.x/acLayerSize.x;
+    float cy = 0.5 - acPivoDoAm.y/acLayerSize.y;
+    float2 image_size = float2(int2(max(acLayerSize, float2(1.0))));
+    float maxF = max(acScreenSize.x, acScreenSize.y);
+    float2 texelSize = 1.0 / float2(maxF, maxF);
+    float2 center = camadaParaTelaDoAm(float2(cx,cy));
+    float2 v = AcScreenNorm(amCoord).st - center;
+    v.y *= image_size.y / image_size.x;
+    float r = length(v);
+    float d = 6.283185*r;
+    float l = d*angle/360.0;
+    float a = angle * 0.0174533;
+    float amin = a/2.0;
+    float speed = l/texelSize.x;
+    int nSamples = int(clamp(speed, 1.01, 100.01));
+    float4 outColor = pre.eval((AcScreenNorm(amCoord).st) * screen.zw + screen.xy);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < nSamples)) break; 
+        float sampleAngle = -amin + a * float(i)/float(nSamples);
+        float s = sin(sampleAngle);
+        float c = cos(sampleAngle);
+        float2x2 rot = float2x2(c, -s, s, c);
+        float2 temp = v*rot;
+        temp.y = temp.y * image_size.x / image_size.y;
+        outColor += pre.eval((center + temp) * screen.zw + screen.xy);
+    }
+    return outColor/float(nSamples);
+}
+
+
+// Grupo 1: a ESCALA.
+
+float4 passeDaEscala_giro() {
+    float2 image_size = float2(int2(max(acLayerSize, float2(1.0))));
+    float maxF = max(acScreenSize.x, acScreenSize.y);
+    float2 texelSize = 1.0 / float2(maxF, maxF);
+    float cx = 0.5 + acPivoDoAm.x/acLayerSize.x;
+    float cy = 0.5 - acPivoDoAm.y/acLayerSize.y;
+    float2 center = float2(cx,cy);
+    float2 v = AcScreenNorm(amCoord).st - camadaParaTelaDoAm(center);
+    v.y *= image_size.y / image_size.x;
+    float speed = abs(acEscalaPorQuadroDoAm*tune) / 2.0;
+    speed *= length( camadaDoPixelAm() - center ); // Adaptive
+    int nSamples = int(clamp(speed, 1.01, 100.01));
+    float4 outColor = half4(0.0);
+    float2 vnorm = normalize(v)*length(texelSize)*speed;
+    for (int __n1 = 0; __n1 < 256; __n1++) { int i = (1) + (1) * __n1; if (!(i < nSamples)) break; 
+        float2 offset = vnorm * (float(i) / float(nSamples - 1) - 0.5);
+        offset.y = offset.y * image_size.x / image_size.y;
+        outColor += half4(0.0);
+    }
+    return outColor/float(nSamples);
+}
+
+
+// Grupo 2: a POSIÇÃO.
+
+float4 passeDaPosicao_escala() {
+    float2 image_size = float2(int2(max(acLayerSize, float2(1.0))));
+    float maxF = max(acScreenSize.x, acScreenSize.y);
+    float2 texelSize = 1.0 / float2(maxF, maxF);
+    float2 velocity = acVelocidadeDoAm*tune / acScreenSize;
+    float speed = length(velocity / texelSize);
+    int nSamples = int(clamp(speed, 1.01, 100.01));
+    float4 outColor = half4(0.0);
+    for (int __n2 = 0; __n2 < 256; __n2++) { int i = (1) + (1) * __n2; if (!(i < nSamples)) break; 
+        float2 offset = velocity * (float(i) / float(nSamples - 1) - 0.5);
+        offset.y = offset.y * image_size.x / image_size.y;
+        outColor += half4(0.0);
+    }
+    return outColor/float(nSamples);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        return giroLigado() ? passeDoGiro_pre() : copia_pre();
+        return half4(0.0);
+    
+}

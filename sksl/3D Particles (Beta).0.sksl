@@ -1,0 +1,181 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float autop;
+uniform float AMOUNT;
+uniform float3 ROT;
+uniform float scale;
+uniform float PROGRESS;
+uniform float SPEED;
+uniform float angle;
+uniform float alpha;
+uniform float4 color1;
+uniform float4 color2;
+uniform float SPLITXYZ;
+uniform float ROT2;
+uniform float ROT3;
+uniform float ROT4;
+uniform float fParticleSize;
+uniform float fLength;
+uniform float FSEED;
+uniform float fMinDist;
+uniform float fMaxDist;
+uniform float fRepeatMin;
+uniform float fRepeatMax;
+uniform float fDepthFade;
+uniform float fBrightness;
+uniform float2 position;
+uniform float2 stretch;
+uniform float hardness;
+uniform float blendMode;
+uniform shader xcipher;
+float2 amCoord;
+float4 newLayer( half4 a, half4 b) { return a * (1. - b.a) + b;  }
+float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }
+float2 l2s( float2 v ) { return (float3(v, 1.0) * acLayerToScreen).xy; }
+float Random(float x)
+{
+return fract(sin(x * 123.456) * 23.4567 + sin(x * 345.678) * 45.6789 + sin(x * 456.789) * 56.789);
+}
+float3 GetParticleColour(  float3 vParticlePos,  float fParticleSize,  half3 vRayDir )
+{
+float2 vNormDir = normalize(vRayDir.xy);
+float d1 = dot(vParticlePos.xy, vNormDir.xy) / length(vRayDir.xy);
+half3 vClosest2d = vRayDir * d1;
+half3 vClampedPos = vParticlePos;
+vClampedPos.z = clamp(vClosest2d.z, vParticlePos.z - (fLength/60.0), vParticlePos.z + (fLength/60.0));
+float d = dot(vClampedPos, vRayDir);
+half3 vClosestPos = vRayDir * d;
+half3 vDeltaPos = vClampedPos - vClosestPos;
+float fClosestDist = length(vDeltaPos) / fParticleSize;
+float fShade = 	clamp(1.0 - fClosestDist, 0.0, 1.0);
+fShade = fShade * exp2(-d * fDepthFade) * fBrightness;
+return float3(fShade);
+}
+float3 GetParticlePos(  half3 vRayDir,  float fZPos,  float fSeed )
+{
+float fAngle = atan(vRayDir.x, vRayDir.y);
+float fAngleFraction = fract(fAngle / (3.14 * 2.0));
+float fSegment = floor(fAngleFraction * 121.0 + fSeed) + 0.5 - fSeed;
+float fParticleAngle = fSegment / 121.0 * (3.14 * 2.0);
+float fSegmentPos = fSegment / 121.0;
+float fRadius = fMinDist + Random(fSegmentPos + fSeed) * (fMaxDist - fMinDist);
+float tunnelZ = vRayDir.z / length(vRayDir.xy / fRadius);
+tunnelZ += fZPos;
+float fRepeat = fRepeatMin + Random(fSegmentPos + 0.1 + fSeed) * (fRepeatMax - fRepeatMin);
+float fParticleZ = (ceil(tunnelZ / fRepeat) - 0.5) * fRepeat - fZPos;
+return float3( sin(fParticleAngle) * fRadius, cos(fParticleAngle) * fRadius, fParticleZ );
+}
+float3 Starfield(  half3 vRayDir,  float fZPos,  float fSeed )
+{
+half3 vParticlePos = GetParticlePos(vRayDir, fZPos, fSeed);
+return GetParticleColour(vParticlePos, fParticleSize, vRayDir);
+}
+float3 RotateX(  half3 vPos,  float fAngle )
+{
+float s = sin(fAngle);
+float c = cos(fAngle);
+half3 vResult = float3( vPos.x, c * vPos.y + s * vPos.z, -s * vPos.y + c * vPos.z);
+return vResult;
+}
+float3 RotateY(  half3 vPos,  float fAngle )
+{
+float s = sin(fAngle);
+float c = cos(fAngle);
+half3 vResult = float3( c * vPos.x + s * vPos.z, vPos.y, -s * vPos.x + c * vPos.z);
+return vResult;
+}
+float3 RotateZ(  half3 vPos,  float fAngle )
+{
+float s = sin(fAngle);
+float c = cos(fAngle);
+half3 vResult = float3( c * vPos.x + s * vPos.y, -s * vPos.x + c * vPos.y, vPos.z);
+return vResult;
+}
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 image_size = acLayerSize;
+float2 iResolution = float2(acScreenSize.x, acScreenSize.y);
+float2 iMouse = float2(0.5, 0.5);
+float iTime = (autop > 0.5) ? PROGRESS + (amTime*SPEED) : PROGRESS;
+float2 umefx;
+umefx = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+umefx.y*=acLayerSize.y/acLayerSize.x;
+umefx /= scale;
+umefx *= rot2m((0.0+angle)*0.0174533);
+umefx += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+float2 scaleVec;
+scaleVec = float2(scale*stretch.x,scale*stretch.y);
+umefx /= scaleVec;
+float2 vScreenPos = umefx;
+float3 vRayDir = normalize(float3(vScreenPos, 1.0));
+half3 vEuler = ROT *0.01;
+if (SPLITXYZ > 0.5) { vEuler = float3(ROT2, ROT3, ROT4); }
+vRayDir = RotateX(vRayDir, vEuler.y);
+vRayDir = RotateY(vRayDir, vEuler.x);
+vRayDir = RotateZ(vRayDir, vEuler.z);
+float fShade = 0.0;
+float a = 0.2;
+float b = 10.0;
+float c = 1.0;
+float fZPos = 5.0 + iTime * c + sin(iTime * a) * b;
+float fSeed = FSEED;
+half3 vResult = mix(float3(0.0, 0.0, 0.0), float3(0.0, 0.0, 0.0), vRayDir.y * 0.5 + 0.5);
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(AMOUNT))) break; 
+vResult += Starfield(vRayDir, fZPos, fSeed);
+fSeed += 1.234;
+}
+return float4(sqrt(vResult),1.0);
+half4 factor;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float luminance = dot(amColor.rgb, luminanceWeighting);
+half4 gradmap = mix(color1,color2,luminance)*amColor.a;
+factor = mix(texColorX,gradmap,1.0);
+half4 resultfinal;
+if( blendMode==0 ) { resultfinal = (factor * hardness) * texColor.a; }
+else if( blendMode==1 ) { factor *= hardness;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }
+else if( blendMode==2 ) { factor *= hardness;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }
+else if( blendMode==3 ) { factor *= hardness; resultfinal = (newLayer(texColor, factor) * hardness) * texColor.a; }
+return mix(texColor, resultfinal, alpha) * texColor.a;
+
+
+
+return amColor;
+}

@@ -1,0 +1,172 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float size;
+uniform float angle;
+uniform float4 color;
+uniform float alpha;
+uniform float solidity;
+uniform float fill;
+uniform float fade;
+uniform float fadeType;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre a camada PRÉ-multiplicada (a textura do AM é assim): os 4 pixels em volta,
+// presos à borda como o CLAMP_TO_EDGE.
+float4 camadaNoPonto(float2 uv) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// A volta do `acTela`: UV da tela → UV do buffer (no filho de grupo; na tela, a identidade).
+float2 daTela(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+// O alfa da camada num ponto da tela do AM. Na tela o buffer É a tela; no filho de grupo, fora do buffer não há
+// camada (o AM a desenha na tela do grupo).
+float alfaNaTela(float2 t) {
+    if (0 == 1) return image.eval((t) * screen.zw + screen.xy).a;
+    float2 uv = daTela(t);
+    if (any(lessThan(uv, float2(0.0))) || any(greaterThan(uv, float2(1.0)))) return 0.0;
+    return image.eval((uv) * screen.zw + screen.xy).a;
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado.
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM em cor reta (a do Anel (AM)). O alvo de 8 bits do AM corta abaixo de 0 e acima de
+// 1. O comum (cor ≤ alfa) é só dividir. Com a cor acima do alfa (uma Cor com alfa abaixo de 1), a composição do AM
+// SOMA a luz ao fundo (`p + fundo·(1 − op·alfa)`): este pixel leva junto o fundo dele, com o menor alfa `a` em que
+// a cor reta `s = fundo + (p − fundo·alfa)/a` cabe entre 0 e 1 — a composição Normal do Nova dá o mesmo com
+// qualquer opacidade da camada, até a soma passar de 1.
+float4 paraReta(half4 p) {
+    p = clamp(p, 0.0, 1.0);
+    // Quem decide se a cor passou do alfa é o alvo de 8 bits do AM (um resto de conta abaixo de meio nível some lá).
+    half4 q = floor(p * 255.0 + 0.5) / 255.0;
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return p.a > 0.0 ? float4(min(p.rgb / p.a, float3(1.0)), p.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+float projectAndClampDist(float2 a, float2 b) {
+    return clamp(dot(a,b)/dot(b,b),0.0,1.0);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+    // O `AcScreenNorm(coord)` do AM: a UV da tela com t = 0 EMBAIXO. Na tela (`stage="screen"`) a entrada já é a tela, de
+    // pé; no filho de grupo, o `acTela` leva o buffer à tela do grupo (também de pé).
+    float2 tela = 0 == 1 ? AcScreenNorm(coord) : acTela(AcScreenNorm(coord));
+    float2 acScreenSize = acScreenSize;
+    // O `acLayerCenterNorm` do AM (`ssl/W.render`): o location em px da tela (Y para baixo) ÷ a tela, Y para cima.
+    float2 acLayerCenterNorm = float2(acLayerCenter.x / acScreenSize.x,
+                                  (acScreenSize.y - acLayerCenter.y) / acScreenSize.y);
+
+    // A conta do AM, linha por linha. O `acLayerSize` é o tamanho da camada na tela, em pixels da
+    // renderização (a prévia reduzida inclusive).
+    float2 imgSize = float2(ivec2(acLayerSize));
+    // O `acPreviewSize` do AM: o tamanho da renderização (o do buffer da tela, a prévia reduzida inclusive).
+    float2 acPreviewSize = imgSize;
+    float2 texelSize = 1.0 / imgSize;
+    float rad = angle * 0.0174533;
+    float2 velocity = float2(cos(rad)*size,-sin(rad)*size);
+    velocity *= acPreviewSize/imgSize;
+    velocity.x *= acScreenSize.y / acScreenSize.x;
+    float speed = length(velocity / texelSize);
+    int nSamples = int(clamp(speed, 1.01, 500.01));
+    float maxAlpha = 0.0;
+    float accumAlpha = 0.0;
+    int minDist = nSamples;
+    half4 baseColor = camadaNoPonto(0 == 1 ? tela : daTela(tela));
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < nSamples)) break; 
+        float2 offset = velocity * (float(i) / float(nSamples - 1));
+        float2 sampleCoord = tela-offset;
+        float insideTexture = step(0.0,sampleCoord.x) * step(sampleCoord.x,1.0) * step(0.0,sampleCoord.y) * step(sampleCoord.y,1.0);
+        // (desempenho, 0.805.0) A amostra anda em linha reta: saiu da tela, não volta, e cada passo dali em
+        // diante soma zero (o max, o minDist e o acúmulo ficam iguais) — o resto do laço não muda nada.
+        if (insideTexture == 0.0) break;
+        float sampAlpha = alfaNaTela(sampleCoord) * insideTexture;
+        maxAlpha = max(maxAlpha, sampAlpha);
+        if( sampAlpha > 0.5 ) {
+            minDist = amMinI(minDist,i);
+        }
+        float adjAlpha = sampAlpha*solidity*0.25;
+        accumAlpha = adjAlpha + accumAlpha*(1.0-adjAlpha);
+        // Com Solidez 1 (o padrão) o resultado é o maxAlpha, e o minDist já é o da 1ª amostra acima de 0,5:
+        // chegou a 1, nada mais muda.
+        if (solidity == 1.0 && maxAlpha >= 1.0) break;
+    }
+    float resultAlpha = mix(accumAlpha,maxAlpha,solidity);
+    float dist = 0.0;
+    if( fadeType==0 ) {
+        dist = float(minDist)/float(nSamples);
+    } else if( fadeType==1 ) {
+        dist = projectAndClampDist(tela-acLayerCenterNorm,velocity);
+    } else if( fadeType==2 ) {
+        dist = abs((tela-acLayerCenterNorm).x) / abs(velocity.x);
+    } else if( fadeType==3 ) {
+        dist = abs((tela-acLayerCenterNorm).y) / abs(velocity.y);
+    }
+    return paraReta(mix(color * alpha * (1.0-dist*fade) * resultAlpha, baseColor, baseColor.a * fill));
+}
+    

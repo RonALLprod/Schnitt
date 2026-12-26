@@ -1,0 +1,56 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float blockSize;
+uniform float tearWidth;
+uniform float rgbDelay;
+uniform float noiseAmount;
+uniform float scanlines;
+uniform float evolution;
+uniform float mixAmount;
+float gmHash(float2 p){return fract(sin(dot(p,float2(41.7,289.1)))*45758.5453);}
+float2 gmClamp(float2 p){return clamp(p,0.0,1.0);}
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord); float2 size=max(acLayerSize,float2(1.0)); float frame=floor(amTime*18.0+evolution*11.0);
+float row=floor(uv.y*size.y/max(blockSize,1.0)); float gate=step(1.0-amount*0.42,gmHash(float2(row,frame)));
+float tear=(gmHash(float2(row,frame+9.0))-0.5)*tearWidth/size.x*gate;
+float2 cell=floor(uv*size/max(blockSize,1.0)); float bad=step(1.0-amount*0.28,gmHash(cell+frame));
+float2 blockShift=(float2(gmHash(cell+frame+3.0),gmHash(cell-frame+5.0))-0.5)*blockSize/size*bad*2.5;
+float2 duv=gmClamp(uv+float2(tear,0.0)+blockShift); float4 base=image.eval((duv) * screen.zw + screen.xy);
+float2 chroma=float2(rgbDelay/size.x*(0.25+gate+bad),0.0);
+float r=image.eval((gmClamp(duv+chroma)) * screen.zw + screen.xy).r;
+float b=image.eval((gmClamp(duv-chroma)) * screen.zw + screen.xy).b;
+float n=(gmHash(floor(uv*size)+frame)-0.5)*noiseAmount;
+float scan=1.0-scanlines*(0.5+0.5*sin(uv.y*size.y*3.14159265));
+half3 rgb=float3(r,base.g,b)*scan+n*(gate+bad+0.2);
+return mix(image.eval((uv) * screen.zw + screen.xy),float4(rgb,base.a),mixAmount);
+}

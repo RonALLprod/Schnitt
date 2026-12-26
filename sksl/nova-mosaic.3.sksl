@@ -1,0 +1,138 @@
+#version 300
+int amMaxI(int a, int b) { return a > b ? a : b; }
+ivec2 amMaxI(ivec2 a, ivec2 b) { return ivec2(amMaxI(a.x, b.x), amMaxI(a.y, b.y)); }
+ivec3 amMaxI(ivec3 a, ivec3 b) { return ivec3(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z)); }
+ivec4 amMaxI(ivec4 a, ivec4 b) { return ivec4(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z), amMaxI(a.w, b.w)); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float horizontalBlocks;
+uniform float verticalBlocks;
+uniform float sharpColors;
+uniform float squareBlocks;
+uniform shader p1;
+uniform shader p2;
+float2 amCoord;
+
+
+float4 preMultiplicar(half4 c) {
+    return float4(c.rgb * c.a, c.a);
+}
+
+/** A primeira descida: a média de 2×2 pixels da imagem, texel a texel. */
+float4 descerDaImagem() {
+    ivec2 tam = ivec2(acLayerSize);
+    ivec2 base = ivec2(floor(AcScreenNorm(amCoord) * float2(tam) - 0.5));
+    half4 s = float4(0.0);
+    for (int j = 0; j < 2; j++) {
+        for (int i = 0; i < 2; i++) {
+            ivec2 t = amClampI2(base + ivec2(i, j), ivec2(0), tam - 1);
+            s += preMultiplicar(image.eval(screen.xy + (vec2(t) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+        }
+    }
+    return s * 0.25;
+}
+
+/** As outras: uma leitura bilinear no canto entre quatro texels é a média deles. */
+
+float4 descer_p1() {
+    return p1.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy);
+}
+
+float4 descer_p2() {
+    return p2.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy);
+}
+
+float4 descer_p3() {
+    return half4(0.0);
+}
+
+float4 descer_p4() {
+    return half4(0.0);
+}
+
+float4 descer_p5() {
+    return half4(0.0);
+}
+
+float4 descer_p6() {
+    return half4(0.0);
+}
+
+
+float2 contagem() {
+    float h = max(floor(horizontalBlocks + 0.5), 1.0);
+    float v = (squareBlocks > 0.5) ? max(floor(h / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 0.0001) + 0.5), 1.0)
+        : max(floor(verticalBlocks + 0.5), 1.0);
+    return float2(h, v);
+}
+
+float4 lerNivel(int n, float2 uv) {
+    if (n <= 0) return preMultiplicar(image.eval((uv) * screen.zw + screen.xy));
+    if (n == 1) return p1.eval((uv) * screen.zw + screen.xy);
+    if (n == 2) return p2.eval((uv) * screen.zw + screen.xy);
+    if (n == 3) return half4(0.0);
+    if (n == 4) return half4(0.0);
+    if (n == 5) return half4(0.0);
+    if (n == 6) return half4(0.0);
+    return half4(0.0);
+}
+
+/** A cor (pré-multiplicada) do bloco de índice `bloco`. */
+float4 corDoBloco(float2 bloco, float2 blocos) {
+    float2 lado = 1.0 / blocos;
+    float2 inicio = bloco * lado;
+    if (sharpColors > 0.5) {
+        // O pixel do centro da região, sem mistura com o vizinho.
+        ivec2 tam = ivec2(acLayerSize);
+        ivec2 t = amClampI2(ivec2(floor((inicio + lado * 0.5) * float2(tam))), ivec2(0), tam - 1);
+        return preMultiplicar(image.eval(screen.xy + (vec2(t) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    }
+    // O nível em que um texel tem ~1/4 do lado maior do bloco.
+    float2 tam = float2(ivec2(acLayerSize));
+    float px = amMaxI(lado.x * tam.x, lado.y * tam.y);
+    int n = int(clamp(floor(log2(max(px * 0.25, 1.0))), 0.0, 7.0));
+    half4 s = float4(0.0);
+    for (int j = 0; j < 4; j++) {
+        for (int i = 0; i < 4; i++) {
+            s += lerNivel(n, inicio + lado * (float2(float(i), float(j)) + 0.5) * 0.25);
+        }
+    }
+    return s * 0.0625;
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+     return descer_p2(); return half4(0.0); 
+}

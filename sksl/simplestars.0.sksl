@@ -1,0 +1,105 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 starParallax;
+uniform float starDepth;
+uniform float starSize;
+uniform float starFeather;
+uniform float4 color;
+uniform float alpha;
+uniform float starCount;
+uniform float brightness;
+uniform float blendMode;
+
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+        float rand(float2 co){
+            return fract(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+        }
+
+        float2 rand2(float2 co){
+            return float2(rand(co), rand(co+float2(3.7321,9.2517)*float2(7.1231,6.9377)));
+        }
+
+        float star(float2 st, float size, float feather) {
+            float adjFeather = size * feather;
+            return smoothstep(1.0-size-adjFeather,1.0-size,sin(st.x*20.)*sin(st.y*20.));
+        }
+
+        float stars(float2 st, float2 parallax, float depth, float size, float feather) {
+            float p = 0.;
+
+            size *= 0.001;
+
+            float f = fract(depth);
+            float layer = floor(depth);
+            //const float layers = 25.;
+
+            for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.) + (1.) * float(__i0); if (!(i < starCount)) break; 
+                float2 uv = st;
+                uv *= (i-f)/9.;
+                uv += parallax;
+                p += star(uv+rand2(float2(i+layer,2.904)), size, feather) * smoothstep(starCount,1.,i-f);
+            }
+
+            return p;
+        }
+
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord);
+            st.y = 1. - st.y;
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            float p = stars(st, -starParallax/1000., starDepth, starSize, starFeather);
+
+            half4 adjColor = clamp(float4(mix(color.rgb+float3(0.15,0.15,0.15),float3(1.),0.05)*p*brightness,1.),0.,1.)*p;
+
+            half4 result;
+            if( blendMode==1 ) {
+                result = float4((texColor.rgb/texColor.a)*adjColor.rgb,1.0) * texColor.a;
+            } else if( blendMode==2 ) {
+                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-adjColor.rgb)),1.0) * texColor.a;
+            } else if( blendMode==3 ) {
+                result = texColor * (1.0-min(p,1.0));
+            } else {
+                result = adjColor*texColor.a;
+                result = texColor*(1.-result.a) + result;
+            }
+            return mix(texColor,result,alpha);
+        }
+
+    

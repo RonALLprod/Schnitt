@@ -1,0 +1,42 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lengthPx;
+uniform float angle;
+uniform float curvature;
+uniform float samples;
+uniform float decay;
+uniform float taper;
+uniform float chromaPx;
+uniform float centered;
+uniform float edgeMode;
+float2 gmEdge(float2 uv){if(edgeMode==1)return 1.0-abs(mod(uv,2.0)-1.0);if(edgeMode==2)return fract(uv);return clamp(uv,0.0,1.0);}
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float2 screen=max(acScreenSize,float2(1.0));float2 dir=float2(cos(angle),sin(angle));float2 normal=float2(-dir.y,dir.x);float count=clamp(floor(samples+0.5),4.0,48.0);half4 sum=float4(0.0);float wsum=0.0;for(int i=0;i<48;i++){if(float(i)>=count)break;float u=(float(i)+0.5)/count;float t=(centered > 0.5) ?(u-0.5)*2.0:u;float arc=t*t*curvature;float2 path=(dir*t+normal*arc)*lengthPx/screen;float w=exp(-abs(t)*decay)*mix(1.0,1.0-abs(t),taper);float2 chroma=dir*chromaPx*abs(t)/screen;float2 suv=gmEdge(uv-path);float4 c=image.eval((suv) * screen.zw + screen.xy);if(chromaPx>0.0){c.r=image.eval((gmEdge(suv+chroma)) * screen.zw + screen.xy).r;c.b=image.eval((gmEdge(suv-chroma)) * screen.zw + screen.xy).b;}sum+=c*w;wsum+=w;}return sum/max(wsum,0.0001);}

@@ -1,0 +1,206 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 position;
+uniform float size;
+uniform float stretch;
+uniform float test;
+uniform float colorMode;
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float blendMode;
+uniform float alphaScale;
+uniform float copyAlpha;
+uniform float lineWidth;
+uniform float feather;
+uniform float angle;
+uniform float maskToLayer;
+uniform float texCrop;
+uniform float texTwirl;
+uniform float edges;
+uniform float screenSpace;
+
+
+        const float PI = 3.14159;
+        const float ulp = PI/240.;
+
+        const float2 hexRatio = float2(1.0, 1.73);
+        const float2 hexRatioNorm = normalize(hexRatio);
+
+        float hexDist(float2 p) {
+            return max(dot(abs(p), hexRatioNorm), abs(p.x));
+        }
+
+        void hexTile(float2 st, out float2 uv, out float2 huv, out float2 id) {
+            float2 grid = mod(st, hexRatio)-hexRatio/2.;
+            float2 offsetGrid = mod(st-hexRatio/2., hexRatio)-hexRatio/2.;
+            uv = length(grid) < length(offsetGrid) ? grid : offsetGrid;
+            huv = float2(atan(uv.x, uv.y), (.5-hexDist(uv))*2.);
+            id = float2(st.x-uv.x, st.y-uv.y);
+        }
+
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        float2 l2s( float2 v, float4x4 acLTS ) {
+            return (float4(v,0.,1.)*acLTS).xy;
+        }
+
+
+        half4 main(float2 coord) {
+            //float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st;
+            if (screenSpace > 0.5) {
+                st = AcScreenNorm(coord);
+                st -= 0.5;
+                st.x *= acScreenSize.x/acScreenSize.y;
+            } else {
+                st = AcLayerNorm(coord);
+                st -= 0.5;
+                st.x *= acLayerSize.x/acLayerSize.y;
+            }
+
+            float2 scale = float2(size/100., size/100. * stretch);
+            float2 pos = (position/500.) * float2(1., -1.);
+
+            st /= scale;
+
+            st *= rot(angle * 0.0174533);
+
+            pos *= rot(-angle * 0.0174533);
+
+            float2 modPos = mod(pos,hexRatio*2.);
+            float2 basePos = pos - modPos;
+            float2 stepPos = basePos;// hexRatio;
+            st -= modPos;
+
+            float2 uv;
+            float2 huv;
+            float2 id;
+            hexTile(st,uv,huv,id);
+
+            id -= stepPos;// * float2(1.,-1.);
+            id += 1000.;
+
+            //float2 screenCoord;
+            //screenCoord = st-uv;
+            //screenCoord += modPos;
+            //screenCoord *= rot(-angle * 0.0174533);
+            //screenCoord *= scale;
+            //screenCoord.x /= acLayerSize.x/acLayerSize.y;
+            //screenCoord += 0.5;
+            //screenCoord = l2s(screenCoord,acLayerToScreen);
+            //float4 centerColor = image.eval((screenCoord) * screen.zw + screen.xy);
+
+            float pp = lineWidth;
+            //if (alphaScale > 0.5) {
+            //    pp = max(1. - centerColor.a, lineWidth);
+            //} else if (blendMode == 3) {
+            //    pp = max(1. - step(0.001,centerColor.a), lineWidth);
+            //} else {
+            //    pp = lineWidth;
+            //}
+            //float p = smoothstep(pp,pp+(1.0-pp)*feather,huv.y);
+            pp = ((pp-0.5) * (1.0+feather)) + 0.5;
+            //pp *= 1.0 - feather;
+            //pp += feather / 2.;
+            float p = smoothstep(pp-feather/2.,pp+feather/2.,huv.y);
+
+            half4 color;
+
+            float texTwirlRad = texTwirl * 0.0174533;
+            float texTwirlCos = cos(texTwirlRad);
+            float texTwirlSin = sin(texTwirlRad);
+            float2x2 texTwirlRot = float2x2( texTwirlCos, -texTwirlSin, texTwirlSin, texTwirlCos );
+
+            uv *= texCrop; // 1.25;
+            uv *= texTwirlRot;
+            uv.x /= acLayerSize.x/acLayerSize.y;
+            if( edges == 3 ) {
+                uv += 0.5;
+                uv = mod(uv,float2(1.0));
+                uv -= 0.5;
+                uv *= 1. - 2./min(acLayerSize.x,acLayerSize.y);
+            }
+            uv += 0.5;
+
+            uv = l2s(uv,acLayerToScreen);
+
+            color = image.eval((uv) * screen.zw + screen.xy);
+
+            //half4 c = color * p;
+
+            if (maskToLayer > 0.5) {
+                p *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+            }
+
+            color *= p;
+
+            //if (copyAlpha > 0.5) {
+            //    color *= centerColor.a;
+            //}
+
+            //half4 result;
+            //if( blendMode==0 ) {                // normal
+            //    color *= texColor.a;
+            //    result = color + (texColor*(1.0-color.a));
+            //} else if( blendMode==1 ) {         // multiply
+            //    half4 c = color + float4(1.)*(1.-color.a);
+            //    result = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+            //} else if( blendMode==2 ) {         // screen
+            //    result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-color.rgb)),1.0) * texColor.a;
+            //} else if( blendMode==3 ) {         // overflow
+            //    result = color;
+            //} else if( blendMode==4 ) {         // punchout
+            //    result = texColor * (1.0-p);
+            //} else if( blendMode==5 ) {         // overlay
+            //    half3 top = color.rgb / color.a;
+            //    half3 bot = texColor.rgb / texColor.a;
+            //    half3 t = smoothstep(0.5,0.5,bot);
+            //    half3 r3 =
+            //            t * (1. - (1.-2.*(bot-0.5)) * (1.-top)) +
+            //            (1.-t) * ((2.*bot) * top);
+            //    half4 r4 = float4(r3, 1.0) * color.a * texColor.a;
+            //    result = texColor * (1.-r4.a) + r4;
+            //}
+
+            return color;
+
+        }
+
+    

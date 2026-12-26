@@ -1,0 +1,138 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float heightSource;
+uniform float strength;
+uniform float sampleRadius;
+uniform float invertHeight;
+uniform float smoothNormal;
+uniform float outputMode;
+uniform float lightX;
+uniform float lightY;
+uniform float lightZ;
+uniform float4 lightColor;
+uniform float4 ambientColor;
+uniform float specular;
+uniform float specPower;
+uniform float ambient;
+uniform float mixAmount;
+float luma(half3 c){ return dot(c,float3(0.2126,0.7152,0.0722)); }
+float4 tex(float2 uv){
+return image.eval((clamp(uv,0.0,1.0)) * screen.zw + screen.xy);
+}
+float3 texRGB(float2 uv){ return tex(uv).rgb; }
+float3 rgb2hsv(half3 c){
+half4 K=float4(0.0,-1.0/3.0,2.0/3.0,-1.0);
+half4 p=mix(float4(c.bg,K.wz),float4(c.gb,K.xy),step(c.b,c.g));
+half4 q=mix(float4(p.xyw,c.r),float4(c.r,p.yzx),step(p.x,c.r));
+float d=q.x-min(q.w,q.y);
+return float3(abs(q.z+(q.w-q.y)/(6.0*d+1e-10)),d/(q.x+1e-10),q.x);
+}
+float getHeight(float2 uv){
+float4 c = tex(uv);
+float h;
+if(heightSource==0)      h = luma(c.rgb);
+else if(heightSource==1) h = c.r;
+else if(heightSource==2) h = c.g;
+else if(heightSource==3) h = c.b;
+else if(heightSource==4) h = c.a;
+else                     h = rgb2hsv(c.rgb).y;
+return (invertHeight > 0.5) ? 1.0-h : h;
+}
+float getHeightSmooth(float2 uv, float2 ts){
+if (smoothNormal <= 0.5) return getHeight(uv);
+float acc=0.0, ws=0.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float x = (-1.0) + (1.0) * float(__i0); if (!(x <= 1.0)) break; 
+for (int __i1 = 0; __i1 < 512; __i1++) { float y = (-1.0) + (1.0) * float(__i1); if (!(y <= 1.0)) break; 
+float w=exp(-(x*x+y*y)*0.5);
+acc+=getHeight(uv+float2(x,y)*ts)*w;
+ws +=w;
+}
+}
+return acc/ws;
+}
+float3 computeNormal(float2 uv){
+float2 ts = 1.0 / acScreenSize * sampleRadius;
+float tl = getHeightSmooth(uv+float2(-ts.x, ts.y), ts);
+float t  = getHeightSmooth(uv+float2(   0.0, ts.y), ts);
+float tr = getHeightSmooth(uv+float2( ts.x, ts.y), ts);
+float l  = getHeightSmooth(uv+float2(-ts.x,  0.0), ts);
+float r  = getHeightSmooth(uv+float2( ts.x,  0.0), ts);
+float bl = getHeightSmooth(uv+float2(-ts.x,-ts.y), ts);
+float b  = getHeightSmooth(uv+float2(   0.0,-ts.y), ts);
+float br = getHeightSmooth(uv+float2( ts.x,-ts.y), ts);
+float dX = (-tl - 2.0*l - bl + tr + 2.0*r + br);
+float dY = (-tl - 2.0*t - tr + bl + 2.0*b  + br);
+dX *= strength;
+dY *= strength;
+half3 normal = normalize(float3(-dX, dY, 1.0));
+return normal;
+}
+float3 applyLighting(half3 normal, half3 albedo){
+half3 lightDir = normalize(float3(lightX, lightY, lightZ));
+float NdL     = max(dot(normal, lightDir), 0.0);
+half3  viewDir = float3(0.0, 0.0, 1.0);
+half3  halfDir = normalize(lightDir + viewDir);
+float NdH     = max(dot(normal, halfDir), 0.0);
+float spec    = pow(NdH, specPower) * specular;
+half3 lCol  = float3(lightColor.r,  lightColor.g,  lightColor.b);
+half3 aCol  = float3(ambientColor.r, ambientColor.g, ambientColor.b);
+half3 result = albedo * (aCol * ambient + lCol * NdL)
++ lCol * spec;
+return clamp(result, 0.0, 1.0);
+}
+half4 main(float2 coord){
+float2 uv      = AcScreenNorm(coord);
+float4 srcTex  = tex(uv);
+half3 original = srcTex.rgb / max(srcTex.a, 0.001);
+float3 normal  = computeNormal(uv);
+half3 normalRGB = normal * 0.5 + 0.5;
+float2  ts       = 1.0/acScreenSize*sampleRadius;
+float height   = getHeightSmooth(uv, ts);
+half3  heightRGB = float3(height);
+half3 result;
+if(outputMode == 0){
+result = normalRGB;
+} else if(outputMode == 1){
+result = applyLighting(normal, original);
+} else if(outputMode == 2){
+result = heightRGB;
+} else if(outputMode == 3){
+half3 lit = applyLighting(normal, original);
+result   = mix(original, lit, 0.7);
+result   = mix(result, normalRGB, 0.3);
+} else {
+result = applyLighting(normal, float3(0.8));
+}
+result = mix(original, result, mixAmount);
+result = clamp(result, 0.0, 1.0);
+return float4(result, srcTex.a) * srcTex.a;
+}

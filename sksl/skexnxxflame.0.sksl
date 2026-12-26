@@ -1,0 +1,124 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 position;
+uniform float progress;
+uniform float scale;
+uniform float bright_p;
+uniform float alpha;
+uniform float angle;
+uniform float4 color1;
+uniform float4 color2;
+uniform float alphab;
+uniform float blendMode;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float rand(float2 n) {
+return fract(sin(cos(dot(n, float2(12.9898,12.1414)))) * 83758.5453);
+}
+float noise(float2 n) {
+const float2 d = float2(0.0, 1.0);
+float2 b = floor(n), f = smoothstep(float2(0.0), float2(1.0), fract(n));
+return mix(mix(rand(b), rand(b + d.yx), f.x), mix(rand(b + d.xy), rand(b + d.yy), f.x), f.y);
+}
+float fbm(float2 n) {
+float total = 0.0, amplitude = 1.0;
+for (int i = 0; i <5; i++) {
+total += noise(n) * amplitude;
+n += n*1.7;
+amplitude *= 0.47;
+}
+return total;
+}
+half4 main(float2 coord)
+{
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 syamjaidtz;
+syamjaidtz = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+syamjaidtz.y*=acLayerSize.y/acLayerSize.x;
+syamjaidtz.x = 1.-syamjaidtz.x;
+syamjaidtz /= scale;
+syamjaidtz *= rot2m((180.0+angle)*0.0174533);
+syamjaidtz += float2(position.x, (180.0+position.y))*float2(-1.,1.)/500.;
+half4 result;
+const half3 c1 = float3(0.5, 0.0, 0.1);
+const half3 c2 = float3(0.9, 0.1, 0.0);
+const half3 c3 = float3(0.2, 0.1, 0.7);
+const half3 c4 = float3(1.0, 0.9, 0.1);
+const half3 c5 = float3(0.1);
+const half3 c6 = float3(0.9);
+float2 speed = float2(0.1, 0.9);
+float shift = 1.327+sin(progress*2.0)/2.4;
+float dist = 3.5-sin(progress*0.4)/1.89;
+float2 uv = syamjaidtz;
+float2 p = syamjaidtz * dist;
+p += sin(p.yx*4.0+float2(.2,-.3)*progress)*0.04;
+p += sin(p.yx*8.0+float2(.6,+.1)*progress)*0.01;
+p.x -= progress/1.1;
+float q = fbm(p - progress * 0.3+1.0*sin(progress+0.5)/2.0);
+float qb = fbm(p - progress * 0.4+0.1*cos(progress)/2.0);
+float q2 = fbm(p - progress * 0.44 - 5.0*cos(progress)/2.0) - 6.0;
+float q3 = fbm(p - progress * 0.9 - 10.0*cos(progress)/15.0)-4.0;
+float q4 = fbm(p - progress * 1.4 - 20.0*sin(progress)/14.0)+2.0;
+q = (q + qb - .4 * q2 -2.0*q3  + .6*q4)/3.8;
+float2 r = float2(fbm(p + q /2.0 + progress * speed.x - p.x - p.y), fbm(p + q - progress * speed.y));
+half3 c = mix(c1, c2, fbm(p + r)) + mix(c3, c4, r.x) - mix(c5, c6, r.y);
+float3 color = float3(1.0/(pow(c+1.61,float3(4.0))) * cos(shift * acScreenSize.y));
+color=float3(1.0,.2,.05)/(pow((r.y+r.y)* max(.0,p.y)+0.1, 4.0));;
+color += (float4(0.,0.,0.,uv*0.6+float2(.5,.1)).xyz*0.01*pow((r.y+r.y)*.65,5.0)+0.055)*mix( float3(.9,.4,.3),float3(.7,.5,.2), uv.y);
+color = color/(1.0+max(float3(0),color));
+result = float4(color.x, color.y, color.z, 1.0);
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+half4 gradmap;
+float luminance = dot(result.rgb, luminanceWeighting);
+gradmap = mix(color1,color2,luminance)*result.a;
+half4 factorx = mix(result,gradmap,alphab);
+half4 factor = mix(texColorX,factorx,alpha);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * bright_p) * texColor.a;
+} else if( blendMode==1 ) {
+factor *= bright_p;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+}
+return resultfinal;
+}

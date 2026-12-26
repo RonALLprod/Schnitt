@@ -1,0 +1,57 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float amplitude;
+uniform float frequency;
+uniform float speed;
+uniform float radius;
+
+
+const float TAU = 6.28318530718;
+
+half4 main(float2 coord) {
+    float2 offset = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float dist = length(offset);
+
+    float wave = sin(dist * frequency - amTime * speed * TAU) * amplitude * 0.004;
+    float falloff = 1.0 - smoothstep(0.0, max(radius, 0.001), dist);
+
+    // No centro exato não existe direção: dividir por zero produziria NaN, e um
+    // NaN na coordenada de amostragem vira um pixel de lixo bem no meio.
+    float2 direction = dist > 0.0001 ? offset / dist : float2(0.0);
+    float2 shift = direction * wave * falloff;
+    shift /= float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+
+    return image.eval((clamp(AcScreenNorm(coord) + shift, 0.0, 1.0)) * screen.zw + screen.xy);
+}
+
+    

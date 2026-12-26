@@ -1,0 +1,46 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scale;
+uniform float amount;
+uniform float contrast;
+uniform float scratches;
+uniform float speckles;
+uniform float distress;
+uniform float evolution;
+uniform float seed;
+uniform float4 grungeColor;
+uniform float blendMode;
+float gmHash(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453123);}
+float gmNoise(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gmHash(i),gmHash(i+float2(1,0)),f.x),mix(gmHash(i+float2(0,1)),gmHash(i+float2(1,1)),f.x),f.y);}
+float gmFbm(float2 p){float v=0.0,a=0.5;for(int i=0;i<6;i++){v+=gmNoise(p)*a;p=float2x2(1.6,-1.2,1.2,1.6)*p+13.7;a*=0.5;}return v;}
+float3 gmOverlay(half3 a,half3 b){return mix(2.0*a*b,1.0-2.0*(1.0-a)*(1.0-b),step(float3(0.5),a));}
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float2 p=uv*scale+seed*float2(7.13,11.71)+evolution*0.07;float2 warp=float2(gmFbm(p+3.1),gmFbm(p+17.7))-0.5;float dirt=gmFbm(p+warp*distress*3.0);dirt=clamp((dirt-0.5)*contrast+0.5,0.0,1.0);float lineCell=floor((uv.x+uv.y*0.17)*acScreenSize.x*0.35+seed);float scratchNoise=gmHash(float2(lineCell,floor(evolution*3.0)));float scratch=step(1.0-scratches*0.08,scratchNoise)*pow(1.0-fract((uv.x+uv.y*0.17)*acScreenSize.x*0.35),8.0);float2 spCell=floor(uv*acScreenSize/3.0);float speck=step(1.0-speckles*0.12,gmHash(spCell+seed));float mask=clamp(dirt*0.8+scratch+speck,0.0,1.0)*amount;float4 src=image.eval((uv) * screen.zw + screen.xy);half3 blended;if(blendMode==1)blended=gmOverlay(src.rgb,grungeColor.rgb);else if(blendMode==2)blended=1.0-(1.0-src.rgb)*(1.0-grungeColor.rgb);else blended=src.rgb*grungeColor.rgb;return float4(mix(src.rgb,blended,mask),src.a);}

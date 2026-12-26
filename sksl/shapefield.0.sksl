@@ -1,0 +1,228 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 pos;
+uniform float density;
+uniform float evolution;
+uniform float seed;
+uniform float scale;
+uniform float shapeSize;
+uniform float shapeAngle;
+uniform float sizeVariance;
+uniform float angleVariance;
+uniform float layerCount;
+uniform float fade;
+uniform float alpha;
+uniform float slack;
+uniform float blendMode;
+uniform float coloring;
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float lockLuminance;
+uniform float lockSaturation;
+uniform float interpHue;
+
+
+        float rand2(float2 co){
+            return fract(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+        }
+
+        float rand3 (half3 v) {
+            return fract(sin(dot(v,float3(12.9898,78.233,193.71)))*43758.5453123);
+        }
+
+        float rand4 (half4 v) {
+            return fract(sin(dot(v,float4(12.9898,78.233,193.71,397.318)))*43758.5453123);
+        }
+
+        float2 randVec2(half3 v) {
+            return float2( rand4(float4(v,5.124)), rand4(float4(v,3.0)));
+        }
+
+        float3 randVec3(half3 v) {
+            return float3( rand4(float4(v,5.124)), rand4(float4(v,7.23464)), rand4(float4(v,3.0)));
+        }
+        
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+        
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+        
+        float3 hsv2rgb(half3 c)
+        {
+            half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+            half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+
+        float3 rgb2hsv(half3 c)
+        {
+            half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+            half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+            half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+
+            float d = q.x - min(q.w, q.y);
+            float e = 1.0e-10;
+            return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+        }
+        
+        float4 mixColors(half4 a, half4 b, float t) {
+            half4 result;
+            if (interpHue > 0.5) {
+                result = float4(hsv2rgb(mix(rgb2hsv(a.rgb),rgb2hsv(b.rgb),t)),mix(a.a,b.a,t));
+            } else {
+                result = mix(a,b,t);
+            }
+            return result;
+        }
+        
+        float4 getColor(half3 id, float layerDepth) {
+            half4 result;
+            if( coloring==0 ) {
+                result = float4(0.);
+            } else if( coloring==1 ) {  // Solid
+                result = color1;
+            } else if( coloring==2 ) {  // Random 1-color
+                result = color1 * rand4(float4(id,0.1974));
+            } else if( coloring==3 ) {  // Random 2-color
+                result = mixColors(color1,color2,rand4(float4(id,0.1974)));
+            } else if( coloring==4 ) {  // Random 3-color
+                float2 rr = randVec2(id);
+                result = mixColors(mixColors(color1,color2,rr.x),color3,rr.y);
+            } else if( coloring==5 ) {  // Depth 1-color
+                result = color1 * layerDepth;
+            } else if( coloring==6 ) {  // Depth 2-color
+                result = mixColors(color1,color2,layerDepth);
+            } else if( coloring==7 ) {  // Depth 3-color
+                result = layerDepth < 0.5 ? mixColors(color1,color2,layerDepth*2.) : mixColors(color2,color3,(layerDepth-0.5)*2.);
+            } else if( coloring==8 ) {  // Depth+Random
+                result = mixColors(color3,mixColors(color1,color2,rand4(float4(id,0.1974))),layerDepth);
+            } else {
+                result = float4(0.);
+            }
+            return result;
+        }
+
+        float4 shapeGrid(float2 st, float layer, float layerDepth) {
+            st *= 10.;
+            float2 uv = fract(st);
+            half3 id = float3(floor(st),layer);
+            float size = sizeVariance < 0.0001 ? shapeSize : min(shapeSize, shapeSize * (1.+((rand4(float4(id,0.351))-0.5)*sizeVariance)));
+            float angle = angleVariance < 0.0001 ? 0. : ((rand4(float4(id,0.2793))-0.5)*angleVariance*12.56636);
+            float rr = rand3(id);
+            size *= smoothstep(rr,rr+0.008,density);
+            if( size < 0.00001 ) return float4(0.);
+            uv -= 0.5;
+            uv *= acLayerSize.x > acLayerSize.y ? float2(1.,acLayerSize.x/acLayerSize.y) : float2(acLayerSize.y/acLayerSize.x,1.);
+            uv /= size;
+            float maxDisplace = (1./size - 1.);
+            float2 displace;
+            if( abs(evolution) > 0.001 ) {
+                displace = mix(randVec2(id+floor(evolution)),randVec2(id+floor(evolution+1.)),fract(evolution));
+            } else {
+                displace = randVec2(id);
+            }
+            uv += clamp((displace-0.5)*max(1.0,maxDisplace)*slack,-maxDisplace,maxDisplace);
+            uv *= rot(angle + (shapeAngle * 0.0174532925));
+            uv += 0.5;
+            uv.y = 1. - uv.y;
+            float4 texColor = image.eval((l2s(uv)) * screen.zw + screen.xy);
+            half4 blendColor = getColor(id,layerDepth);
+            
+            half4 result;
+            if((lockLuminance > 0.5) || (lockSaturation > 0.5)) {
+                half3 texHsv = rgb2hsv(texColor.a <= 0.0 ? float3(0.) : (texColor.rgb/texColor.a));
+                half3 blendHsv = rgb2hsv(blendColor.a <= 0.0 ? float3(0.) : (blendColor.rgb/blendColor.a));
+                if (lockLuminance > 0.5) blendHsv.z = texHsv.z;
+                if (lockSaturation > 0.5) blendHsv.y = texHsv.y;
+                result = float4(hsv2rgb(mix(texHsv, blendHsv, blendColor.a)),1.) * texColor.a;
+            } else {
+                result = float4(mix(texColor.a <= 0.0 ? float3(0.) : (texColor.rgb/texColor.a), blendColor.a <= 0.0 ? float3(0.) : (blendColor.rgb/blendColor.a), blendColor.a),1.) * texColor.a;
+            }
+            return result;
+            
+            //return image.eval((l2s(uv)) * screen.zw + screen.xy) * step(rand3(id),density);
+        }
+        
+        half4 main(float2 coord) {
+            //float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            
+            //float2 st = (AcScreenNorm(coord) - 0.5) * float2(1., -1.);
+            float2 st = AcLayerNorm(coord);
+            st.y = 1. - st.y;
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            st /= scale*6.;
+            
+            float2 parallax = (pos.xy / 1000.) + 25.35;
+            float depth = pos.z / 100.;
+
+            half4 result = float4(0.);
+
+            float f = fract(depth);
+            float layer = floor(depth);
+            float filteredSeed = seed/5.0;
+            
+            for (int __i0 = 0; __i0 < 512; __i0++) { float i = (layerCount-1.) + (-(1.)) * float(__i0); if (!(i >= 0.)) break; 
+                float2 uv = st;
+                uv *= ((1.+i)-f)/9.;
+                uv += parallax;
+                float layerDepth = smoothstep(layerCount,layerCount*(0.9999-fade),(i+1.)-f);
+                float4 color = shapeGrid(uv, layer+i+filteredSeed, layerDepth)*alpha*layerDepth;
+                
+                if( blendMode==1 ) {
+                    half3 fg = color.a<0.0001 ? float3(0.) : color.rgb/color.a;
+                    half3 bg = result.a<0.0001 ? float3(1.) : result.rgb/result.a;
+                    result = result * (1.-color.a) + float4(fg*bg,1.0)*color.a;
+                } else if( blendMode==2 ) {
+                    half3 fg = color.a<0.0001 ? float3(1.) : color.rgb/color.a;
+                    half3 bg = result.a<0.0001 ? float3(0.) : result.rgb/result.a;
+                    result = result * (1.-color.a) + float4(1.-(1.-fg)*(1.-bg),1.0)*color.a;
+                } else {
+                    result = result * (1.-color.a) + color;
+                }
+
+            }
+            
+            return result;
+        }
+
+    

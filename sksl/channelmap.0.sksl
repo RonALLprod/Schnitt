@@ -1,0 +1,122 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float red;
+uniform float green;
+uniform float blue;
+uniform float alpha;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+            float luminance = dot(texColor.rgb, luminanceWeighting);
+
+            float2 s = step(float2(0.,0.), AcLayerNorm(coord)) - step(float2(1.,1.), AcLayerNorm(coord));
+            float maskFactor = s.x * s.y;
+
+            half4 outColor = float4(0.0);
+
+            if( texColor.a > 0.0 )
+                texColor.rgb /= texColor.a;
+
+            if( red==0 ) {
+                outColor.r = texColor.r;
+            } else if( red==1 ) {
+                outColor.r = texColor.g;
+            } else if( red==2 ) {
+                outColor.r = texColor.b;
+            } else if( red==3 ) {
+                outColor.r = texColor.a;
+            } else if( red==4 ) {
+                outColor.r = luminance;
+            } else if( red==5 ) {
+                outColor.r = 0.0;
+            } else {
+                outColor.r = 1.0;
+            }
+
+            if( green==0 ) {
+                outColor.g = texColor.r;
+            } else if( green==1 ) {
+                outColor.g = texColor.g;
+            } else if( green==2 ) {
+                outColor.g = texColor.b;
+            } else if( green==3 ) {
+                outColor.g = texColor.a;
+            } else if( green==4 ) {
+                outColor.g = luminance;
+            } else if( green==5 ) {
+                outColor.g = 0.0;
+            } else {
+                outColor.g = 1.0;
+            }
+
+            if( blue==0 ) {
+                outColor.b = texColor.r;
+            } else if( blue==1 ) {
+                outColor.b = texColor.g;
+            } else if( blue==2 ) {
+                outColor.b = texColor.b;
+            } else if( blue==3 ) {
+                outColor.b = texColor.a;
+            } else if( blue==4 ) {
+                outColor.b = luminance;
+            } else if( blue==5 ) {
+                outColor.b = 0.0;
+            } else {
+                outColor.b = 1.0;
+            }
+
+            if( alpha==0 ) {
+                outColor.a = texColor.r;
+            } else if( alpha==1 ) {
+                outColor.a = texColor.g;
+            } else if( alpha==2 ) {
+                outColor.a = texColor.b;
+            } else if( alpha==3 ) {
+                outColor.a = texColor.a;
+            } else if( alpha==4 ) {
+                outColor.a = luminance;
+            } else if( alpha==5 ) {
+                outColor.a = 0.0;
+            } else {
+                outColor.a = 1.0;
+            }
+
+            outColor.rgb *= outColor.a;
+
+            return outColor * maskFactor;
+        }
+
+    

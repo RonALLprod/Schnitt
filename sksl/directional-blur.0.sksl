@@ -1,0 +1,69 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float angle;
+uniform float reach;
+uniform float quality;
+uniform float trail;
+
+
+const int MAX_TAPS = 48;
+
+half4 main(float2 coord) {
+    float rad = radians(angle);
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stride = float2(cos(rad), sin(rad)) * (reach * (acLayerSize.x / max(screen.zw.x, 1.0))) * (float2(1.0) / max(acLayerSize, float2(1.0)));
+
+    int taps = amClampI(int(quality + 0.5), 1, MAX_TAPS);
+    if (taps == 1 || reach <= 0.0) {
+        return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return half4(0.0);
+    }
+
+    half4 total = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_TAPS)) break; 
+        if (i >= taps) break;
+        float t = float(i) / float(taps - 1);
+        // Centrado borra dos dois lados (parece fora de foco em movimento);
+        // rastro puxa só para trás (parece velocidade com direção).
+        float offset = (trail > 0.5) ? -t : (t - 0.5);
+        total += image.eval((clamp(AcScreenNorm(coord) + stride * offset, 0.0, 1.0)) * screen.zw + screen.xy);
+    }
+
+    return total / float(taps);
+}
+
+    

@@ -1,0 +1,138 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 sourcePoint;
+uniform float rotation;
+uniform float emitRadius;
+uniform float force;
+uniform float intensity;
+uniform float spread;
+uniform float speed;
+uniform float gravity;
+uniform float buoyancy;
+uniform float vorticity;
+uniform float viscosity;
+uniform float swirl;
+uniform float turbAmount;
+uniform float turbSize;
+uniform float turbSpeed;
+uniform float tailLength;
+uniform float evolution;
+uniform float shading;
+uniform float bloomIntensity;
+uniform float bloomThreshold;
+uniform float colorMode;
+uniform float4 colorA;
+uniform float4 colorB;
+uniform float colorMix;
+uniform float blendMode;
+uniform float opacity;
+uniform float blend;
+uniform shader blurBuf;
+float2 amCoord;
+float hash(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+float noise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(hash(i), hash(i + float2(1,0)), f.x),
+mix(hash(i + float2(0,1)), hash(i + float2(1,1)), f.x), f.y);
+}
+float fbm(float2 p, float time) {
+float v = 0.0;
+float a = 0.5;
+float2x2 rot = float2x2(cos(0.5), sin(0.5), -sin(0.5), cos(0.5));
+for (int i = 0; i < 4; i++) {
+v += a * noise(p + time);
+p = rot * p * 2.1;
+a *= 0.5;
+}
+return v;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float aspect = acScreenSize.x / acScreenSize.y;
+float2 p = uv; p.x *= aspect;
+float t = amTime * (speed / 100.0) + evolution;
+float2 emit = (sourcePoint / 500.0) + float2(0.5 * aspect, 0.5);
+float eps = 0.05;
+float2 nUV = p * (100.0 / max(turbSize, 1.0));
+float n1 = fbm(nUV, t * (turbSpeed / 100.0) * 0.1);
+float dist = distance(p, emit);
+float emitMask = smoothstep(emitRadius / 100.0, 0.0, dist);
+float rad = radians(rotation);
+float2 dirVec = float2(cos(rad), sin(rad));
+float2 emitDir = dirVec * (force / 100.0) * emitMask;
+float dndx = (fbm(nUV + float2(eps, 0.0), t * 0.1) - n1) / eps;
+float dndy = (fbm(nUV + float2(0.0, eps), t * 0.1) - n1) / eps;
+float2 curlDir = float2(dndy, -dndx) * (vorticity / 10.0) * (turbAmount / 100.0);
+float2 gForce = float2(0.0, (gravity / 100.0) + (buoyancy / 100.0));
+float2 flow = (emitDir + curlDir + gForce) * (intensity / 100.0);
+float visFactor = mix(1.0, 0.05, viscosity / 100.0);
+float2 flowOffset = flow * visFactor;
+if(swirl > 0.0) {
+float sRad = radians(swirl * 3.6);
+float2x2 sRot = float2x2(cos(sRad * n1), sin(sRad * n1), -sin(sRad * n1), cos(sRad * n1));
+flowOffset *= sRot;
+}
+float2 sampleUV = uv - flowOffset;
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float4 fluid = image.eval((clamp(sampleUV, 0.0, 1.0)) * screen.zw + screen.xy);
+half3 finalRgb = fluid.rgb;
+if(colorMode == 1) {
+float mixVal = clamp(length(flow) * 10.0 + (colorMix / 360.0), 0.0, 1.0);
+half3 tint = mix(colorA.rgb, colorB.rgb, mixVal);
+finalRgb = mix(finalRgb, tint, length(flow) * 2.0);
+}
+if(shading > 0.0) {
+float4 blur = blurBuf.eval((sampleUV) * screen.zw + screen.xy);
+float shadow = smoothstep(0.5, 0.0, blur.a - fluid.a);
+finalRgb *= mix(1.0, 1.0 - shadow, shading / 100.0);
+}
+if(bloomIntensity > 0.0) {
+float lum = dot(finalRgb, float3(0.299, 0.587, 0.114));
+float bloom = smoothstep(bloomThreshold / 100.0, 1.0, lum);
+finalRgb += finalRgb * bloom * (bloomIntensity / 100.0) * 2.0;
+}
+half3 result;
+if(blendMode == 1) result = src.rgb + finalRgb;
+else if(blendMode == 2) result = 1.0 - (1.0 - src.rgb) * (1.0 - finalRgb);
+else result = mix(src.rgb, finalRgb, fluid.a);
+float finalAlpha = fluid.a * (opacity / 100.0);
+half3 finalOutput = mix(src.rgb, result, blend);
+return float4(clamp(finalOutput, 0.0, 4.0), max(src.a, finalAlpha));
+
+}

@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float distortion;
+uniform float spread;
+uniform float chromaMix;
+uniform float scale;
+uniform float speed;
+uniform float blurStrength;
+uniform float4 highlights;
+uniform float4 midtones;
+uniform float4 shadows;
+float2 hash2(float2 p) {
+p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+}
+float noise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+float2 u = f * f * (3.0 - 2.0 * f);
+return mix(mix(dot(hash2(i + float2(0.0, 0.0)), f - float2(0.0, 0.0)),
+dot(hash2(i + float2(1.0, 0.0)), f - float2(1.0, 0.0)), u.x),
+mix(dot(hash2(i + float2(0.0, 1.0)), f - float2(0.0, 1.0)),
+dot(hash2(i + float2(1.0, 1.0)), f - float2(1.0, 1.0)), u.x), u.y);
+}
+half4 main(float2 coord) {
+float2 uv = AcLayerNorm(coord).xy;
+float2 noiseUV = uv;
+noiseUV.x *= acLayerSize.x / acLayerSize.y;
+float n = noise(noiseUV * scale + amTime * speed);
+float n2 = noise(noiseUV * scale + amTime * speed + float2(17.3, 2.9));
+float2 disp = float2(n, n2) * distortion;
+half3 accumulatedColor = float3(0.0);
+float totalWeight = 0.0;
+float accumulatedAlpha = 0.0;
+const int samples = 16;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < samples)) break; 
+float t = float(i) / float(samples - 1);
+float2 blurOffset = disp * (t - 0.5) * blurStrength;
+float2 currentDisp = disp + blurOffset;
+float2 uvR = uv + currentDisp * (1.0 + spread * 5.0);
+float2 uvG = uv + currentDisp;
+float2 uvB = uv + currentDisp * (1.0 - spread * 5.0);
+float r = image.eval((uvR) * screen.zw + screen.xy).r * highlights.r;
+float g = image.eval((uvG) * screen.zw + screen.xy).g * midtones.g;
+float b = image.eval((uvB) * screen.zw + screen.xy).b * shadows.b;
+float a = image.eval((uvG) * screen.zw + screen.xy).a;
+half3 col = float3(r, g, b);
+float w = 1.0;
+accumulatedColor += col * w;
+accumulatedAlpha += a * w;
+totalWeight += w;
+}
+half3 chromaticBlurred = accumulatedColor / totalWeight;
+float finalAlpha = accumulatedAlpha / totalWeight;
+float2 centerUV = uv + disp;
+float3 standardColor = image.eval((centerUV) * screen.zw + screen.xy).rgb;
+half3 finalColor = mix(standardColor, chromaticBlurred, chromaMix);
+return float4(finalColor, finalAlpha);
+}

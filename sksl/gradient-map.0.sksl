@@ -1,0 +1,56 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 shadows;
+uniform float4 midtones;
+uniform float4 highlights;
+uniform float midPoint;
+
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Luma perceptual (coeficientes ITU-R BT.601). Usar a média simples dos
+    // canais daria peso igual ao azul, que o olho enxerga bem menos — e o
+    // resultado ficaria com o mapeamento errado em céu e em pele.
+    float luma = dot(color.rgb, float3(0.299, 0.587, 0.114));
+
+    half3 mapped;
+    if (luma < midPoint) {
+        mapped = mix(shadows.rgb, midtones.rgb, luma / midPoint);
+    } else {
+        mapped = mix(midtones.rgb, highlights.rgb, (luma - midPoint) / (1.0 - midPoint));
+    }
+
+    return float4(clamp(mapped, 0.0, 1.0), color.a);
+}
+
+    

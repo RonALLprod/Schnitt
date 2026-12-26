@@ -1,0 +1,206 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+int amMaxI(int a, int b) { return a > b ? a : b; }
+ivec2 amMaxI(ivec2 a, ivec2 b) { return ivec2(amMaxI(a.x, b.x), amMaxI(a.y, b.y)); }
+ivec3 amMaxI(ivec3 a, ivec3 b) { return ivec3(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z)); }
+ivec4 amMaxI(ivec4 a, ivec4 b) { return ivec4(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z), amMaxI(a.w, b.w)); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float operation;
+uniform float radius;
+uniform float channel;
+uniform float direction;
+uniform float dontShrinkEdges;
+float2 amCoord;
+
+
+const int OP_MIN = 0;
+const int OP_MAX = 1;
+const int OP_MIN_MAX = 2;
+const int OP_MAX_MIN = 3;
+
+const int CANAL_COR = 0;
+const int CANAL_ALFA_E_COR = 1;
+const int CANAL_R = 2;
+const int CANAL_G = 3;
+const int CANAL_B = 4;
+const int CANAL_ALFA = 5;
+
+const int DIR_H = 1;
+const int DIR_V = 2;
+
+/** O teto do raio: o alcance de oito passos da cadeia ((3⁸ − 1) / 2), o teto de repetições do motor. */
+const int RAIO_MAXIMO = 3280;
+
+ivec2 buf;
+
+/** O alcance da cadeia ANTES do passo `passo` (x) e o salto dele (y), pela regra gulosa do `Morfologia.kt`. */
+ivec2 cadeia(int raio, int passo) {
+    int alcance = 0;
+    for (int k = 0; k < 8; k++) {
+        int salto = amMaxI(min(2 * alcance + 1, raio - alcance), 0);
+        if (k == passo) return ivec2(alcance, salto);
+        alcance += salto;
+    }
+    return ivec2(alcance, 0);
+}
+
+/** Quanto o mundo de saída de uma fase cresce (+) ou encolhe (−) num eixo, pela regra do plugin (0x1800039e0). */
+int mudanca(int r, bool eMin, bool duas) {
+    if (r == 0) return 0;
+    if (!eMin) return (duas || channel == CANAL_ALFA_E_COR || channel == CANAL_ALFA) ? r : 0;
+    return ((dontShrinkEdges <= 0.5) && channel == CANAL_ALFA_E_COR) ? -r : 0;
+}
+
+/** O retângulo (x0, y0, x1, y1; o fim fora) crescido de (dx, dy); o vazio continua vazio, como no plugin. */
+ivec4 cresce(ivec4 q, int dx, int dy) {
+    if (q.x >= q.z || q.y >= q.w) return ivec4(0);
+    ivec4 n = ivec4(q.x - dx, q.y - dy, q.z + dx, q.w + dy);
+    return (n.x < n.z && n.y < n.w) ? n : ivec4(0);
+}
+
+bool dentro(ivec2 p, ivec4 q) {
+    return p.x >= q.x && p.x < q.z && p.y >= q.y && p.y < q.w;
+}
+
+float4 ler(ivec2 q) {
+    ivec2 c = amClampI2(q, ivec2(0), buf - 1);
+    return (0 == 0) ? image.eval(screen.xy + (vec2(c) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))) : half4(0.0);
+}
+
+/**
+ * O primeiro passo de um eixo numa fase lê a FONTE da fase: fora do mundo dela, 0 (a borda que encolhe) ou a beira
+ * mais próxima (a que não encolhe). Na horizontal, a linha fora do mundo também é fora; na vertical a coluna fora
+ * só sai no fim da fase (o mundo de saída não a tem).
+ */
+float4 lerDaFonte(ivec2 q, ivec2 p, ivec4 fonte, bool horizontal) {
+    bool fora = horizontal
+        ? (q.x < fonte.x || q.x >= fonte.z || p.y < fonte.y || p.y >= fonte.w)
+        : (q.y < fonte.y || q.y >= fonte.w);
+    if (dontShrinkEdges <= 0.5) return fora ? float4(0.0) : ler(q);
+    if (fonte.x >= fonte.z) return float4(0.0);
+    ivec2 c = horizontal ? ivec2(clamp(q.x, fonte.x, fonte.z - 1), q.y) : ivec2(q.x, clamp(q.y, fonte.y, fonte.w - 1));
+    return ler(c);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+    buf = ivec2(acPreviewSize + 0.5);
+    ivec2 p = ivec2(float4(coord, 0.0, 1.0).xy);
+    bool horizontal = 0 == 0;
+    half4 centro = ler(p);
+
+    // ---------------------------------------------------------- os raios (0x180003b40)
+    // O controle é um slider de long no AE: o plugin lê o valor arredondado. A escala é a da prévia reduzida.
+    int R = amMinI(int(floor(max(radius, 0.0) + 0.5)), RAIO_MAXIMO);
+    float esc = (acLayerSize.x / max(screen.zw.x, 1.0)) > 0.0 ? (acLayerSize.x / max(screen.zw.x, 1.0)) : 1.0;
+    int rs = int(floor(float(R) * esc + 0.5));
+    int rx = direction == DIR_V ? 0 : rs;
+    int ry = direction == DIR_H ? 0 : rs;
+    if (rx == 0 && ry == 0) {
+        return centro;
+        return half4(0.0);
+    }
+
+    // ---------------------------------------------------------- a fase e o passo
+    int voltas = max(acIterationCount / 2, 1);
+    int fase = amMinI(acIteration / voltas, 1);
+    int passo = acIteration - fase * voltas;
+    bool duas = operation == OP_MIN_MAX || operation == OP_MAX_MIN;
+    if (!duas && fase == 1) {
+        return centro;
+        return half4(0.0);
+    }
+    bool min1 = operation == OP_MIN || operation == OP_MIN_MAX;
+    bool eMin = fase == 0 ? min1 : !min1;
+
+    // ---------------------------------------------------------- os mundos (0x180003e80)
+    // A fonte da primeira fase é a camada; a da segunda, o mundo de saída da primeira.
+    ivec2 tam = amClampI2(ivec2(floor(float2(1.0) * float2(buf) + 0.5)), ivec2(1), buf);
+    ivec2 ini = (buf - tam) / 2;
+    ivec4 s1 = ivec4(ini, ini + tam);
+    ivec4 o1 = cresce(s1, mudanca(rx, min1, duas), mudanca(ry, min1, duas));
+    ivec4 o2 = cresce(o1, mudanca(rx, !min1, duas), mudanca(ry, !min1, duas));
+    ivec4 fonte = fase == 0 ? s1 : o1;
+    ivec4 saida = fase == 0 ? o1 : o2;
+
+    // ---------------------------------------------------------- um passo da cadeia
+    int r = horizontal ? rx : ry;
+    ivec2 c = cadeia(r, passo);
+    int salto = c.y;
+    int alcance = c.x + salto;
+    bool primeiro = passo == 0;
+
+    half4 v = centro;
+    if (salto > 0) {
+        ivec2 d = horizontal ? ivec2(salto, 0) : ivec2(0, salto);
+        half4 a, m, b;
+        if (primeiro) {
+            a = lerDaFonte(p - d, p, fonte, horizontal);
+            m = lerDaFonte(p, p, fonte, horizontal);
+            b = lerDaFonte(p + d, p, fonte, horizontal);
+        } else {
+            a = ler(p - d);
+            m = centro;
+            b = ler(p + d);
+        }
+        v = eMin ? min(m, min(a, b)) : max(m, max(a, b));
+        // O Mínimo com a borda que encolhe: a janela que passa do mundo da fonte tem um 0 — que a beira presa do
+        // buffer não guarda.
+        if (eMin && (dontShrinkEdges <= 0.5)) {
+            int pe = horizontal ? p.x : p.y;
+            int lo = horizontal ? fonte.x : fonte.y;
+            int hi = horizontal ? fonte.z : fonte.w;
+            if (pe - alcance < lo || pe + alcance >= hi) v = float4(0.0);
+        }
+    }
+
+    // Os canais fora da escolha: a fonte (0 fora do mundo dela), copiada no começo da fase e depois carregada.
+    half4 resto = centro;
+    if (horizontal && primeiro && !dentro(p, fonte)) resto = float4(0.0);
+    bvec4 tocado = bvec4(channel != CANAL_ALFA && channel != CANAL_G && channel != CANAL_B,
+                         channel == CANAL_COR || channel == CANAL_ALFA_E_COR || channel == CANAL_G,
+                         channel == CANAL_COR || channel == CANAL_ALFA_E_COR || channel == CANAL_B,
+                         channel == CANAL_ALFA_E_COR || channel == CANAL_ALFA);
+    half4 cor = mix(resto, v, tocado);
+
+    // No fim da fase, fora do mundo de saída: transparente.
+    if (!horizontal && passo == voltas - 1 && !dentro(p, saida)) cor = float4(0.0);
+    return cor;
+
+}

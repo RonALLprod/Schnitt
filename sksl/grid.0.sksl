@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 position;
+uniform float spacing;
+uniform float width;
+uniform float4 color;
+uniform float punchout;
+uniform float smoothing;
+uniform float screenSpace;
+
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st;
+            if (screenSpace > 0.5) {
+                //st = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/length(acLayerSize);
+                st = AcScreenNorm(coord);
+                st.x *= acScreenSize.x/acScreenSize.y;
+                st.y = 1. - st.y;
+            } else {
+                st = AcLayerNorm(coord);
+                st.x *= acLayerSize.x/acLayerSize.y;
+                st.y = 1. - st.y;
+            }
+            st -= 0.5;
+            st -= position/1000.;
+
+            float px = mod( st.x, spacing ) / spacing;
+            float py = mod( st.y, spacing ) / spacing;
+
+            px = 1.- abs(px - 0.5)*2.;
+            py = 1.- abs(py - 0.5)*2.;
+
+            float w = clamp(width/spacing,0.,1.);
+            float s = w*smoothing;
+
+            s = mix(s,max(s,0.5*w),smoothstep(0.012,0.01,width));
+            s = mix(s,max(s,w),smoothstep(0.006,0.005,width));
+
+            //px = smoothstep(w,w-s,px)*smoothstep(0.0,s,px);
+            //py = smoothstep(w,w-s,py)*smoothstep(0.0,s,py);
+
+            px = smoothstep(1.-w-s, 1.-w+s,px);
+            py = smoothstep(1.-w-s, 1.-w+s,py);
+
+            float p = max(px,py);
+
+            half4 c = color * p;
+            if (punchout > 0.5) {
+                return texColor * (1.0-p);
+            } else {
+                c *= texColor.a;
+                return c + (texColor*(1.0-c.a));
+            }
+        }
+
+    

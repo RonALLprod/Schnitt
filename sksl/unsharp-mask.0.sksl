@@ -1,0 +1,200 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float radius;
+uniform float threshold;
+uniform float kernel;
+
+const int METADE = 16;                 // 33 amostras por eixo
+
+/** O raio em px do BUFFER (a prévia reduzida encolhe junto). */
+float raioPx() { return max(radius, 0.0) * (acLayerSize.x / max(screen.zw.x, 1.0)); }
+
+/** O σ do gaussiano, em px do buffer. Medido no Unsharp Mask do AE: 0,775 · Radius + 0,4. */
+float sigmaPx() { return (0.775 * max(radius, 0.0) + 0.4) * (acLayerSize.x / max(screen.zw.x, 1.0)); }
+
+/** Até onde o desfoque alcança, em px: três σ no gaussiano, a meia-largura na caixa. */
+float alcancePx() { return kernel == 1 ? raioPx() + 0.5 : 3.0 * sigmaPx(); }
+
+/** Em que degrau o desfoque roda: 0 = resolução inteira, 1 = 1/4, 2 = 1/16. */
+int degrau() {
+    float a = alcancePx();
+    return a <= 16.0 ? 0 : (a <= 64.0 ? 1 : 2);
+}
+
+/** O peso de uma amostra a `d` px (do buffer) do centro, que cobre `largura` px. */
+float peso(float d, float largura) {
+    if (kernel == 1) {
+        // a parte do intervalo [d − largura/2, d + largura/2] que cai dentro da caixa
+        float m = raioPx() + 0.5;
+        return max(min(d + 0.5 * largura, m) - max(d - 0.5 * largura, -m), 0.0);
+    }
+    float s = sigmaPx();
+    return exp(-0.5 * d * d / (s * s));
+}
+
+/** Um eixo do desfoque: 33 amostras de `fonte`, cujos texels valem `escala` px do buffer. */
+
+float4 borrar_inputImg(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(ivec2(acLayerSize));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += image.eval((uv + eixo * texel * t) * screen.zw + screen.xy) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+float4 borrar_ah(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += texture(ah, uv + eixo * texel * t) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+float4 borrar_quarto(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += texture(quarto, uv + eixo * texel * t) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+float4 borrar_bh(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += texture(bh, uv + eixo * texel * t) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+float4 borrar_dezesseis(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += texture(dezesseis, uv + eixo * texel * t) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+float4 borrar_ch(float2 uv, float2 eixo, float escala) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    // um texel por amostra; se o alcance pede mais que 16 texels, as amostras se afastam
+    float passo = max(1.0, alcancePx() / escala / float(METADE));
+    half4 soma = float4(0.0);
+    float total = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float t = float(i) * passo;
+        float p = peso(t * escala, passo * escala);
+        soma += texture(ch, uv + eixo * texel * t) * p;
+        total += p;
+    }
+    return soma / max(total, 1e-6);
+}
+
+
+/** Reduz `fonte` a 1/4: a média dos 4 × 4 px que viram um (quatro leituras bilineares). */
+
+float4 reduzir_inputImg(float2 uv) {
+    float2 t = 1.0 / float2(ivec2(acLayerSize));
+    return 0.25 * (image.eval((uv + t * float2(-1.0, -1.0)) * screen.zw + screen.xy) + image.eval((uv + t * float2(1.0, -1.0)) * screen.zw + screen.xy) +
+                   image.eval((uv + t * float2(-1.0, 1.0)) * screen.zw + screen.xy) + image.eval((uv + t * float2(1.0, 1.0)) * screen.zw + screen.xy));
+}
+
+float4 reduzir_quarto(float2 uv) {
+    float2 t = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    return 0.25 * (texture(quarto, uv + t * float2(-1.0, -1.0)) + texture(quarto, uv + t * float2(1.0, -1.0)) +
+                   texture(quarto, uv + t * float2(-1.0, 1.0)) + texture(quarto, uv + t * float2(1.0, 1.0)));
+}
+
+
+half4 main(float2 coord) {
+    float2 uv = AcScreenNorm(coord);
+    int d = degrau();
+    if (0 == 0) { return d >= 1 ? reduzir_inputImg( uv) : float4(0.0); return half4(0.0); }
+    if (0 == 1) { return d == 2 ? reduzir_quarto( uv) : float4(0.0); return half4(0.0); }
+    // Só o degrau em uso trabalha; os outros saem na primeira linha.
+    if (0 == 2) { return d == 0 ? borrar_inputImg( uv, float2(1.0, 0.0), 1.0) : float4(0.0); return half4(0.0); }
+    if (0 == 3) { return d == 0 ? borrar_ah( uv, float2(0.0, 1.0), 1.0) : float4(0.0); return half4(0.0); }
+    if (0 == 4) { return d == 1 ? borrar_quarto( uv, float2(1.0, 0.0), 4.0) : float4(0.0); return half4(0.0); }
+    if (0 == 5) { return d == 1 ? borrar_bh( uv, float2(0.0, 1.0), 4.0) : float4(0.0); return half4(0.0); }
+    if (0 == 6) { return d == 2 ? borrar_dezesseis( uv, float2(1.0, 0.0), 16.0) : float4(0.0); return half4(0.0); }
+    if (0 == 7) { return d == 2 ? borrar_ch( uv, float2(0.0, 1.0), 16.0) : float4(0.0); return half4(0.0); }
+
+    float4 original = image.eval((uv) * screen.zw + screen.xy);
+    float4 borrado = d == 0 ? texture(av, uv) : (d == 1 ? texture(bv, uv) : texture(cv, uv));
+
+    // O "detalhe": o que o desfoque perdeu. Onde a imagem já era lisa, isto é quase zero — é
+    // assim que a máscara realça borda sem "chapar" áreas planas.
+    half3 detalhe = original.rgb - borrado.rgb;
+
+    // O limiar olha para a ENERGIA do detalhe (o maior desvio entre os três canais): abaixo
+    // dele a diferença é ruído/granulação, e o pixel fica intocado.
+    float energia = max(max(abs(detalhe.r), abs(detalhe.g)), abs(detalhe.b));
+    half3 resultado = energia > threshold ? original.rgb + detalhe * amount : original.rgb;
+
+    return float4(clamp(resultado, 0.0, 1.0), original.a);
+}
+    

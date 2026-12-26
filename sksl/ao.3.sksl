@@ -1,0 +1,303 @@
+#version 300
+int2 amMaxI2(int2 a, int2 b) { return int2(a.x > b.x ? a.x : b.x, a.y > b.y ? a.y : b.y); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader depthMap;
+uniform float2 depthMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float invertDepth;
+uniform float aoIntensity;
+uniform float aoRadius;
+uniform float sceneDepth;
+uniform float4 aoColor;
+uniform float aoOutput;
+uniform float aoContrast;
+uniform float aoFalloff;
+uniform float aoBias;
+uniform float contactAo;
+uniform float contactStrength;
+uniform float aoQuality;
+uniform float fieldOfView;
+uniform float aoView;
+uniform shader dispBuf;
+uniform shader aoRaw;
+float2 amCoord;
+
+
+const float PI = 3.14159265359;
+
+/** O mapa naquele ponto, 0 (longe) a 1 (perto). */
+float lerMapa(float2 uv) {
+    float v = dot(depthMap.eval((uv) * depthMapSize).rgb, float3(0.299, 0.587, 0.114));
+    return (invertDepth > 0.5) ? 1.0 - v : v;
+}
+
+// ------------------------------------------------ a superfície reconstruída
+
+ivec2 tamanhoCheio() {
+    return int2(max(acLayerSize, float2(1.0)));
+}
+
+/** A disparidade refinada (passe 0), desempacotada. Sempre por texel inteiro. */
+float disparidadeEm(ivec2 p) {
+    ivec2 t = tamanhoCheio();
+    half4 v = dispBuf.eval(screen.xy + (vec2(amClampI2(p, ivec2(0), t - 1)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return v.r + v.g / 255.0;
+}
+
+/** Disparidade -> distância. Ver o cabeçalho. */
+float distanciaEm(ivec2 p) {
+    float r = max(sceneDepth, 1.0001);
+    return 1.0 / (1.0 / r + disparidadeEm(p) * (1.0 - 1.0 / r));
+}
+
+float tangenteDoCampo() {
+    return tan(radians(clamp(fieldOfView, 1.0, 170.0)) * 0.5);
+}
+
+/** O ponto 3D atrás do pixel p. Câmera na origem, olhando para +z. */
+float3 posicaoEm(ivec2 p) {
+    float2 t = float2(tamanhoCheio());
+    float2 uv = (float2(p) + 0.5) / t;
+    float z = distanciaEm(p);
+    float th = tangenteDoCampo();
+    return float3((uv.x * 2.0 - 1.0) * z * th * (t.x / t.y), (uv.y * 2.0 - 1.0) * z * th, z);
+}
+
+/** Onde, na tela (0..1), cai um ponto 3D. */
+float2 projetar(half3 q) {
+    float2 t = float2(tamanhoCheio());
+    float th = tangenteDoCampo();
+    return float2(q.x / (q.z * th * (t.x / t.y)), q.y / (q.z * th)) * 0.5 + 0.5;
+}
+
+ivec2 texelCheio(float2 uv) {
+    return ivec2(uv * float2(tamanhoCheio()));
+}
+
+/**
+ * A normal por diferença de UM LADO só em cada eixo — o lado de menor salto de
+ * profundidade. A diferença central atravessa dois objetos na borda e entorta a
+ * normal: é daí que vem o contorno escuro.
+ */
+float3 normalEm(ivec2 p) {
+    half3 c = posicaoEm(p);
+    half3 xm = posicaoEm(p - ivec2(1, 0));
+    half3 xp = posicaoEm(p + ivec2(1, 0));
+    half3 ym = posicaoEm(p - ivec2(0, 1));
+    half3 yp = posicaoEm(p + ivec2(0, 1));
+    half3 dx = abs(xp.z - c.z) < abs(c.z - xm.z) ? xp - c : c - xm;
+    half3 dy = abs(yp.z - c.z) < abs(c.z - ym.z) ? yp - c : c - ym;
+    half3 n = normalize(cross(dx, dy));
+    // Virada para a câmera (que está na origem).
+    return dot(n, -c) < 0.0 ? -n : n;
+}
+
+/** O salto relativo de profundidade em volta de p: grande = borda de objeto. */
+float saltoEm(ivec2 p) {
+    float z = distanciaEm(p);
+    float m = amMaxI2(
+        max(abs(distanciaEm(p + ivec2(1, 0)) - z), abs(distanciaEm(p - ivec2(1, 0)) - z)),
+        max(abs(distanciaEm(p + ivec2(0, 1)) - z), abs(distanciaEm(p - ivec2(0, 1)) - z))
+    );
+    return m / max(z, 1e-4);
+}
+
+// --------------------------------------------------------------- o estimador
+
+float bayer4(ivec2 p) {
+    int i = (p.y & 3) * 4 + (p.x & 3);
+    const float M[16] = float[16](
+         0.0,  8.0,  2.0, 10.0,
+        12.0,  4.0, 14.0,  6.0,
+         3.0, 11.0,  1.0,  9.0,
+        15.0,  7.0, 13.0,  5.0
+    );
+    return (M[i] + 0.5) / 16.0;
+}
+
+/**
+ * A amostra i de n do kernel, no hemisfério z >= 0, concentrada perto do
+ * centro (escala de 0,1 a 1 pelo quadrado do índice). Espiral dourada com peso
+ * de cosseno: determinística, sem tabela.
+ */
+float3 amostraDoKernel(int i, int n, float semente) {
+    float t = (float(i) + 0.5) / float(n);
+    float fi = float(i) * 2.39996323 + semente;
+    float cosT = sqrt(1.0 - t * 0.95);
+    float sinT = sqrt(max(0.0, 1.0 - cosT * cosT));
+    float escala = mix(0.1, 1.0, t * t);
+    return float3(cos(fi) * sinT, sin(fi) * sinT, cosT) * escala;
+}
+
+float pesoDaQueda(float t) {
+    if (aoFalloff == 0) return 1.0 - 0.75 * t;
+    if (aoFalloff == 2) return exp(-2.5 * t);
+    return 1.0 - 0.75 * t * t * (3.0 - 2.0 * t);
+}
+
+float ocluir(half3 P, float3x3 tbn, float raio, int n, float semente) {
+    float occ = 0.0;
+    float total = 0.0;
+    for (int i = 0; i < 32; i++) {
+        if (i >= n) break;
+        half3 k = amostraDoKernel(i, n, semente);
+        float peso = pesoDaQueda(clamp(length(k), 0.0, 1.0));
+        total += peso;
+
+        half3 Q = P + tbn * k * raio;
+        if (Q.z <= 0.0) continue;
+        float2 suv = projetar(Q);
+        if (suv.x < 0.0 || suv.y < 0.0 || suv.x > 1.0 || suv.y > 1.0) continue;
+        float zCena = distanciaEm(texelCheio(suv));
+
+        // Alcance: cai com a distância entre o ponto e a superfície achada.
+        float alcance = smoothstep(0.0, 1.0, raio / max(abs(P.z - zCena), 1e-4));
+        // Bloqueada: a cena está NA FRENTE da amostra.
+        occ += (zCena <= Q.z - aoBias ? 1.0 : 0.0) * alcance * peso;
+    }
+    return total > 0.0 ? occ / total : 0.0;
+}
+
+int amostrasDaQualidade() {
+    if (aoQuality == 0) return 8;
+    if (aoQuality == 2) return 16;
+    if (aoQuality == 3) return 24;
+    return 12;
+}
+
+int amostrasDeContato() {
+    if ((contactAo <= 0.5) || contactStrength <= 0.0 || aoQuality == 0) return 0;
+    return aoQuality == 3 ? 8 : 4;
+}
+
+// ------------------------------------------------------------------ limpeza
+
+
+float aoEm_aoRaw(ivec2 q) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    return aoRaw.eval(screen.xy + (vec2(amClampI2(q, ivec2(0), t - 1)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))).r;
+}
+
+float aoEm_aoBlurH(ivec2 q) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    return half4(0.0).r;
+}
+
+float aoEm_aoBlurV(ivec2 q) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    return half4(0.0).r;
+}
+
+
+/** A distância na superfície embaixo do texel q de um buffer de meia resolução. */
+float distanciaDoTexelReduzido(ivec2 q, ivec2 tamanhoReduzido) {
+    float2 uv = (float2(q) + 0.5) / float2(tamanhoReduzido);
+    return distanciaEm(texelCheio(uv));
+}
+
+
+float limpar_aoRaw(ivec2 direcao) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    ivec2 q0 = ivec2(AcScreenNorm(amCoord) * float2(t));
+    float z0 = distanciaDoTexelReduzido(q0, t);
+    float tolerancia = max(aoRadius * 0.5, z0 * 0.02);
+    float soma = 0.0;
+    float peso = 0.0;
+    // 4 texels: a largura exata do ruído 4×4.
+    for (int i = -2; i < 2; i++) {
+        ivec2 q = q0 + direcao * i;
+        float z = distanciaDoTexelReduzido(q, t);
+        float w = exp(-abs(z - z0) / tolerancia);
+        soma += aoEm_aoRaw( q) * w;
+        peso += w;
+    }
+    return peso > 1e-4 ? soma / peso : aoEm_aoRaw( q0);
+}
+
+float limpar_aoBlurH(ivec2 direcao) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    ivec2 q0 = ivec2(AcScreenNorm(amCoord) * float2(t));
+    float z0 = distanciaDoTexelReduzido(q0, t);
+    float tolerancia = max(aoRadius * 0.5, z0 * 0.02);
+    float soma = 0.0;
+    float peso = 0.0;
+    // 4 texels: a largura exata do ruído 4×4.
+    for (int i = -2; i < 2; i++) {
+        ivec2 q = q0 + direcao * i;
+        float z = distanciaDoTexelReduzido(q, t);
+        float w = exp(-abs(z - z0) / tolerancia);
+        soma += aoEm_aoBlurH( q) * w;
+        peso += w;
+    }
+    return peso > 1e-4 ? soma / peso : aoEm_aoBlurH( q0);
+}
+
+
+/** A ampliação ao tamanho cheio, pesando os 4 texels reduzidos pela profundidade. */
+
+float ampliar_aoBlurV() {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    float2 base = AcScreenNorm(amCoord) * float2(t) - 0.5;
+    ivec2 q0 = ivec2(floor(base));
+    float2 f = fract(base);
+    float z0 = distanciaEm(texelCheio(AcScreenNorm(amCoord)));
+    float tolerancia = max(aoRadius * 0.25, z0 * 0.01);
+    float soma = 0.0;
+    float peso = 0.0;
+    for (int j = 0; j < 2; j++) {
+        for (int i = 0; i < 2; i++) {
+            ivec2 q = q0 + ivec2(i, j);
+            float bi = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+            float w = (bi + 1e-3) * exp(-abs(distanciaDoTexelReduzido(q, t) - z0) / tolerancia);
+            soma += aoEm_aoBlurV( q) * w;
+            peso += w;
+        }
+    }
+    return peso > 1e-5 ? soma / peso : aoEm_aoBlurV( q0);
+}
+
+
+// --------------------------------------------------------------------- main
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // 0. A reconstrução: o mapa guiado pela cor, empacotado em 16 bits.
+    
+        float v = limpar_aoRaw( ivec2(1, 0));
+        return float4(v, v, v, 1.0);
+        return half4(0.0);
+    
+}

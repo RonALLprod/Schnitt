@@ -1,0 +1,118 @@
+#version 300
+int amMaxInt(int a, int b) { if (a > b) { return a; } return b; }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float b0size;
+uniform float4 b0color;
+uniform shader xDistBuf;
+float2 amCoord;
+
+
+
+        float2 encodeFloat(float v) {
+             float2 enc = fract(float2(1.0, 255.0)*v);
+            enc.x -= enc.y/255.0;
+            return enc;
+        }
+
+        float decodeFloat(float2 v) {
+            return dot(v,float2(1.0,1.0/255.0));
+        }
+
+        struct Border {
+            int direction;
+            float size;
+            half4 color;
+        };
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+            float radius=b0size*1.0;
+
+            int from = -amMaxInt(1, int(radius));
+            int to = amMaxInt(1, int(radius));
+
+            // Size of a pixel
+            float px = 1.0 / 2048.0;
+            float2 fullViewSize = acLayerSize;
+            float py = 1.0 / (2048.0 / (fullViewSize.x/fullViewSize.y));
+
+            
+
+                // Final pass
+
+                float nearestOutside = 16383.0;
+                float nearestInside = 16383.0;
+
+                for (int __n1 = 0; __n1 < 256; __n1++) { int i = (from) + (1) * __n1; if (!(i < to)) break; 
+
+                    float y = float(i);
+
+                    float4 sample = xDistBuf.eval((float2(AcScreenNorm(coord).s,AcScreenNorm(coord).t + y*(py/1.0))) * screen.zw + screen.xy);
+
+                    float xdistOut = decodeFloat(sample.rg) * 16383.0;
+                    float xdistIn = decodeFloat(sample.ba) * 16383.0;
+                    float ydist = abs(y);
+                    float distOut = length(float2(xdistOut,ydist));
+                    float distIn = length(float2(xdistIn,ydist));
+
+                    nearestInside = min(nearestInside,distIn);
+                    nearestOutside = min(nearestOutside,distOut);
+                }
+
+                float nearestMid = max(nearestInside, nearestOutside);
+
+                float4 original = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+
+                half4 result = original;
+
+                if( b0size > 0.003 ) {
+                    //if( direction == -1 ) {
+                    //    float4 c = mix(b0color,  float4(0.0), smoothstep(1.0-1.5/b0size,1.0,nearestInside/(b0size/1.0))) * original.a;
+                    //    result = c + result*(1.0-c.a);
+                    //} else if (direction == 0) {
+                        float4 c = mix(b0color, float4(0.0), smoothstep(1.0-1.5/b0size,1.0,nearestMid/(b0size/1.0)));;
+                        result = c + result*(1.0-c.a);
+                    //} else if (direction == 1) {
+                    //    float4 c = mix(b0color,  float4(0.0), smoothstep(1.0-1.5/b0size,1.0,nearestOutside/(b0size/1.0))) * (1.-original.a);
+                    //    result = result + c*(1.0-result.a);
+                    //}
+                }
+
+                return result;
+            
+        
+}

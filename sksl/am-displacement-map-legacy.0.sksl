@@ -1,0 +1,129 @@
+#version 300
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 offs;
+uniform float type;
+uniform float edges;
+uniform float fromctr;
+uniform float invert;
+
+// O mesmo `oitoBits`, `fundoPre` e `fundoNoPonto` da atual (ver `am-displacement-map.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+float4 fundoPre(ivec2 px) {
+    float4 c = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    if (c.a >= 1.0) return c;
+    half3 k = floor(c.rgb * c.a * 255.0 + 0.5);
+    return float4(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b), c.a);
+}
+
+float4 fundoNoPonto(float2 uv) {
+    float4 g = backdrop.eval((uv) * screen.zw + screen.xy);
+    if (g.a >= 1.0) return g;
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    half4 c00 = fundoPre(amClampI2(a, ivec2(0), m));
+    half4 c10 = fundoPre(amClampI2(a + ivec2(1, 0), ivec2(0), m));
+    half4 c01 = fundoPre(amClampI2(a + ivec2(0, 1), ivec2(0), m));
+    half4 c11 = fundoPre(amClampI2(a + ivec2(1, 1), ivec2(0), m));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+half4 main(float2 coord) {
+    float2 tela = acTela(AcScreenNorm(coord));
+
+    float2 adjOffs = offs / 1000.0;
+    adjOffs.x *= acLayerSize.x/acLayerSize.y * -1.0;
+
+    float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    if (texColor.a < 1.0) {
+        half3 k = floor(texColor.rgb * texColor.a * 255.0 + 0.5);
+        texColor.rgb = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+    }
+    float p = 0.0;
+    if( type==0 ) {
+        p = texColor.r*0.2126 + texColor.g*0.7152 + texColor.b*0.0722;
+    } else if( type == 1 ) {
+        p = texColor.r;
+    } else if( type == 2 ) {
+        p = texColor.g;
+    } else if( type == 3 ) {
+        p = texColor.b;
+    } else {
+        adjOffs *= 0.0;
+    }
+    if (fromctr > 0.5) {
+        p = (p-0.5)*2.0;
+    }
+    if (invert > 0.5) {
+        adjOffs *= (1.0-p) * texColor.a;
+    } else {
+        adjOffs *= p * texColor.a;
+    }
+
+    float2 amostra = tela + adjOffs;
+    half4 saida;
+    if(edges==0) {
+        saida = fundoNoPonto(amostra);
+    } else if(edges==1) {
+        amostra = float2(1.0,1.0) - abs(mod(amostra,float2(2.0,2.0))-float2(1.0,1.0));
+        saida = fundoNoPonto(amostra) * texColor.a;
+    } else if(edges==2) {
+        if( amostra.x < 0.0 || amostra.x > 1.0 || amostra.y < 0.0 || amostra.y > 1.0 ) {
+            saida = float4(0.0,0.0,0.0,0.0);
+        } else {
+            saida = fundoNoPonto(amostra) * texColor.a;
+        }
+    } else if(edges==3) {
+        amostra = mod(amostra,float2(1.0,1.0));
+        saida = fundoNoPonto(amostra) * texColor.a;
+    } else {
+        saida = fundoNoPonto(amostra) * texColor.a;
+    }
+
+    return saida.a > 0.0 ? float4(saida.rgb / saida.a, saida.a) : float4(0.0);
+}
+    

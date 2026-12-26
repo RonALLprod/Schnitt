@@ -1,0 +1,132 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float offsAngle;
+uniform float offsRadius;
+uniform float typex;
+uniform float typey;
+uniform float edges;
+uniform float2 centerPoint;
+uniform float fromctr;
+uniform float invert;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        half4 main(float2 coord) {
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float luminance = dot(texColor.rgb, luminanceWeighting);
+            float px;
+            float py;
+
+            float2 offs = float2(offsAngle, offsRadius);
+
+            if( typex==0 ) {
+                px = luminance;
+            } else if( typex == 1 ) {
+                px = texColor.r;
+            } else if( typex == 2 ) {
+                px= texColor.g;
+            } else if( typex == 3 ) {
+                px = texColor.b;
+            } else {
+                offs *= 0.0;
+            }
+
+            if( typey==0 ) {
+                py = luminance;
+            } else if( typey == 1 ) {
+                py = texColor.r;
+            } else if( typey == 2 ) {
+                py= texColor.g;
+            } else if( typey == 3 ) {
+                py = texColor.b;
+            } else {
+                offs *= 0.0;
+            }
+
+            if (fromctr > 0.5) {
+                px = (px-0.5)*2.0;
+                py = (py-0.5)*2.0;
+            }
+            if (invert > 0.5) {
+                px = 1.0-px;
+                py = 1.0-py;
+            }
+
+            float2 p = float2(px,py);
+
+            float2 adjOffs = offs * p * texColor.a;
+
+            float2 uv = AcScreenNorm(coord);
+            float2 center = centerPoint/1000. * float2(-1.,1.);
+            uv -= acLayerCenterNorm-center;
+            uv.y *= (acScreenSize.y/acScreenSize.x);
+
+            uv *= rot(adjOffs.x * 0.0174533);
+            uv += normalize(uv) * (adjOffs.y/length(acScreenSize));
+
+            uv.y /= (acScreenSize.y/acScreenSize.x);
+            uv += acLayerCenterNorm-center;
+            float2 sample = uv; //(acLayerCenterNorm-AcScreenNorm(coord))/acLayerSizeNorm;
+
+            if(edges==0) {
+                return backdrop.eval((sample) * screen.zw + screen.xy);
+            } else if(edges==1) {
+                sample = float2(1.0,1.0) - abs(mod(sample,float2(2.0,2.0))-float2(1.0,1.0));
+                return backdrop.eval((sample) * screen.zw + screen.xy) * texColor.a;
+            } else if(edges==2) {
+                if( sample.x < 0.0 || sample.x > 1.0 || sample.y < 0.0 || sample.y > 1.0 ) {
+                    return float4(0.0,0.0,0.0,0.0);
+                } else {
+                    return backdrop.eval((sample) * screen.zw + screen.xy) * texColor.a;
+                }
+            } else if(edges==3) {
+                sample = mod(sample,float2(1.0,1.0));
+                return backdrop.eval((sample) * screen.zw + screen.xy) * texColor.a;
+            } else {
+                return backdrop.eval((sample) * screen.zw + screen.xy) * texColor.a;
+            }
+
+        }
+
+    

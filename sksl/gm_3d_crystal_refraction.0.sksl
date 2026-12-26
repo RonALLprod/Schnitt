@@ -1,0 +1,54 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float facets;
+uniform float refraction;
+uniform float depth;
+uniform float dispersion;
+uniform float sparkle;
+uniform float mixAmount;
+float gmHash(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord),g=uv*max(facets,1.0),id=floor(g),f=fract(g);
+float tri=step(1.0,f.x+f.y); id+=tri; float seed=gmHash(id);
+float a=seed*6.2831853+tri*1.5707963; float2 n=float2(cos(a),sin(a));
+float faceDepth=(0.35+0.65*seed)*depth, off=refraction*faceDepth;
+float2 qr=clamp(uv+n*off*(1.0+dispersion*0.35),0.0,1.0);
+float2 qg=clamp(uv+n*off,0.0,1.0);
+float2 qb=clamp(uv+n*off*(1.0-dispersion*0.35),0.0,1.0);
+float4 sr=image.eval((qr) * screen.zw + screen.xy),sg=image.eval((qg) * screen.zw + screen.xy),sb=image.eval((qb) * screen.zw + screen.xy);
+half3 col=float3(sr.r,sg.g,sb.b);
+float edge=min(min(f.x,f.y),abs(1.0-f.x-f.y));
+float shine=exp(-abs(edge)*max(facets,1.0)*2.2)*sparkle;
+col=col*(0.72+0.36*abs(n.y))+shine;
+float4 src=image.eval((uv) * screen.zw + screen.xy);
+return float4(mix(src.rgb,col,mixAmount),src.a);
+}

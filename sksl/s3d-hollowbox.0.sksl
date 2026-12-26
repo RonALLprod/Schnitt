@@ -1,0 +1,381 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float width;
+uniform float height;
+uniform float depth;
+uniform float thick;
+uniform float outset;
+uniform float smooth;
+uniform float3 position;
+uniform float scale;
+uniform float frontMode;
+uniform float frontAmount;
+uniform float frontOutset;
+uniform float topMode;
+uniform float topAmount;
+uniform float topOutset;
+uniform float leftMode;
+uniform float leftAmount;
+uniform float leftOutset;
+uniform float rightMode;
+uniform float rightAmount;
+uniform float rightOutset;
+uniform float backMode;
+uniform float backAmount;
+uniform float backOutset;
+uniform float bottomMode;
+uniform float bottomAmount;
+uniform float bottomOutset;
+uniform float shadingType;
+uniform float lightIntensity;
+uniform float shine;
+uniform float spec;
+uniform float ambient;
+uniform float4 lightColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float mirror;
+uniform float texStretch;
+uniform float texRepeatX;
+uniform float texRepeatY;
+uniform float texAngle;
+uniform float texCrop;
+uniform float texTwirl;
+uniform float2 texOffset;
+uniform float MAX_ITER;
+float4x4 rotationAxisAngle( half3 v, float angle )
+        {
+            float s = sin( angle );
+            float c = cos( angle );
+            float ic = 1.0 - c;
+
+            return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                         v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                         v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                         0.0,                0.0,                0.0,                1.0 );
+        }
+float4x4 __amVertex_orientAndRotate() {
+    float4x4 orientAndRotate;
+half3 r = rotate * 0.0174533;
+            float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+            float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+            float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+    orientAndRotate = orient * rz * rx * ry;
+    return orientAndRotate;
+}
+
+
+
+        //#define MAX_ITER 35
+float sdBox( half3 p, half3 b )
+        {
+          half3 d = abs(p) - b;
+          return length(max(d,0.0))
+                 + min(max(d.x,max(d.y,d.z)),0.0); // remove this line for an only partially signed sdf
+        }
+
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        float opSmoothSubtraction(float d1, float d2, float k) {
+            float h = clamp( 0.5 - 0.5*(d2+d1)/k, 0.0, 1.0 );
+            return mix( d2, -d1, h ) + k*h*(1.0-h);
+        }
+
+        float opSmoothIntersection( float d1, float d2, float k ) {
+            float h = clamp( 0.5 - 0.5*(d2-d1)/k, 0.0, 1.0 );
+            return mix( d2, d1, h ) + k*h*(1.0-h);
+        }
+
+
+
+        float sdSide( half3 p, half3 b, half3 s, float t, float o, float sm, int mode, float progress, float sideOutset ) {
+        
+            if( mode == 1 ) {           // Hidden
+                return 1000000.0;
+            }
+        
+            p += s*(b + o - t*0.5);
+            b *= 1. - abs(s);
+            b += t * abs(s) * 0.5;
+            
+            sm = min(sm,t/2.);
+            p += s*(sideOutset-0.5)*5.;
+
+            if( mode == 2 ) {       // Square cutout
+                half3 bb = b;
+                bb *= 1. - abs(s);
+                bb *= progress;
+                bb += t * abs(s);
+                return opSmoothSubtraction(sdBox(p,bb), (sdBox(p,b-sm)-sm),sm);
+            } else if( mode == 3 ) {            // Circle Cutout
+                half3 pp = p;
+                pp *= 1. - abs(s);
+                half3 bb = b;
+                bb *= 1. - abs(s);
+                float cc = length(pp)/length(bb)-(progress-0.01);
+                return opSmoothSubtraction(cc, sdBox(p,b-sm)-sm, sm);
+            } else if( mode == 5 ) {            // Circle Crop
+                half3 pp = p;
+                pp *= 1. - abs(s);
+                half3 bb = b;
+                bb *= 1. - abs(s);
+                float cc = length(pp)/length(bb)-(progress-0.01);
+                return opSmoothIntersection(cc, sdBox(p,b-sm)-sm, sm);
+            } else if( mode == 4 ) {            // Square crop
+                half3 bb = (b * (1. - abs(s))) * (progress) + (b * abs(s));
+                return sdBox(p,bb-sm)-sm;
+            } else {    // Normal
+                return sdBox(p,b-sm)-sm;
+            }
+        
+        }
+
+        float sdOpenBox( half3 p, half3 b, float t, float o, float sm)
+        {
+            float d;
+            half3 s = float3(1., -1., 0.);
+            
+            d =       sdSide(p,b,s.xzz,t,o,sm,int(leftMode),leftAmount,leftOutset);
+            d = min(d,sdSide(p,b,s.zxz,t,o,sm,int(bottomMode),bottomAmount,bottomOutset));
+            d = min(d,sdSide(p,b,s.zzx,t,o,sm,int(frontMode),frontAmount,frontOutset));
+            d = min(d,sdSide(p,b,s.yzz,t,o,sm,int(rightMode),rightAmount,rightOutset));
+            d = min(d,sdSide(p,b,s.zyz,t,o,sm,int(topMode),topAmount,topOutset));
+            d = min(d,sdSide(p,b,s.zzy,t,o,sm,int(backMode),backAmount,backOutset));
+
+            return d;
+        }
+
+        float dist(half3 p) {
+            float d = 100000000.0;
+
+            p = p-(position/100.);
+            p = (float4(p,1.) * __amVertex_orientAndRotate()).xyz;
+
+        	d = min(d,sdOpenBox(p,float3(width,height,depth),thick+0.02,outset,smooth));
+            
+            return d;
+        }
+
+        float march(half3 ro, half3 rd) {
+            float d = 0.0;
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(MAX_ITER))) break; 
+                half3 p = ro + rd*d;
+                float dd = dist(p);
+                d += dd;
+                if( dd < 0.00001 || d > 1000.0 ) break;
+            }
+            return d;
+        }
+
+        float4x4 vecToVec( half3 from, half3 to ) {
+            half3 w = cross(normalize(from),normalize(to));
+            half3 axis = normalize(w);
+            float angle = asin(length(w));
+            return rotationAxisAngle(axis,angle);
+        }
+
+        float3 calcNormal(half3 p) {
+            float d = dist(p);
+            float2 e = float2(.01,0.);
+            return normalize(d - float3(
+                dist(p-e.xyy),
+                dist(p-e.yxy),
+                dist(p-e.yyx)));
+        }
+
+        float lighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos-p);
+            return dot(n,l);
+        }
+
+        float directionalLighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos);
+            return dot(n,l);
+        }
+
+        float4 applyShading(half4 texColor, half3 p, half3 n, float d ) {
+            half4 result = float4(0.);
+            float a = smoothstep(30.0,9.,d);
+            a *= smoothstep(0.3,0.2,n.z);
+            if( shadingType == 0 ) {                // Flat
+                result = texColor * a;
+            } else if( shadingType == 1 ) {         // Point Light
+            	float l = lighting(p,n);
+            	half3 tc = texColor.rgb;
+            	half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+            	surface *= lightIntensity;
+            	float s = pow(l,spec);
+            	surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = float4(surface, texColor.a) * a;
+            } else if( shadingType == 2 ) {         // Directonal Light
+            	float l = directionalLighting(p,n);
+            	half3 tc = texColor.rgb;
+            	half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+            	surface *= lightIntensity;
+            	float s = pow(l,spec);
+            	surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = float4(surface, texColor.a) * a;
+            } else if( shadingType == 3 ) {         // Depth Map
+                //float dd = clamp(1.-d/10.,0.,1.)*2.;
+                float ds = max(max(width,height),depth)*2.5;
+                float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+                result = float4( dd,dd,dd, 1. ) * a;
+            } else if( shadingType == 4 ) {         // Normal Map
+                result = float4( (n/2.)+0.5, 1. ) * a;
+            } else if( shadingType == 5 ) {         // Normal * Depth
+                float ds = max(max(width,height),depth)*2.5;
+                float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+                result = float4( ((n/2.)+0.5)*dd, 1. ) * a;
+            }
+
+            return result;
+        }
+
+        float2 mapTexture( float2 texCoord ) {
+            float texRad = texAngle * 0.0174533;
+            float texCos = cos(texRad);
+            float texSin = sin(texRad);
+            float2x2 texRot = float2x2( texCos, -texSin, texSin, texCos );
+
+            float texTwirlRad = texTwirl * 0.0174533;
+            float texTwirlCos = cos(texTwirlRad);
+            float texTwirlSin = sin(texTwirlRad);
+            float2x2 texTwirlRot = float2x2( texTwirlCos, -texTwirlSin, texTwirlSin, texTwirlCos );
+
+            float2 texScaleVec = float2(1./texRepeatX,1./texRepeatY);
+
+            texCoord *= texRot;
+
+            texCoord += texOffset / 1000.0;
+            texCoord /= texScaleVec;
+            if (mirror > 0.5) {
+                texCoord = abs(mod(texCoord,2.0)-1.0);
+            } else {
+                texCoord = mod(texCoord, 1.);
+            }
+
+            texCoord -= 0.5;
+            texCoord = texCoord * (1.-5./acScreenSize);
+            texCoord *= texCrop;
+            texCoord *= texTwirlRot;
+            texCoord += 0.5;
+            return texCoord;
+        }
+
+        half4 main(float2 coord) {
+
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            st /= scale;
+
+            half3 ro = float3(0., 1., -1.);
+            half3 rd = normalize(float3(st, 1.));
+
+            float d = march(ro,rd);
+            half3 p = ro + rd * d;
+
+            half3 n = calcNormal(p);
+        	half3 nn = n;
+        	float l = lighting(p,n);
+
+            float4 localCoord = float4(p-(position/100.), 1.);
+            n = (float4(n,0.) * __amVertex_orientAndRotate()).xyz;
+            localCoord *= __amVertex_orientAndRotate();
+            float4 pp = localCoord;
+	        half4 qq = pp * (vecToVec(n,pp.xyz*float3(0.,1.,0.)));
+
+            //float2 texCoord = pp.xy;
+
+            //float2 texCoordOutside = qq.zx;
+            //float2 texCoordEnds = pp.xy;
+            //float2 texCoord = mix(texCoordOutside,texCoordEnds,abs(n.z));
+
+            if (texStretch > 0.5) {
+                pp /= float4(width,height,depth,1.);
+            }
+
+            float2 texCoord;
+            float a;
+            if( n.x > 0.5 ) {
+                texCoord = ((pp.zy+1.)/2.);
+                a = height<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+            } else if ( n.x < -0.5 ) {
+                texCoord = ((pp.zy+1.)/2.);
+                texCoord.x = 1.-texCoord.x;
+                a = height<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+            } else if ( n.y > 0.5 ) {
+                texCoord = ((pp.xz+1.)/2.);
+                a = width<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+            } else if ( n.y < -0.5 ) {
+                texCoord = 1.-((pp.xz+1.)/2.);
+                texCoord.x = 1.-texCoord.x;
+                a = width<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+            } else if ( n.z > 0.5 ) {
+                texCoord = (pp.xy+1.)/2.;
+                texCoord.x = 1.-texCoord.x;
+                a = width<0.0105 || height<0.0105 ? 0.0 : 1.0;
+            } else if ( n.z < -0.5 ) {
+                texCoord = (pp.xy+1.)/2.;
+                a = width<0.0105 || height<0.0105 ? 0.0 : 1.0;
+            } else {
+                texCoord = float2(0.,0.);
+                a = 1.0;
+            }
+
+            //float2 texCoord = (qq.xz+1.)/2.;
+
+            //texCoord = mod(texCoord*crop, 1.);
+            texCoord = mapTexture(texCoord);
+
+        	float4 texColor = image.eval(((float3(texCoord, 1.0) * acLayerToScreen).xy) * screen.zw + screen.xy);
+
+            return applyShading(texColor, p, nn, d) * a;
+            //return float4(n.xyz,applyShading(texColor, p, nn, d).a);
+
+            //return d > 500.0 ? float4( 0. ) : float4(texColor.rgb * l, texColor.a);
+
+        }
+
+    

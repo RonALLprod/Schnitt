@@ -1,0 +1,65 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float edgeThreshold;
+uniform float edgeGain;
+uniform float blurRadius;
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float2 texel = float2(1.0) / acLayerSize;
+float gx = 0.0;
+float gy = 0.0;
+for(int i = -1; i <= 1; i++){
+for(int j = -1; j <= 1; j++){
+float3 s = image.eval((uv + float2(float(i), float(j)) * texel) * screen.zw + screen.xy).rgb;
+float intensity = dot(s, float3(0.299, 0.587, 0.114));
+if(i != 0) gx += intensity * float(i) * ((j == 0) ? 2.0 : 1.0);
+if(j != 0) gy += intensity * float(j) * ((i == 0) ? 2.0 : 1.0);
+}
+}
+float edge = sqrt(gx*gx + gy*gy);
+float mask = smoothstep(edgeThreshold, edgeThreshold + 0.1, edge * edgeGain);
+mask = clamp(mask, 0.0, 1.0);
+half3 blurCol = float3(0.0);
+float total = 0.0;
+const int R = 4;
+float2 blurStep = texel * (blurRadius / float(R));
+for (int __n0 = 0; __n0 < 256; __n0++) { int x = (-R) + (1) * __n0; if (!(x <= R)) break; 
+for (int __n1 = 0; __n1 < 256; __n1++) { int y = (-R) + (1) * __n1; if (!(y <= R)) break; 
+blurCol += image.eval((uv + float2(float(x), float(y)) * blurStep) * screen.zw + screen.xy).rgb;
+total += 1.0;
+}
+}
+blurCol /= total;
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 col = mix(original.rgb, blurCol, mask);
+return float4(col, original.a);
+}

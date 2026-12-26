@@ -1,0 +1,169 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float speed;
+uniform float intensity;
+uniform float exposure;
+uniform float opacity;
+const float PI = 3.14159265358979323846264;
+float2x2 ROT(float a){
+float c = cos(a), s = sin(a);
+return float2x2(c, s, -s, c);
+}
+float3 aces_approx(half3 v) {
+v = max(v, 0.0);
+v *= 0.6;
+float a = 2.51;
+float b = 0.03;
+float c = 2.43;
+float d = 0.59;
+float e = 0.14;
+return clamp((v*(a*v+b))/(v*(c*v+d)+e), 0.0, 1.0);
+}
+const float planeDist = 0.5;
+const float furthest  = 16.0;
+const float fadeFrom  = 8.0;
+const float2  pathA = float2(0.31, 0.41);
+const float2  pathB = float2(1.0, 0.7071067811865476);
+float3 offsetf(float z) {
+return float3(pathB * sin(pathA*z), z);
+}
+float3 doffsetf(float z) {
+return float3(pathA*pathB * cos(pathA*z), 1.0);
+}
+float3 ddoffsetf(float z) {
+return float3(-pathA*pathA*pathB * sin(pathA*z), 0.0);
+}
+float4 alphaBlend(half4 back, half4 front) {
+float w = front.w + back.w*(1.0-front.w);
+half3 xyz = (front.xyz*front.w + back.xyz*back.w*(1.0-front.w)) / max(w, 1e-6);
+return (w > 0.0) ? float4(xyz, w) : float4(0.0);
+}
+float pmin(float a, float b, float k) {
+float h = clamp(0.5 + 0.5*(b-a)/k, 0.0, 1.0);
+return mix(b, a, h) - k*h*(1.0-h);
+}
+float pabs(float a, float k) {
+return -pmin(a, -a, k);
+}
+float star5(float2 p, float r, float rf, float sm) {
+p = -p;
+const float2 k1 = float2(0.809016994375, -0.587785252292);
+const float2 k2 = float2(-k1.x, k1.y);
+p.x = abs(p.x);
+p -= 2.0*max(dot(k1,p), 0.0)*k1;
+p -= 2.0*max(dot(k2,p), 0.0)*k2;
+p.x = pabs(p.x, sm);
+p.y -= r;
+float2 ba = rf*float2(-k1.y, k1.x) - float2(0,1);
+float h = clamp(dot(p,ba)/dot(ba,ba), 0.0, r);
+return length(p - ba*h) * sign(p.y*ba.x - p.x*ba.y);
+}
+float3 palette(float n) {
+return 0.5 + 0.5 * sin(float3(0.0, 1.0, 2.0) + n);
+}
+float4 plane(half3 ro, half3 rd, half3 pp, half3 npp, float pd, half3 cp, half3 off, float n) {
+float aa = 3.0 * pd * distance(pp.xy, npp.xy);
+half4 col = float4(0.0);
+float2 p2 = pp.xy;
+p2 -= offsetf(pp.z).xy;
+float2 doff   = ddoffsetf(pp.z).xz;
+float2 ddoff  = doffsetf(pp.z).xz;
+float dd = dot(doff, ddoff);
+p2 = ROT(dd*PI*5.0) * p2;
+float d0 = star5(p2, 0.45, 1.6, 0.2) - 0.02;
+float d1 = d0 - 0.01;
+float d2 = length(p2);
+const float colp = PI*100.0;
+float colaa = aa*200.0;
+col.xyz = palette(0.5*n + 2.0*d2)
+* mix(0.5/(d2*d2), 1.0, smoothstep(-0.5+colaa, 0.5+colaa, sin(d2*colp)))
+/ max(3.0*d2*d2, 1e-1);
+col.xyz = mix(col.xyz, float3(2.0), smoothstep(aa, -aa, d1));
+col.w = smoothstep(aa, -aa, -d0);
+return col;
+}
+float3 colorfn(float3 ww, float3 uu, float3 vv, float3 ro, float2 p, float2 iResolution) {
+float2 np = p + 1.0/iResolution.xy;
+float rdd = 1.75;
+half3 rd  = normalize(p.x*uu + p.y*vv + rdd*ww);
+half3 nrd = normalize(np.x*uu + np.y*vv + rdd*ww);
+float nz = floor(ro.z / planeDist);
+half4 acol = float4(0.0);
+half3 aro = ro;
+float apd = 0.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= furthest)) break; 
+if (acol.w > 0.95) break;
+float pz = planeDist*nz + planeDist*i;
+float lpd = (pz - aro.z)/rd.z;
+float npd = (pz - aro.z)/nrd.z;
+float cpd = (pz - aro.z)/ww.z;
+half3 pp  = aro + rd*lpd;
+half3 npp = aro + nrd*npd;
+half3 cp  = aro + ww*cpd;
+apd += lpd;
+half3 off = offsetf(pp.z);
+float dz = pp.z - ro.z;
+float fadeIn   = smoothstep(planeDist*furthest, planeDist*fadeFrom, dz);
+float fadeOut  = smoothstep(0.0, planeDist*0.1, dz);
+float fadeOutRI= smoothstep(0.0, planeDist*1.0, dz);
+float ri = mix(1.0, 0.9, fadeOutRI*fadeIn);
+half4 pcol = plane(ro, rd, pp, npp, apd, cp, off, nz + i);
+pcol.w *= fadeOut*fadeIn;
+acol = alphaBlend(pcol, acol);
+aro = pp;
+}
+return acol.xyz * acol.w;
+}
+half4 main(float2 coord){
+float2 fragCoord = AcScreenNorm(coord) * acScreenSize;
+float2 iResolution = acScreenSize;
+float iTime = amTime * speed;
+float2 r = iResolution.xy;
+float2 q = fragCoord / r;
+float2 pp = -1.0 + 2.0*q;
+float2 p = pp;
+p.x *= r.x / max(r.y, 1.0);
+float tm = planeDist * iTime;
+half3 ro   = offsetf(tm);
+half3 dro  = doffsetf(tm);
+half3 ddro = ddoffsetf(tm);
+half3 ww = normalize(dro);
+half3 uu = normalize(cross(float3(0.0,1.0,0.0)+ddro, ww));
+half3 vv = cross(ww, uu);
+float3 col = colorfn(ww, uu, vv, ro, p, iResolution);
+col = aces_approx(col * exposure) * intensity;
+col = sqrt(max(col, 0.0));
+float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 outC = float4(col, 1.0) * opacity;
+outC = base * (1.0 - outC.a) + outC;
+return outC;
+}

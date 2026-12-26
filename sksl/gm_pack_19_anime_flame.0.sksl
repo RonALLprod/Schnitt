@@ -1,0 +1,87 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float flameSamples;
+uniform float flameNearBloom;
+uniform float flameWideBloom;
+uniform float flameRadius;
+uniform float flameAlphaEdge;
+uniform float flameCheckerScale;
+uniform float flameChecker;
+uniform float gmMix;
+uniform float gmClip;
+float3 checkerBackground(float2 p){
+float2 cell=floor(p);
+float checker=mod(cell.x+cell.y,2.0);
+return mix(float3(0.16),float3(0.32),checker);
+}
+const int samples = 32,
+LOD = 0,
+sLOD = 1;
+const float sigma = float(samples) * .25;
+float gaussian(float2 i) {
+return exp( -.5* dot(i/=sigma,i) ) / ( 6.28 * sigma*sigma );
+}
+
+float4 blur_inputImg(float2 U, float2 scale) {
+half4 O = float4(0);
+int s = samples/sLOD;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < samples)) break;  if(i >= flameSamples) break;
+float2 d = float2(float(i)-float(flameSamples-1)*0.5,0.0) * flameRadius;
+O += gaussian(d) * image.eval((U + scale * d) * screen.zw + screen.xy);
+}
+return O / max(O.a,0.00001);
+}
+
+void gmGeneratedMainImage(out float4 fragColor, float2 fragCoord) {
+float2 uv = fragCoord.xy / float3(acScreenSize, 1.0).xy;
+float2 scale = 1.0 / float3(acScreenSize, 1.0).xy;
+float3 bloom1 = blur_inputImg( uv, scale).rgb * flameNearBloom;
+float3 bloom2 = blur_inputImg( uv, scale*2.0).rgb * flameWideBloom;
+float3 baseCol = image.eval((uv) * screen.zw + screen.xy).rgb;
+half3 flame = clamp(baseCol + bloom1 + bloom2, 0.0, 1.0);
+float2 centeredUV = (fragCoord - 0.5 * float3(acScreenSize, 1.0).xy) / float3(acScreenSize, 1.0).y;
+float3 bg = checkerBackground(centeredUV*flameCheckerScale);
+float alpha = smoothstep(0.0, flameAlphaEdge, length(flame));
+half3 finalCol = (flameChecker > 0.5) ? mix(bg, flame, alpha) : flame;
+fragColor = float4(finalCol,1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}

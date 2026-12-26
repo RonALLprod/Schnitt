@@ -1,0 +1,47 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amountPx;
+uniform float rotationAmount;
+uniform float zoomAmount;
+uniform float frequency;
+uniform float roughness;
+uniform float seed;
+uniform float blurSamples;
+uniform float blurAmount;
+uniform float edgeMode;
+const float GM_PI=3.14159265359;
+float gmHash(float n){return fract(sin(n)*43758.5453123);}
+float gmNoise(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(gmHash(i),gmHash(i+1.0),f)*2.0-1.0;}
+float gmFbm(float x){float n=gmNoise(x);n+=gmNoise(x*2.03+17.1)*0.5*roughness;n+=gmNoise(x*4.07+41.7)*0.25*roughness*roughness;return n/1.75;}
+float2 gmEdge(float2 uv){if(edgeMode==1)return 1.0-abs(mod(uv,2.0)-1.0);if(edgeMode==2)return fract(uv);return clamp(uv,0.0,1.0);}
+float4 gmShakeSample(float2 uv,float time){float n=time*frequency+seed*19.19;float2 move=float2(gmFbm(n),gmFbm(n+31.7))*amountPx/max(acScreenSize,float2(1.0));float a=gmFbm(n+73.4)*rotationAmount*GM_PI/180.0;float z=1.0+gmFbm(n+113.8)*zoomAmount;float2 q=(uv-0.5)/max(z,0.1);float c=cos(a),s=sin(a);q=float2x2(c,-s,s,c)*q;return image.eval((gmEdge(0.5+q+move)) * screen.zw + screen.xy);}
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float count=clamp(floor(blurSamples+0.5),1.0,16.0);half4 sum=float4(0.0);float wsum=0.0;for(int i=0;i<16;i++){if(float(i)>=count)break;float t=(float(i)+0.5)/count-0.5;float w=0.5+0.5*cos(t*GM_PI);sum+=gmShakeSample(uv,amTime+t*blurAmount/max(frequency,0.05))*w;wsum+=w;}return sum/max(wsum,0.0001);}

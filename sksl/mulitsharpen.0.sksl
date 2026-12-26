@@ -1,0 +1,215 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float quality;
+uniform float sharpenAmp;
+uniform float sharpenWidth;
+uniform float edgeThresh;
+uniform float smallDetailSize;
+uniform float scaleTinyDetails;
+uniform float scaleSmallDetails;
+uniform float scaleMediumDetails;
+uniform float scaleLargeDetails;
+uniform float sharpenLuma;
+uniform float sharpenChroma;
+uniform float sharpenRed;
+uniform float sharpenGreen;
+uniform float sharpenBlue;
+uniform float maskUse;
+uniform float blurMask;
+uniform float invertMask;
+uniform float alpha;
+float3 rgb2yuv(half3 c) {
+float y =  0.2126*c.r + 0.7152*c.g + 0.0722*c.b;
+float u = -0.1146*c.r - 0.3854*c.g + 0.5000*c.b;
+float v =  0.5000*c.r - 0.4542*c.g - 0.0458*c.b;
+return float3(y, u, v);
+}
+float3 yuv2rgb(float3 yuv) {
+float r = yuv.x                + 1.5748*yuv.z;
+float g = yuv.x - 0.1873*yuv.y - 0.4681*yuv.z;
+float b = yuv.x + 1.8556*yuv.y;
+return clamp(float3(r, g, b), 0.0, 1.0);
+}
+float2 pixSize() {
+return float2(1.0) / acLayerSize;
+}
+float4 samp(float2 uv) {
+return image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+}
+float4 blurGaussian(float2 uv, float2 radius) {
+half4 col = float4(0.0);
+float w0 = 0.44198, w1 = 0.27901;
+float2  r  = radius;
+col += samp(uv + float2(-r.x, -r.y)) * w1*w1;
+col += samp(uv + float2( 0.0, -r.y)) * w0*w1;
+col += samp(uv + float2( r.x, -r.y)) * w1*w1;
+col += samp(uv + float2(-r.x,  0.0)) * w1*w0;
+col += samp(uv + float2( 0.0,  0.0)) * w0*w0;
+col += samp(uv + float2( r.x,  0.0)) * w1*w0;
+col += samp(uv + float2(-r.x,  r.y)) * w1*w1;
+col += samp(uv + float2( 0.0,  r.y)) * w0*w1;
+col += samp(uv + float2( r.x,  r.y)) * w1*w1;
+return col;
+}
+float4 blurGaussian5(float2 uv, float2 r) {
+half4 col = float4(0.0);
+col += samp(uv+float2(-2.*r.x,-2.*r.y))*0.00390625;
+col += samp(uv+float2(-1.*r.x,-2.*r.y))*0.015625;
+col += samp(uv+float2(    0.0,-2.*r.y))*0.0234375;
+col += samp(uv+float2( 1.*r.x,-2.*r.y))*0.015625;
+col += samp(uv+float2( 2.*r.x,-2.*r.y))*0.00390625;
+col += samp(uv+float2(-2.*r.x,-1.*r.y))*0.015625;
+col += samp(uv+float2(-1.*r.x,-1.*r.y))*0.0625;
+col += samp(uv+float2(    0.0,-1.*r.y))*0.09375;
+col += samp(uv+float2( 1.*r.x,-1.*r.y))*0.0625;
+col += samp(uv+float2( 2.*r.x,-1.*r.y))*0.015625;
+col += samp(uv+float2(-2.*r.x,    0.0))*0.0234375;
+col += samp(uv+float2(-1.*r.x,    0.0))*0.09375;
+col += samp(uv+float2(    0.0,    0.0))*0.140625;
+col += samp(uv+float2( 1.*r.x,    0.0))*0.09375;
+col += samp(uv+float2( 2.*r.x,    0.0))*0.0234375;
+col += samp(uv+float2(-2.*r.x, 1.*r.y))*0.015625;
+col += samp(uv+float2(-1.*r.x, 1.*r.y))*0.0625;
+col += samp(uv+float2(    0.0, 1.*r.y))*0.09375;
+col += samp(uv+float2( 1.*r.x, 1.*r.y))*0.0625;
+col += samp(uv+float2( 2.*r.x, 1.*r.y))*0.015625;
+col += samp(uv+float2(-2.*r.x, 2.*r.y))*0.00390625;
+col += samp(uv+float2(-1.*r.x, 2.*r.y))*0.015625;
+col += samp(uv+float2(    0.0, 2.*r.y))*0.0234375;
+col += samp(uv+float2( 1.*r.x, 2.*r.y))*0.015625;
+col += samp(uv+float2( 2.*r.x, 2.*r.y))*0.00390625;
+return col;
+}
+float4 blurBox(float2 uv, float2 radius) {
+half4 col = float4(0.0);
+float w  = 1.0 / 9.0;
+col += samp(uv + float2(-radius.x, -radius.y)) * w;
+col += samp(uv + float2(      0.0, -radius.y)) * w;
+col += samp(uv + float2( radius.x, -radius.y)) * w;
+col += samp(uv + float2(-radius.x,       0.0)) * w;
+col += samp(uv + float2(      0.0,       0.0)) * w;
+col += samp(uv + float2( radius.x,       0.0)) * w;
+col += samp(uv + float2(-radius.x,  radius.y)) * w;
+col += samp(uv + float2(      0.0,  radius.y)) * w;
+col += samp(uv + float2( radius.x,  radius.y)) * w;
+return col;
+}
+float4 doBlur(float2 uv, float2 radius) {
+if (quality == 0) {
+float mag = length(radius * acLayerSize);
+if (mag > 2.0) {
+return blurGaussian5(uv, radius);
+} else {
+return blurGaussian(uv, radius);
+}
+} else {
+return blurBox(uv, radius);
+}
+}
+float4 bandPass(float2 uv, float2 pxSz, float scaleUV) {
+float2 r1 = pxSz * scaleUV;
+float2 r2 = pxSz * scaleUV * 2.0;
+float4 b1 = doBlur(uv, r1);
+float4 b2 = doBlur(uv, r2);
+return b1 - b2;
+}
+float edgeGrad(float2 uv, float2 pxSz) {
+float tl = dot(samp(uv + float2(-pxSz.x, -pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float tc = dot(samp(uv + float2(     0.0, -pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float tr = dot(samp(uv + float2( pxSz.x, -pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float ml = dot(samp(uv + float2(-pxSz.x,      0.0)).rgb, float3(0.299,0.587,0.114));
+float mr = dot(samp(uv + float2( pxSz.x,      0.0)).rgb, float3(0.299,0.587,0.114));
+float bl = dot(samp(uv + float2(-pxSz.x,  pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float bc = dot(samp(uv + float2(     0.0,  pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float br = dot(samp(uv + float2( pxSz.x,  pxSz.y)).rgb, float3(0.299,0.587,0.114));
+float gx = -tl - 2.0*ml - bl + tr + 2.0*mr + br;
+float gy = -tl - 2.0*tc - tr + bl + 2.0*bc + br;
+return length(float2(gx, gy));
+}
+half4 main(float2 coord) {
+float2 uv    = AcScreenNorm(coord);
+float2 pxSz  = pixSize();
+float4 srcPx = samp(uv);
+half3 srcRGB = srcPx.rgb;
+float base = max(smallDetailSize, 0.0001) + sharpenWidth * 0.05;
+float scTiny   = base * 0.5;
+float scSmall  = base;
+float scMedium = base * 2.0;
+float scLarge  = base * 4.0;
+float3 bandTiny   = bandPass(uv, pxSz, scTiny).rgb;
+float3 bandSmall  = bandPass(uv, pxSz, scSmall).rgb;
+float3 bandMedium = bandPass(uv, pxSz, scMedium).rgb;
+float3 bandLarge  = bandPass(uv, pxSz, scLarge).rgb;
+float grad    = edgeGrad(uv, pxSz);
+float edgeMask = 1.0 - smoothstep(edgeThresh * 0.5, edgeThresh, grad);
+half3 sharp = (bandTiny   * scaleTinyDetails
++ bandSmall  * scaleSmallDetails
++ bandMedium * scaleMediumDetails
++ bandLarge  * scaleLargeDetails)
+* sharpenAmp * edgeMask;
+float3 srcYUV   = rgb2yuv(srcRGB);
+float3 sharpYUV = rgb2yuv(sharp);
+float3 outYUV;
+outYUV.x = srcYUV.x + sharpYUV.x * sharpenLuma;
+outYUV.y = srcYUV.y + sharpYUV.y * sharpenChroma;
+outYUV.z = srcYUV.z + sharpYUV.z * sharpenChroma;
+float3 outRGB = yuv2rgb(outYUV);
+half3 sharpRGB = outRGB - srcRGB;
+sharpRGB *= float3(sharpenRed, sharpenGreen, sharpenBlue);
+outRGB = clamp(srcRGB + sharpRGB, 0.0, 1.0);
+float maskVal = 1.0;
+if (maskUse == 1) {
+maskVal = dot(srcRGB, float3(0.299, 0.587, 0.114));
+if (blurMask > 0.001) {
+float bm = blurMask;
+float ml = dot(samp(uv + float2(-bm,   0.)).rgb, float3(0.299,0.587,0.114));
+float mr = dot(samp(uv + float2( bm,   0.)).rgb, float3(0.299,0.587,0.114));
+float mu = dot(samp(uv + float2(  0., -bm)).rgb, float3(0.299,0.587,0.114));
+float md = dot(samp(uv + float2(  0.,  bm)).rgb, float3(0.299,0.587,0.114));
+maskVal = (maskVal + ml + mr + mu + md) * 0.2;
+}
+} else if (maskUse == 2) {
+maskVal = srcPx.a;
+if (blurMask > 0.001) {
+float bm = blurMask;
+float al = samp(uv + float2(-bm,   0.)).a;
+float ar = samp(uv + float2( bm,   0.)).a;
+float au = samp(uv + float2(  0., -bm)).a;
+float ad = samp(uv + float2(  0.,  bm)).a;
+maskVal = (maskVal + al + ar + au + ad) * 0.2;
+}
+}
+if (invertMask > 0.5) maskVal = 1.0 - maskVal;
+maskVal = clamp(maskVal, 0.0, 1.0);
+half3 finalRGB = mix(srcRGB, outRGB, maskVal);
+return float4(finalRGB, srcPx.a) * alpha;
+}

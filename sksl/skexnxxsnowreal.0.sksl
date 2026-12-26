@@ -1,0 +1,109 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float autop;
+uniform float4 color1;
+uniform float LAYERS;
+uniform float EVO;
+uniform float scale;
+uniform float angle;
+uniform float2 position;
+uniform float2 stretch;
+uniform float bright_p;
+uniform float alpha;
+uniform float blendMode;
+float4 newLayer( half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+half4 main(float2 coord)
+{
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 iRes = float2(acScreenSize.x, acScreenSize.y);
+float2 image_size = acLayerSize;
+float maxF = max(acScreenSize.x, acScreenSize.y);
+float2 texelSize = 1.0 / float2(maxF, maxF);
+float2 syamjaidtz;
+syamjaidtz = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+syamjaidtz.y*=acLayerSize.y/acLayerSize.x;
+syamjaidtz /= scale;
+syamjaidtz *= rot2m((-180.0+angle)*0.0174533);
+syamjaidtz += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+float2 scaleVec;
+scaleVec = float2(scale*stretch.x,scale*stretch.y);
+syamjaidtz /= scaleVec;
+const float3x3 p = float3x3(13.323122,23.5112,21.71123,21.1212,28.7312,11.9312,21.8112,14.7212,61.3934);
+float2 MOUSE = float2(0.0);
+float2 uv = syamjaidtz;
+float PROGRESS = (autop > 0.5) ? EVO * (amTime*0.1) : EVO;
+half3 acc = float3(0.0);
+float dof = 5.*sin(PROGRESS*.1);
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < LAYERS)) break; 
+float fi = float(i);
+float2 q = uv*(1.+fi*0.2);
+q += float2(q.y*((PROGRESS/10.0)*mod(fi*7.238917,1.)-(PROGRESS/10.0)*.5),0.8*PROGRESS/(1.+fi*0.2*.03));
+half3 n = float3(floor(q),31.189+fi);
+half3 m = floor(n)*.00001 + fract(n);
+half3 mp = (31415.9+m)/fract(p*m);
+half3 r = fract(mp);
+float2 s = abs(mod(q,1.)-.5+.9*r.xy-.45);
+s += .01*abs(2.*fract(10.*q.yx)-1.);
+float d = .6*max(s.x-s.y,s.x+s.y)+max(s.x,s.y)-.01;
+float edge = .005+.05*min(.5*abs(fi-5.-dof),1.);
+acc += float3(smoothstep(edge,-edge,d)*(r.x/(1.+.02*fi*0.2)));
+}
+acc.rgb *= color1.rgb;
+return float4(float3(acc),1.0);
+half4 factor = mix(texColorX,amColor,1.0);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * bright_p) * texColor.a;
+} else if( blendMode==1 ) {
+factor *= bright_p;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+}
+return mix(texColor, resultfinal, alpha);
+
+return amColor;
+}

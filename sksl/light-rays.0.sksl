@@ -1,0 +1,128 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float rayIntensity;
+uniform float2 center;
+uniform float radius;
+uniform float warpSoftness;
+uniform float shape;
+uniform float direction;
+uniform float colorFromSource;
+uniform float allowBrightening;
+uniform float4 rayColor;
+uniform float transferMode;
+uniform shader emitBuf;
+uniform shader raysBuf;
+uniform shader smoothBuf;
+float2 amCoord;
+
+
+const int AMOSTRAS = 64;
+const int ALISAMENTO = 16;
+
+/** Pixels da camada por unidade de UV, nos dois eixos: é neles que o Raio é medido. */
+float2 tamanhoDaCamada() {
+    return float2(ivec2(acLayerSize));
+}
+
+/**
+ * A distância do ponto ao Centro, em pixels da camada — redonda ou quadrada.
+ * No quadrado, o `Direction` gira o quadrado (só aparece com Shape = Square).
+ */
+float distanciaDaFonte(float2 uv) {
+    float2 v = (uv - center) * tamanhoDaCamada();
+    if (shape == 1) {
+        float a = radians(direction);
+        float2 r = float2(cos(a) * v.x + sin(a) * v.y, -sin(a) * v.x + cos(a) * v.y);
+        return max(abs(r.x), abs(r.y));
+    }
+    return length(v);
+}
+
+/** 1 dentro da fonte, caindo até 0 na largura da Warp Softness. */
+float mascaraDaFonte(float2 uv) {
+    float r = max(radius * (acLayerSize.x / max(screen.zw.x, 1.0)), 0.5);
+    float borda = max(r * (0.05 + 1.95 * warpSoftness / 100.0), 1.0);
+    return 1.0 - smoothstep(r, r + borda, distanciaDaFonte(uv));
+}
+
+float luma(half3 c) {
+    return dot(c, float3(0.299, 0.587, 0.114));
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // 0. A emissão: a imagem inteira emite na medida do próprio brilho (sem
+    //    limiar — é isso que leva o desenho da cena para dentro dos raios), e a
+    //    FONTE, o disco do Raio, emite três vezes mais.
+    
+
+    // 3. A composição.
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Intensidade 100 = o padrão do AE. O ganho foi acertado simulando o shader
+    // numa cena clara: em 100 o miolo acende e a cena continua legível.
+    float3 raios = smoothBuf.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).rgb * (rayIntensity / 100.0) * 0.5;
+
+    if (allowBrightening > 0.5) {
+        // O miolo dos raios estoura para o branco, como luz forte na lente.
+        float l = luma(raios);
+        raios += raios * l * 0.6 + float3(max(l - 0.8, 0.0) * 0.5);
+    } else {
+        // Sem clarear: os raios nunca passam do brilho da própria fonte.
+        raios = min(raios, float3(1.0));
+    }
+
+    half3 o = original.rgb;
+    half3 resultado;
+    if (transferMode == 1) {
+        resultado = o + raios;                                    // Add
+    } else if (transferMode == 2) {
+        resultado = max(o, raios);                                // Lighten
+    } else if (transferMode == 3) {
+        half3 r = clamp(raios, 0.0, 1.0);
+        resultado = 1.0 - (1.0 - o) * (1.0 - r);                  // Screen
+    } else {
+        // None: os raios POR CIMA da imagem, cobrindo onde são fortes.
+        float cobre = clamp(luma(raios), 0.0, 1.0);
+        resultado = o * (1.0 - cobre) + raios;
+    }
+
+    // A luz também aparece onde a camada é transparente (é luz no ar), então o
+    // alfa ganha a força dos raios.
+    float alfa = max(original.a, clamp(luma(raios), 0.0, 1.0));
+    return float4(clamp(resultado, 0.0, 1.0), alfa);
+
+}

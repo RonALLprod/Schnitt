@@ -1,0 +1,86 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 colorBG;
+uniform float4 colorLine;
+uniform float evolution;
+uniform float amplitude;
+uniform float depth;
+uniform float scale;
+uniform float scaleNorm;
+uniform float2 position;
+uniform float2 stretch;
+uniform float angle;
+uniform float brightness;
+uniform float alpha;
+uniform float blendMode;
+float2x2 rot2m(float a) {
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+float baseAlpha = texColor.a;
+float2 st = ((float2(uv.x, 1.0 - uv.y) * acScreenSize) - acLayerCenter) / acLayerSize;
+st.y *= acLayerSize.y / max(acLayerSize.x, 1.0);
+st /= (scaleNorm > 0.5) ? (scale + 0.7) : (scale - 0.82 + 0.001);
+st *= rot2m(angle * 0.0174532925);
+st += float2(position.x, position.y) * float2(-1.0, 1.0) / 500.0;
+float2 scaleVec = float2(scale * stretch.x, scale * stretch.y);
+st /= max(scaleVec, float2(0.001));
+float2 center = st;
+float len = max(length(center), 0.0001);
+float a = 1.0 / len + atan(center.x, center.y) / 3.14159265359 * amplitude + evolution;
+float b = sin(a * 3.14159265359 * 8.0) * dot(center, center) * acScreenSize.y / (depth + 300.0) - 0.3;
+float c = b * sin(len - 0.1);
+half4 lineT = mix(colorBG, colorLine, clamp(c, 0.0, 1.0));
+half4 factor = lineT;
+half4 resultfinal;
+half3 tcSafe = texColor.rgb / max(texColor.a, 0.001);
+if (blendMode == 0) {
+resultfinal = factor * brightness;
+} else if (blendMode == 1) {
+factor *= brightness;
+half3 mixed = factor.rgb + float3(1.0) * (1.0 - factor.a);
+resultfinal = float4(tcSafe * mixed, 1.0);
+} else if (blendMode == 2) {
+factor *= brightness;
+resultfinal = float4(1.0 - ((1.0 - tcSafe) * (1.0 - factor.rgb)), 1.0);
+}
+resultfinal = clamp(resultfinal, 0.0, 1.0);
+resultfinal.rgb *= baseAlpha;
+resultfinal.a = baseAlpha;
+half4 outputColor = mix(texColor, resultfinal, alpha * factor.a);
+return outputColor;
+}

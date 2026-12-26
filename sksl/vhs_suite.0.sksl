@@ -1,0 +1,605 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader vhsTex;
+uniform float2 vhsTexSize;
+uniform shader fontTex;
+uniform float2 fontTexSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float preset;
+uniform float intensity;
+uniform float speed;
+uniform float4 tint;
+uniform float vhsTexOpacity;
+uniform shader bufferA;
+uniform shader bufferB;
+float2 amCoord;
+float hash(float2 p) {
+half3 p3  = fract(float3(p.xyx) * .1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float noise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+float2 u = f*f*(3.0-2.0*f);
+return mix( mix( hash( i + float2(0.0,0.0) ),
+hash( i + float2(1.0,0.0) ), u.x),
+mix( hash( i + float2(0.0,1.0) ),
+hash( i + float2(1.0,1.0) ), u.x), u.y);
+}
+float noiseTex(float2 uv) {
+return noise(uv * 15.0);
+}
+float2 FontFromScreen(float2 tpos, float fontSize, float2 charPos) {
+return (tpos / fontSize + charPos + 0.5) / 16.0;
+}
+int IntToAscii(int x) {
+return x + 48;
+}
+float3 DrawCharacterOnScreen(float2 fragCoord, int characterID, float2 letterPositionOnScreen, float fontSize) {
+float2 letterPosition = (fragCoord - acScreenSize * letterPositionOnScreen);
+int cx = characterID - (characterID / 16) * 16;
+int cy = 15 - characterID / 16;
+float2 charPosition = float2(float(cx), float(cy));
+float2 uv = FontFromScreen(letterPosition, fontSize, charPosition);
+float rLetter = 1.0 - fontTex.eval((uv) * fontTexSize).x;
+float gLetter = 1.0 - fontTex.eval((uv + 0.002) * fontTexSize).x;
+float bLetter = 1.0 - fontTex.eval((uv - 0.002) * fontTexSize).x;
+half3 letter = float3(rLetter, gLetter, bLetter);
+float2 boxSize = abs(letterPosition) - 0.5 * fontSize;
+float rBoxValue = step(rLetter, max(boxSize.x, boxSize.y));
+float gBoxValue = step(gLetter, max(boxSize.x, boxSize.y));
+float bBoxValue = step(bLetter, max(boxSize.x, boxSize.y));
+return ((float3(1.0) - float3(rBoxValue, gBoxValue, bBoxValue)) * (float3(1.0) - float3(rLetter, gLetter, bLetter)));
+}
+float rand3(float2 co){
+return fract(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+}
+float2 warpSmart(float2 uv, float offsetValue, float currentTime) {
+bool bendTop    = (offsetValue == 4.0);
+bool bendBottom = (offsetValue == -0.3);
+bool noBend     = (offsetValue == 0.5);
+if (noBend || (!bendTop && !bendBottom)) return uv;
+float baseStrength = 0.4 + 0.4 * rand3(float2(floor(currentTime / 2.0), 123.0));
+float jitter = 5.3 * sin(currentTime * 45.7 + 1.3);
+float strength = clamp(baseStrength + jitter, -1.0, 0.5) * intensity;
+float curve;
+if (bendTop) {
+float curveRand = rand3(float2(floor(currentTime / 1.5), 456.0));
+curve = 7.0 + curveRand * 5.0;
+} else {
+curve = 8.0;
+}
+float localT = 0.0;
+float offset = 0.0;
+if (bendTop) {
+if (uv.y <= 0.5) return uv;
+localT = (uv.y - 0.5) * 2.0;
+offset = -strength * pow(localT, curve);
+}
+else if (bendBottom) {
+if (uv.y >= 0.5) return uv;
+localT = (0.5 - uv.y) * 2.0;
+offset = +strength * pow(localT, curve);
+}
+uv.x = clamp(uv.x + offset, 0.0, 1.0);
+return uv;
+}
+void pass0() {
+float2 uv = AcScreenNorm(amCoord);
+float4 col = image.eval((uv) * screen.zw + screen.xy);
+if (preset == 0) {
+float bar = abs(uv.x - 0.5);
+bar = step(bar, 0.425);
+col *= bar;
+} else if (preset == 2) {
+half3 textCol = float3(0.0);
+float fontSize = 0.06 * acScreenSize.y;
+float2 fragCoord = uv * acScreenSize;
+half3 currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 80, float2(0.1, 0.85), fontSize);
+textCol += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 76, float2(0.13, 0.85), fontSize);
+textCol += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 65, float2(0.16, 0.85), fontSize);
+textCol += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 89, float2(0.19, 0.85), fontSize);
+textCol += currentLetter;
+col.rgb += textCol;
+} else if (preset == 3) {
+float targetAspect = 4.0 / 3.0;
+float currentAspect = acScreenSize.x / acScreenSize.y;
+float2 center = float2(0.5, 0.5);
+if (currentAspect > targetAspect) {
+float scale = currentAspect / targetAspect;
+uv.x = (uv.x - center.x) * scale + center.x;
+if (uv.x < 0.0 || uv.x > 1.0) {
+col = float4(0.0, 0.0, 0.0, 1.0);
+}
+} else {
+float scale = targetAspect / currentAspect;
+uv.y = (uv.y - center.y) * scale + center.y;
+if (uv.y < 0.0 || uv.y > 1.0) {
+col = float4(0.0, 0.0, 0.0, 1.0);
+}
+}
+if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+float2 adjustedFragCoord = uv * acScreenSize;
+half4 texColor = float4(0.0);
+for(int g = 0; g < 3; g++){
+float timeOffset    = float(g) * 0.016;
+float ghostWeight   = 1.0 / 3.0;
+float currentTime   = (amTime * speed) - timeOffset;
+float2 samplePosition = adjustedFragCoord.xy / acScreenSize;
+samplePosition.y += (rand3(float2(currentTime)) - 0.5) / 18.0;
+float horizontalJitter = (rand3(float2(currentTime, adjustedFragCoord.y)) - 0.5) / 64.0;
+float timeSegment = floor(currentTime / 1.5);
+float valueIndex  = rand3(float2(timeSegment, 456.0));
+float offsetValue;
+if (valueIndex < 0.6) {
+offsetValue = 4.0;
+} else if (valueIndex < 0.7) {
+offsetValue = -0.3;
+} else {
+offsetValue = 0.5;
+}
+float whiteNoiseOffset = (rand3(float2(currentTime * 0.5)) - offsetValue) * 0.22;
+float adjustedY = samplePosition.y + whiteNoiseOffset;
+float bwBandOffset = (rand3(float2(currentTime * 0.7 + 200.0)) - 0.5) * 2.5;
+float bwBandY = samplePosition.y + bwBandOffset;
+float bwBandPattern = rand3(float2(floor(bwBandY * 3.0), currentTime * 0.05));
+bool isInBWBand = bwBandPattern > 0.6;
+float colorNoiseOffset = (rand3(float2(currentTime * 0.7 + 100.0)) - 0.5) * 12.25;
+float2 noiseSamplePos = samplePosition;
+noiseSamplePos.x += horizontalJitter;
+float whiteNoise = rand3(float2(floor(adjustedY * 1500.0),
+floor(noiseSamplePos.x * 50.0)) + float2(currentTime, 0.0));
+float2 warpUV = samplePosition;
+warpUV = warpSmart(warpUV, offsetValue, currentTime);
+if (whiteNoise > 15.5 - 50.0 * adjustedY || whiteNoise < 1.5 - 5.0 * adjustedY) {
+float2 pixelatedPos = warpUV;
+float pixelBlockSize = 200.0;
+pixelatedPos = floor(pixelatedPos * pixelBlockSize) / pixelBlockSize;
+float aberrationAmount = 0.004 * intensity;
+float2 aberrationOffset = float2(aberrationAmount, 0.0);
+float r = image.eval((pixelatedPos - aberrationOffset) * screen.zw + screen.xy).r;
+float g = image.eval((pixelatedPos) * screen.zw + screen.xy).g;
+float b = image.eval((pixelatedPos + aberrationOffset) * screen.zw + screen.xy).b;
+half4 frameColor = float4(r, g, b, 1.0);
+float2 pixelSize = 1.0 / acScreenSize;
+half4 sharpenKernel = float4(0.0);
+sharpenKernel += image.eval((pixelatedPos + float2(-pixelSize.x, 0.0)) * screen.zw + screen.xy) * -0.25;
+sharpenKernel += image.eval((pixelatedPos + float2( pixelSize.x, 0.0)) * screen.zw + screen.xy) * -0.25;
+sharpenKernel += image.eval((pixelatedPos + float2(0.0, -pixelSize.y)) * screen.zw + screen.xy) * -0.25;
+sharpenKernel += image.eval((pixelatedPos + float2(0.0,  pixelSize.y)) * screen.zw + screen.xy) * -0.25;
+sharpenKernel += frameColor * 2.0;
+frameColor = mix(frameColor, sharpenKernel, 1.0);
+frameColor.rgb = floor(frameColor.rgb * 24.0) / 24.0;
+half3 myTint = float3(0.88, 0.94, 1.12);
+frameColor.rgb *= myTint;
+float brightnessBoost = 1.0 / max(max(myTint.r, myTint.g), myTint.b);
+frameColor.rgb *= brightnessBoost * 0.98;
+frameColor.rgb = clamp(frameColor.rgb, 0.0, 1.0);
+if (isInBWBand) {
+float gray = dot(frameColor.rgb, float3(0.299, 0.587, 0.114));
+float desatAmount = 0.8;
+frameColor.rgb = mix(frameColor.rgb, float3(gray), desatAmount);
+}
+texColor += frameColor * ghostWeight;
+} else {
+float staticNoise = rand3(adjustedFragCoord.xy + float2(currentTime * 10.0, 0.0));
+float2 jitteredTextureSample = samplePosition;
+jitteredTextureSample.x += horizontalJitter;
+float4 backgroundTexture = image.eval((jitteredTextureSample) * screen.zw + screen.xy);
+float colorNoiseY = adjustedFragCoord.y + colorNoiseOffset * acScreenSize.y;
+half4 colorNoise = (float4(-0.5) + float4(
+rand3(float2(colorNoiseY, currentTime)),
+rand3(float2(colorNoiseY, currentTime + 1.0)),
+rand3(float2(colorNoiseY, currentTime + 2.0)), 0.0)) * 2.5;
+half4 noiseColor = float4(staticNoise) * 0.9
++ float4(2.0) * 0.17
++ colorNoise * 0.5
++ backgroundTexture * 0.2;
+texColor += noiseColor * ghostWeight;
+}
+}
+col = mix(texColor, texColor * float4(tint.rgb, 1.0), 0.5);
+}
+} else if (preset == 4) {
+col = image.eval((uv) * screen.zw + screen.xy);
+}
+gl_FragColor = col;
+}
+
+float3 CA_bufferA(float2 uv) {
+float str = 0.01 * intensity;
+float r = bufferA.eval((uv + float2(0.0, str)) * screen.zw + screen.xy).r;
+float g = bufferA.eval((uv) * screen.zw + screen.xy).g;
+float b = bufferA.eval((uv + float2(0.0, -str)) * screen.zw + screen.xy).b;
+return float3(r, g, b);
+}
+
+
+float3 Sharpen_bufferA(float2 uv) {
+float str = 0.0075 * intensity;
+float3 tl = CA_bufferA( uv + float2(-str, str));
+float3 tm = CA_bufferA( uv + float2(0.0, str));
+float3 tr = CA_bufferA( uv + float2(str, str));
+float3 ml = CA_bufferA( uv + float2(-str, 0.0));
+float3 mr = CA_bufferA( uv + float2(str, 0.0));
+float3 bl = CA_bufferA( uv + float2(-str, -str));
+float3 bm = CA_bufferA( uv + float2(0.0, -str));
+float3 br = CA_bufferA( uv + float2(str, -str));
+half3 final = (tl + tm + tr + ml + mr + bl + bm + br) / 8.0;
+final = mix(bufferA.eval((uv) * screen.zw + screen.xy).rgb, final, -2.0);
+return final;
+}
+
+
+float3 Blur_bufferA(float2 uv) {
+float str = 0.0025;
+float3 tl = Sharpen_bufferA( uv + float2(-str, str));
+float3 tm = Sharpen_bufferA( uv + float2(0.0, str));
+float3 tr = Sharpen_bufferA( uv + float2(str, str));
+float3 ml = Sharpen_bufferA( uv + float2(-str, 0.0));
+float3 mr = Sharpen_bufferA( uv + float2(str, 0.0));
+float3 bl = Sharpen_bufferA( uv + float2(-str, -str));
+float3 bm = Sharpen_bufferA( uv + float2(0.0, -str));
+float3 br = Sharpen_bufferA( uv + float2(str, -str));
+half3 final = (tl + tm + tr + ml + mr + bl + bm + br) / 8.0;
+return final;
+}
+
+float2 DistortUV(float2 uv) {
+float offs = noiseTex(float2(amTime * speed, uv.y * 0.5));
+offs -= 0.5;
+offs *= 2.0;
+offs *= 0.0025 * intensity;
+uv.x += offs;
+return uv;
+}
+float3 ColourCorrect(half3 col) {
+col += 0.1;
+col = clamp(col, float3(0.0), float3(1.0));
+col = pow(col, float3(0.8));
+col /= 1.5;
+col = clamp(col, float3(0.0), float3(1.0));
+return col;
+}
+float3 Finalize(float3 col, float2 uv) {
+float bars = noiseTex(float2(amTime * speed, uv.y * 0.1));
+col += float3(bars) * float3(0.05, 0.01, 0.005) * intensity;
+float n = noiseTex(uv * 0.45 + (amTime * speed * noiseTex(float2(amTime * speed))));
+n *= 0.05 * intensity;
+return (col * n) + col / 1.1;
+}
+float bendscale = 1.4;
+float Random(float2 co, float inty) {
+return inty * fract(sin((amTime * speed) * dot(co.xy, float2(12.9898, 78.233))) * 43758.5453);
+}
+
+float3 LoadTextureWithFilter_bufferA(float2 UV) {
+float2 fragCoord = UV * acScreenSize;
+float2 rOffset = float2(-0.001, -0.0005) * intensity;
+float2 bOffset = float2(0.001, 0.001) * intensity;
+float sharpenFactor = 1.5;
+float upR = bufferA.eval(((fragCoord + float2(0.0, 1.0)) / acScreenSize + rOffset) * screen.zw + screen.xy).r;
+float upG = bufferA.eval(((fragCoord + float2(0.0, 1.0)) / acScreenSize) * screen.zw + screen.xy).g;
+float upB = bufferA.eval(((fragCoord + float2(0.0, 1.0)) / acScreenSize + bOffset) * screen.zw + screen.xy).b;
+float leftR = bufferA.eval(((fragCoord + float2(-1.0, 0.0)) / acScreenSize + rOffset) * screen.zw + screen.xy).r;
+float leftG = bufferA.eval(((fragCoord + float2(-1.0, 0.0)) / acScreenSize) * screen.zw + screen.xy).g;
+float leftB = bufferA.eval(((fragCoord + float2(-1.0, 0.0)) / acScreenSize + bOffset) * screen.zw + screen.xy).b;
+float centerR = bufferA.eval((fragCoord / acScreenSize + rOffset) * screen.zw + screen.xy).r;
+float centerG = bufferA.eval((fragCoord / acScreenSize) * screen.zw + screen.xy).g;
+float centerB = bufferA.eval((fragCoord / acScreenSize + bOffset) * screen.zw + screen.xy).b;
+float rightR = bufferA.eval(((fragCoord + float2(1.0, 0.0)) / acScreenSize + rOffset) * screen.zw + screen.xy).r;
+float rightG = bufferA.eval(((fragCoord + float2(1.0, 0.0)) / acScreenSize) * screen.zw + screen.xy).g;
+float rightB = bufferA.eval(((fragCoord + float2(1.0, 0.0)) / acScreenSize + bOffset) * screen.zw + screen.xy).b;
+float downR = bufferA.eval(((fragCoord + float2(0.0, -1.0)) / acScreenSize + rOffset) * screen.zw + screen.xy).r;
+float downG = bufferA.eval(((fragCoord + float2(0.0, -1.0)) / acScreenSize) * screen.zw + screen.xy).g;
+float downB = bufferA.eval(((fragCoord + float2(0.0, -1.0)) / acScreenSize + bOffset) * screen.zw + screen.xy).b;
+return (1.0 + 4.0 * sharpenFactor) * float3(centerR, centerG, centerB) -
+sharpenFactor * (float3(upR, upG, upB) + float3(leftR, leftG, leftB) + float3(rightR, rightG, rightB) + float3(downR, downG, downB));
+}
+
+float2 screenDistort(float2 uv) {
+uv -= float2(0.5, 0.5);
+uv = uv * bendscale * (1.0 / 1.2 + 2.0 * uv.x * uv.x * uv.y * uv.y);
+uv += float2(0.5, 0.5);
+return uv;
+}
+float2 scale2D(float2 uv, float2 scale) {
+float2x2 scaleMatrix = float2x2(scale.x, 0.0, 0.0, scale.y);
+return uv * scaleMatrix;
+}
+float box(float2 st, float2 size, float _smoothEdges) {
+size = float2(0.5) - size * 0.5;
+float2 aa = float2(_smoothEdges * 0.5);
+float2 uv = smoothstep(size, size + aa, st);
+uv *= smoothstep(size, size + aa, float2(1.0) - st);
+return uv.x * uv.y;
+}
+float horizontalBar(float pos, float uvY, float offset) {
+float barRange = 0.05;
+float edge0 = (pos - barRange);
+float edge1 = (pos + barRange);
+float x = smoothstep(edge0, pos, uvY) * offset;
+x -= smoothstep(pos, edge1, uvY) * offset;
+return x;
+}
+float3 rgb2yiq(half3 rgb) {
+return float3x3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312) * rgb;
+}
+float3 yiq2rgb(half3 yiq) {
+return float3x3(1.000, 1.000, 1.000, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703) * yiq;
+}
+float2x2 rotate2D(float t) {
+return float2x2(cos(t), sin(t), -sin(t), cos(t));
+}
+float3 vhsTex2D(float2 uv, float rot) {
+half3 yiq = float3(0.0);
+int SAMPLES = 6;
+for (int i = 0; i < 6; i++) {
+yiq += (rgb2yiq(bufferA.eval((uv - float2(float(i), 0.0) / float2(320.0, 240.0)) * screen.zw + screen.xy).xyz) *
+float2(float(i), float(SAMPLES - 1 - i)).yxx / float(SAMPLES - 1)) / float(SAMPLES) * 2.0;
+}
+if (rot != 0.0) { yiq.yz = rotate2D(rot) * yiq.yz; }
+return yiq2rgb(yiq);
+}
+void pass1() {
+float2 uv = AcScreenNorm(amCoord);
+float alpha = bufferA.eval((uv) * screen.zw + screen.xy).a;
+if (preset == 0) {
+uv = DistortUV(uv);
+float3 colour = Blur_bufferA( uv);
+colour = ColourCorrect(colour);
+colour = Finalize(colour, uv);
+colour = mix(colour, colour * tint.rgb, 0.5);
+gl_FragColor = float4(colour, alpha);
+} else if (preset == 1) {
+float3 pixelColor = float3(0.0, 0.0, 1.0);
+float2 distUV = screenDistort(uv);
+distUV = scale2D(distUV, float2(0.85));
+distUV += float2(0.075, 0.075);
+float offsetIntensity = 0.001 * intensity;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (0.1) * float(__i0); if (!(i < 1.0)) break; 
+float d = mod((amTime * speed) * i, 1.7);
+float o = sin(1.0 - tan((amTime * speed) * 0.24 * i));
+o *= offsetIntensity;
+distUV.x += horizontalBar(d, distUV.y, o);
+}
+pixelColor = LoadTextureWithFilter_bufferA( distUV);
+float fontSize = 0.1 * acScreenSize.y;
+float blink = step(0.5, (sin(5.0 * (amTime * speed)) + 1.0) / 2.0);
+half3 currentLetter;
+float2 fragCoord = distUV * acScreenSize;
+currentLetter = DrawCharacterOnScreen(fragCoord, 3, float2(0.1, 0.85), fontSize);
+pixelColor += (currentLetter * blink * float3(1.0, 0.0, 0.0));
+currentLetter = DrawCharacterOnScreen(fragCoord, 82, float2(0.13, 0.85), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 69, float2(0.16, 0.85), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 67, float2(0.19, 0.85), fontSize);
+pixelColor += currentLetter;
+int dayFirst = 1; int daySecond = 2;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(dayFirst), float2(0.1, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(daySecond), float2(0.13, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 46, float2(0.15, 0.1), fontSize);
+pixelColor += currentLetter;
+int monthFirst = 0; int monthSecond = 5;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(monthFirst), float2(0.17, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(monthSecond), float2(0.20, 0.1), fontSize);
+pixelColor += currentLetter;
+float simulatedTime = amTime * speed * 60.0;
+float hour = mod(simulatedTime / 3600.0, 24.0);
+int hourFirst = int(hour) / 10;
+int hourSecond = int(mod(hour, 10.0));
+float minute = mod(simulatedTime / 60.0, 60.0);
+int minuteFirst = int(minute) / 10;
+int minuteSecond = int(mod(minute, 10.0));
+float second = mod(simulatedTime, 60.0);
+int secondFirst = int(second) / 10;
+int secondSecond = int(mod(second, 10.0));
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(hourFirst), float2(0.7, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(hourSecond), float2(0.73, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 58, float2(0.75, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(minuteFirst), float2(0.77, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(minuteSecond), float2(0.8, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, 58, float2(0.825, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(secondFirst), float2(0.85, 0.1), fontSize);
+pixelColor += currentLetter;
+currentLetter = DrawCharacterOnScreen(fragCoord, IntToAscii(secondSecond), float2(0.88, 0.1), fontSize);
+pixelColor += currentLetter;
+pixelColor *= box(distUV, float2(1.0), 0.1);
+pixelColor += float3(0.03, 0.0, 0.05) * tint.rgb;
+pixelColor += 0.08 * intensity;
+pixelColor -= Random(distUV, 0.08 * intensity);
+gl_FragColor = float4(pixelColor, alpha);
+} else if (preset == 2) {
+float time = amTime * speed;
+float2 uvn = uv;
+half3 col = float3(0.0);
+float tcPhase = 1.0;
+float tcNoise = smoothstep(0.3, 1.0, noise(float2(uvn.y * 1.77, time)));
+uvn.x = uvn.x - 0.0 / 320.0 * 8.0;
+float snPhase = smoothstep(6.0 / 240.0, 0.0, uvn.y);
+uvn.y += snPhase * 0.3;
+uvn.x += snPhase * ((noiseTex(float2(uv.y * 10.0, time)) - 0.5) / 320.0 * 24.0);
+col = vhsTex2D(uvn, tcPhase * 0.2 + snPhase * 2.0);
+float cn = tcNoise * (0.3 + 0.7 * tcPhase);
+if (0.29 < cn) {
+float2 uvt = (uvn + float2(1.0, 0.0) * noiseTex(float2(uvn.y, time))) * float2(0.1, 1.0);
+float n0 = noiseTex(uvt);
+float n1 = noiseTex(uvt + float2(1.0, 0.0) / 320.0);
+if (n1 < n0) {
+col = mix(col, 2.0 * float3(1.0), pow(n0, 10.0));
+}
+}
+col *= 0.9 + 0.1 * float3(noise(mod(uvn * float2(1.0) + time * float2(5.97, 4.45), float2(1.0))));
+col = clamp(col, 0.0, 1.0);
+col = yiq2rgb(rgb2yiq(col));
+gl_FragColor = float4(col, alpha);
+} else if (preset == 3) {
+gl_FragColor = bufferA.eval((uv) * screen.zw + screen.xy);
+} else if (preset == 4) {
+gl_FragColor = bufferA.eval((uv) * screen.zw + screen.xy);
+}
+}
+float4x4 saturationMatrix(float sat) {
+half3 luminance = float3(0.3086, 0.6094, 0.0820);
+float oneMinusSat = 1.0 - sat;
+half3 red = float3(luminance.x * oneMinusSat) + float3(sat, 0.0, 0.0);
+half3 green = float3(luminance.y * oneMinusSat) + float3(0.0, sat, 0.0);
+half3 blue = float3(luminance.z * oneMinusSat) + float3(0.0, 0.0, sat);
+return float4x4(float4(red, 0.0), float4(green, 0.0), float4(blue, 0.0), float4(0.0, 0.0, 0.0, 1.0));
+}
+float kernel_spike4(float2 uv, float skips) {
+float dist = length(uv)/(sqrt(skips*skips + skips*skips));
+float b = -abs(dist)+1.;
+b = b*b*b*b;
+return b;
+}
+float kernel4(float2 uv) {
+float dist = length(uv)/(sqrt(2.));
+float b = cos(dist*(3.14159/2.));
+return b*b;
+}
+float hash_uv4(float2 p) {
+half3 p3  = fract(float3(p.xyx) * .1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float3 tint4(float brightness) {
+half3 a = float3(0.8, 1.1, 0.7)*brightness;
+half3 b = float3(0.8, 0.8, 1.8)*(1.-brightness);
+return a+b;
+}
+float grey4(half3 col) {
+return (col.x+col.y+col.z)/3.;
+}
+float3 saturate_and_noise4(float3 col, float amount, float2 fragCoord) {
+half3 saturated = col*amount + 0.5*(1.-amount);
+float3 noisy = saturated + hash_uv4(floor(fragCoord/10.)+(amTime*speed))/40.;
+return noisy;
+}
+float3 blur4(float2 fragCoord) {
+float x_scan = 15.0;
+float y_scan = 5.0;
+float x_skew = 5.0;
+half3 total = float3(0.);
+float weighting = 0.;
+float skips = 2.0;
+for (int __i1 = 0; __i1 < 512; __i1++) { float y = (-5.0) + (1.0) * float(__i1); if (!(y < 5.0)) break; 
+for (int __i2 = 0; __i2 < 512; __i2++) { float x = (-3.0) + (1.0) * float(__i2); if (!(x < 15.0)) break; 
+float2 pos = float2(x*skips, y*skips);
+float2 sampleUV = (fragCoord + pos) / acScreenSize;
+float3 samp = bufferB.eval((sampleUV) * screen.zw + screen.xy).xyz;
+float weight = kernel_spike4(float2(pos.x/x_scan, pos.y/y_scan), skips);
+float brightness = grey4(samp);
+half3 t = tint4(brightness);
+total += samp*weight*brightness*t;
+weighting += weight*brightness;
+}
+}
+return total / max(weighting, 0.001);
+}
+float3 sharpening4(float2 fragCoord) {
+float size = 3.0;
+float factor = 0.1 * intensity;
+float acutance = 0.;
+float2 baseUV = fragCoord / acScreenSize;
+float3 base = bufferB.eval((baseUV) * screen.zw + screen.xy).xyz;
+for (int __i3 = 0; __i3 < 512; __i3++) { float y = (-3.0) + (1.0) * float(__i3); if (!(y < 3.0)) break; 
+for (int __i4 = 0; __i4 < 512; __i4++) { float x = (-3.0) + (1.0) * float(__i4); if (!(x < 3.0)) break; 
+float2 pos = float2(x*1., y*1.);
+float2 sampleUV = (fragCoord + pos) / acScreenSize;
+float3 samp = bufferB.eval((sampleUV) * screen.zw + screen.xy).xyz;
+float weight = kernel4(pos/size);
+acutance += grey4((base-samp)*weight);
+}
+}
+return base + acutance*factor;
+}
+void pass2() {
+float2 uv = AcScreenNorm(amCoord);
+half4 finalCol;
+if (preset == 0 || preset == 1 || preset == 3) {
+finalCol = bufferB.eval((uv) * screen.zw + screen.xy);
+} else if (preset == 2) {
+float sat = 1.5;
+half3 col;
+float amount = smoothstep(0.8, 1.0, sin((amTime * speed) * 2.0));
+amount = pow(amount, 8.0);
+amount *= 0.05 * intensity;
+col.r = bufferB.eval((float2(uv.x + amount, uv.y)) * screen.zw + screen.xy).r;
+col.g = bufferB.eval((uv) * screen.zw + screen.xy).g;
+col.b = bufferB.eval((float2(uv.x - amount, uv.y)) * screen.zw + screen.xy).b;
+col = (saturationMatrix(sat) * float4(col, 1.0)).rgb;
+col = mix(col, col * tint.rgb, 0.5);
+float scanline = clamp(0.95 + 0.05 * cos(3.14 * (uv.y + 0.008 * (amTime * speed)) * 240.0), 0.0, 1.0);
+float grille = 0.85 + 0.15 * clamp(1.5 * cos(3.14 * uv.x * 640.0), 0.0, 1.0);
+col *= scanline * grille * 1.2;
+float alpha = bufferB.eval((uv) * screen.zw + screen.xy).a;
+finalCol = float4(col, alpha);
+} else if (preset == 4) {
+float2 fragCoord = uv * acScreenSize;
+float3 col = blur4(fragCoord);
+float g = grey4(sharpening4(fragCoord));
+g += 0.7;
+col = saturate_and_noise4(col * g, 0.9, fragCoord);
+col = mix(col, col * tint.rgb, 0.5);
+finalCol = float4(col, bufferB.eval((uv) * screen.zw + screen.xy).a);
+}
+float4 vhsOverlay = vhsTex.eval((uv) * vhsTexSize);
+finalCol.rgb = mix(finalCol.rgb, finalCol.rgb * vhsOverlay.rgb, vhsTexOpacity);
+gl_FragColor = finalCol;
+}
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+
+pass2();
+
+
+
+return amColor;
+}

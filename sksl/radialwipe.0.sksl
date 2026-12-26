@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float offset;
+uniform float start;
+uniform float end;
+uniform float2 centerPoint;
+uniform float feather;
+uniform float reverse;
+uniform float direction;
+uniform float repeatCount;
+
+
+        float2 project(float2 a, float2 b) {
+            return (dot(a,b)/dot(b,b)) * b;
+        }
+
+        const float twopi = 6.2831853072;
+
+        half4 main(float2 coord) {
+            float2 st = AcLayerNorm(coord);
+            st.y = 1. - st.y;
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+            st -= centerPoint / 1200.0;
+
+            float adjProgress = (direction==1) ? 360.0-progress : progress;
+
+            float start = 0.0;
+            float end = adjProgress;
+
+            end -= 180.0;
+            end *= (360.0+feather)/360.0;
+            end += 180.0;
+
+            float offsetRad = (offset-90.0+(direction==2?end/2.0/repeatCount:0.0)) * 0.0174533;
+            float2x2 offsetRot = float2x2(cos(offsetRad),-sin(offsetRad),sin(offsetRad),cos(offsetRad));
+
+            st *= offsetRot;
+
+            float adjFeather = max(0.01,feather * 0.0174533);
+            float halfFeather = adjFeather / 2.0;
+
+            float startRad = start * 0.0174533;
+            float endRad= end * 0.0174533;
+
+            float a = atan(st.y,st.x) + 3.14159;
+
+            a = mod(a * repeatCount,twopi);
+
+            float p0 = smoothstep(adjFeather,0.0,a);
+            float p1 = smoothstep(endRad-halfFeather,endRad+halfFeather,a); // a<adjFeather?a+twopi:
+            float p2 = smoothstep(endRad-twopi+halfFeather,endRad-twopi-halfFeather,a); // a<adjFeather?a+twopi:
+            float pp = adjProgress<=0.0001?1.0:adjProgress>=359.999?0.0:min(1.0,p1+p0-p2);
+            if( direction==1 ) {
+                pp = 1.0-pp;
+            }
+            return image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy)*pp;
+        }
+
+    

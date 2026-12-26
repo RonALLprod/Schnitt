@@ -1,0 +1,81 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float wipe_percent;
+uniform float mode;
+uniform float edge_softness;
+uniform float angle;
+uniform float frequency;
+uniform float rel_width;
+uniform float rel_width_pre;
+uniform float shift_x;
+uniform float shift_y;
+uniform float grad_add;
+uniform float grad_angle;
+uniform float size_grad;
+uniform float4 fill_color;
+uniform float fill_alpha;
+float2x2 rot(float a){ float c=cos(a), s=sin(a); return float2x2(c,-s,s,c); }
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 shiftUV = float2(shift_x / max(acScreenSize.x,1.0), shift_y / max(acScreenSize.y,1.0));
+uv += shiftUV;
+float ang = radians(angle);
+float freq = max(frequency, 0.0001);
+float2 preScale = float2(rel_width_pre, 1.0);
+float2 p = uv * preScale;
+p = rot(ang) * p;
+float2 postScale = float2(rel_width, 1.0);
+p *= postScale;
+float2 g = p * freq;
+float2 f = fract(g) - 0.5;
+float d = max(abs(f.x), abs(f.y));
+float s = clamp(wipe_percent/100.0, 0.0, 1.0) * 0.5;
+if (float(mode) > 1.5) {
+s = 0.5 - s;
+}
+float es = max(edge_softness, 0.0);
+float gAng = radians(grad_angle);
+float2 gdir = normalize(float2(cos(gAng), sin(gAng)));
+float grad = dot(uv - 0.5, gdir) * (1.0 / 0.7071067811865476);
+float sBias = s + grad_add * grad;
+float2 res = acScreenSize;
+float2 uvC = (AcScreenNorm(coord) * res - 0.5 * res) / min(res.x, res.y);
+float rad = clamp(length(uvC) * 2.0, 0.0, 1.0);
+float sRadial = (rad - 0.5) * 2.0 * size_grad;
+float sAll = sBias + sRadial;
+float t = d - sAll;
+float inside = 1.0 - smoothstep(-es, es, t);
+float4 src = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 revealed = float4(src.rgb * src.a, src.a) * inside;
+half4 fill = float4(fill_color.rgb * fill_alpha, fill_alpha) * (1.0 - inside);
+return revealed + fill;
+}

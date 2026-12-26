@@ -1,0 +1,357 @@
+#version 300
+bool amIsInf(float x) { return abs(x) > 3.0e38; }
+bool amIsNan(float x) { return !(x == x); }
+bool2 amIsInf(float2 x) { return greaterThan(abs(x), float2(3.0e38)); }
+bool2 amIsNan(float2 x) { return notEqual(x, x); }
+bool3 amIsInf(float3 x) { return greaterThan(abs(x), float3(3.0e38)); }
+bool3 amIsNan(float3 x) { return notEqual(x, x); }
+bool4 amIsInf(float4 x) { return greaterThan(abs(x), float4(3.0e38)); }
+bool4 amIsNan(float4 x) { return notEqual(x, x); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float width;
+uniform float height;
+uniform float depth;
+uniform float smoothing;
+uniform float3 position;
+uniform float scale;
+uniform float shadingType;
+uniform float lightIntensity;
+uniform float shine;
+uniform float spec;
+uniform float ambient;
+uniform float4 lightColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float mirror;
+uniform float texStretch;
+uniform float texRepeatX;
+uniform float texRepeatY;
+uniform float texAngle;
+uniform float texCrop;
+uniform float texTwirl;
+uniform float2 texOffset;
+uniform float MAX_ITER;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre a camada PRÉ-multiplicada (a textura do AM é assim): os 4 pixels em volta,
+// presos à borda como o CLAMP_TO_EDGE.
+float4 camadaNoPonto(float2 uv) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 q = uv * float2(T) - 0.5;
+    float2 i = floor(q);
+    float2 f = q - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado.
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM em cor reta (a mesma conta do `am-ring.xml`, de onde veio). O comum (cor ≤ alfa) é
+// só dividir. Mas o brilho especular do AM cai também onde a camada é transparente: sai cor ACIMA do alfa (até cor
+// > 0 com alfa 0), luz que a composição dele SOMA ao que está atrás (`op·p + fundo·(1 − op·alfa)`), e a cor reta
+// não guarda isso. Aí este pixel leva junto o fundo dele: com o menor alfa `a` em que a cor reta
+// `s = fundo + (p − fundo·alfa)/a` cabe entre 0 e 1, a composição Normal do Nova, `s·a·op + fundo·(1 − a·op)`, dá o
+// mesmo `op·p + fundo·(1 − op·alfa)` do AM com QUALQUER opacidade da camada. Não cabe só quando a soma passa de 1
+// (`fundo + p − fundo·alfa`): com a opacidade cheia ela vira 1 lá e aqui; com menos, aqui sai um pouco mais escuro.
+float4 paraReta(half4 p) {
+    // Quem decide se a cor passou do alfa é o alvo de 8 bits do AM (um resto de conta abaixo de meio nível some lá).
+    half4 q = floor(p * 255.0 + 0.5) / 255.0;
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return p.a > 0.0 ? float4(min(p.rgb / p.a, float3(1.0)), p.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+// A volta da `acLayerToScreen`: UV da tela → UV do buffer da camada.
+float2 naCamada(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+// ------------------------------------------------------------------ a conta do AM, linha por linha
+
+
+// O `float4x4 invOrient` do AM (calculado no vértice): aqui, no começo do main.
+float4x4 invOrient;
+
+float4x4 rotationAxisAngle( half3 v, float angle )
+{
+    float s = sin( angle );
+    float c = cos( angle );
+    float ic = 1.0 - c;
+
+    return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                 v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                 v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                 0.0,                0.0,                0.0,                1.0 );
+}
+
+// O `main` do shader de vértice do AM.
+float4x4 orientacaoDoVertice() {
+    half3 r = rotate * 0.0174533;
+    float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+    float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+    float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+    return orient * rz * rx * ry;
+}
+
+float sdBox( half3 p, half3 b )
+{
+  half3 d = abs(p) - b;
+  return length(max(d,0.0))
+         + min(max(d.x,max(d.y,d.z)),0.0);
+}
+
+float dist(half3 p) {
+    float d = 100000000.0;
+
+    p = p-(position/100.);
+    p = (float4(p,1.) * invOrient).xyz;
+
+    d = min(d,sdBox(p,float3(width-smoothing,height-smoothing,depth-smoothing))-smoothing);
+    return d;
+}
+
+float march(half3 ro, half3 rd) {
+    float d = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(MAX_ITER))) break; 
+        half3 p = ro + rd*d;
+        float dd = dist(p);
+        d += dd;
+        if( dd < 0.00001 || d > 1000.0 ) break;
+    }
+    return d;
+}
+
+float4x4 vecToVec( half3 from, half3 to ) {
+    half3 w = cross(normalize(from),normalize(to));
+    half3 axis = normalize(w);
+    float angle = asin(length(w));
+    return rotationAxisAngle(axis,angle);
+}
+
+float3 calcNormal(half3 p) {
+    float d = dist(p);
+    float2 e = float2(.01,0.);
+    return normalize(d - float3(
+        dist(p-e.xyy),
+        dist(p-e.yxy),
+        dist(p-e.yyx)));
+}
+
+float lighting(half3 p, half3 n) {
+    half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+    half3 l = normalize(lightPos-p);
+    return dot(n,l);
+}
+
+float directionalLighting(half3 p, half3 n) {
+    half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+    half3 l = normalize(lightPos);
+    return dot(n,l);
+}
+
+float4 applyShading(half4 texColor, half3 p, half3 n, float d ) {
+    half4 result = float4(0.);
+    float a = smoothstep(30.0,9.,d);
+    a *= smoothstep(0.3,0.2,n.z);
+    if( shadingType == 0 ) {                // Flat
+        result = texColor * a;
+    } else if( shadingType == 1 ) {         // Point Light
+        float l = lighting(p,n);
+        half3 tc = texColor.rgb;
+        half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+        surface *= lightIntensity;
+        float s = pow(l,spec);
+        surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+        result = float4(surface, texColor.a) * a;
+    } else if( shadingType == 2 ) {         // Directonal Light
+        float l = directionalLighting(p,n);
+        half3 tc = texColor.rgb;
+        half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+        surface *= lightIntensity;
+        float s = pow(l,spec);
+        surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+        result = float4(surface, texColor.a) * a;
+    } else if( shadingType == 3 ) {         // Depth Map
+        float ds = max(max(width,height),depth)*2.5;
+        float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+        result = float4( dd,dd,dd, 1. ) * a;
+    } else if( shadingType == 4 ) {         // Normal Map
+        result = float4( (n/2.)+0.5, 1. ) * a;
+    } else if( shadingType == 5 ) {         // Normal * Depth
+        float ds = max(max(width,height),depth)*2.5;
+        float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+        result = float4( ((n/2.)+0.5)*dd, 1. ) * a;
+    }
+
+    return result;
+}
+
+float2 mapTexture( float2 texCoord ) {
+    float texRad = texAngle * 0.0174533;
+    float texCos = cos(texRad);
+    float texSin = sin(texRad);
+    float2x2 texRot = float2x2( texCos, -texSin, texSin, texCos );
+
+    float texTwirlRad = texTwirl * 0.0174533;
+    float texTwirlCos = cos(texTwirlRad);
+    float texTwirlSin = sin(texTwirlRad);
+    float2x2 texTwirlRot = float2x2( texTwirlCos, -texTwirlSin, texTwirlSin, texTwirlCos );
+
+    float2 texScaleVec = float2(1./texRepeatX,1./texRepeatY);
+
+    texCoord *= texRot;
+
+    texCoord += texOffset / 1000.0;
+    texCoord /= texScaleVec;
+    if (mirror > 0.5) {
+        texCoord = abs(mod(texCoord,2.0)-1.0);
+    } else {
+        texCoord = mod(texCoord, 1.);
+    }
+
+    texCoord -= 0.5;
+    // O `acScreenSize` do AM (a tela em px da cena) é o `acScreenSize`.
+    texCoord = texCoord * (1.-5./acScreenSize);
+    texCoord *= texCrop;
+    texCoord *= texTwirlRot;
+    texCoord += 0.5;
+    return texCoord;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+    invOrient = orientacaoDoVertice();
+
+    // O `AcLayerNorm(coord)` do AM: o pixel na tela levado à coordenada da camada (o retângulo do conteúdo de 0 a 1,
+    // com o meio no meio do buffer), com o Y para CIMA como o do AM (a ponte do Túnel (AM)).
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 AcLayerNorm(coord)Am = 0.5 + (naCamada(acTela(AcScreenNorm(coord))) - 0.5) * acScreenSize / conteudo;
+    AcLayerNorm(coord)Am.y = 1.0 - AcLayerNorm(coord)Am.y;
+
+    float2 st = AcLayerNorm(coord)Am;
+    st -= 0.5;
+    st.x *= acLayerSize.x/acLayerSize.y;
+
+    st /= scale;
+
+    half3 ro = float3(0., 1., -1.);
+    half3 rd = normalize(float3(st, 1.));
+
+    float d = march(ro,rd);
+    half3 p = ro + rd * d;
+
+    half3 n = calcNormal(p);
+    half3 nn = n;
+
+    float4 localCoord = float4(p-(position/100.), 1.);
+    n = (float4(n,0.) * invOrient).xyz;
+    localCoord *= invOrient;
+    float4 pp = localCoord;
+
+    if (texStretch > 0.5) {
+        pp /= float4(width,height,depth,1.);
+    }
+
+    float2 texCoord;
+    float a;
+    if( n.x > 0.5 ) {
+        texCoord = ((pp.zy+1.)/2.);
+        a = height<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+    } else if ( n.x < -0.5 ) {
+        texCoord = ((pp.zy+1.)/2.);
+        texCoord.x = 1.-texCoord.x;
+        a = height<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+    } else if ( n.y > 0.5 ) {
+        texCoord = ((pp.xz+1.)/2.);
+        a = width<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+    } else if ( n.y < -0.5 ) {
+        texCoord = 1.-((pp.xz+1.)/2.);
+        texCoord.x = 1.-texCoord.x;
+        a = width<0.0105 || depth<0.0105 ? 0.0 : 1.0;
+    } else if ( n.z > 0.5 ) {
+        texCoord = (pp.xy+1.)/2.;
+        texCoord.x = 1.-texCoord.x;
+        a = width<0.0105 || height<0.0105 ? 0.0 : 1.0;
+    } else if ( n.z < -0.5 ) {
+        texCoord = (pp.xy+1.)/2.;
+        a = width<0.0105 || height<0.0105 ? 0.0 : 1.0;
+    } else {
+        texCoord = float2(0.,0.);
+        a = 1.0;
+    }
+
+    texCoord = mapTexture(texCoord);
+
+    // O `image.eval(((float3(texCoord, 1.0) * acLayerToScreen).xy) * screen.zw + screen.xy)` do AM: a coordenada da camada
+    // levada ao buffer (o Y volta para baixo) e, na tela, pela `acLayerToScreen` (sem a divisão da perspectiva
+    // quando ela é afim, como a matriz do AM); no filho de grupo, a própria UV do buffer.
+    float2 b = 0.5 + (float2(texCoord.x, 1.0 - texCoord.y) - 0.5) * conteudo / acScreenSize;
+    float2 naTela = b;
+    if (acLayerToScreen == float3x3(1.0)) {
+        half3 c = acLayerToScreen * float3(b, 1.0);
+        bool afim = acLayerToScreen[0].z == 0.0 && acLayerToScreen[1].z == 0.0 && acLayerToScreen[2].z == 1.0;
+        naTela = afim ? c.xy : c.xy / c.z;
+    }
+    bool foraDaConta = any(amIsInf(naTela)) || any(amIsNan(naTela));
+    float4 texColor = foraDaConta ? preMultiplicada(image.eval((naTela) * screen.zw + screen.xy)) : camadaNoPonto(naTela);
+
+    // A saída do AM é pré-multiplicada, num alvo de 8 bits (que corta abaixo de 0 e acima de 1); aqui ela volta reta,
+    // com a luz acima do alfa levada pelo fundo (`paraReta`).
+    return paraReta(clamp(applyShading(texColor, p, nn, d) * a, 0.0, 1.0));
+}
+    

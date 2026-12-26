@@ -1,0 +1,78 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float holoEvolution;
+uniform float holoAnimate;
+uniform float holoSpeed;
+uniform float holoDisplace;
+uniform float holoDisplaceFreq;
+uniform float holoHorizon;
+uniform float holoFov;
+uniform float holoFovSwing;
+uniform float holoScale;
+uniform float holoGridDensity;
+uniform float holoWobble;
+uniform float4 holoColor;
+uniform float gmMix;
+uniform float gmClip;
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float time = (holoEvolution + ((holoAnimate > 0.5) ? amTime * holoSpeed : 0.0));
+float2 uv = 0.5 * (2. * fragCoord.xy - float3(acScreenSize, 1.0).xy) / float3(acScreenSize, 1.0).y;
+float displaceAmp = holoDisplace;
+float displaceFreq = holoDisplaceFreq;
+uv += float2(displaceAmp * sin(time + uv.x * displaceFreq));
+float horizon = holoHorizon * cos(time);
+float fov = holoFov + holoFovSwing * sin(time);
+float scaling = holoScale;
+float3 p = float3(uv.x, fov, uv.y - horizon);
+float2 s = float2(p.x/p.z, p.y/p.z) * scaling;
+float oscFreq = 12.;
+float oscAmp = holoWobble;
+s += float2(oscAmp * sin(time + s.x * oscFreq));
+float color = max(
+smoothstep(0.2, 0.8, 1. - pow(sin(s.y * holoGridDensity), 0.28)),
+smoothstep(0.2, 0.8, 1. - pow(sin(s.x * holoGridDensity), 0.28))
+);
+color *= p.z * p.z * 10.0;
+fragColor = float4(holoColor.rgb * color, 1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}

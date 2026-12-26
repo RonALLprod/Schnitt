@@ -1,0 +1,169 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float maskToLayer;
+float2 amCoord;
+
+const float PI = 3.14159265;
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`), com os pesos tirados um do outro por
+// multiplicação e duas amostras juntas numa leitura (a posição entre elas pelo peso), como no AM:
+// sigma = lado ÷ 2,146 (a ponta fica em 10 % do centro).
+
+float4 desfocar_downImg(float2 passo, float lado) {
+    if (strength <= 0.0) return float4(0.0);
+    float sigma = lado / 2.14596602;
+     half3 g;
+    g.x = 1.0 / (sqrt(2.0 * PI) * sigma);
+    g.y = exp(-0.5 / (sigma * sigma));
+    g.z = g.y * g.y;
+    float4 soma = half4(0.0) * g.x;
+     float total = g.x;
+    for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= lado)) break; 
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p0 = g.x;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p1 = g.x;
+        float par = p0 + p1;
+        float d = (i * p0 + (i + 1.0) * p1) / par;
+        soma += half4(0.0) * par;
+        soma += half4(0.0) * par;
+    }
+    return soma / total;
+}
+
+float4 desfocar_blurH(float2 passo, float lado) {
+    if (strength <= 0.0) return float4(0.0);
+    float sigma = lado / 2.14596602;
+     half3 g;
+    g.x = 1.0 / (sqrt(2.0 * PI) * sigma);
+    g.y = exp(-0.5 / (sigma * sigma));
+    g.z = g.y * g.y;
+    float4 soma = half4(0.0) * g.x;
+     float total = g.x;
+    for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= lado)) break; 
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p0 = g.x;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p1 = g.x;
+        float par = p0 + p1;
+        float d = (i * p0 + (i + 1.0) * p1) / par;
+        soma += half4(0.0) * par;
+        soma += half4(0.0) * par;
+    }
+    return soma / total;
+}
+
+
+// O meio-lado do desfoque de dentro: Intensidade · 1,14 / 24 da diagonal da imagem cheia.
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// Um rastro num eixo: de −dist/2 a +dist/2 em fração da imagem (sem a primeira ponta), cada amostra
+// por baixo das que estão mais perto do centro. `projeto` = o lado da composição neste eixo.
+
+float4 rastro_pre(float2 eixo, float projeto) {
+    float texel = 1.0 / projeto;
+    float dist = strength * 0.05;
+    int n = int(clamp(dist / texel, 1.01, 100.01));
+    half4 c = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < n)) break; 
+        float d = dist * (float(i) / float(n - 1) - 0.5);
+        float4 a = half4(0.0);
+        if (d < 0.0) {
+            c = c * (1.0 - a.a) + a;
+        } else {
+            c = a * (1.0 - c.a) + c;
+        }
+    }
+    return c;
+}
+
+float4 rastro_hstreak(float2 eixo, float projeto) {
+    float texel = 1.0 / projeto;
+    float dist = strength * 0.05;
+    int n = int(clamp(dist / texel, 1.01, 100.01));
+    half4 c = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < n)) break; 
+        float d = dist * (float(i) / float(n - 1) - 0.5);
+        float4 a = half4(0.0);
+        if (d < 0.0) {
+            c = c * (1.0 - a.a) + a;
+        } else {
+            c = a * (1.0 - c.a) + c;
+        }
+    }
+    return c;
+}
+
+
+float4 sobre(half4 baixo, half4 cima) {
+    return baixo * (1.0 - cima.a) + cima;
+}
+
+// Uma passada: o rastro horizontal e o vertical de `img`, por baixo da camada.
+
+float4 rastros_pre() {
+    // O tamanho da composição (o `acScreenSize` do AM): o buffer na escala da exportação.
+    float2 projeto = acPreviewSize / (acLayerSize.x / max(screen.zw.x, 1.0));
+    float cima = 0 == 1 ? 1.0 : -1.0;
+    half4 cx = rastro_pre( float2(1.0, 0.0), projeto.x);
+    half4 cy = rastro_pre( float2(0.0, cima), projeto.y);
+    return sobre(sobre(cx, cy), half4(0.0));
+}
+
+float4 rastros_hstreak() {
+    // O tamanho da composição (o `acScreenSize` do AM): o buffer na escala da exportação.
+    float2 projeto = acPreviewSize / (acLayerSize.x / max(screen.zw.x, 1.0));
+    float cima = 0 == 1 ? 1.0 : -1.0;
+    half4 cx = rastro_hstreak( float2(1.0, 0.0), projeto.x);
+    half4 cy = rastro_hstreak( float2(0.0, cima), projeto.y);
+    return sobre(sobre(cx, cy), half4(0.0));
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        float4 c = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return float4(c.rgb * c.a, c.a);
+        return half4(0.0);
+    
+}

@@ -1,0 +1,267 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float orbitYaw;
+uniform float orbitPitch;
+uniform float cameraDistance;
+uniform float cameraHeight;
+uniform float targetHeight;
+uniform float fieldOfView;
+uniform float cameraRoll;
+uniform float panX;
+uniform float evolution;
+uniform float autoMotion;
+uniform float motionSpeed;
+uniform float travelSpeed;
+uniform float waveHeight;
+uniform float waveChoppy;
+uniform float waveFrequency;
+uniform float waveScale;
+uniform float waveStretch;
+uniform float4 deepColor;
+uniform float4 waterColor;
+uniform float4 skyHorizon;
+uniform float4 skyZenith;
+uniform float reflection;
+uniform float fogAmount;
+uniform float lightAzimuth;
+uniform float lightElevation;
+uniform float specularStrength;
+uniform float sunGlow;
+uniform float exposure;
+uniform float toneGamma;
+uniform float quality;
+uniform float normalDetail;
+uniform float mixAmount;
+uniform float clipToLayer;
+float2x2 gmOctaveMatrix(){
+return float2x2(1.6, 1.2, -1.2, 1.6);
+}
+float gmHash(float2 p){
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float gmNoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+float2 u = f * f * (3.0 - 2.0 * f);
+return -1.0 + 2.0 * mix(
+mix(gmHash(i), gmHash(i + float2(1.0, 0.0)), u.x),
+mix(gmHash(i + float2(0.0, 1.0)), gmHash(i + float2(1.0, 1.0)), u.x),
+u.y
+);
+}
+float gmSeaOctave(float2 uv, float choppy){
+uv += gmNoise(uv);
+float2 wave = 1.0 - abs(sin(uv));
+float2 swell = abs(cos(uv));
+wave = mix(wave, swell, wave);
+return pow(max(1.0 - pow(max(wave.x * wave.y, 0.0), 0.65), 0.0), choppy);
+}
+float gmMapOcean(half3 p, float seaTime, int geometrySteps){
+float frequency = waveFrequency;
+float amplitude = waveHeight;
+float choppy = waveChoppy;
+float2 uv = p.xz * waveScale;
+uv.x *= waveStretch;
+float h = 0.0;
+for(int i = 0; i < 3; i++){
+if(i >= geometrySteps) break;
+float d = gmSeaOctave((uv + float2(seaTime)) * frequency, choppy);
+d += gmSeaOctave((uv - float2(seaTime)) * frequency, choppy);
+h += d * amplitude;
+uv = gmOctaveMatrix() * uv;
+frequency *= 1.9;
+amplitude *= 0.22;
+choppy = mix(choppy, 1.0, 0.2);
+}
+return p.y - h;
+}
+float gmMapDetailed(half3 p, float seaTime, int detailSteps){
+float frequency = waveFrequency;
+float amplitude = waveHeight;
+float choppy = waveChoppy;
+float2 uv = p.xz * waveScale;
+uv.x *= waveStretch;
+float h = 0.0;
+for(int i = 0; i < 5; i++){
+if(i >= detailSteps) break;
+float d = gmSeaOctave((uv + float2(seaTime)) * frequency, choppy);
+d += gmSeaOctave((uv - float2(seaTime)) * frequency, choppy);
+h += d * amplitude;
+uv = gmOctaveMatrix() * uv;
+frequency *= 1.9;
+amplitude *= 0.22;
+choppy = mix(choppy, 1.0, 0.2);
+}
+return p.y - h;
+}
+float3 gmSkyColor(float3 direction, float3 lightDirection){
+float skyHeight = clamp(direction.y * 0.5 + 0.5, 0.0, 1.0);
+half3 sky = mix(skyHorizon.rgb, skyZenith.rgb, pow(skyHeight, 0.65));
+float sun = pow(max(dot(direction, lightDirection), 0.0), 180.0);
+float halo = pow(max(dot(direction, lightDirection), 0.0), 12.0);
+sky += float3(1.0, 0.78, 0.46) * (sun * 1.4 + halo * 0.12) * sunGlow;
+return sky;
+}
+float gmDiffuse(half3 normal, float3 lightDirection, float power){
+return pow(max(dot(normal, lightDirection) * 0.4 + 0.6, 0.0), power);
+}
+float gmSpecular(half3 normal, float3 lightDirection, float3 eyeDirection, float shine){
+float normalization = (shine + 8.0) / (3.14159265359 * 8.0);
+return pow(max(dot(reflect(eyeDirection, normal), lightDirection), 0.0), shine) * normalization;
+}
+float3 gmNormal(half3 p, float epsilon, float seaTime, int detailSteps){
+float center = gmMapDetailed(p, seaTime, detailSteps);
+half3 normal;
+normal.x = gmMapDetailed(float3(p.x + epsilon, p.y, p.z), seaTime, detailSteps) - center;
+normal.z = gmMapDetailed(float3(p.x, p.y, p.z + epsilon), seaTime, detailSteps) - center;
+normal.y = epsilon;
+return normalize(normal);
+}
+float gmTraceOcean(
+half3 origin,
+float3 direction,
+float seaTime,
+int traceSteps,
+int geometrySteps,
+out half3 hitPoint
+){
+float nearDistance = 0.0;
+float farDistance = 350.0;
+float nearHeight = gmMapOcean(origin, seaTime, geometrySteps);
+float farHeight = gmMapOcean(origin + direction * farDistance, seaTime, geometrySteps);
+if(farHeight > 0.0){
+hitPoint = origin + direction * farDistance;
+return -1.0;
+}
+float distanceValue = 0.0;
+for(int i = 0; i < 20; i++){
+if(i >= traceSteps) break;
+float denominator = nearHeight - farHeight;
+float ratio = abs(denominator) > 0.00001 ? nearHeight / denominator : 0.5;
+distanceValue = mix(nearDistance, farDistance, clamp(ratio, 0.0, 1.0));
+hitPoint = origin + direction * distanceValue;
+float middleHeight = gmMapOcean(hitPoint, seaTime, geometrySteps);
+if(middleHeight < 0.0){
+farDistance = distanceValue;
+farHeight = middleHeight;
+}else{
+nearDistance = distanceValue;
+nearHeight = middleHeight;
+}
+if(abs(middleHeight) < 0.001) break;
+}
+return distanceValue;
+}
+float3 gmSeaColor(
+half3 p,
+half3 normal,
+float3 lightDirection,
+float3 eyeDirection,
+half3 distanceVector
+){
+float fresnel = clamp(1.0 - dot(normal, -eyeDirection), 0.0, 1.0);
+fresnel = min(fresnel * fresnel * fresnel, 0.65) * reflection;
+half3 reflected = gmSkyColor(reflect(eyeDirection, normal), lightDirection);
+half3 refracted = deepColor.rgb + gmDiffuse(normal, lightDirection, 80.0) * waterColor.rgb * 0.12;
+half3 color = mix(refracted, reflected, clamp(fresnel, 0.0, 1.0));
+float distanceSquared = max(dot(distanceVector, distanceVector), 0.0001);
+float attenuation = max(1.0 - distanceSquared * 0.001, 0.0);
+color += waterColor.rgb * (p.y - waveHeight) * 0.18 * attenuation;
+float shine = max(12.0, 520.0 * inversesqrt(distanceSquared));
+color += float3(gmSpecular(normal, lightDirection, eyeDirection, shine)) * specularStrength;
+return max(color, float3(0.0));
+}
+half4 main(float2 coord){
+float4 source = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+int traceSteps = 10;
+int geometrySteps = 2;
+int detailSteps = 3;
+if(quality == 0){
+traceSteps = 10;
+geometrySteps = 2;
+detailSteps = 3;
+}else if(quality == 1){
+traceSteps = 14;
+geometrySteps = 2;
+detailSteps = 4;
+}else if(quality == 2){
+traceSteps = 20;
+geometrySteps = 3;
+detailSteps = 5;
+}
+float animationTime = evolution;
+if (autoMotion > 0.5) animationTime += amTime * motionSpeed;
+float seaTime = 1.0 + animationTime;
+float travel = animationTime * travelSpeed;
+float cosPitch = cos(orbitPitch);
+half3 target = float3(panX, targetHeight, travel);
+half3 origin = target + float3(
+sin(orbitYaw) * cosPitch * cameraDistance,
+cameraHeight + sin(orbitPitch) * cameraDistance,
+cos(orbitYaw) * cosPitch * cameraDistance
+);
+origin.y = max(origin.y, waveHeight + 0.18);
+half3 front = normalize(target - origin);
+half3 right = normalize(cross(front, float3(0.0, 1.0, 0.0)));
+half3 up = normalize(cross(right, front));
+half3 rolledRight = right * cos(cameraRoll) + up * sin(cameraRoll);
+half3 rolledUp = -right * sin(cameraRoll) + up * cos(cameraRoll);
+float2 screen = AcScreenNorm(coord) * 2.0 - 1.0;
+screen.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+float fovRadians = clamp(radians(fieldOfView), 0.35, 1.75);
+float focalLength = 1.0 / tan(fovRadians * 0.5);
+float3 direction = normalize(front * focalLength + rolledRight * screen.x + rolledUp * screen.y);
+float3 lightDirection = normalize(float3(
+cos(lightElevation) * cos(lightAzimuth),
+sin(lightElevation),
+cos(lightElevation) * sin(lightAzimuth)
+));
+half3 hitPoint;
+float hitDistance = gmTraceOcean(origin, direction, seaTime, traceSteps, geometrySteps, hitPoint);
+half3 color = gmSkyColor(direction, lightDirection);
+if(hitDistance >= 0.0){
+half3 distanceVector = hitPoint - origin;
+float distanceSquared = dot(distanceVector, distanceVector);
+float epsilon = max(0.0015, distanceSquared * (0.075 / max(acScreenSize.x, 1.0)) * normalDetail);
+half3 normal = gmNormal(hitPoint, epsilon, seaTime, detailSteps);
+half3 water = gmSeaColor(hitPoint, normal, lightDirection, direction, distanceVector);
+float horizonMask = pow(1.0 - smoothstep(-0.035, 0.025, direction.y), 0.22);
+float distanceFog = 1.0 - exp(-hitDistance * 0.012 * fogAmount);
+water = mix(water, skyHorizon.rgb, clamp(distanceFog, 0.0, 0.88));
+color = mix(color, water, horizonMask);
+}
+color = pow(max(color * exposure, float3(0.0)), float3(toneGamma));
+color = clamp(color, 0.0, 1.0);
+half3 mixedColor = mix(source.rgb, color, mixAmount);
+float outputAlpha = (clipToLayer > 0.5) ? source.a : 1.0;
+return float4(mixedColor * outputAlpha, outputAlpha);
+}

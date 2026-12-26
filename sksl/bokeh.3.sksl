@@ -1,0 +1,204 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader focusMap;
+uniform float2 focusMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float blades;
+uniform float roundness;
+uniform float rotation;
+uniform float rim;
+uniform float cateye;
+uniform float chroma;
+uniform float boost;
+uniform float cut;
+uniform float useMap;
+uniform float focusDistance;
+uniform float nearFar;
+uniform float quality;
+uniform shader prep;
+uniform shader prep2;
+float2 amCoord;
+
+
+const float PI = 3.14159265;
+const float ANGULO_AUREO = 2.39996323;   // espiral de girassol: cobertura uniforme com qualquer contagem
+const half3  LUMA = float3(0.2126, 0.7152, 0.0722);
+const int   MAX_AMOSTRAS = 72;
+
+// A separação de profundidade (0..1) que já conta como "totalmente fora de foco"
+// — a mesma constante e o mesmo raciocínio do depth-map.xml e do lens-blur.
+const float FAIXA_DE_QUEDA = 0.3;
+
+const float2 CANTOS[4] = float2[4](
+    float2(-1.0, -1.0), float2(1.0, -1.0), float2(-1.0, 1.0), float2(1.0, 1.0)
+);
+
+float2 paraUv(float2 v) { return float2(v.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), v.y); }
+
+float3 srgbParaLinear(half3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), c));
+}
+float3 linearParaSrgb(half3 c) {
+    c = max(c, float3(0.0));
+    return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), c));
+}
+
+/**
+ * O raio (círculo de confusão) naquele ponto, já contando o mapa de profundidade.
+ *
+ * O mapa entra como MULTIPLICADOR: o slider de raio segue sendo o mestre e o mapa
+ * só decide onde ele vale. `profundidade - focusDistance` é o mesmo termo do
+ * depth-map.xml: o plano escolhido fica nítido e quem se afasta dele (para
+ * qualquer lado) desfoca. `nearFar` dá mais desfoque de um lado (frente) que do
+ * outro (fundo) — 1,0 é simétrico.
+ */
+float raioEm(float2 uv) {
+    if (useMap <= 0.0) return radius;
+    float profundidade = dot(focusMap.eval((uv) * focusMapSize).rgb, LUMA);
+    float dir = profundidade - focusDistance;                 // >0 = mais perto (branco = perto)
+    float queda = clamp(abs(dir) / FAIXA_DE_QUEDA, 0.0, 1.0);
+    float lado = dir >= 0.0 ? nearFar : (2.0 - nearFar);
+    return radius * mix(1.0, queda * lado, useMap);
+}
+
+/** O raio da abertura no ângulo `a`, para `n` lâminas retas (1 no vértice). */
+float poligono(float a, float n) {
+    float seg = (2.0 * PI) / n;
+    float x = mod(a, seg) - seg * 0.5;
+    return cos(seg * 0.5) / max(cos(x), 1e-3);
+}
+
+/**
+ * Cat-eye (vinheta óptica): perto da borda do quadro, espreme a abertura na
+ * direção RADIAL (a que aponta para o centro), o que deixa o disco em forma de
+ * amêndoa com o eixo longo tangencial — o recorte que uma lente de verdade faz.
+ */
+float2 catEye(float2 off, float2 uv) {
+    if (cateye <= 0.0) return off;
+    float2 fc = uv - 0.5; fc.x *= (acPreviewSize.x / max(acPreviewSize.y, 1.0));
+    float dcentro = length(fc);
+    if (dcentro < 1e-4) return off;
+    float rc = clamp(dcentro / 0.72, 0.0, 1.0);               // 0 no centro, ~1 no canto
+    float2 rad = fc / dcentro;
+    float compR = dot(off, rad);
+    float2 offR = compR * rad;
+    return (off - offR) + offR * mix(1.0, 1.0 - 0.7 * rc, cateye);
+}
+
+/** O peso de uma amostra pelo raio normalizado no disco (0 centro, 1 borda). */
+float pesoRim(float r) {
+    float borda = smoothstep(0.55, 1.0, r);
+    if (rim >= 0.0) return mix(1.0, 0.15 + 3.0 * borda, rim);     // bolha: borda forte
+    return mix(1.0, 0.5 + 1.2 * (1.0 - r), -rim);                 // creme: centro forte
+}
+
+int amostrasQ() { return quality == 0 ? 24 : (quality == 1 ? 48 : MAX_AMOSTRAS); }
+
+/**
+ * Baixa `tex` 2× por um filtro de caixa de 4 amostras em grade rotacionada — o
+ * mesmo do passe 0 (ver o comentário lá), só que a fonte já está em energia
+ * linear pré-multiplicada, então não há sRGB nem realce para refazer aqui.
+ */
+
+float4 caixaDaPiramide_prep(float2 uv) {
+    float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * 0.25;
+    half4 acc = float4(0.0);
+    for (int i = 0; i < 4; i++) acc += prep.eval((uv + CANTOS[i] * d) * screen.zw + screen.xy);
+    return acc * 0.25;
+}
+
+float4 caixaDaPiramide_prep2(float2 uv) {
+    float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * 0.25;
+    half4 acc = float4(0.0);
+    for (int i = 0; i < 4; i++) acc += prep2.eval((uv + CANTOS[i] * d) * screen.zw + screen.xy);
+    return acc * 0.25;
+}
+
+float4 caixaDaPiramide_prep3(float2 uv) {
+    float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * 0.25;
+    half4 acc = float4(0.0);
+    for (int i = 0; i < 4; i++) acc += half4(0.0);
+    return acc * 0.25;
+}
+
+
+/**
+ * Os quatro pesos da pirâmide para ESTE pixel de saída — ver "A PIRÂMIDE" no
+ * cabeçalho. `espacamento` é quanto uma amostra do gather precisa cobrir para
+ * não deixar buraco até a vizinha (cresce com o raio, encolhe com a
+ * quantidade de amostras); `nivel` converte isso em "quantos níveis de
+ * pirâmide (cada um o dobro do texel do anterior) cobrem essa distância".
+ * `w0..w3` somam sempre 1 e interpolam entre os dois níveis vizinhos — o
+ * mesmo formato de um mip trilinear, montado à mão porque este pool de
+ * buffers não gera mipmap.
+ */
+void pesosDaPiramide(float centroR, int taps, out float w0, out float w1, out float w2, out float w3) {
+    float espacamento = centroR * sqrt(PI / float(taps));
+    float texelBase = max((float2(1.0) / max(acLayerSize, float2(1.0))).y, 1e-6);
+    float nivel = clamp(log2(max(espacamento / texelBase, 1.0)), 0.0, 3.0);
+    // Quatro "tendas" de largura 1 centradas em 0, 1, 2 e 3 — a mesma B-spline
+    // linear por trechos de um mip trilinear. Somam exatamente 1 para
+    // qualquer `nivel` no intervalo (dá pra provar por caso: em 0, 1, 2, 3 e
+    // em qualquer ponto entre dois deles).
+    w0 = clamp(1.0 - nivel, 0.0, 1.0);
+    w1 = clamp(1.0 - abs(nivel - 1.0), 0.0, 1.0);
+    w2 = clamp(1.0 - abs(nivel - 2.0), 0.0, 1.0);
+    w3 = clamp(nivel - 2.0, 0.0, 1.0);
+}
+
+/** Rola o topo mantendo a COR (divide pela maior componente amaciada). */
+float suave(float x) {
+    const float k = 0.8;
+    return x <= k ? x : k + (1.0 - k) * (1.0 - exp(-(x - k) / (1.0 - k)));
+}
+float3 ombroCor(half3 c) {
+    float m = max(max(c.r, c.g), c.b);
+    if (m <= 1e-4) return c;
+    return c * (suave(m) / m);
+}
+
+float3 amostraLin(float2 uv) {
+    float4 b = half4(0.0);
+    return b.rgb / max(b.a, 1e-4);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+
+    // ---- Passe 0: prep (1/2). Baixa 2×, vai para linear, realça as luzes. ----
+     return caixaDaPiramide_prep2( uv); return half4(0.0); 
+}

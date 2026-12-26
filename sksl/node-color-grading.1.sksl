@@ -1,0 +1,142 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float editor;
+uniform float toneMapping;
+uniform float4 lift;
+uniform float4 gamma;
+uniform float4 gain;
+uniform float temperature;
+uniform float tint;
+uniform float exposure;
+uniform float4 colorFilter;
+uniform float hueShift;
+uniform float saturation;
+uniform float contrast;
+uniform float outputChannel;
+uniform float rRed;
+uniform float rGreen;
+uniform float rBlue;
+uniform float gRed;
+uniform float gGreen;
+uniform float gBlue;
+uniform float bRed;
+uniform float bGreen;
+uniform float bBlue;
+float2 amCoord;
+
+// O `_PostExposure` do Node, calculado na CPU como lá (`GradacaoDoNode.posExposicao`).
+
+
+// k/255 pelo mais perto, montado nos bits do float (ver `node-manga.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+float3 oitoBits3(half3 k) {
+    return float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+}
+
+float3 linear(half3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), c));
+}
+
+float3 srgb(half3 l) {
+    l = clamp(l, 0.0, 1.0);
+    return mix(l * 12.92, 1.055 * pow(l, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), l));
+}
+
+float3 bytesSrgb(half3 l) {
+    return floor(srgb(l) * 255.0 + 0.5);
+}
+
+
+float4 texelDePe_inputImg() {
+    ivec2 T = ivec2(acLayerSize);
+    ivec2 p = ivec2(min(floor(AcScreenNorm(amCoord) * float2(T)), float2(T) - 1.0));
+    if (0 != 1) p.y = T.y - 1 - p.y;
+    return image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+}
+
+float4 texelDePe_saidaRt() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 p = ivec2(min(floor(AcScreenNorm(amCoord) * float2(T)), float2(T) - 1.0));
+    if (0 != 1) p.y = T.y - 1 - p.y;
+    return half4(0.0);
+}
+
+
+// `NodeVideo/RenderCommand/color_grading`, conta por conta (o `_SourceTex` é o `camadaRt`, o `_Lut3D` a `gradacao`).
+// `_lut_space` = 0 (a LUT interna, em LogC), `_Lut3D_Params` = (1/33, 32), `_blend` = 1, sem a máscara interna.
+float4 colorGrading(float2 vs_TEXCOORD0) {
+    const float _blend = 1.0;
+    const float2 _Lut3D_Params = float2(1.0 / 33.0, 32.0);
+    float _PostExposure = gradacaoPosExposicao;
+    half4 u_xlat0;
+    half4 u_xlat1;
+    half4 u_xlat2;
+    float u_xlat20;
+    u_xlat0 = half4(0.0);
+    u_xlat2.xyz = u_xlat0.xyz * float3(5.55555582, 5.55555582, 5.55555582) + float3(0.0479959995, 0.0479959995, 0.0479959995);
+    u_xlat2.xyz = log2(u_xlat2.xyz);
+    u_xlat2.yzw = u_xlat2.xyz * float3(0.0734997839, 0.0734997839, 0.0734997839) + float3(0.386036009, 0.386036009, 0.386036009);
+    u_xlat2.yzw = clamp(u_xlat2.yzw, 0.0, 1.0);
+    u_xlat2.x = u_xlat0.w * _PostExposure;
+    u_xlat1 = u_xlat2.yzwx;
+    u_xlat2.xyz = u_xlat1.xyz * _Lut3D_Params.yyy;
+    u_xlat20 = _Lut3D_Params.x * 0.5;
+    u_xlat2.xyz = u_xlat2.xyz * _Lut3D_Params.xxx + float3(u_xlat20);
+    u_xlat2.xyz = texture(gradacao, u_xlat2.xyz).xyz;
+    u_xlat1.xyz = u_xlat2.xyz;
+    u_xlat1 = (-u_xlat0) + u_xlat1;
+    u_xlat1 = float4(_blend) * u_xlat1 + u_xlat0;
+    return u_xlat1;
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        // A camada como o RT dela no Node: a cor em luz linear vezes o alfa, de pé; a GPU guarda em sRGB.
+        half4 c = texelDePe_inputImg();
+        return float4(linear(c.rgb) * c.a, c.a);
+        return half4(0.0);
+    
+}

@@ -1,0 +1,277 @@
+#version 300
+bool amIsInf(float x) { return abs(x) > 3.0e38; }
+bool amIsNan(float x) { return !(x == x); }
+bool2 amIsInf(float2 x) { return greaterThan(abs(x), float2(3.0e38)); }
+bool2 amIsNan(float2 x) { return notEqual(x, x); }
+bool3 amIsInf(float3 x) { return greaterThan(abs(x), float3(3.0e38)); }
+bool3 amIsNan(float3 x) { return notEqual(x, x); }
+bool4 amIsInf(float4 x) { return greaterThan(abs(x), float4(3.0e38)); }
+bool4 amIsNan(float4 x) { return notEqual(x, x); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float angle;
+uniform float axis;
+uniform float2 pivot;
+uniform float crop;
+uniform float zdist;
+uniform float solid;
+uniform float4 solidColor;
+uniform float thickness;
+uniform float enableLight;
+uniform float lightIntensity;
+uniform float4 lightColor;
+uniform float shine;
+uniform float spec;
+uniform float ambient;
+uniform float2 lightDir;
+uniform float lightDepth;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre a camada PRÉ-multiplicada (a textura do AM é assim): os 4 pixels em volta,
+// presos à borda como o CLAMP_TO_EDGE.
+float4 camadaNoPonto(float2 uv) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 q = uv * float2(T) - 0.5;
+    float2 i = floor(q);
+    float2 f = q - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado.
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM em cor reta (a conta do `am-ring.xml`, a mesma da Caixa). O comum (cor ≤ alfa) é
+// só dividir. Onde o especular deixa a cor ACIMA do alfa (luz que a composição do AM soma ao fundo), este pixel leva
+// junto o fundo dele: com o menor alfa `a` em que a cor reta `s = fundo + (p − fundo·alfa)/a` cabe entre 0 e 1, a
+// composição Normal do Nova, `s·a·op + fundo·(1 − a·op)`, dá o mesmo `op·p + fundo·(1 − op·alfa)` do AM com
+// qualquer opacidade. Não cabe só quando a soma passa de 1 com a opacidade abaixo da cheia.
+float4 paraReta(half4 p) {
+    // Quem decide se a cor passou do alfa é o alvo de 8 bits do AM (um resto de conta abaixo de meio nível some lá).
+    half4 q = floor(p * 255.0 + 0.5) / 255.0;
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return p.a > 0.0 ? float4(min(p.rgb / p.a, float3(1.0)), p.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+// A volta da `acLayerToScreen`: UV da tela → UV do buffer da camada.
+float2 naCamada(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+// O `image.eval(((float3(uv, 1.0) * acLayerToScreen).xy) * screen.zw + screen.xy)` do AM: a coordenada da camada (Y para
+// cima) levada ao buffer (o Y volta para baixo) e, na tela, pela `acLayerToScreen` (sem a divisão da perspectiva
+// quando ela é afim, como a matriz do AM); no filho de grupo, a própria UV do buffer.
+float4 camadaDoAm(float2 uv) {
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 b = 0.5 + (float2(uv.x, 1.0 - uv.y) - 0.5) * conteudo / acScreenSize;
+    float2 naTela = b;
+    if (acLayerToScreen == float3x3(1.0)) {
+        half3 c = acLayerToScreen * float3(b, 1.0);
+        bool afim = acLayerToScreen[0].z == 0.0 && acLayerToScreen[1].z == 0.0 && acLayerToScreen[2].z == 1.0;
+        naTela = afim ? c.xy : c.xy / c.z;
+    }
+    bool foraDaConta = any(amIsInf(naTela)) || any(amIsNan(naTela));
+    return foraDaConta ? preMultiplicada(image.eval((naTela) * screen.zw + screen.xy)) : camadaNoPonto(naTela);
+}
+
+// ------------------------------------------------------------------ a conta do AM, na ordem dele
+
+// O raio contra a caixa no espaço dela (o `iBox` de Inigo Quilez que o AM usa): devolve a distância e o normal.
+float4 raioNaCaixa(half3 ro, half3 rd, float4x4 txx, float4x4 txi, half3 rad) {
+    half3 rdd = (txx*float4(rd,0.0)).xyz;
+    half3 roo = (txx*float4(ro,1.0)).xyz;
+
+    half3 m = 1.0/rdd;
+    half3 n = m*roo;
+    half3 k = abs(m)*rad;
+
+    half3 t1 = -n - k;
+    half3 t2 = -n + k;
+
+    float tN = max( max( t1.x, t1.y ), t1.z );
+    float tF = min( min( t2.x, t2.y ), t2.z );
+
+    if( tN > tF || tF < 0.0) return float4(-1.0);
+
+    half3 nor = -sign(rdd)*step(t1.yzx,t1.xyz)*step(t1.zxy,t1.xyz);
+    nor = (txi * float4(nor,0.0)).xyz;
+    return float4( tN, nor );
+}
+
+float4x4 rotationAxisAngle( half3 v, float angle )
+{
+    float s = sin( angle );
+    float c = cos( angle );
+    float ic = 1.0 - c;
+
+    return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                 v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                 v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                 0.0,                0.0,                0.0,                1.0 );
+}
+
+float4x4 transladar( half3 v )
+{
+    return float4x4( 1.0, 0.0, 0.0, 0.0,
+                 0.0, 1.0, 0.0, 0.0,
+                 0.0, 0.0, 1.0, 0.0,
+                 v.x, v.y, v.z, 1.0 );
+}
+
+// A `inverse` do AM: a de um giro + translação (o giro transposto, a translação por −dot).
+float4x4 inversaRigida( float4x4 m )
+{
+    return float4x4(
+        m[0][0], m[1][0], m[2][0], 0.0,
+        m[0][1], m[1][1], m[2][1], 0.0,
+        m[0][2], m[1][2], m[2][2], 0.0,
+        -dot(m[0].xyz,m[3].xyz),
+        -dot(m[1].xyz,m[3].xyz),
+        -dot(m[2].xyz,m[3].xyz),
+        1.0 );
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+    // O `AcLayerNorm(coord)` do AM: o pixel na tela levado à coordenada da camada (o retângulo do conteúdo de 0 a 1,
+    // com o meio no meio do buffer), com o Y para CIMA como o do AM (a ponte do Túnel (AM)).
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 AcLayerNorm(coord)Am = 0.5 + (naCamada(acTela(AcScreenNorm(coord))) - 0.5) * acScreenSize / conteudo;
+    AcLayerNorm(coord)Am.y = 1.0 - AcLayerNorm(coord)Am.y;
+
+    float2 st = AcLayerNorm(coord)Am;
+    st -= 0.5;
+
+    float width;
+    float height;
+    if( acLayerSize.x > acLayerSize.y ) {
+        width = acLayerSize.x/acLayerSize.y;
+        height = 1.0;
+        st.x *= acLayerSize.x/acLayerSize.y;
+    } else {
+        height = acLayerSize.y/acLayerSize.x;
+        width = 1.0;
+        st.y *= acLayerSize.y/acLayerSize.x;
+    }
+
+    float depth = (solid > 0.5) ? max(0.00001,thickness/10.0) : 0.00001;
+
+    float2 p = st;
+
+    // A câmera em (0, 0, 2) olhando para a origem.
+    half3 ro = float3( 0.0, 0.0, 2.0 );
+    half3 ta = float3( 0.0, 0.0, 0.0 );
+    half3 ww = normalize( ta - ro );
+    half3 uu = normalize( cross(ww,float3(0.0,1.0,0.0) ) );
+    half3 vv = normalize( cross(uu,ww));
+    half3 rd = normalize( p.x*uu + p.y*vv + 2.0*ww );
+
+    // O giro em volta do eixo no plano, pelo Ponto de origem, e a Distância.
+    float axisRad = axis * 3.14159 / 180.0;
+    float2x2 rotAxis = float2x2(
+        cos(axisRad), -sin(axisRad),
+        sin(axisRad), cos(axisRad)
+    );
+    float3 adjPivot = float3( pivot.x/200.0*width, -pivot.y/200.0*height, 0.0 );
+    float2 axisVec = float2(0.0,1.0) * rotAxis;
+    float4x4 orient = rotationAxisAngle(float3(axisVec,0.0),angle * 3.14159 / 180.0);
+    float4x4 tra = transladar( float3(0.0, 0.0, -zdist) );
+    float4x4 txi = tra * transladar( adjPivot ) * orient * transladar( -adjPivot );
+    float4x4 txx = inversaRigida( txi );
+
+    float tmin = 10000.0;
+    half3 nor = float3(0.0);
+    half3 pos = float3(0.0);
+
+    half3 box = float3(width/2.,height/2.,depth/2.);
+    half4 res = raioNaCaixa( ro, rd, txx, txi, box );
+    if( res.x>0.0 && res.x<tmin ) {
+        tmin = res.x;
+        nor = res.yzw;
+    }
+
+    half4 saida = float4(0.0);
+    if( tmin<100.0 ) {
+        half3 lightPos = normalize((txx*float4(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0, 0.0)).xyz);
+        pos = ro + tmin*rd;
+
+        // No espaço da caixa: a face da frente e a de trás levam a camada.
+        half3 opos = (txx*float4(pos,1.0)).xyz;
+        half3 onor = (txx*float4(nor,0.0)).xyz;
+        half4 texColor = abs(onor.z)*camadaDoAm( mod(crop*0.5*opos.xy/box.xy+0.5,1.0) );
+
+        half4 result = texColor;
+        if (solid > 0.5) {
+            result = solidColor*(1.-result.a) + result;
+        }
+
+        if (enableLight > 0.5) {
+            float l = clamp( dot(onor,normalize(lightPos)), 0.0, 1.0 );
+            half3 tc = result.rgb;
+            half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+            surface *= lightIntensity;
+            float s = pow(l,spec);
+            surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+            result.rgb = surface;
+        }
+        saida = result;
+    }
+
+    // A saída do AM é pré-multiplicada, num alvo de 8 bits (que corta abaixo de 0 e acima de 1); aqui ela volta reta,
+    // com a luz acima do alfa levada pelo fundo (`paraReta`).
+    return paraReta(clamp(saida, 0.0, 1.0));
+}
+    

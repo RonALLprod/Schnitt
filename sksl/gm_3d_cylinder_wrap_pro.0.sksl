@@ -1,0 +1,51 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float curve;
+uniform float radius;
+uniform float direction;
+uniform float perspective;
+uniform float specular;
+uniform float mixAmount;
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord),p=uv-0.5; float c=cos(direction),s=sin(direction);
+float2x2 r=float2x2(c,-s,s,c); float2 a=r*p;
+float theta=a.x/max(radius,0.01)*curve*1.5707963;
+float z=(1.0-cos(theta))*radius;
+float2 w=float2(sin(theta)*radius/max(abs(curve)*1.5707963,0.001),a.y/(1.0+z*perspective));
+if(curve<0.0) w.x=-w.x;
+float2 q=float2x2(c,s,-s,c)*w+0.5;
+float valid=step(0.0,q.x)*step(q.x,1.0)*step(0.0,q.y)*step(q.y,1.0);
+float4 src=image.eval((uv) * screen.zw + screen.xy),dst=image.eval((clamp(q,0.0,1.0)) * screen.zw + screen.xy);
+float highlight=pow(max(cos(theta),0.0),8.0);
+dst.rgb*=0.58+0.42*max(cos(theta),0.0); dst.rgb+=highlight*specular;
+return mix(src,dst,mixAmount*valid);
+}

@@ -1,0 +1,70 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float angle;
+uniform float alpha;
+uniform float bias;
+uniform float rmode;
+uniform float gmode;
+uniform float bmode;
+uniform float amode;
+float2 amCoord;
+
+// Pré-calculado uma vez por pixel no passe 1 para não chamar inverse() em cada amostra do laço.
+float3x3 g_invParaTela;
+
+// A volta do `acTela`: UV da tela → UV do buffer (no filho de grupo; na tela, a identidade).
+float2 daTela(float2 t) {
+    half3 c = g_invParaTela * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+// O `image.eval((t) * screen.zw + screen.xy)` do AM: a camada pré-multiplicada num ponto da tela, com o filtro da GPU. Na
+// tela o buffer É a tela; no filho de grupo, fora do buffer não há camada (o AM a desenha na tela do grupo).
+float4 camadaNaTela(float2 t) {
+    if (0 == 1) return half4(0.0);
+    float2 uv = daTela(t);
+    if (any(lessThan(uv, float2(0.0))) || any(greaterThan(uv, float2(1.0)))) return float4(0.0);
+    return half4(0.0);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        float4 c = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return float4(c.rgb * c.a, c.a);
+        return half4(0.0);
+    
+}

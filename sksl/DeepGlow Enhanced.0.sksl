@@ -1,0 +1,166 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bmode;
+uniform float overd;
+uniform float strength;
+uniform float oalpha;
+uniform float lowThreshold;
+uniform float highThreshold;
+uniform float feather;
+uniform float2 position;
+uniform float2 stretch;
+uniform float2 satvib;
+uniform float hue;
+uniform float calpha;
+uniform float GCE;
+uniform float CHROM;
+uniform float strengthhh;
+uniform float angleee;
+uniform float2 OFT;
+uniform float centerChannel;
+uniform float cblend;
+uniform float cmode;
+uniform float4 colblend;
+uniform float alpb;
+uniform float iter;
+uniform shader vblur;
+float2 amCoord;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }
+float2 l2s( float2 v ) { return (float3(v, 1.0) * acLayerToScreen).xy; }
+float4 newLayer( half4 a, half4 b) { return a * (1. - b.a) + b; }
+float blendScreen(float base, float blend) {
+return 1.0 - ((1.0 - base) * (1.0 - blend)); }
+float3 blendScreen(float3 base, float3 blend) {
+return float3( blendScreen(base.r, blend.r), blendScreen(base.g, blend.g), blendScreen(base.b, blend.b) ); }
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+ float3x3 rgb2yuv = float3x3(
+0.299,     0.587,    0.114,
+-0.14713,  -0.28886,  0.436,
+0.615,    -0.51499, -0.10001
+);
+ float3x3 yuv2rgb = float3x3(
+1.0,  0.0,      1.13983,
+1.0, -0.39465, -0.58060,
+1.0,  2.03211,  0.0
+);
+float rad = hue * 0.0174533;
+ float3x3 huemat = float3x3(
+1.0,  0.0,       0.0,
+0.0,  cos(rad),  sin(rad),
+0.0,  -sin(rad), cos(rad)
+);
+float4 texColor = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+float2 umefx = AcScreenNorm(coord).st;
+umefx += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+umefx.y -= (umefx.y - 0.5) * 0.7 * fract(stretch.y * 0.5);
+umefx.x -= (umefx.x - 0.5) * 0.7 * fract(stretch.x * 0.5);
+half4 baseColor;
+half4 vColor;
+baseColor = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy)*calpha;
+vColor = vblur.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+float raddd = angleee * 0.0174533;
+float adjStrength = strengthhh / 8.0;
+float2 offset = float2(cos(raddd)*adjStrength,-sin(raddd)*adjStrength);
+offset += float2((0.0+OFT.x), (0.0+OFT.y))*float2(-1.,1.)/500.;
+float2 sampleLow = (float3(AcLayerNorm(coord) - offset, 1.0) * acLayerToScreen).xy;
+float2 sampleHigh = (float3(AcLayerNorm(coord) + offset, 1.0) * acLayerToScreen).xy;
+half4 colorLow = vblur.eval((sampleLow) * screen.zw + screen.xy);
+half4 colorHigh = vblur.eval((sampleHigh) * screen.zw + screen.xy);
+half4 colorMid = vblur.eval((umefx) * screen.zw + screen.xy);
+half4 outColor;
+if( centerChannel==0 ) {
+outColor = float4(colorMid.r,colorLow.g,colorHigh.b,1.0);
+} else if( centerChannel==1 ) {
+outColor = float4(colorLow.r,colorMid.g,colorHigh.b,1.0);
+} else {
+outColor = float4(colorLow.r,colorHigh.g,colorMid.b,1.0);
+}
+half4 compColorr;
+half4 gammaComp;
+compColorr = (CHROM > 0.5) ? float4(outColor.rgb,colorMid.a) :
+vblur.eval((umefx) * screen.zw + screen.xy);
+half3 normCol = compColorr.rgb;
+half3 gamcor = pow(normCol, float3(1.0 / 2.2));
+half4 gamcorComp = float4(gamcor, compColorr.a);
+gammaComp = (GCE > 0.5) ? gamcorComp*compColorr.a : compColorr;
+ half3 rgb = gammaComp.rgb;
+ float3 yuv = rgb * rgb2yuv;
+yuv = yuv * huemat;
+float origSat = min(1.0,length(yuv.yz)*2.5);
+float2 satUV = yuv.yz * satvib.y;
+yuv.yz = mix(satUV,yuv.yz,origSat);
+yuv.yz = yuv.yz * (satvib.x+1.0);
+rgb = yuv * yuv2rgb;
+half4 satComp = float4(rgb, gammaComp.a);
+half4 dblur = float4(satComp.rgb / satComp.a, 1.0);
+half4 targetLuma = dblur ;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float luma = dot(targetLuma.rgb, luminanceWeighting);
+float lowThresholdB = (lowThreshold*(1.0+feather))-0.0001;
+float lowThresholdA = lowThresholdB-max(feather,0.00001);
+float highThresholdA = (highThreshold*(1.0+feather)-feather)+0.0001;
+float highThresholdB = highThresholdA+max(feather,0.00001);
+float lowBlend = smoothstep( lowThresholdA, lowThresholdB, luma );
+float highBlend = 1. - smoothstep( highThresholdA, highThresholdB, luma );
+float lumafx = min(lowBlend,highBlend);
+half4 dblurr = targetLuma;
+if (lowThreshold > 0.001 || highThreshold < 0.001) { dblurr *= lumafx; }
+dblurr *= satComp.a;
+dblurr *= oalpha;
+half3 blendGlow;
+if(cmode == 0) {
+blendGlow = float3(dblurr.rgb+colblend.rgb); }
+else if(cmode == 1) {
+blendGlow = float3(colblend.rgb); }
+half4 mixcblend = mix(dblurr, float4(blendGlow, dblurr.a), alpb);
+half4 blendComp = (cblend > 0.5) ? mixcblend * dblurr.a : dblurr;
+half4 finalGlow;
+if(bmode == 0) {
+float3 colorScreen = blendScreen(baseColor.rgb, blendComp.rgb);
+finalGlow = newLayer(baseColor, float4(colorScreen.rgb, blendComp.a) ); }
+else if(bmode == 1) {
+finalGlow = baseColor / (1.0-blendComp); }
+else if(bmode == 2) {
+finalGlow = baseColor + blendComp; }
+else if(bmode == 3) {
+finalGlow = newLayer(baseColor, blendComp); }
+return strength > 0.00001? finalGlow : texColor;
+if (overd > 0.5) { amColor *= texColor.a; }
+
+
+return amColor;
+}

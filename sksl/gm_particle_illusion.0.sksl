@@ -1,0 +1,72 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float particleMode;
+uniform float2 emitter;
+uniform float spread;
+uniform float density;
+uniform float sizePx;
+uniform float speed;
+uniform float turbulence;
+uniform float evolution;
+uniform float4 colorA;
+uniform float4 colorB;
+uniform float intensity;
+uniform float mixAmount;
+float gmHash(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
+float gmNoise(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gmHash(i),gmHash(i+float2(1,0)),f.x),mix(gmHash(i+float2(0,1)),gmHash(i+float2(1)),f.x),f.y);}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+float2 uv=AcScreenNorm(coord); float2 px=max(acScreenSize,float2(1.0)); float4 src=image.eval((uv) * screen.zw + screen.xy);
+float2 q=uv-emitter; q.x*=px.x/px.y; float t=amTime*speed+evolution;
+float field=0.0; half3 particles=float3(0.0);
+for(int layer=0;layer<4;layer++){
+float z=float(layer)+1.0; float scale=(px.y/max(sizePx,1.0))*(0.18+z*0.08);
+float2 p=q*scale; p.y+=t*(1.4+z*0.37); p.x+=sin(p.y*0.73+t+z)*turbulence;
+float2 cell=floor(p), local=fract(p)-0.5; float rnd=gmHash(cell+float2(z,evolution*0.13));
+local.x+=(rnd-0.5)*0.75; local.y+=(gmHash(cell+7.3)-0.5)*0.55;
+float shape=1.0-smoothstep(0.08,0.5,length(local));
+float emit=exp(-abs(q.x)/max(spread,0.001))*(1.0-smoothstep(-0.25,0.75,q.y));
+float spawnMask=step(1.0-density,rnd)*emit;
+if(particleMode==1) shape*=(1.0-smoothstep(0.05,0.55,abs(local.x)))*(1.0-smoothstep(-0.45,0.55,local.y));
+if(particleMode==2) shape=(1.0-smoothstep(0.05,0.62,length(local)))*0.55;
+if(particleMode==3) shape=1.0-smoothstep(0.04,0.22,length(local));
+float a=shape*spawnMask/(0.6+z*0.45); field+=a; particles+=mix(colorA.rgb,colorB.rgb,rnd)*a;
+}
+field=clamp(field*intensity,0.0,1.0); particles*=intensity;
+half3 added=1.0-(1.0-src.rgb)*(1.0-clamp(particles,0.0,1.0));
+if(particleMode==2) added=mix(src.rgb,mix(src.rgb,colorB.rgb,0.65),field);
+half3 rgb=mix(src.rgb,added,mixAmount); float a=src.a+field*mixAmount*(1.0-src.a);
+return float4(rgb,a);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

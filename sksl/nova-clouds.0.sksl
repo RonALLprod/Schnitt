@@ -1,0 +1,138 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float coverage;
+uniform float scale;
+uniform float speed;
+uniform float layers;
+uniform float softness;
+uniform float windAngle;
+uniform float drift;
+uniform float4 cloudColor;
+uniform float4 skyColor;
+uniform float lightAngle;
+uniform float relief;
+
+
+const float PI = 3.14159265;
+
+float hash(float2 p) {
+    // Primos grandes e um seno: o gerador de ruído mais usado em shader. O que
+    // importa dele é embaralhar bem pixels vizinhos, e isso ele faz.
+    return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+/** Ruído de valor com interpolação suave — a base de tudo aqui. */
+float ruido(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 s = f * f * (3.0 - 2.0 * f);
+
+    float a = hash(i);
+    float b = hash(i + float2(1.0, 0.0));
+    float c = hash(i + float2(0.0, 1.0));
+    float d = hash(i + float2(1.0, 1.0));
+
+    return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
+}
+
+/**
+ * Ruído somado em camadas.
+ *
+ * Cada camada anda numa velocidade própria (`float(i) * 0.37`), e é isso que
+ * faz a nuvem se DEFORMAR enquanto anda em vez de deslizar inteira.
+ */
+float nuvem(float2 p, float2 vento, int quantas) {
+    float soma = 0.0;
+    float peso = 0.0;
+    float amplitude = 1.0;
+    float frequencia = 1.0;
+
+    for (int i = 0; i < 7; i++) {
+        if (i >= quantas) break;
+        float2 deslocada = p * frequencia + vento * (1.0 + float(i) * 0.37 * drift);
+        soma += ruido(deslocada) * amplitude;
+        peso += amplitude;
+        amplitude *= 0.5;
+        frequencia *= 2.0;
+    }
+
+    return soma / max(peso, 1e-4);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 p = float2(AcScreenNorm(coord).x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), AcScreenNorm(coord).y) * scale;
+    float anguloVento = windAngle * PI / 180.0;
+    float2 vento = float2(cos(anguloVento), sin(anguloVento)) * amTime * speed;
+
+    int quantas = amClampI(int(layers + 0.5), 1, 7);
+    float n = nuvem(p, vento, quantas);
+
+    // A cobertura é um CORTE, não um multiplicador: céu é ruído cortado, e é o
+    // corte que separa "algumas nuvens" de "encoberto".
+    float corte = 1.0 - coverage;
+    float densidade = smoothstep(corte, corte + softness, n);
+
+    // O volume sai do gradiente do próprio ruído: onde ele cresce na direção da
+    // luz, a nuvem clareia. É o mesmo princípio do relevo, e é o que impede a
+    // nuvem de parecer uma mancha chapada.
+    float passo = 0.02 * scale;
+    float dx = nuvem(p + float2(passo, 0.0), vento, quantas) - n;
+    float dy = nuvem(p + float2(0.0, passo), vento, quantas) - n;
+
+    float anguloLuz = lightAngle * PI / 180.0;
+    float2 luz = float2(cos(anguloLuz), -sin(anguloLuz));
+    float claro = dot(normalize(float2(dx, dy) + 1e-5), luz) * relief;
+
+    half3 cor = clamp(cloudColor.rgb * (1.0 + claro), 0.0, 2.0);
+    float alfa = densidade * cloudColor.a;
+
+    // O fundo é opcional: com alfa zero nele, a nuvem sai sobre o que já estava,
+    // que é o caso de fumaça por cima de um vídeo.
+    half3 comFundo = mix(skyColor.rgb, cor, alfa);
+    float alfaFinal = max(alfa, skyColor.a);
+
+    half4 desenhado = float4(comFundo, alfaFinal);
+    float saidaAlfa = desenhado.a + original.a * (1.0 - desenhado.a);
+    half3 saidaCor = saidaAlfa > 0.0
+        ? (desenhado.rgb * desenhado.a + original.rgb * original.a * (1.0 - desenhado.a)) / saidaAlfa
+        : float3(0.0);
+
+    return float4(saidaCor, saidaAlfa);
+}
+
+    

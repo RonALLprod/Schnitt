@@ -1,0 +1,89 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader bumpMap;
+uniform float2 bumpMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float property;
+uniform float softness;
+uniform float height;
+uniform float displacement;
+uniform float lightType;
+uniform float lightIntensity;
+uniform float4 lightColor;
+uniform float lightHeight;
+uniform float2 lightPosition;
+uniform float lightDirection;
+uniform float ambient;
+uniform float diffuse;
+uniform float specular;
+uniform float roughness;
+uniform float metal;
+float getVal(half4 col, int prop) {
+if (prop == 1) return col.r;
+if (prop == 2) return col.g;
+if (prop == 3) return col.b;
+if (prop == 4) return col.a;
+return dot(col.rgb, float3(0.299, 0.587, 0.114));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float soft = max(softness, 1.0) * 0.001;
+float4 s_left  = bumpMap.eval((uv + float2(-soft, 0.0)) * bumpMapSize);
+float4 s_right = bumpMap.eval((uv + float2(soft, 0.0)) * bumpMapSize);
+float4 s_up    = bumpMap.eval((uv + float2(0.0, soft)) * bumpMapSize);
+float4 s_down  = bumpMap.eval((uv + float2(0.0, -soft)) * bumpMapSize);
+float v_l = getVal(s_left, int(property));
+float v_r = getVal(s_right, int(property));
+float v_u = getVal(s_up, int(property));
+float v_d = getVal(s_down, int(property));
+float h_scale = height * 0.1;
+half3 normal = normalize(float3(v_l - v_r, v_d - v_u, 1.0 / h_scale));
+float2 refractOff = normal.xy * (displacement * 0.01);
+float4 src = image.eval((uv + refractOff) * screen.zw + screen.xy);
+half3 l_dir;
+if (lightType == 0) {
+float rad = (lightDirection - 90.0) * (3.14159265359 / 180.0);
+float h_rad = (lightHeight * 0.9) * (3.14159265359 / 180.0);
+l_dir = normalize(float3(cos(rad) * cos(h_rad), sin(rad) * cos(h_rad), sin(h_rad)));
+} else {
+l_dir = normalize(float3(lightPosition - uv, lightHeight * 0.01));
+}
+half3 viewDir = float3(0.0, 0.0, 1.0);
+half3 halfDir = normalize(l_dir + viewDir);
+float diff = max(dot(normal, l_dir), 0.0);
+float spec = pow(max(dot(normal, halfDir), 0.0), 1.0 / max(roughness, 0.001));
+half3 ambCol = src.rgb * (ambient * 0.01);
+half3 diffCol = src.rgb * diff * (diffuse * 0.01) * lightColor.rgb * (lightIntensity * 0.01);
+half3 specBase = lightColor.rgb * spec * (specular * 0.01) * (lightIntensity * 0.01);
+half3 specCol = mix(specBase, specBase * src.rgb, metal * 0.01);
+half3 finalCol = ambCol + diffCol + specCol;
+return float4(finalCol, src.a);
+}

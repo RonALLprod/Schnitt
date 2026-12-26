@@ -1,0 +1,286 @@
+#version 300
+int amMaxI(int a, int b) { return a > b ? a : b; }
+ivec2 amMaxI(ivec2 a, ivec2 b) { return ivec2(amMaxI(a.x, b.x), amMaxI(a.y, b.y)); }
+ivec3 amMaxI(ivec3 a, ivec3 b) { return ivec3(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z)); }
+ivec4 amMaxI(ivec4 a, ivec4 b) { return ivec4(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z), amMaxI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader shapeTex;
+uniform float2 shapeTexSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float style;
+uniform float grid;
+uniform float2 origin;
+uniform float strength;
+uniform float gravity;
+uniform float rotation;
+uniform float3 sceneRotation;
+uniform float randomness;
+uniform float seed;
+float hash(float2 p) {
+half3 p3  = fract(float3(p.xyx) * .1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float2x2 rot2(float a){ float s = sin(a), c = cos(a); return float2x2(c,-s,s,c); }
+float3x3 rotX(float a) { float c=cos(a), s=sin(a); return float3x3(1,0,0, 0,c,-s, 0,s,c); }
+float3x3 rotY(float a) { float c=cos(a), s=sin(a); return float3x3(c,0,s, 0,1,0, -s,0,c); }
+float3x3 rotZ(float a) { float c=cos(a), s=sin(a); return float3x3(c,-s,0, s,c,0, 0,0,1); }
+float3x3 transpose3(float3x3 m) {
+return float3x3(
+m[0][0], m[1][0], m[2][0],
+m[0][1], m[1][1], m[2][1],
+m[0][2], m[1][2], m[2][2]
+);
+}
+float3x3 getRot3D(half3 r) {
+half3 rad = radians(r);
+return rotY(rad.y) * rotX(rad.x) * rotZ(rad.z);
+}
+float iSphere(half3 ro, half3 rd, float r) {
+float b = dot(ro, rd);
+float c = dot(ro, ro) - r*r;
+float h = b*b - c;
+if(h < 0.0) return -1.0;
+return -b - sqrt(h);
+}
+float2 iBox(float3 ro, float3 rd, float3 boxSize, out half3 outNormal) {
+half3 m = 1.0 / rd;
+half3 n = m * ro;
+float3 k = abs(m) * boxSize;
+half3 t1 = -n - k;
+half3 t2 = -n + k;
+float tN = max(max(t1.x, t1.y), t1.z);
+float tF = min(min(t2.x, t2.y), t2.z);
+if(tN > tF || tF < 0.0) return float2(-1.0);
+outNormal = -sign(rd) * step(t1.yzx, t1.xyz) * step(t1.zxy, t1.xyz);
+return float2(tN, tF);
+}
+float sdCircle(float2 p, float r) { return length(p) - r; }
+float sdfPuzzle(float2 p, float2 cid, float size) {
+float d = amMaxI(abs(p.x) - size, abs(p.y) - size);
+float tabSize = size * 0.35;
+float tabPos = size;
+float tR = (hash(cid + float2(0.5, 0.0)) > 0.5) ? 1.0 : -1.0;
+d = (tR > 0.0) ? min(d, sdCircle(p - float2(tabPos, 0.0), tabSize)) : max(d, -sdCircle(p - float2(tabPos, 0.0), tabSize));
+float tT = (hash(cid + float2(0.0, 0.5)) > 0.5) ? 1.0 : -1.0;
+d = (tT > 0.0) ? min(d, sdCircle(p - float2(0.0, tabPos), tabSize)) : max(d, -sdCircle(p - float2(0.0, tabPos), tabSize));
+float tL = (hash(cid - float2(0.5, 0.0)) > 0.5) ? -1.0 : 1.0;
+d = (tL > 0.0) ? min(d, sdCircle(p + float2(tabPos, 0.0), tabSize)) : max(d, -sdCircle(p + float2(tabPos, 0.0), tabSize));
+float tB = (hash(cid - float2(0.0, 0.5)) > 0.5) ? -1.0 : 1.0;
+d = (tB > 0.0) ? min(d, sdCircle(p + float2(0.0, tabPos), tabSize)) : max(d, -sdCircle(p + float2(0.0, tabPos), tabSize));
+return d;
+}
+struct Shard {
+float2 disp;
+float rot;
+float2 pivot;
+float depth;
+float scale;
+float3x3 rot3d;
+float2 uvOffset;
+};
+Shard getShard(float2 cid, int k, float t, float g) {
+Shard S;
+float2 cellCenter = (cid + 0.5) * g;
+float rnd = hash(cid + float2(float(k)*1.23, float(seed)));
+S.uvOffset = float2(hash(cid + rnd), hash(cid - rnd)) - 0.5;
+S.pivot = cellCenter / acScreenSize;
+float2 centerPx = origin * acScreenSize;
+float2 dir = cellCenter - centerPx;
+float d = length(dir);
+float2 normDir = dir / max(d, 1.0);
+float angleVar = (rnd - 0.5) * randomness * 2.0;
+normDir = rot2(angleVar) * normDir;
+float forceMag = strength * 500.0 * (1.0 + (rnd - 0.5) * randomness);
+float2 vel = normDir * forceMag;
+float2 grav = float2(0.0, -gravity * 1000.0);
+float time = t * 2.0;
+S.disp = (vel * time + 0.5 * grav * time * time) / acScreenSize;
+S.rot = radians(rotation) * time * (rnd - 0.5) * 2.0;
+float bZ = (style == 5) ? -3.0 : 1.0;
+S.depth = time * (rnd + 0.5) * bZ;
+S.scale = 1.0 / (1.0 + max(S.depth, -0.9) * 0.5);
+half3 worldRot = float3(0.0, 0.0, degrees(S.rot)) + sceneRotation;
+S.rot3d = getRot3D(worldRot);
+return S;
+}
+float4 checkPiece(float2 cidC, int k, float t, float g, float2 uvNow, out bool found, out float dOut) {
+Shard S = getShard(cidC, k, t, g);
+float aspect = acScreenSize.x / acScreenSize.y;
+if (style <= 1 || style == 5 || style == 7) {
+float2 uv0 = uvNow - S.disp;
+float2 pRel = uv0 - S.pivot;
+pRel.x *= aspect;
+pRel /= S.scale;
+pRel = rot2(-S.rot) * pRel;
+pRel.x /= aspect;
+uv0 = pRel + S.pivot;
+float2 px0 = uv0 * acScreenSize;
+float2 cid0 = floor(px0 / g);
+float2 q = fract(px0 / g);
+bool matchCell = length(cid0 - cidC) < 0.1;
+bool isGlass = (style == 1 || style == 5);
+bool insideShape = (!isGlass) ? true : ((k == 0) ? (q.x + q.y < 1.0) : (q.x + q.y >= 1.0));
+if (style == 7) {
+float4 mask = shapeTex.eval((q) * shapeTexSize);
+insideShape = (mask.a > 0.5);
+}
+found = matchCell && insideShape;
+if (found) {
+float4 col = image.eval((clamp(uv0, 0.0, 1.0)) * screen.zw + screen.xy);
+if (col.a < 0.01) { found = false; return float4(0.0); }
+dOut = S.depth;
+return col;
+}
+return float4(0.0);
+} else {
+float3 ro = float3((uvNow - S.pivot), -1.0);
+ro.x *= aspect;
+ro.xy -= S.disp * float2(aspect, 1.0);
+ro.z -= S.depth;
+half3 rd = normalize(float3(0.0, 0.0, 1.0));
+float3x3 invRot = transpose3(S.rot3d);
+half3 roL = invRot * ro;
+half3 rdL = invRot * rd;
+float dHit = -1.0;
+half3 normal = float3(0.0, 0.0, -1.0);
+float shardSize = (g / acScreenSize.y) * 0.5;
+if (style == 2 || style == 4) {
+float zThick = (style == 4) ? shardSize * 0.2 : shardSize;
+float3 bSize = (style == 4) ? float3(shardSize, shardSize, zThick) : float3(shardSize);
+float2 res = iBox(roL, rdL, bSize, normal);
+if (res.x > 0.0) dHit = res.x;
+} else if (style == 3) {
+dHit = iSphere(roL, rdL, shardSize);
+normal = normalize(roL + rdL * dHit);
+} else if (style == 6) {
+float zThick = shardSize * 0.15;
+half3 bNormal;
+float2 bRes = iBox(roL, rdL, float3(shardSize * 1.5, shardSize * 1.5, zThick), bNormal);
+if (bRes.x > 0.0) {
+float tMar = bRes.x;
+for (int i = 0; i < 12; i++) {
+half3 p = roL + rdL * tMar;
+float d2d = sdfPuzzle(p.xy, cidC, shardSize);
+float d3d = max(d2d, abs(p.z) - zThick);
+if (d3d < 0.001) {
+dHit = tMar;
+float2 e = float2(0.001, 0.0);
+float dP = sdfPuzzle(p.xy, cidC, shardSize);
+float2 n2d = normalize(float2(
+sdfPuzzle(p.xy + e.xy, cidC, shardSize) - sdfPuzzle(p.xy - e.xy, cidC, shardSize),
+sdfPuzzle(p.xy + e.yx, cidC, shardSize) - sdfPuzzle(p.xy - e.yx, cidC, shardSize)
+));
+if (abs(p.z) > zThick - 0.002) {
+normal = float3(0.0, 0.0, sign(p.z));
+} else {
+normal = float3(n2d, 0.0);
+}
+break;
+}
+tMar += d3d;
+if (tMar > bRes.y) break;
+}
+}
+} else if (style == 7) {
+float zThick = shardSize * 0.1;
+half3 bNormal;
+float2 bRes = iBox(roL, rdL, float3(shardSize, shardSize, zThick), bNormal);
+if (bRes.x > 0.0) {
+half3 p = roL + rdL * bRes.x;
+float2 q = (p.xy / (shardSize * 2.0)) + 0.5;
+float4 mask = shapeTex.eval((q) * shapeTexSize);
+if (mask.a > 0.5) {
+dHit = bRes.x;
+normal = bNormal;
+}
+}
+}
+if (dHit > 0.0) {
+half3 pHit = roL + rdL * dHit;
+half3 worldNormal = S.rot3d * normal;
+float2 uv0 = (pHit.xy / (shardSize * 2.0)) + 0.5;
+float2 sampleUV = S.pivot + (uv0 - 0.5) * (g / acScreenSize);
+float4 col = image.eval((clamp(sampleUV, 0.0, 1.0)) * screen.zw + screen.xy);
+if (col.a < 0.01) { found = false; return float4(0.0); }
+half3 lightDir = normalize(float3(0.5, 0.5, -1.0));
+float diff = max(dot(worldNormal, lightDir), 0.0);
+float ambient = 0.4;
+col.rgb *= (ambient + (1.0 - ambient) * diff);
+found = true;
+dOut = S.depth + dHit * 0.1;
+return col;
+}
+}
+found = false;
+return float4(0.0);
+}
+half4 main(float2 coord) {
+if (progress <= 0.001) {
+return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+return half4(0.0);
+}
+float2 uv = AcScreenNorm(coord);
+float g = max(grid, 5.0);
+float2 px = uv * acScreenSize;
+float2 baseCid = floor(px / g);
+float t = progress;
+int R = int(min(2.0 + strength * t * 20.0, 10.0));
+half4 bestCol = float4(0.0);
+float minDepth = 10000.0;
+bool hit = false;
+float2 winnerCid = float2(0.0);
+int winnerK = 0;
+int kMax = (style == 1 || style == 5) ? 2 : 1;
+for (int __n0 = 0; __n0 < 256; __n0++) { int y = (-R) + (1) * __n0; if (!(y <= R)) break; 
+for (int __n1 = 0; __n1 < 256; __n1++) { int x = (-R) + (1) * __n1; if (!(x <= R)) break; 
+float2 cidC = baseCid + float2(float(x), float(y));
+for (int __n2 = 0; __n2 < 256; __n2++) { int k = (0) + (1) * __n2; if (!(k < kMax)) break; 
+bool found;
+float dHit;
+float4 res = checkPiece(cidC, k, t, g, uv, found, dHit);
+if (found) {
+if (dHit < minDepth) {
+minDepth = dHit;
+hit = true;
+bestCol = res;
+}
+}
+}
+}
+}
+if (hit) {
+return bestCol;
+} else {
+return float4(0.0);
+}
+}

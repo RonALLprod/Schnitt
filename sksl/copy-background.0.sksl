@@ -1,0 +1,49 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader fundoImg;
+uniform float2 fundoImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fill;
+
+
+half4 main(float2 coord) {
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    // O fundo está na TELA e a camada não: sem a ponte, mover a camada faz o
+    // efeito copiar o pedaço errado da cena. Ver `acTela` no prelúdio.
+    float4 fundo = fundoImg.eval((acTela(AcScreenNorm(coord))) * fundoImgSize);
+
+    // O formato vem da camada; a cor, do fundo. Onde o fundo é transparente
+    // (camada mais de baixo sobre fundo vazio), não há o que copiar.
+    float formato = mix(camada.a, 1.0, clamp(fill, 0.0, 1.0));
+    return float4(fundo.rgb, formato * fundo.a);
+}
+
+    

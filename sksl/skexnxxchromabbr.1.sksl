@@ -1,0 +1,82 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amp;
+uniform float rgbsplit;
+uniform float alphaa;
+uniform float new;
+float2 amCoord;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 computeUVnew( float2 uv, float k, float kcube){
+float2 offsetScale = float2(1., 1.);
+if( acScreenSize.y > acScreenSize.x ) {
+offsetScale.x *= acScreenSize.x / acScreenSize.y;
+} else {
+offsetScale.y *= acScreenSize.y / acScreenSize.x;
+}
+uv *= offsetScale;
+float2 t = uv - (offsetScale * 0.5);
+float r2 = t.x * t.x + t.y * t.y;
+float f = 0.;
+if( kcube == 0.0){
+f = 1. + r2 * k;
+}else{
+f = 1. + r2 * ( k + kcube * sqrt( r2 ) );
+}
+float2 nUv = f * t + (offsetScale * 0.5);
+return nUv/offsetScale;
+}
+float2 computeUV( float2 uv, float k, float kcube){
+float2 t = uv - .5;
+float r2 = t.x * t.x + t.y * t.y;
+float f = 0.;
+if( kcube == 0.0){
+f = 1. + r2 * k;
+}else{
+f = 1. + r2 * ( k + kcube * sqrt( r2 ) );
+}
+float2 nUv = f * t + .5;
+nUv.y = nUv.y;
+return nUv;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+return image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+
+
+}

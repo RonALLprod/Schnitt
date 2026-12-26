@@ -1,0 +1,123 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float evolution;
+uniform float autoAnimate;
+uniform float speed;
+uniform float channelPhase;
+uniform float explosion;
+uniform float pulseBias;
+uniform float radialFrequency;
+uniform float phaseRate;
+uniform float radialFalloff;
+uniform float gridDensity;
+uniform float lightWidth;
+uniform float cellRoundness;
+uniform float zoom;
+uniform float angle;
+uniform float centerX;
+uniform float centerY;
+uniform float colorMode;
+uniform float4 tintColor;
+uniform float4 backgroundColor;
+uniform float intensity;
+uniform float softLimit;
+uniform float invert;
+uniform float blendMode;
+uniform float mixAmount;
+uniform float clipToLayer;
+float2x2 gmRotate(float radiansValue){
+float s = sin(radiansValue);
+float c = cos(radiansValue);
+return float2x2(c, -s, s, c);
+}
+float3 gmSoftLimit(half3 value){
+float limitValue = max(softLimit, 0.001);
+return value / (float3(1.0) + value / limitValue);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+float2 uv = AcScreenNorm(coord);
+float4 source = image.eval((uv) * screen.zw + screen.xy);
+float timeValue = evolution;
+if (autoAnimate > 0.5) timeValue += amTime * speed;
+float2 center = float2(0.5 + centerX * 0.5, 0.5 + centerY * 0.5);
+float2 position = uv - center;
+position.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+position = gmRotate(angle) * position;
+position *= zoom;
+float radius = max(length(position), 0.00075);
+float2 radialDirection = position / radius;
+float2 gridBase = gmRotate(angle) * (uv - center);
+gridBase = gridBase * zoom + 0.5;
+half3 channels = float3(0.0);
+for(int i = 0; i < 3; i++){
+float phase = timeValue + channelPhase * float(i + 1);
+float pulse = (sin(phase) + pulseBias) * abs(sin(radius * radialFrequency - phase * phaseRate));
+float2 lensUv = gridBase + radialDirection * pulse * explosion;
+float2 cell = abs(fract(lensUv * max(gridDensity, 0.001)) - 0.5);
+float cellDistance = pow(
+pow(max(cell.x, 0.00001), cellRoundness) +
+pow(max(cell.y, 0.00001), cellRoundness),
+1.0 / max(cellRoundness, 0.001)
+);
+float channelValue = lightWidth / max(cellDistance, 0.00075);
+if(i == 0) channels.r = channelValue;
+else if(i == 1) channels.g = channelValue;
+else channels.b = channelValue;
+}
+float falloff = pow(radius, radialFalloff);
+half3 pattern = channels / max(falloff, 0.015);
+pattern *= intensity;
+pattern = gmSoftLimit(max(pattern, float3(0.0)));
+if(colorMode == 1){
+float luminance = dot(pattern, float3(0.2126, 0.7152, 0.0722));
+pattern = tintColor.rgb * luminance;
+}else if(colorMode == 2){
+float luminance = dot(pattern, float3(0.2126, 0.7152, 0.0722));
+pattern = float3(luminance);
+}
+half3 generated = backgroundColor.rgb + pattern;
+generated = clamp(generated, 0.0, 1.0);
+if (invert > 0.5) generated = float3(1.0) - generated;
+half3 effected = generated;
+if(blendMode == 1){
+effected = clamp(source.rgb + generated, 0.0, 1.0);
+}else if(blendMode == 2){
+effected = float3(1.0) - (float3(1.0) - source.rgb) * (float3(1.0) - generated);
+}
+half3 outputColor = mix(source.rgb, effected, mixAmount);
+float outputAlpha = (clipToLayer > 0.5) ? source.a : 1.0;
+return float4(outputColor * outputAlpha, outputAlpha);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

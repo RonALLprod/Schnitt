@@ -1,0 +1,175 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float BPM;
+uniform float STEPS;
+uniform float EPS;
+uniform float MAX_DIST;
+uniform float SPIN_SCALE;
+float2 rot2(float2 a, float b){
+float c = cos(b), s = sin(b);
+return float2(a.x*c - a.y*s, a.x*s + a.y*c);
+}
+float sdBox(half3 p, half3 r){
+half3 d = abs(p) - r;
+return min(max(d.x, max(d.y, d.z)), 0.0) + length(max(d, 0.0));
+}
+float sdRoundBox(half3 p, half3 r, float rr){
+return sdBox(p, r - float3(rr)) - rr;
+}
+float tick(float t){
+t = smoothstep(0.0, 1.0, t);
+t = smoothstep(0.0, 1.0, t);
+return t;
+}
+float noise1(float a){
+return fract(a * 123.4762831);
+}
+float hash2(float2 a){
+return fract(sin(dot(a, float2(4.43243, 12.4762)) * 13.43762));
+}
+float2 splitScene(half3 p, float spinScale, float SPEED){
+float time = amTime * SPEED;
+float t = tick(fract(time));
+float mode = noise1(floor(time)) * 3.0;
+float axisDirection = (fract(mode) < 0.5) ? -1.0 : 1.0;
+float spinDirection = (mod(mode, 0.5) < 0.25) ? -1.0 : 1.0;
+t *= spinDirection;
+float clipDist = 0.0;
+if (mode < 1.0){
+p.yz = rot2(p.yz, t * (3.14159265359*0.5) * spinScale);
+clipDist = p.x * axisDirection - 0.5;
+} else if (mode < 2.0){
+p.xz = rot2(p.xz, t * (3.14159265359*0.5) * spinScale);
+clipDist = p.y * axisDirection - 0.5;
+} else {
+p.xy = rot2(p.xy, t * (3.14159265359*0.5) * spinScale);
+clipDist = p.z * axisDirection - 0.5;
+}
+clipDist *= (1.0 - spinScale * 2.0);
+half3 lp = mod(p + 0.5, 1.0) - 0.5;
+float distCubes = max(
+sdBox(p, float3(1.5)),
+sdRoundBox(lp, float3(0.48), 0.04)
+);
+float3 stickerSize = float3(0.4, 0.4, 1.0);
+float stickerRadius = 0.05;
+float distStickers = min(
+min(
+sdRoundBox(lp, stickerSize.xyz, stickerRadius),
+sdRoundBox(lp, stickerSize.yzx, stickerRadius)
+),
+sdRoundBox(lp, stickerSize.zxy, stickerRadius)
+);
+distStickers = max(distStickers, -sdBox(p, float3(1.4)));
+distCubes = max(distCubes, clipDist);
+float color = 0.0;
+color += floor(p.x + 1.5) * 3.0;
+color += floor(p.y + 1.5) * 7.0;
+color += floor(p.z + 1.5) * 11.0;
+color += mode;
+return float2(distCubes, (distStickers < 0.0) ? (1.0 + color) : 0.0);
+}
+float2 sceneSDF(half3 p, float SPEED){
+float2 a = splitScene(p, 0.0, SPEED);
+float2 b = splitScene(p, SPIN_SCALE, SPEED);
+return (a.x < b.x) ? float2(a.x, a.y) : float2(b.x, b.y);
+}
+float3 colorForIndex(int idx){
+if (idx == 0) return float3(1.0, 0.0, 0.0);
+if (idx == 1) return float3(1.0, 1.0, 0.0);
+if (idx == 2) return float3(0.0, 1.0, 0.0);
+if (idx == 3) return float3(1.0, 1.0, 1.0);
+if (idx == 4) return float3(0.0, 0.0, 1.0);
+return float3(1.0, 0.5, 0.0);
+}
+half4 main(float2 coord){
+float2 R = acScreenSize;
+float2 uv = AcScreenNorm(coord) - 0.5;
+uv.x *= R.x / max(R.y, 1.0);
+float SPEED = max(BPM, 1.0) / 60.0;
+half3 cam = float3(0.0, 0.0, -10.0);
+float3 dir = normalize(float3(uv, 1.5));
+float angYZ = sin(amTime) * 0.3 + 0.3;
+cam.yz = rot2(cam.yz, angYZ);
+dir.yz = rot2(dir.yz, angYZ);
+float angXZ = amTime * 0.5;
+cam.xz = rot2(cam.xz, angXZ);
+dir.xz = rot2(dir.xz, angXZ);
+float t = 0.0;
+float2 k = float2(0.0);
+int maxSteps = int(clamp(STEPS, 1.0, 200.0));
+const int MAX_IT = 200;
+for (int i = 0; i < MAX_IT; ++i){
+if (i >= maxSteps) break;
+k = sceneSDF(cam + dir * t, SPEED);
+t += k.x;
+if (k.x < EPS) break;
+if (t > MAX_DIST){
+k.y = -1.0;
+break;
+}
+}
+half3 h = cam + dir * t;
+float2 o = float2(0.001, 0.0);
+half3 n = normalize(float3(
+sceneSDF(h + float3(o.x, o.y, o.y), SPEED).x - sceneSDF(h - float3(o.x, o.y, o.y), SPEED).x,
+sceneSDF(h + float3(o.y, o.x, o.y), SPEED).x - sceneSDF(h - float3(o.y, o.x, o.y), SPEED).x,
+sceneSDF(h + float3(o.y, o.y, o.x), SPEED).x - sceneSDF(h - float3(o.y, o.y, o.x), SPEED).x
+));
+float mat = k.y;
+half3 outc;
+if (abs(mat) < 1e-6){
+float fresnel = pow(1.0 - dot(-dir, n), 5.0);
+fresnel = mix(0.0016, 0.1, fresnel);
+outc = float3(fresnel);
+} else if (mat < -0.5){
+float2 luv = uv * (1.0 - length(uv) * 0.2);
+float2 c = floor(luv * 10.0 + amTime);
+float2 u = fract(luv * 10.0 + amTime) - 0.5;
+int colorIndex = int(floor(hash2(c + 0.1 * floor(amTime * SPEED)) * 6.0 + 1e-4));
+colorIndex = int(clamp(float(colorIndex), 0.0, 5.0));
+float d = sdRoundBox(float3(u, 0.0), float3(0.46), 0.05);
+float mask = smoothstep(0.0, 0.01, -d);
+float vignette = smoothstep(1.0, 0.3, length(luv)) * 0.7;
+outc = colorForIndex(colorIndex) * mask * vignette;
+} else {
+float m = mod(mat, 6.0);
+m += (step(0.1, n.x) + 0.0) * float(abs(n.x) > 0.1);
+m += (step(0.1, n.y) + 2.0) * float(abs(n.y) > 0.1);
+m += (step(0.1, n.z) + 4.0) * float(abs(n.z) > 0.1);
+int idx = int(mod(m, 6.0));
+outc = colorForIndex(idx);
+}
+outc = pow(max(outc, 0.0), float3(0.4545));
+outc = pow(outc, float3(1.2, 1.1, 1.0));
+return float4(outc, 1.0);
+}

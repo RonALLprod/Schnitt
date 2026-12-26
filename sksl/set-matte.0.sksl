@@ -1,0 +1,81 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader matteImg;
+uniform float2 matteImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float matteChannel;
+uniform float invertMatte;
+uniform float combineWithOriginal;
+uniform float premultiplyMatte;
+
+
+float valorDoMatte(half4 m) {
+    if (matteChannel == 0) return m.a;
+
+    half3 c = (premultiplyMatte > 0.5) ? m.rgb * m.a : m.rgb;
+
+    if (matteChannel == 1) return dot(c, float3(0.299, 0.587, 0.114));
+    if (matteChannel == 2) return c.r;
+    if (matteChannel == 3) return c.g;
+    if (matteChannel == 4) return c.b;
+
+    float maior = max(max(c.r, c.g), c.b);
+    float menor = min(min(c.r, c.g), c.b);
+    float luz = (maior + menor) * 0.5;
+    if (matteChannel == 5) return luz;
+
+    float croma = maior - menor;
+    if (matteChannel == 6) {
+        // Saturação do HSL: zero no cinza, e a mesma fórmula nos dois lados
+        // do meio, para branco e preto puros não dividirem por zero.
+        if (croma <= 0.0) return 0.0;
+        return croma / max(1.0 - abs(2.0 * luz - 1.0), 1e-4);
+    }
+
+    // Matiz, de 0 a 1 dando a volta no círculo de cor.
+    if (croma <= 0.0) return 0.0;
+    float h;
+    if (maior == c.r) h = mod((c.g - c.b) / croma, 6.0);
+    else if (maior == c.g) h = (c.b - c.r) / croma + 2.0;
+    else h = (c.r - c.g) / croma + 4.0;
+    return h / 6.0;
+}
+
+half4 main(float2 coord) {
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float matte = clamp(valorDoMatte(matteImg.eval((AcScreenNorm(coord)) * matteImgSize)), 0.0, 1.0);
+    if (invertMatte > 0.5) matte = 1.0 - matte;
+
+    float alfa = (combineWithOriginal > 0.5) ? camada.a * matte : matte;
+    return float4(camada.rgb, alfa);
+}
+
+    

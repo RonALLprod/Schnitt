@@ -1,0 +1,89 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float softKnee;
+uniform float radius;
+uniform float scatter;
+uniform float intensity;
+uniform float4 glowColor;
+uniform float blendMode;
+uniform float quality;
+uniform float glowOnly;
+uniform float mixAmt;
+float3 samp(float2 c){
+return image.eval((clamp(c, 0.0005, 0.9995)) * screen.zw + screen.xy).rgb;
+}
+float3 prefilter(half3 c){
+float br = max(c.r, max(c.g, c.b));
+float knee = threshold * softKnee + 1e-4;
+float soft = br - threshold + knee;
+soft = clamp(soft, 0.0, 2.0 * knee);
+soft = soft * soft / (4.0 * knee);
+float contrib = max(soft, br - threshold);
+contrib /= max(br, 1e-4);
+return c * contrib;
+}
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float aspect = res.x / max(1.0, res.y);
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 base = src.rgb;
+float samples = 64.0;
+if(quality == 0) samples = 24.0;
+else if(quality == 1) samples = 48.0;
+float k = mix(7.0, 1.2, scatter);
+float golden = 2.39996323;
+half3 sum = float3(0.0);
+float wsum = 0.0;
+for(int i = 0; i < 64; i++){
+if(float(i) >= samples) break;
+float fi = float(i);
+float t = (fi + 0.5) / samples;
+float r = sqrt(t);
+float ang = fi * golden;
+float2 off = float2(cos(ang), sin(ang)) * r * radius;
+off.x /= aspect;
+float w = exp(-r * r * k);
+sum += prefilter(samp(uv + off)) * w;
+wsum += w;
+}
+half3 glow = sum / max(wsum, 1e-4);
+glow *= intensity * glowColor.rgb;
+half3 outc;
+if(blendMode == 0)      outc = base + glow;
+else if(blendMode == 1) outc = 1.0 - (1.0 - base) * (1.0 - clamp(glow, 0.0, 1.0));
+else                    outc = max(base, glow);
+if (glowOnly > 0.5) outc = glow;
+outc = mix(base, outc, mixAmt);
+return float4(outc, src.a);
+}

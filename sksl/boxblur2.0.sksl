@@ -1,0 +1,51 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float iter;
+uniform shader hblur;
+float2 amCoord;
+
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+            
+            //    for (int __n3 = 0; __n3 < 256; __n3++) { int i = (from) + ((step)) * __n3; if (!(i < to)) break; 
+            //        outColor += hblur.eval((float2(AcScreenNorm(coord).s,AcScreenNorm(coord).t + float(i)*(1.0/720.0))) * screen.zw + screen.xy);
+            //    }
+            //
+            //return outColor/(float(to)*2.0*float(step));
+        
+}

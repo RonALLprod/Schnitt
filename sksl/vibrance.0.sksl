@@ -1,0 +1,63 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float vibranceF;
+uniform float saturationF;
+uniform float skinProtect;
+
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float maxC = max(color.r, max(color.g, color.b));
+    float minC = min(color.r, min(color.g, color.b));
+    float currentSaturation = maxC - minC;
+
+    float luma = dot(color.rgb, float3(0.299, 0.587, 0.114));
+
+    // Quanto mais saturado já está, menos recebe. É a definição de vibração.
+    float weight = (1.0 - currentSaturation) * vibranceF;
+
+    // Tons de pele ficam em torno do laranja. Sem esta proteção, aumentar a
+    // vibração de um retrato deixa a pessoa cor de tijolo — e é a reclamação
+    // número um de quem usa saturação sem pensar.
+    if (skinProtect > 0.0 && color.r > color.g && color.g > color.b) {
+        float skinness = clamp((color.r - color.b) * 2.0, 0.0, 1.0);
+        weight *= 1.0 - skinness * skinProtect;
+    }
+
+    half3 result = mix(float3(luma), color.rgb, 1.0 + weight);
+    result = mix(float3(dot(result, float3(0.299, 0.587, 0.114))), result, 1.0 + saturationF);
+
+    return float4(clamp(result, 0.0, 1.0), color.a);
+}
+
+    

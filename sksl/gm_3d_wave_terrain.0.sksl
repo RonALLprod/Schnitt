@@ -1,0 +1,51 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float frequency;
+uniform float amplitude;
+uniform float direction;
+uniform float phase;
+uniform float lighting;
+uniform float mixAmount;
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord),p=uv-0.5; float c=cos(direction),s=sin(direction);
+float2 a=float2x2(c,-s,s,c)*p;
+float wx=a.x*frequency*6.2831853+phase, wy=a.y*frequency*4.4428829-phase*0.7;
+float z=(sin(wx)+0.55*cos(wy))*amplitude;
+float2 warped=a+float2(cos(wx),-sin(wy))*z*0.48;
+float2 q=float2x2(c,s,-s,c)*warped+0.5;
+float valid=step(0.0,q.x)*step(q.x,1.0)*step(0.0,q.y)*step(q.y,1.0);
+float4 src=image.eval((uv) * screen.zw + screen.xy),dst=image.eval((clamp(q,0.0,1.0)) * screen.zw + screen.xy);
+float2 slope=float2(cos(wx),-0.55*sin(wy))*amplitude*frequency;
+float light=clamp(0.76+dot(normalize(float3(-slope,1.0)),normalize(float3(-0.4,-0.5,1.0)))*0.42,0.35,1.35);
+dst.rgb*=mix(1.0,light,lighting);
+return mix(src,dst,mixAmount*valid);
+}

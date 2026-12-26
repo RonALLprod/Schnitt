@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float normalStrength;
+uniform float bandScale;
+uniform float roughness;
+uniform float contrast;
+uniform float4 darkMetal;
+uniform float4 brightMetal;
+uniform float sourceTint;
+uniform float mixAmount;
+float l(float2 p){float4 c=image.eval((clamp(p,0.0,1.0)) * screen.zw + screen.xy);return dot(c.rgb,float3(.2126,.7152,.0722))+c.a*.25;}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0)),e=1.0/sz;float4 src=image.eval((uv) * screen.zw + screen.xy);float2 g=float2(l(uv+float2(e.x,0))-l(uv-float2(e.x,0)),l(uv+float2(0,e.y))-l(uv-float2(0,e.y)))*normalStrength;half3 n=normalize(float3(-g,1.0));float env=.5+.5*sin((n.y+n.x*.35)*bandScale),fres=pow(1.0-max(n.z,0.0),2.5);float metal=smoothstep(.5-roughness,.5+roughness,env);metal=clamp((metal-.5)*contrast+.5+fres*.45,0.0,1.0);half3 result=mix(darkMetal.rgb,brightMetal.rgb,metal);result=mix(result,result*src.rgb,sourceTint);return float4(mix(src.rgb,result,mixAmount),src.a);}

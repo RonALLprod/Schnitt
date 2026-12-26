@@ -1,0 +1,224 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdropImg;
+uniform float2 backdropImgSize;
+uniform shader bgLayerImg;
+uniform float2 bgLayerImgSize;
+uniform shader maskImg;
+uniform float2 maskImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float view;
+uniform float background;
+uniform float bgBlur;
+uniform float wrapWidth;
+uniform float falloff;
+uniform float intensity;
+uniform float4 tint;
+uniform float wrapSat;
+uniform float lumBias;
+uniform float applyMode;
+uniform float linearWorkflow;
+uniform float mixWithOriginal;
+uniform float useMask;
+uniform float useDirection;
+uniform float lightAngle;
+uniform float lightSpread;
+uniform shader bgA;
+float2 amCoord;
+
+
+// Leituras de cada lado do centro. 12 + 1 + 12 = 25, espaçadas de um quarto de
+// sigma: cobre 3 sigmas, que é onde a gaussiana acaba.
+const int TAPS = 12;
+
+// A altura de referência das medidas em pixel.
+const float REFERENCIA = 1080.0;
+
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+
+const float2 CANTOS[4] = float2[4](
+    float2(-1.0, -1.0), float2(1.0, -1.0), float2(-1.0, 1.0), float2(1.0, 1.0)
+);
+
+/** sRGB para luz linear. Com o Linear Workflow desligado, não faz nada. */
+float3 aLinear(half3 c) {
+    if (linearWorkflow <= 0.5) return c;
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), c));
+}
+
+/** Luz linear para sRGB. Com o Linear Workflow desligado, não faz nada. */
+float3 deLinear(half3 c) {
+    if (linearWorkflow <= 0.5) return c;
+    c = max(c, float3(0.0));
+    return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), c));
+}
+
+/** Cor reta e codificada -> pré-multiplicada em luz (linear, se ligado). */
+float4 emLuz(half4 c) { return float4(aLinear(c.rgb) * c.a, c.a); }
+
+/** Pré-multiplicada em luz -> cor RETA e codificada, que é o que os buffers guardam. */
+float4 empacotar(half4 pm) {
+    half3 reto = pm.a > 0.0 ? pm.rgb / pm.a : float3(0.0);
+    return float4(deLinear(reto), pm.a);
+}
+
+/** Sigma em fração da ALTURA, para uma largura em "pixels de 1080". Largura = 2 sigmas. */
+float sigmaDe(float px) { return px / REFERENCIA * 0.5; }
+
+/**
+ * O fundo na posição `uv` da camada, pré-multiplicado e em luz.
+ *
+ * Média de 4 leituras a +-1 pixel cheio (o alvo é 1/4): ao descer de resolução,
+ * uma leitura só pularia pixels. `acTela` leva a posição da camada para o lugar
+ * dela na tela, que é onde o fundo está.
+ */
+float4 fundoEm(float2 uv) {
+    float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * 0.25;
+    half4 soma = float4(0.0);
+    for (int i = 0; i < 4; i++) {
+        float2 t = acTela(uv + CANTOS[i] * d);
+        float4 c = background == 0 ? backdropImg.eval((t) * backdropImgSize) : bgLayerImg.eval((t) * bgLayerImgSize);
+        soma += emLuz(c);
+    }
+    return soma * 0.25;
+}
+
+/** O alfa do recorte em `uv`: o do conteúdo, vezes a cobertura da máscara. */
+float alfaEm(float2 uv) {
+    float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * 0.25;
+    float soma = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float2 t = uv + CANTOS[i] * d;
+        float a = image.eval((t) * screen.zw + screen.xy).a;
+        if (useMask > 0.5) a *= maskImg.eval((t) * maskImgSize).a;
+        soma += a;
+    }
+    return soma * 0.25;
+}
+
+/**
+ * Um passe do desfoque gaussiano separável.
+ *
+ * `passe` diz de onde ler: 0 = o fundo, 1 = o buffer do fundo, 2 = o alfa, 3 = o
+ * buffer do alfa. O passo entre leituras é em fração da altura e vale um quarto de
+ * sigma; na horizontal ele é dividido pela proporção, para ser o mesmo tamanho.
+ * Devolve pré-multiplicado em luz; quem escreve no buffer chama `empacotar`.
+ */
+float4 desfocar(int passe, float2 uv, float2 eixo, float sigma) {
+    float passoAltura = 0.25 * sigma;
+    float2 passo = float2(passoAltura / (acPreviewSize.x / max(acPreviewSize.y, 1.0)), passoAltura) * eixo;
+
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-TAPS) + (1) * __n0; if (!(i <= TAPS)) break; 
+        float x = float(i) * 0.25;
+        float w = exp(-0.5 * x * x);
+        float2 p = uv + passo * float(i);
+
+        half4 c;
+        if (passe == 0) c = fundoEm(p);
+        else if (passe == 1) c = emLuz(bgA.eval((p) * screen.zw + screen.xy));
+        else if (passe == 2) c = float4(alfaEm(p));
+        else c = half4(0.0);
+
+        soma += c * w;
+        pesos += w;
+    }
+    return soma / pesos;
+}
+
+/**
+ * O peso da luz direcional neste pixel: 1 onde a borda olha para a luz, 0 onde
+ * olha para o lado oposto. Sem `Directional`, 1 em todo lugar.
+ *
+ * A normal sai do gradiente do alfa borrado (por diferenças centrais de um texel
+ * do buffer), virada para FORA. É levada para a tela por `acTela` — dois pontos, o
+ * pixel e um passo na direção da normal —, então a comparação com a luz é feita
+ * no espaço em que a luz existe, e não no da camada.
+ */
+float pesoDaDirecao(float2 uv) {
+    if ((useDirection <= 0.5) || lightSpread >= 359.0) return 1.0;
+
+    float2 t = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    float gx = half4(0.0).r - half4(0.0).r;
+    float gy = half4(0.0).r - half4(0.0).r;
+
+    // O gradiente em pixels: du vale 1/largura e dv vale 1/altura. Com o alfa
+    // decaindo para fora, a normal para fora é o gradiente com o sinal trocado.
+    float2 g = float2(gx / (2.0 * t.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0))), gy / (2.0 * t.y));
+    float2 nCamada = -g / max(length(g), 1e-6);
+
+    float passo = 0.02;
+    float2 duv = float2(nCamada.x / (acPreviewSize.x / max(acPreviewSize.y, 1.0)), nCamada.y) * passo;
+    float2 d = (acTela(uv + duv) - acTela(uv)) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float2 nTela = d / max(length(d), 1e-6);
+
+    float angulo = radians(lightAngle);
+    float2 aLuz = float2(cos(angulo), -sin(angulo));      // o y da tela cresce para baixo
+
+    float metade = cos(radians(clamp(lightSpread, 1.0, 360.0)) * 0.5);
+    return smoothstep(metade - 0.15, metade + 0.15, dot(nTela, aLuz));
+}
+
+/**
+ * Enriquece (ou lava) a cor em volta do próprio brilho: `s=1` não mexe, acima
+ * afasta os canais do cinza, abaixo aproxima. É o que tira o aspecto "lavado" da
+ * luz — um contorno com a cor viva do fundo pertence à cena; um contorno cinza
+ * parece um halo colado por cima.
+ */
+float3 saturar(half3 c, float s) {
+    return max(mix(float3(dot(c, LUMA)), c, s), 0.0);
+}
+
+/**
+ * Ombro suave no lugar do corte reto em 1. Abaixo de 0,8 a luz passa igual;
+ * acima, desliza para 1 sem nunca estourar. O corte reto (`clamp`) empilhava
+ * tudo que passava de 1 no branco e achatava a cor do realce — o defeito que
+ * fazia a luz forte virar uma mancha leitosa. Aqui o topo rola de mansinho e a
+ * cor sobrevive.
+ */
+float3 ombro(half3 c) {
+    const float joelho = 0.8;
+    float folga = 1.0 - joelho;                 // 0.2
+    half3 alto = joelho + folga * (1.0 - exp(-(max(c, joelho) - joelho) / folga));
+    return mix(c, alto, step(float3(joelho), c));
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+
+     return empacotar(desfocar(1, uv, float2(0.0, 1.0), sigmaDe(bgBlur))); return half4(0.0); 
+}

@@ -1,0 +1,77 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float frostCreep;
+uniform float frostSoft;
+uniform float crystalRough;
+uniform float frostSeed;
+uniform float frostBright;
+uniform float iceBlue;
+uniform float edgeShine;
+uniform float4 iceTint;
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float gmVnoise(float2 p){
+float2 i = floor(p); float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(gmHash2(i), gmHash2(i + float2(1.0, 0.0)), f.x),
+mix(gmHash2(i + float2(0.0, 1.0)), gmHash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+half4 main(float2 coord){
+float2 uv = AcLayerNorm(coord);
+float4 src = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+if (frostCreep <= 0.0 || src.a <= 0.0) { return src; return half4(0.0); }
+float2 size = max(acLayerSize, float2(1.0));
+float2 aspect = size / min(size.x, size.y);
+float2 e = min(uv, 1.0 - uv) * aspect;
+float edge = min(e.x, e.y) * 2.0;
+float cr = crystalRough;
+float n1 = gmVnoise(uv * aspect * cr * 14.0 + frostSeed);
+float n2 = gmVnoise(uv * aspect * cr * 30.0 + frostSeed * 2.7);
+float n3 = gmVnoise(uv * aspect * cr * 62.0 + frostSeed * 5.1);
+float crystal = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
+crystal = abs(crystal - 0.5) * 2.0;
+crystal = 1.0 - smoothstep(0.0, 0.55, crystal);
+float creep = frostCreep * 0.01 * 2.0;
+float soft = max(frostSoft, 0.03) * 0.35;
+float jag = (crystal - 0.5) * creep * 0.55;
+float frostM = 1.0 - smoothstep(creep - soft + jag, creep + soft + jag, edge);
+float lineD = abs(edge - (creep + jag));
+float shine = exp(-lineD * 60.0) * edgeShine;
+half3 frostCol = iceTint.rgb * (0.55 + 0.65 * crystal) * frostBright;
+half3 base = src.rgb / max(src.a, 1e-4);
+half3 cold = base;
+float l = dot(cold, float3(0.2126, 0.7152, 0.0722));
+cold = mix(cold, float3(l), 0.45);
+cold = mix(cold, iceTint.rgb * (0.5 + l), iceBlue * 0.7);
+half3 col = mix(base, mix(cold, frostCol, 0.55), frostM);
+col += iceTint.rgb * shine;
+return float4(clamp(col, 0.0, 1.0) * src.a, src.a);
+}

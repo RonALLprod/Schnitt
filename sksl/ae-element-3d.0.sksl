@@ -1,0 +1,95 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader ambiente;
+uniform float2 ambienteSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float extrude;
+uniform float bevelSize;
+uniform float bevelDepth;
+uniform float bevelCurve;
+uniform float bevelSegments;
+uniform float4 diffuseColor;
+uniform float specular;
+uniform float shininess;
+uniform float lighting;
+uniform float lightBrightness;
+uniform float compLights;
+uniform float gamma;
+uniform float moEnable;
+uniform float moSize;
+uniform float moSizeRandom;
+uniform float moRotX;
+uniform float moRotY;
+uniform float moRotZ;
+uniform float moRotOrder;
+uniform float moRotRandom;
+uniform float moDisplace;
+uniform float moDisplaceRandom;
+uniform float moScatter;
+uniform float moNoise;
+uniform float moNoiseEvolution;
+uniform float moNoiseScale;
+uniform float deform;
+uniform float twist;
+uniform float twistX;
+uniform float twistY;
+uniform float twistZ;
+uniform float bend;
+uniform float bendAxis;
+uniform float bendAngle;
+uniform float bendDirection;
+uniform float bendCenter;
+uniform float taper;
+uniform float taperAmount;
+uniform float taperCurve;
+uniform float taperSymmetrical;
+uniform float noise;
+uniform float noiseMethod;
+uniform float noiseIntensity;
+uniform float noiseScale;
+uniform float noiseEvolution;
+uniform float aeEnable;
+uniform float aeStartGroup;
+uniform float aeFinishGroup;
+uniform float aeAnimation;
+uniform float aeType;
+uniform float aeSmoothness;
+uniform float aeRandomness;
+uniform float aeEase;
+uniform float aeDisconnect;
+uniform float aeSeed;
+
+
+half4 main(float2 coord) {
+    return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+}
+
+    

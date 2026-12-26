@@ -1,0 +1,99 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 keyColor;
+uniform float colorTolerance;
+uniform float edgeThin;
+uniform float edgeFeather;
+uniform float showMatte;
+
+
+const int MAX_AMOSTRAS = 64;
+const float PI = 3.14159265359;
+
+// 1 = fica, 0 = sai. A maior diferença entre os canais, em 0..255, contra a
+// tolerância — com meio nível de rampa para a borda não serrilhar.
+float fica(float2 uv) {
+    float3 c = image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+    half3 d = abs(c - keyColor.rgb) * 255.0;
+    float dif = max(d.r, max(d.g, d.b));
+    return smoothstep(colorTolerance - 0.5, colorTolerance + 0.5, dif);
+}
+
+// A fração de um disco de raio r que fica do lado opaco de uma borda reta,
+// quando o centro está a uma distância d DENTRO do opaco (negativa = fora).
+float fracaoNoDisco(float d, float r) {
+    float x = clamp(d / r, -1.0, 1.0);
+    return 0.5 + (x * sqrt(1.0 - x * x) + asin(x)) / PI;
+}
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float afinar = edgeThin * (acLayerSize.x / max(screen.zw.x, 1.0));
+    float rampa = max(edgeFeather * (acLayerSize.x / max(screen.zw.x, 1.0)), 0.0);
+    float raio = abs(afinar) + rampa;
+
+    float alpha;
+    if (raio < 0.5) {
+        alpha = fica(AcScreenNorm(coord));
+    } else {
+        // O disco, em espiral de ângulo áureo: amostras espalhadas por igual.
+        int n = amClampI(int(raio * raio * 0.8), 12, MAX_AMOSTRAS);
+        float soma = 0.0;
+        for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_AMOSTRAS)) break; 
+            if (i >= n) break;
+            float t = (float(i) + 0.5) / float(n);
+            float r = sqrt(t) * raio;
+            float a = float(i) * 2.39996323;
+            soma += fica(AcScreenNorm(coord) + float2(cos(a), sin(a)) * r * (float2(1.0) / max(acLayerSize, float2(1.0))));
+        }
+        float fracao = soma / float(n);
+        // A borda nova fica a `afinar` px para DENTRO do que fica; a rampa tem
+        // `rampa` px (meio pixel no mínimo, para não serrilhar).
+        float meia = max(rampa, 1.0) * 0.5;
+        float de = fracaoNoDisco(afinar - meia, raio);
+        float ate = fracaoNoDisco(afinar + meia, raio);
+        alpha = smoothstep(de, max(ate, de + 0.001), fracao);
+    }
+
+    if (showMatte > 0.5) {
+        return float4(float3(alpha), 1.0);
+        return half4(0.0);
+    }
+    return float4(color.rgb, color.a * alpha);
+}
+
+    

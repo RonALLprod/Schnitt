@@ -1,0 +1,80 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float centerX;
+uniform float centerY;
+uniform float zoomAmount;
+uniform float rotation;
+uniform float trailSteps;
+uniform float trailDecay;
+uniform float chromaticShift;
+uniform float radialBlur;
+uniform float time;
+uniform float pulse;
+uniform float speed;
+uniform float alpha;
+float3 sampleRGB(float2 uv){ return image.eval((uv) * screen.zw + screen.xy).rgb; }
+float2x2 rot(float a){ float c=cos(a), s=sin(a); return float2x2(c,-s,s,c); }
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 texSize = acLayerSize;
+float2 aspect = float2(texSize.x/max(texSize.y,1.0), 1.0);
+float2 center = float2(centerX, centerY);
+float pulsePhase = sin(time*speed*6.28318)*0.5+0.5;
+float zAmt = zoomAmount + pulse * (pulsePhase - 0.5) * 2.0 * abs(zoomAmount);
+float2 d = (uv - center) * aspect;
+d = rot(rotation) * d;
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 acc = float3(0.0);
+float wsum = 0.0;
+int maxSteps = 32;
+float N = clamp(trailSteps, 1.0, float(maxSteps));
+for(int i=0;i<32;i++){
+if(float(i) >= N) break;
+float t = (float(i)+1.0) / N;
+float g = pow(1.0 - clamp(zAmt*0.95, -0.95, 0.95), t);
+float2 dv = d * g;
+float2 suv = center + (rot(-rotation)*dv)/aspect;
+float2 dir = normalize((uv - center) + 1e-6);
+float rb = radialBlur * float(i) / N;
+float cs = chromaticShift * float(i) / N;
+half3 c;
+c.r = image.eval((suv + dir*rb + float2( cs, 0.0)) * screen.zw + screen.xy).r;
+c.g = image.eval((suv + dir*rb) * screen.zw + screen.xy).g;
+c.b = image.eval((suv + dir*rb + float2(-cs, 0.0)) * screen.zw + screen.xy).b;
+float w = pow(trailDecay, float(i));
+acc += c * w;
+wsum += w;
+}
+half3 trail = acc / max(wsum, 1e-6);
+half3 outRGB = mix(src.rgb, trail, alpha);
+return float4(clamp(outRGB,0.0,1.0), src.a);
+}

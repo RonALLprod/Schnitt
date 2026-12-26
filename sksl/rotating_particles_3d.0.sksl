@@ -1,0 +1,126 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader inputTexture;
+uniform float2 inputTextureSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float angle_x;
+uniform float angle_y;
+uniform float angle_z;
+uniform float posX;
+uniform float posY;
+uniform float posZ;
+uniform float spread;
+uniform float count;
+uniform float pSize;
+uniform float shapeType;
+uniform float4 colorNear;
+uniform float4 colorFar;
+uniform float depthMix;
+uniform float hueFreq;
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+float3 rgb2hsv(half3 c) {
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+half4 main(float2 coord) {
+float2 uv = (AcLayerNorm(coord) * acLayerSize - 0.5 * acLayerSize) / acLayerSize.y;
+half4 accumulated = float4(0.0);
+float cx = cos(angle_x), sx = sin(angle_x);
+float cy = cos(angle_y), sy = sin(angle_y);
+float cz = cos(angle_z), sz = sin(angle_z);
+float3x3 rx = float3x3(1,0,0, 0,cx,-sx, 0,sx,cx);
+float3x3 ry = float3x3(cy,0,sy, 0,1,0, -sy,0,cy);
+float3x3 rz = float3x3(cz,-sz,0, sz,cz,0, 0,0,1);
+float3x3 rot = rz * ry * rx;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 64.0)) break; 
+if (i >= count) break;
+half3 p = float3(
+fract(sin(i*123.45)*456.78),
+fract(sin(i*234.56)*567.89),
+fract(sin(i*345.67)*678.90)
+);
+p = (p - 0.5) * spread;
+p += float3(
+sin(amTime + p.y * 2.0) * 0.1,
+cos(amTime * 0.8 + p.x * 1.5) * 0.1,
+sin(amTime * 1.2 + p.z * 3.0) * 0.1
+);
+half3 pos = (rot * p) + float3(posX, posY, posZ);
+float cameraDist = 3.5;
+float z = pos.z + cameraDist;
+if(z > 0.1) {
+float2 projPos = pos.xy / z;
+float2 rel = uv - projPos;
+float normZ = clamp((z - 0.1) / 5.0, 0.0, 1.0);
+half3 pCol = mix(colorNear.rgb, colorFar.rgb, normZ * depthMix);
+if (hueFreq > 0.0) {
+half3 hsv = rgb2hsv(pCol);
+hsv.x = fract(hsv.x + amTime * hueFreq + i * 0.02);
+pCol = hsv2rgb(hsv);
+}
+float brightness = 0.0;
+half4 texCol = float4(1.0);
+if (shapeType == 0) {
+brightness = (0.0015 * pSize) / (dot(rel, rel) + 0.00005);
+} else if (shapeType == 1) {
+float s = 0.01 * pSize / z;
+brightness = smoothstep(s, s * 0.8, length(rel)) * 5.0;
+} else if (shapeType == 2) {
+float s = 0.01 * pSize / z;
+brightness = smoothstep(s, s * 0.8, max(abs(rel.x), abs(rel.y))) * 5.0;
+} else if (shapeType == 3) {
+float s = 0.015 * pSize / z;
+float dStar = min(abs(rel.x), abs(rel.y)) + length(rel) * 0.6;
+brightness = smoothstep(s, s * 0.5, dStar) * 10.0;
+} else if (shapeType == 4) {
+brightness = (0.0015 * pSize) / (rel.x*rel.x * 20.0 + rel.y*rel.y + 0.00005);
+} else {
+float s = 0.05 * pSize / z;
+float2 texUV = rel / (s * 2.0) + 0.5;
+if (texUV.x >= 0.0 && texUV.x <= 1.0 && texUV.y >= 0.0 && texUV.y <= 1.0) {
+texCol = inputTexture.eval((texUV) * inputTextureSize);
+brightness = texCol.a * 1.5;
+}
+}
+accumulated += float4(pCol * brightness * texCol.rgb, brightness) * (1.0 / (z*z));
+}
+}
+half3 finalCol = pow(accumulated.rgb, float3(0.4545));
+return float4(finalCol, clamp(accumulated.a, 0.0, 1.0));
+}

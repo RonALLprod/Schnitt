@@ -1,0 +1,37 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float amTime;
+uniform float amDuration;
+uniform float amplitude;
+uniform float frequency;
+uniform float phase;
+uniform float globalAngle;
+uniform float seed;
+uniform float wrapX;
+uniform float wrapY;
+uniform float xRandAmp;
+uniform float xRandFreq;
+uniform float xWaveAmp;
+uniform float xWaveFreq;
+uniform float xPhase;
+uniform float yRandAmp;
+uniform float yRandFreq;
+uniform float yWaveAmp;
+uniform float yWaveFreq;
+uniform float yPhase;
+uniform float zRandAmp;
+uniform float zRandFreq;
+uniform float zWaveAmp;
+uniform float zWaveFreq;
+uniform float zPhase;
+uniform float tRandAmp;
+uniform float tRandFreq;
+uniform float tWaveAmp;
+uniform float tWaveFreq;
+uniform float tPhase;
+half4 main(float2 coord) {
+half4 c = image.eval(coord);
+float3 graded = float3(c.rgb) * float4(1.0).rgb;
+return half4(mix(float3(c.rgb), graded, clamp(1.0, 0.0, 1.0)), c.a);
+}

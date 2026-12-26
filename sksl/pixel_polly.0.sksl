@@ -1,0 +1,135 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float force;
+uniform float gravity;
+uniform float spinRate;
+uniform float2 forceCenter;
+uniform float dirRand;
+uniform float speedRand;
+uniform float grid;
+uniform float objectType;
+uniform float startTime;
+uniform float depthAmount;
+uniform float searchMax;
+uniform float seed;
+float hash12(float2 p){
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float2x2 r2(float a){ float s = sin(a), c = cos(a); return float2x2(c,-s,s,c); }
+bool triMask(float2 q, bool diag){
+float e = 1e-5;
+if(!diag){
+return (q.x + q.y) <= 1.0 - e;
+} else {
+return (q.x - q.y) >= e;
+}
+}
+float2 toPx(float2 uv){ return uv * acLayerSize; }
+float2 toUv(float2 px){ float2 s = acLayerSize; return px / max(s, float2(1.0)); }
+float4 sampleSafe(float2 uv){
+return image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+}
+struct PieceParams { float2 disp; float rot; float2 pivotUv; bool diag; float scale; float depth; };
+PieceParams getPiece(float2 cid, float t, float g){
+PieceParams P;
+float2 texSize = acLayerSize;
+float rnd1 = hash12(cid + float(seed));
+float rnd2 = hash12(cid.yx + float(seed)*1.113);
+bool diag = mod(cid.x + cid.y, 2.0) < 0.5; P.diag = diag;
+float2 cellOriginPx = (cid + 0.5) * g;
+float2 triPivotOff = (diag ? float2(0.25, 0.75) : float2(0.75, 0.25)) - float2(0.5);
+float2 pivotPx = cellOriginPx + triPivotOff * g * 0.5;
+P.pivotUv = toUv(pivotPx);
+float2 fc = forceCenter;
+float2 dir = normalize((toUv(cellOriginPx) - fc));
+float angleJitter = (rnd1 - 0.5) * 6.28318530718 * dirRand;
+dir = r2(angleJitter) * dir;
+float speedMul = 1.0 + (rnd2 - 0.5) * 2.0 * speedRand;
+float F = force / max(texSize.x, texSize.y);
+float2 v0 = dir * F * speedMul;
+float2 gy = float2(0.0, -gravity / max(texSize.y, 1.0));
+P.disp = v0 * t + 0.5 * gy * (t*t);
+P.rot = radians(spinRate) * t * (0.5 + rnd1);
+P.depth = depthAmount * t * (0.25 + rnd2);
+P.scale = 1.0 / (1.0 + max(P.depth, 0.0));
+return P;
+}
+float4 tryCandidate(float2 cidC, float t, float g, float2 uvNow, out bool ok){
+PieceParams P = getPiece(cidC, t, g);
+float2 uv0 = uvNow - P.disp;
+uv0 = (r2(-P.rot) * ((uv0 - P.pivotUv) / max(P.scale, 1e-4))) + P.pivotUv;
+float2 pxy0 = toPx(uv0);
+float2 cid0 = floor(pxy0 / g);
+float2 q0 = fract(pxy0 / g);
+bool diag0 = mod(cid0.x + cid0.y, 2.0) < 0.5;
+bool inside0 = triMask(q0, diag0);
+bool sameCell = all(lessThan(abs(cid0 - cidC), float2(0.25)));
+ok = sameCell && inside0;
+float4 s = ok ? sampleSafe(uv0) : float4(0.0);
+s.a = ok ? P.depth : 1e9;
+return s;
+}
+half4 main(float2 coord){
+if (amTime < startTime) {
+float4 src0 = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+return src0;
+return half4(0.0);
+}
+float t = max(0.0, amTime - startTime);
+float g = max(grid, 2.0);
+float2 uvNow = AcScreenNorm(coord);
+float2 pxy = toPx(uvNow);
+float2 baseCid = floor(pxy / g);
+float texMax = max(acLayerSize.x, acLayerSize.y);
+float estDisp = (force / max(texMax, 1.0)) * t + 0.5 * abs(gravity / max(texMax, 1.0)) * t*t;
+float cells = estDisp * (texMax / g);
+int Rcap = int(clamp(searchMax, 1.0, 12.0));
+int R = int(clamp(ceil(cells) + 1.0, 1.0, float(Rcap)));
+half4 col = float4(0.0);
+bool found = false;
+float bestDepth = 1e9;
+for(int dy=-4; dy<=4 && !found; ++dy){
+if(dy < -R || dy > R) continue;
+for(int dx=-4; dx<=4 && !found; ++dx){
+if(dx < -R || dx > R) continue;
+float2 cidC = baseCid + float2(float(dx), float(dy));
+bool ok; float4 c = tryCandidate(cidC, t, g, uvNow, ok);
+if(ok){
+if(c.a < bestDepth){ bestDepth = c.a; col = float4(c.rgb, 1.0); }
+found = true;
+}
+}
+}
+return found ? col : float4(0.0);
+}

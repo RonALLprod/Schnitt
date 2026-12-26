@@ -1,0 +1,76 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float frequency;
+uniform float amplitude;
+uniform float speed;
+uniform float pixelSize;
+uniform float2 direction;
+uniform float4 tintColor;
+uniform float alpha;
+uniform float blendMode;
+float2 pixelate(float2 uv, float pixelSize) {
+return floor(uv * pixelSize) / pixelSize;
+}
+float wave(float2 uv, float freq, float amp, float time, float2 dir) {
+float x = uv.x * dir.x + uv.y * dir.y;
+return sin(x * freq + time) * amp;
+}
+float3 blendOverlay(half3 base, half3 blend) {
+return mix(
+2.0 * base * blend,
+1.0 - 2.0 * (1.0 - base) * (1.0 - blend),
+step(0.5, base)
+);
+}
+half4 main(float2 coord) {
+float2 dir = normalize(direction);
+float time = amTime * speed;
+float2 uv = AcScreenNorm(coord);
+float2 pixelUV = pixelate(uv, pixelSize);
+float offset = wave(pixelUV, frequency, amplitude / 1000.0, time, dir);
+float2 distortedUV = uv + float2(offset * dir.y, -offset * dir.x);
+float4 texColor = image.eval((distortedUV) * screen.zw + screen.xy);
+float4 compColor = backdrop.eval((distortedUV) * screen.zw + screen.xy);
+half3 tinted = texColor.rgb * tintColor.rgb;
+half3 result;
+if (blendMode == 0) {
+result = mix(texColor.rgb, tinted, tintColor.a);
+} else if (blendMode == 1) {
+result = texColor.rgb * mix(float3(1.0), tintColor.rgb, tintColor.a);
+} else if (blendMode == 2) {
+result = 1.0 - (1.0 - texColor.rgb) * (1.0 - mix(float3(0.0), tintColor.rgb, tintColor.a));
+} else {
+result = mix(texColor.rgb, blendOverlay(texColor.rgb, tintColor.rgb), tintColor.a);
+}
+return mix(texColor, float4(result, texColor.a), alpha);
+}

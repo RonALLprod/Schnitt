@@ -1,0 +1,390 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float diffAmount;
+uniform float diffRadius;
+uniform float diffSoftness;
+uniform float diffCharacter;
+uniform float hlDiffusion;
+uniform float hlThreshold;
+uniform float hlWrap;
+uniform float hlSaturation;
+uniform float shDiffusion;
+uniform float shThreshold;
+uniform float shLift;
+uniform float halStrength;
+uniform float4 halColor;
+uniform float halRadius;
+uniform float ortonStrength;
+uniform float ortonGamma;
+uniform float ortonContrast;
+uniform float chromaDiff;
+uniform float chromaAngle;
+uniform float fogAmount;
+uniform float4 fogColor;
+uniform float fogDensity;
+uniform float fogHighlightBias;
+uniform float dreamStrength;
+uniform float dreamDesaturation;
+uniform float dreamWarmth;
+uniform float skinSmooth;
+uniform float skinHueCenter;
+uniform float skinHueRange;
+uniform float skinDetail;
+uniform float contrastRestore;
+uniform float midtoneProtect;
+uniform float blackPoint;
+uniform float saturation;
+uniform float warmth;
+uniform float4 diffTint;
+uniform float diffTintStrength;
+uniform float blendMode;
+uniform float quality;
+uniform float diffOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader blurA;
+uniform shader blurB;
+uniform shader blurC;
+uniform shader blurD;
+float2 amCoord;
+float3 toLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 toSRGB(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 rgb2hsl(half3 c) {
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+float l = (mx + mn) * 0.5;
+float d = mx - mn;
+float s = 0.0;
+float h = 0.0;
+if (d > 0.00001) {
+s = (l > 0.5) ? d / max(2.0 - mx - mn, 0.00001) : d / max(mx + mn, 0.00001);
+if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+else { h = (c.r - c.g) / d + 4.0; }
+h /= 6.0;
+}
+return float3(h, s, l);
+}
+float h2r(float p, float q, float t) {
+if (t < 0.0) t += 1.0;
+if (t > 1.0) t -= 1.0;
+if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+if (t < 0.5) return q;
+if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+return p;
+}
+float3 hsl2rgb(half3 c) {
+if (c.y < 0.00001) return float3(c.z);
+float q = (c.z < 0.5) ? c.z * (1.0 + c.y) : c.z + c.y - c.z * c.y;
+float p = 2.0 * c.z - q;
+return float3(h2r(p,q,c.x+1.0/3.0), h2r(p,q,c.x), h2r(p,q,c.x-1.0/3.0));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_inputImg(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return image.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = image.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0 * w0 + p1 * w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += image.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += image.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurA(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurA.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurA.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0 * w0 + p1 * w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurA.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurA.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_blurC(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return blurC.eval((uv) * screen.zw + screen.xy);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = blurC.eval((uv) * screen.zw + screen.xy) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0 * w0 + p1 * w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += blurC.eval((uvA) * screen.zw + screen.xy) * wPair;
+acc += blurC.eval((uvB) * screen.zw + screen.xy) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float r1 = diffRadius * 0.5;
+float r2 = diffRadius * 1.5;
+
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 baseRGB = max(original.rgb, 0.0);
+half3 sharp = baseRGB;
+float3 softNarrow = max(blurB.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+float3 softWide = max(blurD.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+half3 baseLin = toLinear(baseRGB);
+half3 narrowLin = toLinear(softNarrow);
+half3 wideLin = toLinear(softWide);
+float baseLum = lum(baseLin);
+float narrowLum = lum(narrowLin);
+float wideLum = lum(wideLin);
+half3 diffused = mix(narrowLin, wideLin, diffSoftness);
+float diffLum = lum(diffused);
+half3 result = mix(baseLin, diffused, diffAmount * diffCharacter);
+float3 screenBlend = 1.0 - (1.0 - baseLin) * (1.0 - diffused * 0.5);
+result = mix(result, screenBlend, diffAmount * (1.0 - diffCharacter));
+if (hlDiffusion > 0.00001) {
+float hlMask = smoothstep(hlThreshold - 0.1, hlThreshold + 0.1, baseLum);
+half3 hlBlur = wideLin * hlMask;
+if (abs(hlSaturation - 1.0) > 0.00001) {
+float hlL = lum(hlBlur);
+hlBlur = mix(float3(hlL), hlBlur, hlSaturation);
+}
+result += hlBlur * hlDiffusion * 0.5;
+if (hlWrap > 0.00001) {
+float wrapMask = smoothstep(hlThreshold, hlThreshold + 0.3, baseLum);
+half3 wrapped = mix(result, wideLin, wrapMask * hlWrap * 0.3);
+result = wrapped;
+}
+}
+if (shDiffusion > 0.00001) {
+float shMask = smoothstep(shThreshold + 0.1, shThreshold - 0.1, baseLum);
+half3 shBlur = mix(baseLin, diffused, shMask * shDiffusion);
+result = mix(result, shBlur, shMask * shDiffusion * 0.5);
+if (shLift > 0.00001) {
+result += shLift * shMask;
+}
+}
+if (halStrength > 0.00001) {
+half3 halSource = mix(narrowLin, wideLin, clamp(halRadius - 1.0, 0.0, 1.0));
+float halLum = lum(halSource);
+float halMask = smoothstep(0.4, 0.8, halLum);
+half3 halation = halSource * halColor.rgb * halMask;
+result += halation * halStrength * 0.4;
+}
+if (ortonStrength > 0.00001) {
+half3 ortonBright = pow(max(baseLin, 0.0), float3(ortonGamma));
+half3 ortonBlur = diffused;
+half3 ortonMul = ortonBright * ortonBlur * 4.0;
+half3 ortonResult = mix(ortonBlur, ortonMul, ortonContrast);
+result = mix(result, ortonResult, ortonStrength * 0.5);
+}
+if (chromaDiff > 0.00001) {
+float cAng = chromaAngle * 3.14159265359 / 180.0;
+float2 cDir = float2(cos(cAng), sin(cAng));
+float2 cPx = 1.0 / screen.zw;
+float2 cOff = cDir * chromaDiff * 3.0 * cPx;
+float rCh = max(blurD.eval((clamp(uv + cOff, 0.0, 1.0)) * screen.zw + screen.xy).r, 0.0);
+float bCh = max(blurD.eval((clamp(uv - cOff, 0.0, 1.0)) * screen.zw + screen.xy).b, 0.0);
+float origR = result.r;
+float origB = result.b;
+result.r = mix(origR, toLinear(float3(rCh)).r, chromaDiff * 0.3);
+result.b = mix(origB, toLinear(float3(bCh)).b, chromaDiff * 0.3);
+}
+if (fogAmount > 0.00001) {
+half3 fogLin = toLinear(fogColor.rgb);
+float fogMask = mix(1.0, baseLum, fogHighlightBias);
+fogMask = pow(max(fogMask, 0.0), 1.0 + fogDensity * 2.0);
+result = mix(result, fogLin, fogAmount * fogMask * 0.3);
+}
+if (dreamStrength > 0.00001) {
+half3 dreamBase = mix(narrowLin, wideLin, 0.7);
+float dreamLum = lum(dreamBase);
+half3 dreamDesat = mix(dreamBase, float3(dreamLum), dreamDesaturation);
+if (abs(dreamWarmth) > 0.00001) {
+dreamDesat.r += dreamWarmth * 0.08;
+dreamDesat.b -= dreamWarmth * 0.05;
+}
+float3 dreamScreen = 1.0 - (1.0 - result) * (1.0 - dreamDesat * 0.4);
+result = mix(result, dreamScreen, dreamStrength * 0.6);
+}
+if (skinSmooth > 0.00001) {
+half3 skinTest = rgb2hsl(max(baseRGB, 0.0));
+float hueDist = abs(skinTest.x - skinHueCenter);
+hueDist = min(hueDist, 1.0 - hueDist);
+float skinMask = smoothstep(skinHueRange, skinHueRange * 0.3, hueDist);
+skinMask *= smoothstep(0.15, 0.35, skinTest.y);
+skinMask *= smoothstep(0.1, 0.3, skinTest.z) * (1.0 - smoothstep(0.8, 0.95, skinTest.z));
+if (skinMask > 0.00001) {
+float detailEdge = abs(baseLum - narrowLum) * 5.0;
+float detailPreserve = clamp(detailEdge / max(skinDetail, 0.00001), 0.0, 1.0);
+float smoothMask = skinMask * skinSmooth * (1.0 - detailPreserve);
+result = mix(result, narrowLin, smoothMask * 0.6);
+}
+}
+if (contrastRestore > 0.00001) {
+float rLum = lum(result);
+float contrast = (rLum - 0.5) * contrastRestore * 0.5;
+float midMask = 1.0 - abs(rLum - 0.5) * 2.0;
+midMask = pow(max(midMask, 0.0), 1.0 - midtoneProtect);
+result += contrast * (1.0 - midMask * midtoneProtect);
+}
+if (blackPoint > 0.00001) {
+result = max(result - blackPoint, 0.0) / max(1.0 - blackPoint, 0.00001);
+}
+if (abs(saturation - 1.0) > 0.00001) {
+float rL = lum(result);
+result = mix(float3(rL), result, saturation);
+}
+if (abs(warmth) > 0.00001) {
+result.r += warmth * 0.06;
+result.b -= warmth * 0.04;
+}
+if (diffTintStrength > 0.00001) {
+half3 tintLin = toLinear(diffTint.rgb);
+result = mix(result, result * tintLin, diffTintStrength);
+}
+half3 blendResult = result;
+float bm = float(blendMode);
+if (bm < 1.5) {
+blendResult = result;
+} else if (bm < 2.5) {
+blendResult = 1.0 - (1.0 - baseLin) * (1.0 - result * 0.5);
+} else if (bm < 3.5) {
+half3 bS = toSRGB(baseLin);
+half3 gS = toSRGB(clamp(result, 0.0, 1.0));
+half3 r;
+r.r = (gS.r<0.5) ? 2.0*bS.r*gS.r+bS.r*bS.r*(1.0-2.0*gS.r) : 2.0*bS.r*(1.0-gS.r)+sqrt(max(bS.r,0.0))*(2.0*gS.r-1.0);
+r.g = (gS.g<0.5) ? 2.0*bS.g*gS.g+bS.g*bS.g*(1.0-2.0*gS.g) : 2.0*bS.g*(1.0-gS.g)+sqrt(max(bS.g,0.0))*(2.0*gS.g-1.0);
+r.b = (gS.b<0.5) ? 2.0*bS.b*gS.b+bS.b*bS.b*(1.0-2.0*gS.b) : 2.0*bS.b*(1.0-gS.b)+sqrt(max(bS.b,0.0))*(2.0*gS.b-1.0);
+blendResult = toLinear(r);
+} else {
+half3 bS = toSRGB(baseLin);
+half3 gS = toSRGB(clamp(result, 0.0, 1.0));
+half3 r;
+r.r = (bS.r<0.5) ? 2.0*bS.r*gS.r : 1.0-2.0*(1.0-bS.r)*(1.0-gS.r);
+r.g = (bS.g<0.5) ? 2.0*bS.g*gS.g : 1.0-2.0*(1.0-bS.g)*(1.0-gS.g);
+r.b = (bS.b<0.5) ? 2.0*bS.b*gS.b : 1.0-2.0*(1.0-bS.b)*(1.0-gS.b);
+blendResult = toLinear(r);
+}
+half3 fin = toSRGB(max(blendResult, 0.0));
+if (ditherAmt > 0.00001) {
+float2 px = floor(acLayerSize * uv);
+float n1 = fract(sin(dot(px, float2(12.9898, 78.233))) * 43758.5453);
+float n2 = fract(sin(dot(px, float2(24.123, 17.321))) * 12345.6789);
+float n3 = fract(sin(dot(px, float2(93.989, 67.345))) * 98765.4321);
+fin += (float3(n1, n2, n3) - 0.5) * ditherAmt;
+}
+if (diffOnly > 0.5) {
+half3 diffOnlyRGB = toSRGB(max(result - baseLin, 0.0));
+return float4(clamp(diffOnlyRGB, 0.0, 1.0), 1.0);
+return half4(0.0);
+}
+fin = mix(baseRGB, fin, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, original.a);
+
+}

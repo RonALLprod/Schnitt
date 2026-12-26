@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float ledSizeX;
+uniform float ledSizeY;
+uniform float dotSize;
+uniform float antialias;
+uniform float ledShape;
+uniform float4 tintColor;
+uniform float tintAmount;
+uniform float flickerSpeed;
+uniform float flickerAmount;
+uniform float glowAlpha;
+uniform float glowSize;
+uniform float glowBrightness;
+uniform float brightness;
+float2 getResolution(){
+float2 s = acLayerSize;
+if (s.x <= 0.0 || s.y <= 0.0) s = float2(1920.0, 1080.0);
+return s;
+}
+float rand(float2 co){ return fract(sin(dot(co.xy, float2(12.9898,78.233))) * 43758.5453); }
+half4 main(float2 coord){
+float2 res = getResolution();
+float2 fragCoord = AcScreenNorm(coord) * res;
+float2 uv = AcScreenNorm(coord);
+float cellW = res.x / max(ledSizeX, 1.0);
+float cellH = res.y / max(ledSizeY, 1.0);
+float2 cellSize = float2(cellW, cellH);
+float2 cellIndex = floor(fragCoord / cellSize);
+float2 cellCenterPos = (cellIndex + 0.5) * cellSize;
+float2 cellUVn = (fragCoord - cellCenterPos) / cellSize;
+float2 textureUV = cellCenterPos / res;
+float4 baseSample = image.eval((textureUV) * screen.zw + screen.xy);
+float srcAlpha = baseSample.a;
+half3 baseCol = baseSample.rgb;
+baseCol = mix(baseCol, tintColor.rgb, tintAmount);
+float tBlock = floor(amTime * max(flickerSpeed, 0.0));
+float flickerRnd = rand(cellIndex + float2(tBlock, tBlock*0.37));
+float flicker = mix(1.0 - flickerAmount, 1.0, flickerRnd);
+float dMask;
+if (int(ledShape) == 0){
+float dist = length(cellUVn);
+dMask = smoothstep(dotSize, dotSize - antialias, dist);
+} else {
+float m = max(abs(cellUVn.x), abs(cellUVn.y));
+dMask = smoothstep(dotSize, dotSize - antialias, m);
+}
+float glowMask;
+if (int(ledShape) == 0){
+float dist = length(cellUVn);
+glowMask = smoothstep(dotSize + glowSize, dotSize + glowSize - antialias, dist);
+} else {
+float m = max(abs(cellUVn.x), abs(cellUVn.y));
+glowMask = smoothstep(dotSize + glowSize, dotSize + glowSize - antialias, m);
+}
+half3 col = baseCol * dMask * flicker;
+col += baseCol * glowBrightness * glowMask * glowAlpha;
+col *= brightness;
+float outA = max(dMask, glowAlpha * glowMask) * srcAlpha;
+return float4(col * srcAlpha, outA);
+}

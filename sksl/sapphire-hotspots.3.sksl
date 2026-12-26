@@ -1,0 +1,224 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+int2 amMinI2(int2 a, int2 b) { return int2(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader maskImg;
+uniform float2 maskImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float blurInput;
+uniform float threshold;
+uniform float4 thresholdAddColor;
+uniform float saturation;
+uniform float brightness;
+uniform float opacity;
+uniform float maskUse;
+uniform float blurMask;
+uniform float invertMask;
+uniform shader hA;
+uniform shader hB;
+float2 amCoord;
+
+const float LARGURA_MAX = 720.0;     // a maior largura do desfoque, em px do buffer
+
+// Os sliders do Sapphire chegam em ponto fixo 16.16 (medido: o limiar 0,3 é 0,3000031 no AE).
+float fixo(float v) { return floor(v * 65536.0 + 0.5) / 65536.0; }
+
+// ---- a camada do AE no buffer --------------------------------------------------------------
+ivec2 gT;          // o buffer
+ivec2 gN;          // a camada do AE dentro dele, em px
+ivec2 gInicio;     // o canto da camada no buffer
+float gEscala;     // a prévia reduzida (o Blur Input é em px da composição)
+
+void preparar() {
+    gT = ivec2(acLayerSize);
+    gN = clamp(ivec2(floor(max(float2(1.0), float2(0.001)) * float2(gT) + 0.5)), ivec2(1), gT);
+    gInicio = (gT - gN) / 2;
+    gEscala = (acLayerSize.x / max(screen.zw.x, 1.0)) > 0.0 ? (acLayerSize.x / max(screen.zw.x, 1.0)) : 1.0;
+}
+
+/** Espelha o índice na camada repetindo o pixel da borda (abc|cba), quantas voltas forem. */
+int espelhar(int i, int n) {
+    // Dentro do quadro o espelho é o próprio índice: sem a divisão inteira, que em todo tap custava caro (0.569.0)
+    if (i >= 0 && i < n) return i;
+    int p = 2 * n;
+    i = i - (i / p) * p; if (i < 0) i += p;
+    return i < n ? i : p - 1 - i;
+}
+
+ivec2 naCamada(ivec2 q) {
+    return gInicio + ivec2(espelhar(q.x, gN.x), espelhar(q.y, gN.y));
+}
+
+// ---- o núcleo das três caixas --------------------------------------------------------------
+// Largura inteira n -> raios r0 ≥ r1 ≥ r2 que somam n ((n + 2 − i) div 3). A soma das caixas r1 e r2 é um
+// trapézio T (contagens); a das três, em d, é Σ T(d − i) com |i| ≤ r0 = S(d + r0) − S(d − r0 − 1), S a soma
+// acumulada de T. Tudo em inteiros (exato), dividido no fim por (2r0 + 1)(2r1 + 1)(2r2 + 1).
+
+// Σ T(j) para 0 ≤ j ≤ x (x ≥ 0), com p = r2 ≤ q = r1.
+int somaDoTrapezio(int x, int p, int q) {
+    int m = q - p;
+    int M = p + q;
+    x = amMinI(x, M);
+    if (x <= m) return (x + 1) * (2 * p + 1);
+    return (m + 1) * (2 * p + 1) + (x - m) * (M + 1) - (x * (x + 1) - m * (m + 1)) / 2;
+}
+
+// Σ T(j) para j ≤ x.
+int acumulado(int x, int p, int q) {
+    int total = (2 * p + 1) * (2 * q + 1);
+    int meio = (total - (2 * p + 1)) / 2;      // os j < 0 (T(0) = 2p + 1)
+    if (x >= 0) return meio + somaDoTrapezio(x, p, q);
+    return total - (meio + somaDoTrapezio(-x - 1, p, q));       // T é simétrico
+}
+
+float pesoDasCaixas(int d, int n) {
+    if (n <= 0) return d == 0 ? 1.0 : 0.0;
+    int r0 = (n + 2) / 3;
+    int r1 = (n + 1) / 3;
+    int r2 = n / 3;
+    if (abs(d) > n) return 0.0;
+    int c = acumulado(d + r0, r2, r1) - acumulado(d - r0 - 1, r2, r1);
+    return float(c) / (float(2 * r0 + 1) * float(2 * r1 + 1) * float(2 * r2 + 1));
+}
+
+// ---- 21 bits por canal em dois buffers (do Add Grain) ---------------------------------------
+uvec2 palavras(float3 u) {
+    uvec3 q = uvec3(floor(clamp(u, 0.0, 1.0) * 2097151.0 + 0.5));
+    return uvec2(q.x | (q.y << 21), (q.y >> 11) | (q.z << 10));
+}
+
+float4 bytes(uint w) {
+    return float4(float(w & 255u), float((w >> 8) & 255u), float((w >> 16) & 255u), float(w >> 24)) / 255.0;
+}
+
+uint palavra(float4 c) {
+    uvec4 b = uvec4(floor(c * 255.0 + 0.5));
+    return b.x | (b.y << 8) | (b.z << 16) | (b.w << 24);
+}
+
+float3 valores(half4 c0, half4 c1) {
+    uint a = palavra(c0);
+    uint b = palavra(c1);
+    return float3(uvec3(a & 2097151u, (a >> 21) | ((b & 1023u) << 11), b >> 10)) / 2097151.0;
+}
+
+// ---- a fonte e a máscara --------------------------------------------------------------------
+// Opacity (medido): Normal (1) trabalha na cor pré-multiplicada; All Opaque (0) e As Premult (2), na cor reta.
+float3 entrada(ivec2 p) {
+    float4 s = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return opacity == 1 ? s.rgb * s.a : s.rgb;
+}
+
+bool temMascara() { return int2(max(acLayerSize, float2(1.0))).x > 1; }
+
+// A camada de máscara no lugar dela na composição: (5R + 8G + 3B)/16 da cor pré-multiplicada, ou o alfa.
+float mascara(ivec2 p) {
+    float4 m = maskImg.eval(((float2(p) + 0.5) / float2(gT)) * maskImgSize);
+    float v = maskUse == 1 ? m.a : dot(m.rgb * m.a, float3(0.3125, 0.5, 0.1875));
+    return (invertMask > 0.5) ? 1.0 - v : v;
+}
+
+float4 gravarMascara(float m) {
+    float a = floor(clamp(m, 0.0, 1.0) * 16777215.0 + 0.5);
+    float b0 = floor(a / 65536.0);
+    float r = a - b0 * 65536.0;
+    float b1 = floor(r / 256.0);
+    return float4(b0, b1, r - b1 * 256.0, 255.0) / 255.0;
+}
+
+float lerMascara(half4 v) {
+    half3 b = floor(v.rgb * 255.0 + 0.5);
+    return (b.x * 65536.0 + b.y * 256.0 + b.z) / 16777215.0;
+}
+
+// A largura do desfoque em px do buffer.
+float larguraDaEntrada() { return clamp(fixo(blurInput) * gEscala, 0.0, LARGURA_MAX); }
+// A da máscara, arredondada (o subpixel 0 da definição: meio para cima).
+int larguraDaMascara() { return int(clamp(floor(fixo(blurMask) * gEscala + 0.5), 0.0, LARGURA_MAX)); }
+
+// O desfoque da fonte num eixo: (1 − f)·núcleo(⌊W⌋) + f·núcleo(⌊W⌋ + 1).
+float3 desfoqueEmX(ivec2 q) {
+    float w = larguraDaEntrada();
+    int a = int(floor(w));
+    float f = w - float(a);
+    half3 soma = float3(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int d = (-a - 1) + (1) * __n0; if (!(d <= a + 1)) break; 
+        float k = (1.0 - f) * pesoDasCaixas(d, a) + f * pesoDasCaixas(d, a + 1);
+        if (k == 0.0) continue;
+        soma += k * entrada(naCamada(q + ivec2(d, 0)));
+    }
+    return soma;
+}
+
+float3 desfoqueEmY(ivec2 q) {
+    float w = larguraDaEntrada();
+    int a = int(floor(w));
+    float f = w - float(a);
+    half3 soma = float3(0.0);
+    for (int __n1 = 0; __n1 < 256; __n1++) { int d = (-a - 1) + (1) * __n1; if (!(d <= a + 1)) break; 
+        float k = (1.0 - f) * pesoDasCaixas(d, a) + f * pesoDasCaixas(d, a + 1);
+        if (k == 0.0) continue;
+        ivec2 p = naCamada(q + ivec2(0, d));
+        soma += k * valores(hA.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))), hB.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    }
+    return soma;
+}
+
+float mascaraDesfocada(ivec2 q, bool emX) {
+    int n = larguraDaMascara();
+    float soma = 0.0;
+    for (int __n2 = 0; __n2 < 256; __n2++) { int d = (-n) + (1) * __n2; if (!(d <= n)) break; 
+        float k = pesoDasCaixas(d, n);
+        if (k == 0.0) continue;
+        ivec2 p = naCamada(q + (emX ? ivec2(d, 0) : ivec2(0, d)));
+        soma += k * (emX ? mascara(p) : lerMascara(half4(0.0)));
+    }
+    return soma;
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    preparar();
+    ivec2 t = amMinI2(ivec2(floor(AcScreenNorm(coord) * float2(gT))), gT - ivec2(1));
+    ivec2 q = t - gInicio;
+    bool fora = any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, gN));
+
+    
+        return (fora || !temMascara()) ? float4(0.0) : gravarMascara(mascaraDesfocada(q, true));
+        return half4(0.0);
+    
+}

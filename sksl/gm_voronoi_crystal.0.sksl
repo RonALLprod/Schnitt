@@ -1,0 +1,39 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cells;
+uniform float irregularity;
+uniform float refraction;
+uniform float bevel;
+uniform float seed;
+uniform float colorSplit;
+uniform float mixAmount;
+float2 h(float2 p){return fract(sin(float2(dot(p,float2(127.1,311.7)),dot(p,float2(269.5,183.3)))+seed)*43758.5453);}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),p=uv*cells,i=floor(p),f=fract(p);float md=10.0,second=10.0;float2 nearest=float2(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float2 g=float2(float(x),float(y)),o=mix(float2(.5),h(i+g),irregularity),r=g+o-f;float d=dot(r,r);if(d<md){second=md;md=d;nearest=r;}else if(d<second)second=d;}float edge=smoothstep(0.0,.08,sqrt(second)-sqrt(md));float2 sampleUv=uv+nearest/cells*refraction;float4 src=image.eval((uv) * screen.zw + screen.xy),dst=image.eval((clamp(sampleUv,0.0,1.0)) * screen.zw + screen.xy);half3 spec=.75+.25*cos(float3(0,2.1,4.2)+atan(nearest.y,nearest.x)*colorSplit);dst.rgb=dst.rgb*spec+edge*bevel;return mix(src,dst,mixAmount);}

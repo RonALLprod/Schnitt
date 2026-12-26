@@ -1,0 +1,92 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float ITERATIONS;
+uniform float progressa;
+uniform float RADIUS;
+uniform float bright_p;
+uniform float alpha;
+uniform float blendMode;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+
+float3 Bokeh_inputImg(float2 uv, float radius) {
+float2x2 rot = float2x2(cos(2.3999632), sin(2.3999632), -sin(2.3999632), cos(2.3999632));
+half3 acc = float3(0.0), div = acc;
+float r = max(RADIUS, 0.001);
+float2 vangle = float2(0.0,radius*.01 / sqrt(float(ITERATIONS)));
+for (int __i0 = 0; __i0 < 512; __i0++) { float j = (0.0) + (1.0) * float(__i0); if (!(j < float(ITERATIONS))) break; 
+r += 1.0 / r;
+vangle = rot * vangle;
+float3 col = image.eval((uv + (r-1.0) * vangle) * screen.zw + screen.xy).xyz;
+half3 bokeh = pow(col, float3(4));
+acc += col * bokeh;
+div += bokeh;
+}
+return acc / div;
+}
+
+half4 main(float2 coord)
+{
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 syamjaidtz;
+syamjaidtz = AcScreenNorm(coord);
+float2 uv = syamjaidtz;
+float rad = .8 - .8*((progressa+0.15) * 6.283);
+if (0.0 >= 1.0)
+{
+rad = (0.0/acScreenSize.x)*3.0;
+}
+return float4(Bokeh_inputImg( uv, rad), 1.0);
+half4 factor = mix(texColorX,amColor,alpha);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * bright_p) * texColor.a;
+} else if( blendMode==1 ) {
+factor *= bright_p;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+}
+return resultfinal;
+
+return amColor;
+}

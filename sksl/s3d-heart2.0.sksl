@@ -1,0 +1,276 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float size;
+uniform float shape;
+uniform float3 position;
+uniform float scale;
+uniform float shadingType;
+uniform float lightIntensity;
+uniform float shine;
+uniform float spec;
+uniform float ambient;
+uniform float4 lightColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float mirror;
+uniform float texCrop;
+uniform float texScale;
+uniform float2 texStretch;
+uniform float texAngle;
+uniform float texTwirl;
+uniform float2 texOffset;
+uniform float MAX_ITER;
+float4x4 rotationAxisAngle( half3 v, float angle )
+        {
+            float s = sin( angle );
+            float c = cos( angle );
+            float ic = 1.0 - c;
+
+            return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                         v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                         v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                         0.0,                0.0,                0.0,                1.0 );
+        }
+float4x4 __amVertex_orientAndRotate() {
+    float4x4 orientAndRotate;
+half3 r = rotate * 0.0174533;
+            float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+            float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+            float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+    orientAndRotate = orient * rz * rx * ry;
+    return orientAndRotate;
+}
+
+
+
+        //#define MAX_ITER 35
+float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        float sdSphere( half3 p, float r )
+        {
+            return length(p)-r;
+        }
+
+        float sdBox( half3 p, half3 b )
+        {
+          half3 d = abs(p) - b;
+          return length(max(d,0.0))
+                 + min(max(d.x,max(d.y,d.z)),0.0); // remove this line for an only partially signed sdf
+        }
+
+        float sdHeart(float3 p, float size, float shape) {
+            p /= size;
+            float apx = abs(p.x);
+        //    p.y += apx*sqrt((10.-apx)/42.);
+            p.y -= sin(apx*(1.5*shape))/(2.0*shape);
+            p.y *= 1.2;
+            float w=0.5;
+            p.z *= 1./w;
+            float d = sdSphere(p,1.);
+            return d*w*size;
+        }
+
+        float opSmoothIntersection( float d1, float d2, float k ) {
+            float h = clamp( 0.5 - 0.5*(d2-d1)/k, 0.0, 1.0 );
+            return mix( d2, d1, h ) + k*h*(1.0-h); }
+
+        float dist(half3 p) {
+            float d = 100000000.0;
+
+            p = p-(position/100.);
+            //p.xy *= rot(3.14159);
+            p = (float4(p,1.) * __amVertex_orientAndRotate()).xyz;
+
+            d = min(d,sdHeart(p,size,shape));
+            d = opSmoothIntersection(d,sdBox(p,float3(1.5*size,1.5*size,0.4*size)),0.1*size);
+
+            return d;
+        }
+
+        float march(half3 ro, half3 rd) {
+            float d = 0.0;
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(MAX_ITER))) break; 
+                half3 p = ro + rd*d;
+                float dd = dist(p);
+                d += dd;
+                if( dd < 0.00001 || d > 1000.0 ) break;
+            }
+            return d;
+        }
+
+
+
+        float4x4 vecToVec( half3 from, half3 to ) {
+            half3 w = cross(normalize(from),normalize(to));
+            half3 axis = normalize(w);
+            float angle = asin(length(w));
+            return rotationAxisAngle(axis,angle);
+        }
+
+        float3 calcNormal(half3 p) {
+            float d = dist(p);
+            float2 e = float2(.01,0.);
+            return normalize(d - float3(
+                dist(p-e.xyy),
+                dist(p-e.yxy),
+                dist(p-e.yyx)));
+        }
+
+        float lighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos-p);
+            return dot(n,l);
+        }
+
+        float directionalLighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos);
+            return dot(n,l);
+        }
+
+        float4 applyShading(half4 texColor, half3 p, half3 n, float d ) {
+            half4 result = float4(0.);
+            float a = smoothstep(30.0,9.,d);
+            a *= smoothstep(0.3,0.2,n.z);
+            if( shadingType == 0 ) {                // Flat
+                result = texColor * a;
+            } else if( shadingType == 1 ) {         // Point Light
+                float l = lighting(p,n);
+                half3 tc = texColor.rgb;
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = pow(l,spec);
+                surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = float4(surface, texColor.a) * a;
+            } else if( shadingType == 2 ) {         // Directonal Light
+                float l = directionalLighting(p,n);
+                half3 tc = texColor.rgb;
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = pow(l,spec);
+                surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = float4(surface, texColor.a) * a;
+            } else if( shadingType == 3 ) {         // Depth Map
+                //float dd = clamp(1.-d/10.,0.,1.)*2.;
+                float ds = size*2.5;
+                float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+                result = float4( dd,dd,dd, 1. ) * a;
+            } else if( shadingType == 4 ) {         // Normal Map
+                result = float4( (n/2.)+0.5, 1. ) * a;
+            } else if( shadingType == 5 ) {         // Normal * Depth
+                float ds = size*2.5;
+                float dd = 1. - ((d - (position/100.).z + ds/2.)/ds);
+                result = float4( ((n/2.)+0.5)*dd, 1. ) * a;
+            }
+
+            return result;
+        }
+
+        float2 mapTexture( float2 texCoord ) {
+            float texRad = texAngle * 0.0174533;
+            float texCos = cos(texRad);
+            float texSin = sin(texRad);
+            float2x2 texRot = float2x2( texCos, -texSin, texSin, texCos );
+
+            float texTwirlRad = texTwirl * 0.0174533;
+            float texTwirlCos = cos(texTwirlRad);
+            float texTwirlSin = sin(texTwirlRad);
+            float2x2 texTwirlRot = float2x2( texTwirlCos, -texTwirlSin, texTwirlSin, texTwirlCos );
+
+            float2 texScaleVec;
+            texScaleVec = float2(texScale, texScale);
+            texScaleVec *= float2(texStretch.x,texStretch.y);
+            texCoord *= texRot;
+
+            texCoord += texOffset / 1000.0;
+            texCoord /= texScaleVec;
+            if (mirror > 0.5) {
+                texCoord = abs(mod(texCoord,2.0)-1.0);
+            } else {
+                texCoord = mod(texCoord, 1.);
+            }
+
+            texCoord -= 0.5;
+            texCoord = texCoord * (1.-5./acScreenSize);
+            texCoord *= texCrop;
+            texCoord *= texTwirlRot;
+            texCoord += 0.5;
+            return texCoord;
+        }
+
+        half4 main(float2 coord) {
+
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            st /= scale;
+
+            half3 ro = float3(0., 0., -1.);
+            half3 rd = normalize(float3(st, 1.));
+
+            float d = march(ro,rd);
+            half3 p = ro + rd * d;
+
+            half3 n = calcNormal(p);
+            half3 nn = n;
+            float l = lighting(p,n);
+
+            float4 localCoord = float4(p-(position/100.), 1.);
+            n = (float4(n,1.) * __amVertex_orientAndRotate()).xyz;
+            localCoord *= __amVertex_orientAndRotate();
+            float4 pp = localCoord;
+            // pp *= (vecToVec(n,float3(0.,0.,localCoord.z))); // Octahedron
+            // pp *= (vecToVec(n,float3(localCoord.x,0.,0.))); // Cylinder, Taurus
+            // float3 mappedCoord = pp.xyz;
+
+            float2 texCoord = float2(atan(pp.x,pp.z),pp.y);
+            //texCoord = mod((texCoord)*crop, 1.);
+            texCoord = mapTexture(texCoord);
+
+            float4 texColor = image.eval(((float3(texCoord, 1.0) * acLayerToScreen).xy) * screen.zw + screen.xy);
+
+            return applyShading(texColor, p, nn, d);
+//            return d > 500.0 ? float4( 0. ) : float4(texColor.rgb * l, texColor.a);
+
+        }
+
+    

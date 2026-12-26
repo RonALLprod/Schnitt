@@ -1,0 +1,114 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glitchAmount;
+uniform float glitchSpeed;
+uniform float chromaticAmount;
+uniform float chromaticOffset;
+uniform float distortionAmount;
+uniform float barrelAmount;
+uniform float scanlineAmount;
+uniform float scanlineSpeed;
+uniform float vignetteAmount;
+uniform float vignetteIntensity;
+uniform float noiseAmount;
+uniform float noiseScale;
+uniform float saturation;
+uniform float contrast;
+float onOff(float a, float b, float c) {
+return step(c, sin(amTime * glitchSpeed + a * cos(amTime * glitchSpeed * b)));
+}
+float ramp(float y, float start, float end) {
+float inside = step(start, y) - step(end, y);
+float fact = (y - start) / (end - start) * inside;
+return (1.0 - fact) * inside;
+}
+float4 getVideo(float2 uv) {
+float2 look = uv;
+float window = 1.0 / (1.0 + 20.0 * (look.y - mod(amTime * glitchSpeed / 4.0, 1.0)) * (look.y - mod(amTime * glitchSpeed / 4.0, 1.0)));
+look.x = look.x + (sin(look.y * 10.0 + amTime * glitchSpeed) / 50.0 * onOff(4.0, 4.0, 0.3) * (1.0 + cos(amTime * glitchSpeed * 80.0)) * window) * (0.1 * 2.0);
+float vShift = 0.4 * onOff(2.0, 3.0, 0.9) * (sin(amTime * glitchSpeed) * sin(amTime * glitchSpeed * 20.0) + (0.5 + 0.1 * sin(amTime * glitchSpeed * 200.0) * cos(amTime * glitchSpeed)));
+look.y = mod(look.y + vShift * 0.1, 1.0);
+float4 video = image.eval((look) * screen.zw + screen.xy);
+return video;
+}
+float2 screenDistort(float2 uv) {
+uv = (uv - 0.5) * 2.0;
+uv *= 1.1 * distortionAmount;
+uv.x *= 1.0 + pow((abs(uv.y) / 5.0), 2.0) * barrelAmount;
+uv.y *= 1.0 + pow((abs(uv.x) / 4.0), 2.0) * barrelAmount;
+uv = (uv / 2.0) + 0.5;
+uv = uv * 0.92 + 0.04;
+return uv;
+}
+float random(float2 uv) {
+return fract(sin(dot(uv, float2(15.5151, 42.2561))) * 12341.14122 * sin(amTime * glitchSpeed * 0.03));
+}
+float noise(float2 uv) {
+float2 i = floor(uv);
+float2 f = fract(uv);
+float a = random(i);
+float b = random(i + float2(1.0, 0.0));
+float c = random(i + float2(0.0, 1.0));
+float d = random(i + float2(1.0));
+float2 u = smoothstep(0.0, 1.0, f);
+return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+}
+float2 scandistort(float2 uv) {
+float scan1 = clamp(cos(uv.y * 2.0 + amTime * glitchSpeed * scanlineSpeed), 0.0, 1.0);
+float scan2 = clamp(cos(uv.y * 2.0 + amTime * glitchSpeed * scanlineSpeed + 4.0) * 10.0, 0.0, 1.0);
+float amount = scan1 * scan2 * uv.x * scanlineAmount;
+return uv;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float2 curUV = screenDistort(uv);
+uv = scandistort(curUV);
+float4 video = getVideo(uv);
+float vigAmt = vignetteIntensity + 0.3 * sin(amTime * glitchSpeed + 5.0 * cos(amTime * glitchSpeed * 5.0));
+float x = 0.0;
+float offset = chromaticOffset * chromaticAmount;
+video.r = getVideo(float2(x + uv.x + offset, uv.y + offset)).x + 0.05;
+video.g = getVideo(float2(x + uv.x + 0.0, uv.y - offset * 2.0)).y + 0.05;
+video.b = getVideo(float2(x + uv.x - offset * 2.0, uv.y + 0.0)).z + 0.05;
+video.r += 0.08 * getVideo(0.75 * float2(x + 0.025, -0.027) + float2(uv.x + offset, uv.y + offset)).x;
+video.g += 0.05 * getVideo(0.75 * float2(x + -0.022, -0.02) + float2(uv.x + 0.0, uv.y - offset * 2.0)).y;
+video.b += 0.08 * getVideo(0.75 * float2(x + -0.02, -0.018) + float2(uv.x - offset * 2.0, uv.y + 0.0)).z;
+video = clamp(video * 0.6 * contrast + 0.4 * video * video * 1.0 * saturation, 0.0, 1.0);
+float vignette = (1.0 - vigAmt * (uv.y - 0.5) * (uv.y - 0.5)) * (1.0 - vigAmt * (uv.x - 0.5) * (uv.x - 0.5));
+video *= vignette * vignetteAmount;
+video = mix(video, float4(noise(uv * noiseScale)), noiseAmount);
+if (curUV.x < 0.0 || curUV.x > 1.0 || curUV.y < 0.0 || curUV.y > 1.0) {
+return float4(0.0, 0.0, 0.0, 0.0);
+} else {
+return video;
+}
+}

@@ -1,0 +1,12 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+half4 main(float2 coord) {
+float2 px = max(screen.zw, float2(1.0)) / max(amSize, float2(1.0));
+float l = dot(float3(image.eval(coord).rgb), float3(0.2126, 0.7152, 0.0722));
+float lx = dot(float3(image.eval(coord + float2(px.x, 0.0)).rgb), float3(0.2126, 0.7152, 0.0722));
+float ly = dot(float3(image.eval(coord + float2(0.0, px.y)).rgb), float3(0.2126, 0.7152, 0.0722));
+float edge = clamp(length(float2(lx - l, ly - l)) * 2.0, 0.0, 1.0);
+return half4(half3(edge), 1.0);
+}

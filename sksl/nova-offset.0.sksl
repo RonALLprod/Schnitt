@@ -1,0 +1,89 @@
+#version 300
+int2 amMinI2(int2 a, int2 b) { return int2(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 shiftCenterTo;
+uniform float blendWithOriginal;
+
+
+// O filtro de textura da GPU (o do AE no render, medido): os pesos do bilinear andam em 1/256 de pixel.
+float2 pesoDaGpu(float2 f) { return floor(f * 256.0 + 0.5) / 256.0; }
+
+// O texel em níveis de 8 bits, inteiros.
+float4 nivel(half4 c) { return floor(c * 255.0 + 0.5); }
+
+half4 main(float2 coord) {
+    ivec2 tam = ivec2(acLayerSize);
+    ivec2 aqui = amMinI2(ivec2(floor(AcScreenNorm(coord) * float2(tam))), tam - ivec2(1));
+    float4 original = image.eval(screen.xy + (vec2(aqui) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+
+    // A camada do AE dentro do buffer: L px inteiros, centrada (a foto encaixada; o resto, a composição).
+    ivec2 L = amClampI2(ivec2(floor(float2(1.0) * float2(tam) + 0.5)), ivec2(1), tam);
+    ivec2 inicio = (tam - L) / 2;
+    ivec2 q = aqui - inicio;
+    if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, L))) {
+        return original;        // fora da camada: no AE não há camada aqui
+        return half4(0.0);
+    }
+    float2 Lf = float2(L);
+
+    // O centro da imagem vai para `shiftCenterTo`: o pixel q lê a camada em q − deslocamento, com a volta.
+    float2 deslocamento = (shiftCenterTo - 0.5) * float2(tam);
+    float2 X = float2(q) - mod(deslocamento, Lf);
+    float2 base = floor(X);
+    float2 g = pesoDaGpu(X - base);
+    ivec2 i0 = amMinI2(ivec2(mod(base, Lf)), L - ivec2(1));
+    ivec2 i1 = amMinI2(ivec2(mod(base + 1.0, Lf)), L - ivec2(1));
+
+    // Bilinear da cor RETA, como o AE (a cor dos pixels transparentes entra também). Em NÍVEIS (0..255)
+    // inteiros: com os pesos em 1/256, a conta sai exata em float — e o empate de meio nível (o deslocamento
+    // de meio pixel) arredonda para cima, como no AE, em vez de cair para qualquer lado.
+    float4 a = nivel(image.eval(screen.xy + (vec2(inicio + ivec2(i0.x, i0.y)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 b = nivel(image.eval(screen.xy + (vec2(inicio + ivec2(i1.x, i0.y)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c = nivel(image.eval(screen.xy + (vec2(inicio + ivec2(i0.x, i1.y)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 d = nivel(image.eval(screen.xy + (vec2(inicio + ivec2(i1.x, i1.y)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    half4 m = mix(mix(a, b, g.x), mix(c, d, g.x), g.y);
+
+    // Blend With Original em cor pré-multiplicada, antes de arredondar.
+    float r = blendWithOriginal;
+    if (r > 0.0) {
+        half4 o = nivel(original);
+        float alfa = mix(m.a, o.a, r);
+        half3 cor = mix(m.rgb * m.a, o.rgb * o.a, r);
+        m = float4(alfa > 0.0 ? cor / alfa : float3(0.0), alfa);
+    }
+
+    // Uma vez só, no fim, em 8 bits (o AE em 8 bpc).
+    return floor(clamp(m, 0.0, 255.0) + 0.5) / 255.0;
+}
+
+    

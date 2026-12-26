@@ -1,0 +1,208 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+int2 amMinI2(int2 a, int2 b) { return int2(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader maskImg;
+uniform float2 maskImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float dots;
+uniform float dotsFrequency;
+uniform float dotsAngle;
+uniform float dotsRelWidth;
+uniform float dotsSharpness;
+uniform float dotsLighten;
+uniform float smoothSource;
+uniform float4 color1;
+uniform float4 color0;
+uniform float dotsShiftX;
+uniform float dotsShiftY;
+uniform float opacity;
+uniform float maskUse;
+uniform float blurMask;
+uniform float invertMask;
+uniform shader bX;
+float2 amCoord;
+
+const float LARGURA_MAX = 720.0;     // a maior largura do desfoque, em px do buffer
+
+// ---- a camada do AE no buffer --------------------------------------------------------------
+ivec2 gT;          // o buffer
+ivec2 gN;          // a camada do AE dentro dele, em px
+ivec2 gInicio;     // o canto da camada no buffer
+float gEscala;     // a prévia reduzida (Smooth Source e Blur Mask são em px da composição)
+
+void preparar() {
+    gT = ivec2(acLayerSize);
+    gN = clamp(ivec2(floor(max(float2(1.0), float2(0.001)) * float2(gT) + 0.5)), ivec2(1), gT);
+    gInicio = (gT - gN) / 2;
+    gEscala = (acLayerSize.x / max(screen.zw.x, 1.0)) > 0.0 ? (acLayerSize.x / max(screen.zw.x, 1.0)) : 1.0;
+}
+
+/** Espelha o índice na camada repetindo o pixel da borda (abc|cba), quantas voltas forem. */
+int espelhar(int i, int n) {
+    if (i >= 0 && i < n) return i;
+    int p = 2 * n;
+    i = i - (i / p) * p; if (i < 0) i += p;
+    return i < n ? i : p - 1 - i;
+}
+
+ivec2 naCamada(ivec2 q) {
+    return gInicio + ivec2(espelhar(q.x, gN.x), espelhar(q.y, gN.y));
+}
+
+// ---- o núcleo das três caixas (o do S_Hotspots) -----------------------------------------------
+// Largura inteira n -> raios r0 ≥ r1 ≥ r2 que somam n ((n + 2 − i) div 3); a soma das três caixas em d, em
+// inteiros (exata), dividida no fim por (2r0 + 1)(2r1 + 1)(2r2 + 1).
+int somaDoTrapezio(int x, int p, int q) {
+    int m = q - p;
+    int M = p + q;
+    x = amMinI(x, M);
+    if (x <= m) return (x + 1) * (2 * p + 1);
+    return (m + 1) * (2 * p + 1) + (x - m) * (M + 1) - (x * (x + 1) - m * (m + 1)) / 2;
+}
+
+int acumulado(int x, int p, int q) {
+    int total = (2 * p + 1) * (2 * q + 1);
+    int meio = (total - (2 * p + 1)) / 2;
+    if (x >= 0) return meio + somaDoTrapezio(x, p, q);
+    return total - (meio + somaDoTrapezio(-x - 1, p, q));
+}
+
+float pesoDasCaixas(int d, int n) {
+    if (n <= 0) return d == 0 ? 1.0 : 0.0;
+    int r0 = (n + 2) / 3;
+    int r1 = (n + 1) / 3;
+    int r2 = n / 3;
+    if (abs(d) > n) return 0.0;
+    int c = acumulado(d + r0, r2, r1) - acumulado(d - r0 - 1, r2, r1);
+    return float(c) / (float(2 * r0 + 1) * float(2 * r1 + 1) * float(2 * r2 + 1));
+}
+
+// Um valor de 0..1 em 24 bits num texel RGBA8.
+float4 gravar24(float m) {
+    float a = floor(clamp(m, 0.0, 1.0) * 16777215.0 + 0.5);
+    float b0 = floor(a / 65536.0);
+    float r = a - b0 * 65536.0;
+    float b1 = floor(r / 256.0);
+    return float4(b0, b1, r - b1 * 256.0, 255.0) / 255.0;
+}
+
+float ler24(half4 v) {
+    half3 b = floor(v.rgb * 255.0 + 0.5);
+    return (b.x * 65536.0 + b.y * 256.0 + b.z) / 16777215.0;
+}
+
+// ---- a fonte e a máscara --------------------------------------------------------------------
+// Medido: Normal (1) faz a conta na cor pré-multiplicada; All Opaque (0) e As Premult (2), na cor reta.
+// monochrome (0x180f26020): (0,3125 R + 0,5 G) + 0,1875 B.
+float luma(ivec2 p) {
+    float4 s = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    half3 c = opacity == 1 ? s.rgb * s.a : s.rgb;
+    return (0.3125 * c.r + 0.5 * c.g) + 0.1875 * c.b;
+}
+
+bool temMascara() { return int2(max(acLayerSize, float2(1.0))).x > 1; }
+
+float mascara(ivec2 p) {
+    float4 m = maskImg.eval(((float2(p) + 0.5) / float2(gT)) * maskImgSize);
+    float v = maskUse == 1 ? m.a : dot(m.rgb * m.a, float3(0.3125, 0.5, 0.1875));
+    return (invertMask > 0.5) ? 1.0 - v : v;
+}
+
+// O subpixel 0 da definição: as larguras arredondam, meio para cima.
+int larguraDaFonte() { return int(clamp(floor(smoothSource * gEscala + 0.5), 0.0, LARGURA_MAX)); }
+int larguraDaMascara() { return int(clamp(floor(blurMask * gEscala + 0.5), 0.0, LARGURA_MAX)); }
+
+float lumaDesfocada(ivec2 q, bool emX) {
+    int n = larguraDaFonte();
+    float soma = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int d = (-n) + (1) * __n0; if (!(d <= n)) break; 
+        float k = pesoDasCaixas(d, n);
+        if (k == 0.0) continue;
+        ivec2 p = naCamada(q + (emX ? ivec2(d, 0) : ivec2(0, d)));
+        soma += k * (emX ? luma(p) : ler24(bX.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)))));
+    }
+    return soma;
+}
+
+float mascaraDesfocada(ivec2 q, bool emX) {
+    int n = larguraDaMascara();
+    float soma = 0.0;
+    for (int __n1 = 0; __n1 < 256; __n1++) { int d = (-n) + (1) * __n1; if (!(d <= n)) break; 
+        float k = pesoDasCaixas(d, n);
+        if (k == 0.0) continue;
+        ivec2 p = naCamada(q + (emX ? ivec2(d, 0) : ivec2(0, d)));
+        soma += k * (emX ? mascara(p) : ler24(half4(0.0)));
+    }
+    return soma;
+}
+
+// ---- a grade ------------------------------------------------------------------------------------
+// bounce(v, 1): a dobra em triângulo de período 2 (0..1).
+float dobra(float v) {
+    float m = mod(v, 2.0);
+    return m > 1.0 ? 2.0 - m : m;
+}
+
+float grade(ivec2 q) {
+    // xy do Sapphire: −1..1 na largura da camada, y para cima, no centro do pixel (a cena de pé tem a linha 0 embaixo)
+    float W = float(gN.x);
+    float linha = 0 == 1 ? float(gN.y - 1 - q.y) : float(q.y);
+    float2 xy = float2((float(q.x) + 0.5) * 2.0 / W - 1.0, float(gN.y) / W - (linha + 0.5) * 2.0 / W);
+    // a definição prende o Rel Width em 0,01 (o AE deixa 0,0099945, o Opium-5 usa)
+    float fx = dotsFrequency / max(dotsRelWidth, 0.01);
+    float fy = dotsFrequency;
+    float2 p = float2(xy.x * fx - dotsShiftX, xy.y * fy + dotsShiftY);
+    // rotate(p, Angle / −360) da DLL, com o ângulo do AE (sinal trocado)
+    float t = radians(dotsAngle);
+    float c = cos(t), s = sin(t);
+    float2 r = float2(p.x * c - p.y * s, p.x * s + p.y * c);
+    return 0.707 * length(float2(dobra(r.x), dobra(r.y)));
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    preparar();
+    ivec2 t = amMinI2(ivec2(floor(AcScreenNorm(coord) * float2(gT))), gT - ivec2(1));
+    ivec2 q = t - gInicio;
+    bool fora = any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, gN));
+
+    
+        return (fora || !temMascara()) ? float4(0.0) : gravar24(mascaraDesfocada(q, true));
+        return half4(0.0);
+    
+}

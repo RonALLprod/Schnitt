@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float blockSizePx;
+uniform float corruption;
+uniform float motionPx;
+uniform float directionality;
+uniform float angle;
+uniform float smear;
+uniform float decay;
+uniform float chromaPx;
+uniform float autoAnimate;
+uniform float speed;
+uniform float evolution;
+uniform float seed;
+uniform float mixAmount;
+uniform float edgeMode;
+float gmHash21(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float2 gmEdge(float2 uv) {
+if (edgeMode == 1) {
+return 1.0 - abs(mod(uv, 2.0) - 1.0);
+}
+if (edgeMode == 2) {
+return fract(uv);
+}
+return clamp(uv, 0.0, 1.0);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float2 texSize = max(acLayerSize, float2(1.0));
+float safeBlock = max(blockSizePx, 1.0);
+float2 cell = floor(uv * texSize / safeBlock);
+float framePhase = floor(evolution * 12.0 + ((autoAnimate > 0.5) ? amTime * speed * 12.0 : 0.0));
+float2 phaseCell = cell + float2(framePhase * 0.071, framePhase * 0.113) + seed * float2(1.73, 2.37);
+float blockGate = step(1.0 - corruption, gmHash21(phaseCell + float2(5.1, 9.7)));
+float randomAngle = gmHash21(phaseCell + float2(17.3, 2.9)) * 6.28318530718;
+float2 randomDirection = float2(cos(randomAngle), sin(randomAngle));
+float2 chosenDirection = float2(cos(angle), sin(angle));
+float2 flowDirection = normalize(mix(randomDirection, chosenDirection, directionality) + float2(0.00001));
+float randomMagnitude = 0.25 + 0.75 * gmHash21(phaseCell + float2(11.9, 23.7));
+float2 motion = flowDirection * motionPx * randomMagnitude * blockGate / texSize;
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half4 accumulated = float4(0.0);
+float weight = 1.0;
+float weightSum = 0.0;
+for (int i = 0; i < 8; i++) {
+float t = float(i) / 7.0;
+float2 sampleUv = gmEdge(uv + motion * (1.0 + t * smear));
+accumulated += image.eval((sampleUv) * screen.zw + screen.xy) * weight;
+weightSum += weight;
+weight *= decay;
+}
+half4 shifted = accumulated / max(weightSum, 0.0001);
+float2 chromaOffset = flowDirection * chromaPx * blockGate / texSize;
+float4 redSample = image.eval((gmEdge(uv + motion + chromaOffset)) * screen.zw + screen.xy);
+float4 blueSample = image.eval((gmEdge(uv + motion - chromaOffset)) * screen.zw + screen.xy);
+half3 moshRgb = float3(redSample.r, shifted.g, blueSample.b);
+float localMix = clamp(mixAmount * blockGate, 0.0, 1.0);
+return float4(mix(src.rgb, moshRgb, localMix), src.a);
+}

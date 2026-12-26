@@ -1,0 +1,120 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float directionDeg;
+uniform float shape;
+uniform float edgeThickness;
+uniform float edgeIntensity;
+uniform float widthPx;
+uniform float sweepIntensity;
+uniform float4 lightColor;
+uniform float lightReception;
+uniform float rimWidthPx;
+uniform float rimIntensity;
+uniform float4 rimColor;
+uniform float rimReception;
+uniform float rimAngleDeg;
+uniform float innerWidthPx;
+uniform float innerIntensity;
+uniform float4 innerColor;
+uniform float innerReception;
+uniform float alpha;
+const float PI = 3.141592653589793;
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float2 texel = 1.0 / acLayerSize;
+float a_t = image.eval((uv + float2(0.0,  texel.y)) * screen.zw + screen.xy).a;
+float a_b = image.eval((uv + float2(0.0, -texel.y)) * screen.zw + screen.xy).a;
+float a_r = image.eval((uv + float2( texel.x, 0.0)) * screen.zw + screen.xy).a;
+float a_l = image.eval((uv + float2(-texel.x, 0.0)) * screen.zw + screen.xy).a;
+float2 grad = float2(a_r - a_l, a_t - a_b);
+float edgeStrength = length(grad);
+float bevelAngle = radians(135.0);
+float2 lightDir = normalize(float2(cos(bevelAngle), sin(bevelAngle)));
+float lighting = dot(normalize(grad + 1e-6), lightDir);
+float thickness = edgeThickness * 0.01;
+float bevelMask = smoothstep(0.0, thickness + 1e-6, edgeStrength);
+float softness = 0.5;
+float powExp = 1.0 + (1.0 - softness) * 4.0;
+float highlight = pow(max(0.0,  lighting), powExp);
+float shadow    = pow(max(0.0, -lighting), powExp);
+float edgeGain = edgeIntensity / 100.0;
+half3 beveled = src.rgb;
+beveled = mix(beveled, float3(1.0), highlight * bevelMask * edgeGain);
+beveled = mix(beveled, float3(0.0), shadow    * bevelMask * edgeGain);
+float2 centerPx = center;
+float2 centerUV = centerPx / acScreenSize;
+float2 p = uv - centerUV;
+p.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+float ang = radians(directionDeg);
+float2 dir = float2(cos(ang), sin(ang));
+float2 nrm = float2(-dir.y, dir.x);
+float width = widthPx / max(acScreenSize.y, 1.0);
+float d = abs(dot(p, nrm));
+float beam = pow(1.0 - smoothstep(0.0, width, d), 8.0);
+float glow = (1.0 - smoothstep(0.0, width * 5.0, d)) * 0.4;
+float sweep = (beam + glow) * (sweepIntensity / 25.0);
+sweep += bevelMask * beam * 2.0;
+half3 sweepCol = lightColor.rgb * sweep;
+half3 outRGB;
+if(int(lightReception)==0){
+outRGB = beveled + sweepCol;
+} else {
+outRGB = 1.0 - (1.0 - beveled) * (1.0 - sweepCol);
+}
+float2 n = normalize(grad + 1e-6);
+float rimWidth = rimWidthPx / max(acScreenSize.y, 1.0);
+float rang = radians(rimAngleDeg);
+float2 rn = float2(cos(rang) * n.x - sin(rang) * n.y, sin(rang) * n.x + cos(rang) * n.y);
+float a_in_rim = image.eval((uv - rn * rimWidth) * screen.zw + screen.xy).a;
+float rimBand = clamp(src.a - a_in_rim, 0.0, 1.0);
+rimBand = smoothstep(0.0, 0.6, rimBand);
+half3 rimCol = rimColor.rgb * rimBand * (rimIntensity / 100.0);
+if(int(rimReception)==0){
+outRGB += rimCol;
+} else {
+outRGB = 1.0 - (1.0 - outRGB) * (1.0 - rimCol);
+}
+float innerWidth = innerWidthPx / max(acScreenSize.y, 1.0);
+float a_in_inner = image.eval((uv - n * innerWidth) * screen.zw + screen.xy).a;
+float innerBand = clamp(src.a - a_in_inner, 0.0, 1.0);
+innerBand = 1.0 - exp(-innerBand * 3.0);
+half3 innerCol = innerColor.rgb * innerBand * (innerIntensity / 100.0);
+if(int(innerReception)==0){
+outRGB += innerCol;
+} else {
+outRGB = 1.0 - (1.0 - outRGB) * (1.0 - innerCol);
+}
+float aOut = src.a * alpha;
+return float4(outRGB, 1.0) * aOut;
+}

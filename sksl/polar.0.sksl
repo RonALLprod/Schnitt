@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float angle;
+uniform float crop;
+uniform float feather;
+uniform float scale;
+uniform float radius;
+uniform float width;
+uniform float stretch;
+uniform float mirror;
+uniform float repeat;
+uniform float2 position;
+
+
+        float4 getSample( float a, float r ) {
+            a *= 1. - (0.5/acLayerSize.x);
+            a += 0.5/acLayerSize.x;
+            float2 sampleCoord = float2(a,r);
+            sampleCoord = (float3(sampleCoord, 1.0) * acLayerToScreen).xy;
+            return image.eval((sampleCoord) * screen.zw + screen.xy);
+        }
+
+        float smoothStep(float edge0, float edge1, float t) {
+            if(edge0 == edge1) return 1.0;
+            return smoothstep(edge0, edge1, t);
+        }
+
+        half4 main(float2 coord) {
+            float rad = angle * 0.0174533;
+            float2 pos = AcLayerNorm(coord) - 0.5;
+            if (stretch <= 0.5) {
+                pos.x *= acLayerSize.x / acLayerSize.y;
+            }
+            pos /= scale;
+            pos += (position*float2(-1.0,1.0)) / 1000.0;
+            float r = (length(pos)*2.0 - radius) / max(width,0.0000001);
+            float a = mod(((atan(pos.y,pos.x)+rad)/6.28318)+0.5,1.0);
+            a = mod(a * repeat,1.0);
+            if (mirror > 0.5) {
+                a = abs(a * 2.0 - 1.0);
+            }
+            float cropFactor = (1.-(1./acLayerSize.x*(crop)));
+            float featherFactor = (1.-(1./acLayerSize.x*(feather)));
+            a = (a - 0.5) * featherFactor + 0.5;
+            float featherDist = (1.0 - featherFactor);
+            float f0 = smoothStep(0.0,featherDist,a);
+            float f1 = smoothStep(1.0,1.0-featherDist,a);
+
+            a = (a - 0.5) * cropFactor + 0.5;
+
+            float cff = cropFactor * featherFactor;
+
+            if( feather >= 0.0 && f0+f1 > 0.0 ) {
+                return mix( getSample(a+cff,r), mix( getSample(a-cff,r), getSample(a,r), f1 ), f0);
+            } else {
+                return getSample(a,r);
+            }
+
+        }
+
+    

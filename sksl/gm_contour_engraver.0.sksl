@@ -1,0 +1,41 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float3x3 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lineDensity;
+uniform float curvature;
+uniform float lineWidth;
+uniform float relief;
+uniform float crossLines;
+uniform float4 paperColor;
+uniform float4 inkColor;
+uniform float mixAmount;
+float l(float2 p){return dot(image.eval((clamp(p,0.0,1.0)) * screen.zw + screen.xy).rgb,float3(.2126,.7152,.0722));}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0)),e=1.0/sz;float4 src=image.eval((uv) * screen.zw + screen.xy);float lum=l(uv),gx=l(uv+float2(e.x,0))-l(uv-float2(e.x,0)),gy=l(uv+float2(0,e.y))-l(uv-float2(0,e.y));float orient=atan(gy,gx)+1.5707963;float2 dir=float2(cos(orient),sin(orient));float phase=dot(uv,dir)*lineDensity+lum*curvature*8.0;float line=1.0-smoothstep(lineWidth,lineWidth+.08,abs(fract(phase)-.5));float cross=1.0-smoothstep(lineWidth,lineWidth+.08,abs(fract(dot(uv,float2(-dir.y,dir.x))*lineDensity*.7)-.5));float ink=clamp(line*(1.0-lum)+cross*crossLines*(1.0-smoothstep(.1,.75,lum))+length(float2(gx,gy))*relief,0.0,1.0);half3 result=mix(paperColor.rgb,inkColor.rgb,ink);return float4(mix(src.rgb,result,mixAmount),src.a);}

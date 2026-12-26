@@ -1,0 +1,197 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+int2 amMinI2(int2 a, int2 b) { return int2(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float sampleCount;
+uniform float2 startPoint;
+uniform float2 endPoint;
+uniform float startDepth;
+uniform float endDepth;
+uniform float2 rotationCenter;
+uniform float startAngle;
+uniform float endAngle;
+uniform float prismAmount;
+uniform float4 shortColor;
+uniform float4 midColor;
+uniform float4 longColor;
+uniform float outsidePattern;
+uniform float mixWithOriginal;
+
+const float GRAU = 0.017453292;            // 0x1810301f0: π/180 em float, como o plugin
+const int MAX_AMOSTRAS = 200;              // o máximo do Sample Count
+
+// ---- a camada do AE no buffer (como no BCC Rays Textured) ---------------------------------------
+ivec2 gBuf, gInicio;
+int W, H;
+bool dePe;
+
+void preparar() {
+    gBuf = ivec2(acLayerSize);
+    ivec2 tam = amClampI2(ivec2(floor(float2(1.0) * float2(gBuf) + 0.5)), ivec2(1), gBuf);
+    gInicio = (gBuf - tam) / 2;
+    W = tam.x; H = tam.y;
+    dePe = 0 == 1;
+}
+
+// Um <point> como o plugin o recebe: fração da camada, x da esquerda e y do ALTO.
+float2 fracao(float2 p) {
+    float2 cb = acPontoNoBuffer(p) * float2(gBuf) - float2(gInicio);
+    if (dePe) cb.y = float(H) - cb.y;
+    return cb / float2(float(W), float(H));
+}
+
+// texture2DRect bilinear (medido no AE em 32 bpc) no sistema do GL do plugin: y para cima, a base da imagem na
+// linha 0, a borda da CAMADA repetida (CLAMP_TO_EDGE da textura do plugin, que tem o tamanho da camada).
+float4 ler(float2 r) {
+    float2 p = clamp(r, float2(0.5), float2(float(W), float(H)) - 0.5);
+    if (!dePe) p.y = float(H) - p.y;
+    return image.eval(((float2(gInicio) + p) / float2(gBuf)) * screen.zw + screen.xy);
+}
+
+// ---- as funções do shader do plugin, como estão lá ----------------------------------------------
+float bfxMod(float a, float b) {
+    float ret = a - float(int(a / b)) * b;
+    return ret >= 0.0 ? ret : ret + b;
+}
+float2 outsideTexCoord(float2 transformed, float textureX, float textureY, bool mirrored) {
+    float2 textureCoord;
+    textureCoord.s = transformed.s / textureX;
+    textureCoord.t = transformed.t / textureY;
+    float texModx = floor(textureCoord.s);
+    if (mirrored && bfxMod(texModx, 2.0) == 1.0) textureCoord.s = textureX - (transformed.s - textureX * texModx);
+    else textureCoord.s = transformed.s - textureX * texModx;
+    float texMody = floor(textureCoord.t);
+    if (mirrored && bfxMod(texMody, 2.0) == 1.0) textureCoord.t = textureY - (transformed.t - textureY * texMody);
+    else textureCoord.t = transformed.t - textureY * texMody;
+    return textureCoord;
+}
+
+// O que o 0x180a56910/0x180a56d80 calculam antes de desenhar (as cores do prisma e a soma delas).
+half3 gMin, gMid, gSoma, gPasso0, gPasso1;
+int gMeio;
+void cores(int n) {
+    float k = prismAmount * 0.0099999998;          // 0x181152c08
+    gMin = (shortColor.rgb - float3(1.0)) * k + float3(1.0);
+    gMid = (midColor.rgb - float3(1.0)) * k + float3(1.0);
+    half3 maxc = (longColor.rgb - float3(1.0)) * k + float3(1.0);
+    int m = n >> 1;
+    gMeio = n / 2;
+    gPasso0 = (gMid - gMin) * (1.0 / float(m));
+    gPasso1 = (maxc - gMid) * (1.0 / float(n - m - 1));
+    half3 a = gMin * float(m) + gPasso0 * (float((m - 1) * m) * 0.5);
+    half3 b = gMid * float(n - m) + gPasso1 * (float((n - m - 1) * (n - m)) * 0.5);
+    gSoma = a + b;
+}
+float3 peso(int index) {
+    half3 w = index < gMeio ? gMin + gPasso0 * float(index) : gMid + gPasso1 * float(index - gMeio);
+    if (gSoma.r > 1.0) w.r *= 1.0 / gSoma.r;
+    if (gSoma.g > 1.0) w.g *= 1.0 / gSoma.g;
+    if (gSoma.b > 1.0) w.b *= 1.0 / gSoma.b;
+    return w;
+}
+
+half4 main(float2 coord) {
+    preparar();
+    ivec2 t = amMinI2(ivec2(floor(AcScreenNorm(coord) * float2(gBuf))), gBuf - ivec2(1));
+    ivec2 q = t - gInicio;
+    if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(W, H)))) {
+        return image.eval(screen.xy + (vec2(t) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+        return half4(0.0);
+    }
+    float4 orig = image.eval(screen.xy + (vec2(t) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+
+    int n = amClampI(int(sampleCount), 3, MAX_AMOSTRAS);     // o plugin trunca o valor
+    cores(n);
+    float dw = float(W), dh = float(H);
+    bool repetir = outsidePattern != 0, espelhar = outsidePattern == 2;
+
+    // o pixel no sistema do plugin: gl_TexCoord = o centro do pixel, y para cima
+    float2 textureCoord = float2(float(q.x) + 0.5, (dePe ? float(q.y) : float(H - 1 - q.y)) + 0.5);
+    float2 s = fracao(startPoint), e = fracao(endPoint), c = fracao(rotationCenter);
+
+    float2 halfSize = float2(0.5 * dw, 0.5 * dh);
+    float2 startPos = float2(s.x * dw - halfSize.x, (1.0 - s.y) * dh - halfSize.y);
+    float2 endPos = float2(e.x * dw - halfSize.x, (1.0 - e.y) * dh - halfSize.y);
+    endPos += startPos;
+    float2 center = float2(c.x * dw - halfSize.x, (1.0 - c.y) * dh - halfSize.y);
+    float rotateGetPtr = startAngle * GRAU - 1.5708;
+    float rotateEnd = endAngle * GRAU - 1.5708;
+    float changeRate = 1.0 / float(n - 1);
+    float currentAngle = rotateGetPtr;
+    float angleChange = (rotateEnd - rotateGetPtr) * changeRate;
+    float2 currentPos = startPos;
+    float2 posChange = float2((endPos.x - startPos.x) * changeRate, (endPos.y - startPos.y) * changeRate);
+    float scaleZ = 1.0 / max(startDepth, 0.001);
+    float scaleZrate = (1.0 / max(endDepth, 0.001) - scaleZ) * changeRate;
+
+    half4 prismColor = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_AMOSTRAS)) break; 
+        if (i >= n) break;
+        float2 currentCenter = center - currentPos;
+        float2 transformed;
+        transformed.x = (textureCoord.x - currentPos.x - halfSize.x) / scaleZ - currentCenter.x;
+        transformed.y = (textureCoord.y - currentPos.y - halfSize.y) / scaleZ - currentCenter.y;
+        float cosa = cos(currentAngle);
+        float sina = sin(currentAngle);
+        float2 rotated;
+        rotated.x = cosa * transformed.x - sina * transformed.y + currentCenter.x + currentPos.x + halfSize.x;
+        rotated.y = sina * transformed.x + cosa * transformed.y + currentCenter.y + currentPos.y + halfSize.y;
+        half4 currentColor = float4(0.0);
+        if (repetir) {
+            float2 m = outsideTexCoord(rotated, dw, dh, espelhar);
+            if (m.x >= 0.0 && m.x < dw && m.y >= 0.0 && m.y < dh) currentColor = ler(m);
+        } else if (rotated.x >= 0.0 && rotated.x < dw && rotated.y >= 0.0 && rotated.y < dh) {
+            currentColor = ler(rotated);
+        }
+        currentColor.rgb *= currentColor.a;
+        currentColor.rgb *= peso(i);
+        currentColor.a /= float(n);
+        prismColor += currentColor;
+        scaleZ += scaleZrate;
+        currentPos += posChange;
+        currentAngle += angleChange;
+    }
+    if (prismColor.a > 1.0) prismColor.a = 1.0;
+
+    // o FBO do plugin é de meia precisão (0x140B)
+    prismColor = float4(unpackHalf2x16(packHalf2x16(prismColor.rg)), unpackHalf2x16(packHalf2x16(prismColor.ba)));
+
+    // Mix with Original (0x180d3c5e0 com 1 − mix): na cor pré-multiplicada
+    float mx = clamp(mixWithOriginal * 0.0099999998, 0.0, 1.0);
+    half4 r = prismColor * (1.0 - mx) + float4(orig.rgb * orig.a, orig.a) * mx;
+    return r.a > 0.0 ? float4(clamp(r.rgb / r.a, 0.0, 1.0), r.a) : float4(0.0);
+}
+    

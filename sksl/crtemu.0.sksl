@@ -1,0 +1,223 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float style;
+uniform float gridPattern;
+uniform float gridStrength;
+uniform float gridColor;
+uniform float gridScale;
+uniform float scanlines;
+uniform float rgbSplit;
+uniform float ghost;
+uniform float ghostX;
+uniform float ghostY;
+uniform float colorBar;
+uniform float barPosition;
+uniform float barHeight;
+uniform float exposureFix;
+uniform float noiseLevel;
+uniform float vibrance;
+uniform float sharpness;
+uniform float glow;
+uniform float colorize;
+uniform float glitches;
+uniform float glitchAmount;
+uniform float tvBorders;
+uniform float borderCurve;
+uniform float intensity;
+float rnd(float2 co){
+float dt = dot(co, float2(12.9898, 78.233));
+return fract(sin(mod(dt, 3.14159265)) * 43758.5453);
+}
+float luma(half3 c){ return dot(c, float3(0.299, 0.587, 0.114)); }
+float3 hsv2rgb(half3 c){
+half4 K = float4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+float2 barrelWarp(float2 uv, float2 center, float aspect, float k){
+float2 d = uv - center;
+d.x *= aspect;
+d *= 1.0 + k * dot(d, d) * 2.0;
+d.x /= aspect;
+return center + d;
+}
+half4 main(float2 coord){
+float2 center = acLayerCenterNorm;
+float aspect = acScreenSize.x / acScreenSize.y;
+half3 tint = float3(1.0);
+half3 glowTint = float3(1.0);
+float con = 1.06;
+float satB = 0.0;
+float brightB = 0.0;
+float styleAber = 0.006;
+float styleGlow = 0.12;
+if(style == 1){ tint=float3(1.0,1.0,1.0); con=1.05; satB=0.0; glowTint=float3(1.0); styleAber=0.005; styleGlow=0.10; }
+else if(style == 2){ tint=float3(1.08,1.0,0.90); con=1.06; satB=0.06; glowTint=float3(1.1,0.95,0.8); styleAber=0.008; styleGlow=0.14; }
+else if(style == 3){ tint=float3(1.0,1.0,1.0); con=1.22; satB=-0.30; glowTint=float3(1.0); styleAber=0.004; styleGlow=0.10; }
+else if(style == 4){ tint=float3(0.90,1.00,1.05); con=1.10; satB=0.10; glowTint=float3(0.6,0.9,1.0); styleAber=0.0025; styleGlow=0.30; }
+else if(style == 5){ tint=float3(1.0,1.0,1.0); con=1.06; satB=0.0; glowTint=float3(1.0); styleAber=0.006; styleGlow=0.10; }
+else if(style == 6){ tint=float3(0.70,1.18,0.80); con=1.12; satB=0.12; glowTint=float3(0.3,1.1,0.4); styleAber=0.006; styleGlow=0.35; }
+else if(style == 7){ tint=float3(1.12,0.85,1.10); con=1.10; satB=0.12; glowTint=float3(1.1,0.4,1.0); styleAber=0.009; styleGlow=0.38; }
+else if(style == 8){ tint=float3(1.14,0.98,0.72); con=1.04; satB=-0.18; glowTint=float3(1.1,0.9,0.6); styleAber=0.006; styleGlow=0.16; }
+else if(style == 9){ tint=float3(1.0,1.0,1.0); con=1.34; satB=0.05; glowTint=float3(1.0); styleAber=0.006; styleGlow=0.12; }
+else if(style == 10){ tint=float3(0.72,1.02,1.06); con=1.12; satB=0.10; glowTint=float3(0.4,1.05,1.05); styleAber=0.009; styleGlow=0.40; }
+else if(style == 11){ tint=float3(0.95,0.85,1.18); con=1.12; satB=0.10; glowTint=float3(0.7,0.4,1.2); styleAber=0.010; styleGlow=0.40; }
+else if(style == 12){ tint=float3(0.92,0.96,1.06); con=1.18; satB=0.12; brightB=0.05; glowTint=float3(1.0,0.6,1.0); styleAber=0.012; styleGlow=0.50; }
+float ga = glitchAmount / 100.0;
+float2 suv = AcScreenNorm(coord);
+if(glitches == 2){
+suv.x += ga * 0.03 * sin(AcScreenNorm(coord).y * 130.0 + amTime * 9.0);
+} else if(glitches == 3){
+suv.y = fract(suv.y - (0.15 + ga * 0.8) * amTime);
+} else if(glitches == 4){
+float2 bc = floor(AcScreenNorm(coord) * float2(18.0, 14.0));
+float r = rnd(bc + floor(amTime * 12.0));
+if(r > 1.0 - ga * 0.6){ suv.x += (rnd(bc + 1.7) - 0.5) * ga * 0.12; }
+}
+if (tvBorders > 0.5){
+suv = barrelWarp(suv, center, aspect, borderCurve);
+}
+float aber = styleAber * rgbSplit + (glitches == 1 ? ga * 0.025 : 0.0);
+float2 ro = float2(aber, 0.0);
+float4 orig = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float cr_ = image.eval((suv + ro) * screen.zw + screen.xy).r;
+float4  cg  = image.eval((suv) * screen.zw + screen.xy);
+float cb_ = image.eval((suv - ro) * screen.zw + screen.xy).b;
+half4 col = float4(cr_, cg.g, cb_, cg.a);
+if(ghost > 0.001){
+float2 goff = float2(ghostX, ghostY) / acLayerSize;
+float3 gh1 = image.eval((suv + goff) * screen.zw + screen.xy).rgb;
+float3 gh2 = image.eval((suv - goff) * screen.zw + screen.xy).rgb;
+col.rgb = max(col.rgb, max(gh1, gh2) * ghost);
+}
+if(sharpness > 0.5){
+float sp = 0.0016;
+float3 bl = image.eval((suv + float2(sp,0.0)) * screen.zw + screen.xy).rgb
++ image.eval((suv - float2(sp,0.0)) * screen.zw + screen.xy).rgb
++ image.eval((suv + float2(0.0,sp)) * screen.zw + screen.xy).rgb
++ image.eval((suv - float2(0.0,sp)) * screen.zw + screen.xy).rgb;
+bl *= 0.25;
+col.rgb += (col.rgb - bl) * (sharpness / 100.0) * 2.0;
+}
+float gl = glow / 100.0 + styleGlow;
+if(gl > 0.001){
+float d = 0.006 + gl * 0.012;
+float3 b = image.eval((suv + float2(d,0.0)) * screen.zw + screen.xy).rgb
++ image.eval((suv - float2(d,0.0)) * screen.zw + screen.xy).rgb
++ image.eval((suv + float2(0.0,d)) * screen.zw + screen.xy).rgb
++ image.eval((suv - float2(0.0,d)) * screen.zw + screen.xy).rgb
++ image.eval((suv + float2(d,d)*0.7) * screen.zw + screen.xy).rgb
++ image.eval((suv + float2(-d,d)*0.7) * screen.zw + screen.xy).rgb;
+b *= (1.0/6.0);
+col.rgb += max(b - 0.50, 0.0) * glowTint * gl * 1.6;
+}
+if(gridStrength > 0.001){
+float gridAmt = mix(0.65, 1.0, smoothstep(0.0, 0.12, luma(col.rgb)));
+float cell = max(3.0, (acLayerSize.x / 150.0) / gridScale);
+float sub  = cell / 3.0;
+float xpx  = AcLayerNorm(coord).x * acLayerSize.x;
+float ypx  = AcLayerNorm(coord).y * acLayerSize.y;
+float colIdx = floor(mod(xpx / sub, 3.0));
+half3 rgbmask = (colIdx < 0.5) ? float3(1.0,0.0,0.0)
+: (colIdx < 1.5) ? float3(0.0,1.0,0.0)
+: float3(0.0,0.0,1.0);
+rgbmask = mix(float3(1.0), rgbmask * 3.0, gridColor);
+float prof;
+if(gridPattern == 0){
+float dx = fract(xpx / sub) - 0.5;
+float dy = fract(ypx / cell) - 0.5;
+prof = 1.0 - smoothstep(0.30, 0.62, length(float2(dx, dy)));
+prof = 0.45 + 0.55 * prof;
+} else {
+prof = 0.5 + 0.5 * cos(6.28318530718 * (fract(xpx / sub) - 0.5));
+prof = 0.5 + 0.5 * prof;
+}
+prof /= 0.75;
+col.rgb = mix(col.rgb, col.rgb * rgbmask * prof, gridStrength * gridAmt);
+}
+if(scanlines > 0.001){
+float sgate = smoothstep(0.05, 0.40, luma(col.rgb));
+float spitch = max(2.0, (acLayerSize.y / 220.0) * gridScale);
+float ypx2 = AcLayerNorm(coord).y * acLayerSize.y;
+float sline = 0.5 + 0.5 * cos(6.28318530718 * ypx2 / spitch);
+col.rgb *= 1.0 - scanlines * 0.6 * sgate * (1.0 - sline);
+col.rgb *= 1.0 + scanlines * 0.22 * sgate;
+}
+col.rgb *= tint;
+col.rgb = (col.rgb - 0.5) * con + 0.5 + brightB;
+col.rgb *= pow(2.0, exposureFix / 100.0);
+{
+float y = luma(col.rgb);
+float mx = max(max(col.r,col.g),col.b);
+float mn = min(min(col.r,col.g),col.b);
+float curSat = mx - mn;
+float v = vibrance / 100.0;
+float amt = v * (1.0 - curSat * 0.7) + satB;
+col.rgb = clamp(mix(float3(y), col.rgb, 1.0 + amt), 0.0, 1.0);
+}
+if(style == 10){
+float a = colorize / 360.0 * 6.28318530718;
+half3 k = float3(0.57735);
+float cs = cos(a);
+col.rgb = col.rgb * cs + cross(k, col.rgb) * sin(a) + k * dot(k, col.rgb) * (1.0 - cs);
+col.rgb = clamp(col.rgb, 0.0, 1.0);
+}
+if(noiseLevel > 0.5){
+float darkGate = 1.0 - smoothstep(0.02, 0.35, luma(col.rgb));
+float ns = (noiseLevel / 10.0) * 0.35 * darkGate;
+float2 np = floor(AcLayerNorm(coord) * acLayerSize / 2.0);
+float n = rnd(np + float2(floor(amTime * 24.0)));
+col.rgb = mix(col.rgb, float3(n) * col.a, ns);
+}
+if((colorBar > 0.5) && barHeight > 0.001){
+float yN = AcLayerNorm(coord).y;
+float inBar = (barPosition == 0) ? step(yN, barHeight) : step(1.0 - barHeight, yN);
+if(inBar > 0.5){
+float hue = max(0.0, 0.667 * (1.0 - AcLayerNorm(coord).x / 0.75));
+col.rgb = hsv2rgb(float3(hue, 1.0, 1.0));
+}
+}
+if (tvBorders > 0.5){
+float2 dluv = barrelWarp(AcLayerNorm(coord), float2(0.5), aspect, borderCurve);
+float2 q = abs(dluv - 0.5) * 2.0;
+float crad = 0.08;
+float2 dd = max(q - float2(1.0 - crad), 0.0);
+dd.x *= aspect;
+float edgeMask = 1.0 - smoothstep(crad, crad + 0.02, length(dd));
+float inside = step(0.0, dluv.x) * step(dluv.x, 1.0) * step(0.0, dluv.y) * step(dluv.y, 1.0);
+col *= edgeMask * inside;
+float2 vq = (dluv - 0.5) * 2.0;
+col.rgb *= 1.0 - 0.35 * smoothstep(0.4, 1.7, dot(vq, vq));
+}
+col.rgb = clamp(col.rgb, 0.0, 1.0);
+return mix(orig, col, intensity);
+}

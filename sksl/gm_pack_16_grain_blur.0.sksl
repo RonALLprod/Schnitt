@@ -1,0 +1,101 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float grainEvolution;
+uniform float grainAnimate;
+uniform float grainSpeed;
+uniform float grainTimeSpeed;
+uniform float grainBalance;
+uniform float grainWarp;
+uniform float grainFrequency;
+uniform float grainStrength;
+uniform float4 grainLavender;
+uniform float4 grainOrange;
+uniform float4 grainDark;
+uniform float gmMix;
+uniform float gmClip;
+float2x2 Rot(float a) {
+float s = sin(a); float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 hash( float2 p ) {
+p = float2( dot(p,float2(2127.1,81.17)), dot(p,float2(1269.5,283.37)) );
+return fract(sin(p)*43758.5453);
+}
+float noise( float2 p ) {
+float2 i = floor( p ); float2 f = fract( p );
+float2 u = f*f*(3.0-2.0*f);
+float n = mix( mix( dot( -1.0+2.0*hash( i + float2(0.0,0.0) ), f - float2(0.0,0.0) ),
+dot( -1.0+2.0*hash( i + float2(1.0,0.0) ), f - float2(1.0,0.0) ), u.x),
+mix( dot( -1.0+2.0*hash( i + float2(0.0,1.0) ), f - float2(0.0,1.0) ),
+dot( -1.0+2.0*hash( i + float2(1.0,1.0) ), f - float2(1.0,1.0) ), u.x), u.y);
+return 0.5 + 0.5*n;
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float timeSpeed = grainTimeSpeed;
+float colorBalance = grainBalance;
+float warpStrength = grainWarp;
+float grainAmount = grainStrength;
+float t = (grainEvolution + ((grainAnimate > 0.5) ? amTime * grainSpeed : 0.0)) * timeSpeed;
+float2 uv = fragCoord/float3(acScreenSize, 1.0).xy;
+float ratio = float3(acScreenSize, 1.0).x / float3(acScreenSize, 1.0).y;
+float2 tuv = uv - 0.5;
+float degree = noise(float2(t * 0.1, tuv.x * tuv.y));
+tuv.y *= 1./ratio;
+tuv *= Rot(radians((degree - 0.5) * 720. + 180.));
+tuv.y *= ratio;
+float frequency = grainFrequency;
+float amplitude = 30. / warpStrength;
+tuv.x += sin(tuv.y * frequency + (t * 2.)) / amplitude;
+tuv.y += sin(tuv.x * (frequency * 1.5) + (t * 2.)) / (amplitude * 0.5);
+half3 colLavender = grainLavender.rgb;
+half3 colOrange = grainOrange.rgb;
+half3 colDark = grainDark.rgb;
+float b = colorBalance;
+float3 layer1 = mix(colDark, colOrange, smoothstep(-0.3 - 0.2 - b,0.2 - b,(tuv * Rot(radians(-5.))).x));
+float3 layer2 = mix(colOrange, colLavender, smoothstep(-0.3 - 0.2 - b,0.2 - b,(tuv * Rot(radians(-5.))).x));
+float3 col = mix(layer1, layer2, smoothstep(0.5 - -0.3 - b,-0.3 - b,tuv.y));
+float grain = fract(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453);
+col += (grain - 0.5) * grainAmount;
+fragColor = float4(col, 1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}

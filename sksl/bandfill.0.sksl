@@ -1,0 +1,138 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float geometry;
+uniform float2 center;
+uniform float rotation;
+uniform float size;
+uniform float divisions;
+uniform float offset;
+uniform float speed;
+uniform float aspect;
+uniform float points;
+uniform float field;
+uniform float progress;
+uniform float startLine;
+uniform float4 fillColor;
+uniform float opacity;
+uniform float blend;
+uniform float rangeMode;
+uniform float rangeStart;
+uniform float rangeEnd;
+uniform float feather;
+
+
+const float PI = 3.14159265;
+
+/** A coordenada da faixa, em faixas, num ponto (px do buffer, relativo ao Centro). */
+float coordenada(float2 d, float tam) {
+    float th = radians(rotation);
+    float c = cos(th);
+    float s = sin(th);
+    // Para o espaço da forma (a rotação do AE gira a forma no sentido horário).
+    float2 u = float2(d.x * c + d.y * s, -d.x * s + d.y * c);
+    float a = aspect / 100.0;
+    float2 e = float2(u.x, u.y / a);
+    if (geometry == 0) return -u.y / tam + 0.5;
+    if (geometry == 1) return length(e) / tam;
+    if (geometry == 2) return max(abs(e.x), abs(e.y)) / tam;
+    if (geometry == 3) {
+        float n = max(points, 3.0);
+        float setor = 2.0 * PI / n;
+        float ang = atan(u.x, -u.y);
+        float m = mod(ang, setor) - 0.5 * setor;
+        return length(u) * cos(m) / cos(PI / n) / tam;
+    }
+    float ang = mod(atan(u.x, -u.y), 2.0 * PI);
+    return ang / (2.0 * PI) * divisions;
+}
+
+float degrau(float d, float largura, float aa) {
+    // Largura zero: borda seca, só com o antialias de um pixel.
+    float w = max(largura, aa);
+    return clamp(d / w + 0.5, 0.0, 1.0);
+}
+
+half4 main(float2 coord) {
+    float4 fonte = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float2 res = acPreviewSize;
+    float esc = max((acLayerSize.x / max(screen.zw.x, 1.0)), 1e-4);
+    float2 d = AcScreenNorm(coord) * res - center * res;
+    float tam = max(size, 1.0) * esc;
+
+    float v = coordenada(d, tam);
+    if (field == 1) v = -v;
+    v -= offset + speed * amTime;
+
+    // Antialias: quanto v anda num pixel (o AE suaviza a borda em ~1 px).
+    float aa = fwidth(v);
+    if (geometry == 4) {
+        // O ângulo salta de 360° para 0° em cima: a derivada dali é falsa. Um
+        // segundo ângulo, que salta EMBAIXO, dá a derivada certa no meridiano de cima.
+        float th = radians(rotation);
+        float2 u = float2(d.x * cos(th) + d.y * sin(th), -d.x * sin(th) + d.y * cos(th));
+        float outro = atan(u.x, -u.y) / (2.0 * PI) * divisions;
+        aa = min(aa, fwidth(outro));
+    }
+    aa = max(aa, 1e-5);
+
+    float k = floor(v);
+    float f = v - k;
+
+    float s = startLine / 100.0;
+    float p = progress / 100.0;
+    float F = feather / 100.0;
+    float pl = F > 0.0 ? p * (1.0 + F) - 0.5 * F : p;
+    float e0 = s * (1.0 - pl);
+    float e1 = e0 + pl;
+
+    float m = 0.0;
+    if (p > 0.0) {
+        m = min(degrau(f - e0, s * F, aa), degrau(e1 - f, (1.0 - s) * F, aa));
+        // A faixa vizinha: o antialias da borda f = 0/1 precisa ver o outro lado.
+        if (e0 <= aa && e1 >= 1.0 - aa) m = 1.0;
+        if (rangeMode == 1 && (k < rangeStart - 0.5 || k > rangeEnd + 0.5)) m = 0.0;
+    }
+    m *= opacity / 100.0;
+
+    // Cor reta (não pré-multiplicada), como o compositor deste motor espera.
+    if (blend == 0) {
+        return float4(fillColor.rgb, m * fonte.a);
+    } else if (blend == 1) {
+        return float4(mix(fonte.rgb, fillColor.rgb, m), fonte.a);
+    } else if (blend == 2) {
+        return float4(fonte.rgb, fonte.a * m);
+    } else {
+        return float4(fonte.rgb, fonte.a * (1.0 - m));
+    }
+}
+
+    

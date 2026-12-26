@@ -1,0 +1,241 @@
+#version 300
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader mapa;
+uniform float2 mapaSize;
+uniform shader mapaAO;
+uniform float2 mapaAOSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float tipoDeLuz;
+uniform float2 posicaoDaLuz;
+uniform float alturaDaLuz;
+uniform float alcance;
+uniform float direcao;
+uniform float elevacao;
+uniform float4 corDaLuz;
+uniform float exposicao;
+uniform float tons;
+uniform float limiar;
+uniform float suavidade;
+uniform float4 corDaSombra;
+uniform float escuridao;
+uniform float limpeza;
+uniform float antiSerrilhado;
+uniform float brilho;
+uniform float tamanhoDoBrilho;
+uniform float4 corDoBrilho;
+uniform float contorno;
+uniform float larguraDoContorno;
+uniform float4 corDoContorno;
+uniform float contornoSoNoLadoDaLuz;
+uniform float tipoDoMapa;
+uniform float inverterMapa;
+uniform float volume;
+uniform float relevo;
+uniform float detalhe;
+uniform float forcaAO;
+uniform float ambiente;
+uniform float ver;
+uniform shader fonteBuf;
+uniform shader alturaH;
+uniform shader alturaV;
+uniform shader luzBuf;
+float2 amCoord;
+
+
+float luma(half3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
+
+float4 empacotar(float h) {
+    float s = clamp(h, 0.0, 1.0) * 255.0;
+    float alto = floor(s);
+    return float4(alto / 255.0, s - alto, 0.0, 1.0);
+}
+float desempacotar(half4 v) { return v.r + v.g / 255.0; }
+
+/** Há mapa NESTE pixel? (camada não escolhida chega transparente) */
+bool temMapa(float2 uv) { return mapa.eval((uv) * mapaSize).a > 0.01; }
+
+/** A fonte de altura: o mapa de profundidade, ou a silhueta da própria arte. */
+float fonteDeAltura(float2 uv) {
+    if (tipoDoMapa == 1) {
+        float4 m = mapa.eval((uv) * mapaSize);
+        if (m.a > 0.01) {
+            float d = luma(m.rgb);
+            return (inverterMapa > 0.5) ? 1.0 - d : d;
+        }
+    }
+    return image.eval((uv) * screen.zw + screen.xy).a;
+}
+
+/**
+ * Bilinear à mão sobre um buffer EMPACOTADO (r + g/255): ler o número inteiro nos
+ * quatro texels e só então misturar. Ler por texel mais perto fazia degraus (os
+ * riscos do primeiro teste); deixar o filtro da GPU misturar os bytes daria lixo.
+ */
+
+float bilinear_alturaH(float2 uv) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    float2 p = uv * float2(t) - 0.5;
+    ivec2 i = ivec2(floor(p));
+    float2 f = fract(p);
+    ivec2 m = t - 1;
+    float a = desempacotar(alturaH.eval(screen.xy + (vec2(amClampI2(i, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float b = desempacotar(alturaH.eval(screen.xy + (vec2(amClampI2(i + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float c = desempacotar(alturaH.eval(screen.xy + (vec2(amClampI2(i + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float d = desempacotar(alturaH.eval(screen.xy + (vec2(amClampI2(i + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float bilinear_alturaV(float2 uv) {
+    ivec2 t = int2(max(acLayerSize, float2(1.0)));
+    float2 p = uv * float2(t) - 0.5;
+    ivec2 i = ivec2(floor(p));
+    float2 f = fract(p);
+    ivec2 m = t - 1;
+    float a = desempacotar(alturaV.eval(screen.xy + (vec2(amClampI2(i, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float b = desempacotar(alturaV.eval(screen.xy + (vec2(amClampI2(i + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float c = desempacotar(alturaV.eval(screen.xy + (vec2(amClampI2(i + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float d = desempacotar(alturaV.eval(screen.xy + (vec2(amClampI2(i + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+
+/** O raio do borrão da altura, em UV (da altura da camada). */
+float raioDaAltura() {
+    return tipoDoMapa == 1 ? volume * 0.12 : volume;
+}
+
+/**
+ * Borrão gaussiano de 49 amostras ao longo de [eixo] (UV). Com 25, a distância
+ * entre amostras passava do detalhe da fonte e a soma ondulava (uma grade fraca
+ * que o corte do cel transformava em degraus).
+ */
+float borrar(float2 uv, float2 eixo, bool primeiro) {
+    float raio = raioDaAltura();
+    float soma = 0.0;
+    float peso = 0.0;
+    for (int i = -24; i <= 24; i++) {
+        float f = float(i) / 24.0;
+        float w = exp(-f * f * 4.0);
+        float2 q = uv + eixo * f * raio;
+        float v = primeiro ? fonteBuf.eval((q) * screen.zw + screen.xy).r : bilinear_alturaH( q);
+        soma += v * w;
+        peso += w;
+    }
+    return soma / peso;
+}
+
+/** A altura borrada em qualquer UV: bilinear feito à mão sobre o empacotado. */
+float alturaEm(float2 uv) { return bilinear_alturaV( uv); }
+
+/**
+ * A normal no espaço da camada (x para a direita, y PARA BAIXO, z para fora da
+ * tela). Do mapa de normais quando há, senão da inclinação da altura — mais o
+ * traço da arte como relevo fino.
+ */
+float3 normalEm(float2 uv) {
+    if (tipoDoMapa >= 2) {
+        float4 m = mapa.eval((uv) * mapaSize);
+        if (m.a > 0.01) {
+            half3 n = m.rgb * 2.0 - 1.0;
+            // OpenGL: verde = para cima, e aqui o y desce.
+            if (tipoDoMapa == 2) n.y = -n.y;
+            n.xy *= relevo;
+            return normalize(n);
+        }
+    }
+    // Passo de 4 texels (meia resolução): a altura interpolada em linha reta tem
+    // inclinação aos saltos de texel em texel; medir mais largo deixa a normal lisa
+    // (com 1,5 o corte do cel pegava uma trama de pontinhos).
+    float2 passo = float2(4.0) / float2(int2(max(acLayerSize, float2(1.0))));
+    float hx = alturaEm(uv + float2(passo.x, 0.0)) - alturaEm(uv - float2(passo.x, 0.0));
+    float hy = alturaEm(uv + float2(0.0, passo.y)) - alturaEm(uv - float2(0.0, passo.y));
+    // A inclinação por UNIDADE de UV (corrigida pelo aspecto), vezes o relevo.
+    float2 g = float2(hx / (2.0 * passo.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0))), hy / (2.0 * passo.y));
+    // A borda do "travesseiro" (degrau borrado) inclina até ~1,13/raio; vezes 2,5·raio
+    // dá ~2,8 — a normal deita quase de lado na silhueta, como uma esfera.
+    float escala = relevo * (tipoDoMapa == 1 ? 0.6 : raioDaAltura() * 2.5);
+    g *= escala;
+
+    // O traço da arte: o gradiente da luminância vira um relevo raso.
+    if (detalhe > 0.0) {
+        float2 px = (float2(1.0) / max(acLayerSize, float2(1.0))) * 1.5 * (acLayerSize.x / max(screen.zw.x, 1.0));
+        float lx = luma(image.eval((uv + float2(px.x, 0.0)) * screen.zw + screen.xy).rgb) - luma(image.eval((uv - float2(px.x, 0.0)) * screen.zw + screen.xy).rgb);
+        float ly = luma(image.eval((uv + float2(0.0, px.y)) * screen.zw + screen.xy).rgb) - luma(image.eval((uv - float2(0.0, px.y)) * screen.zw + screen.xy).rgb);
+        g += float2(lx, ly) * detalhe * 0.5;
+    }
+    return normalize(float3(-g.x, -g.y, 1.0));
+}
+
+/** O vetor que vai do pixel até a luz (normalizado) e quanto a luz chega (alcance). */
+float4 vetorDaLuz(float2 uv) {
+    if (tipoDeLuz == 1) {
+        float az = radians(direcao);
+        float el = radians(elevacao);
+        return float4(normalize(float3(cos(el) * cos(az), cos(el) * sin(az), sin(el))), 1.0);
+    }
+    float3 p = float3(uv.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), uv.y, 0.0);
+    float3 l = float3(posicaoDaLuz.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), posicaoDaLuz.y, alturaDaLuz);
+    half3 d = l - p;
+    float dist = length(d);
+    float queda = alcance > 0.0 ? 1.0 / (1.0 + pow(dist / alcance, 2.0)) : 1.0;
+    return float4(d / max(dist, 1e-5), queda);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+
+    
+        // LIMPEZA: um borrão em disco de 13 amostras, do tamanho pedido.
+        float4 centro = luzBuf.eval((uv) * screen.zw + screen.xy);
+        float raio = limpeza * 4.0;
+        if (raio < 0.01) {
+            return centro;
+            return half4(0.0);
+        }
+        half4 soma = centro;
+        float peso = 1.0;
+        for (int i = 0; i < 12; i++) {
+            float a = float(i) * 0.5235988;
+            float r = (i % 2 == 0) ? 1.0 : 0.55;
+            float2 q = uv + float2(cos(a), sin(a)) * r * raio * (acLayerSize.x / max(screen.zw.x, 1.0)) * (float2(1.0) / max(acLayerSize, float2(1.0)));
+            soma += luzBuf.eval((q) * screen.zw + screen.xy);
+            peso += 1.0;
+        }
+        return soma / peso;
+        return half4(0.0);
+    
+}

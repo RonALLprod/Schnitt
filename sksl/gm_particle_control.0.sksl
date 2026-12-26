@@ -1,0 +1,189 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float density;
+uniform float spread;
+uniform float seed;
+uniform float particleMode;
+uniform float speed;
+uniform float gravity;
+uniform float turbulence;
+uniform float size;
+uniform float sizeVar;
+uniform float trails;
+uniform float glow;
+uniform float colourBoost;
+uniform float lifetime;
+uniform float background;
+uniform float2 centre;
+uniform float mixAmt;
+uniform float opacity;
+float gT = 0.0;
+
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The lattice is built layer space, so the particles are
+// cut from the layer's own pixels and follow the layer's transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 2.77, float2(127.1, 311.7))) * 43758.5453123); }
+float h22(float2 p){ return fract(sin(dot(p + seed * 2.77, float2(269.5, 183.3))) * 43758.5453123); }
+
+float2 rot2(float2 p, float a){ float c = cos(a); float s = sin(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+// One particle's displacement, cell units. Every mode shares the gravity and
+// turbulence tail so those two controls work whatever behaviour is selected.
+float2 particleMotion(float2 c, float2 h){
+float2 d = normalize(c - float2(0.5) + float2(1.0e-4));
+float2 m = float2(0.0);
+
+if (particleMode <= 0){
+m = d * gT * speed * 0.30;
+} else if (particleMode <= 1){
+m = float2(0.0, -gT * speed * 0.30);
+} else if (particleMode <= 2){
+m = d * gT * speed * 0.55;
+} else if (particleMode <= 3){
+m = float2(-d.y, d.x) * gT * speed * 0.28;
+} else if (particleMode <= 4){
+m = float2(0.0, gT * speed * 0.45);
+} else {
+m = rot2(d, gT * speed * 0.90) * 0.16;
+}
+
+m += float2(0.0, gravity * gT * gT * 0.20);
+
+if (turbulence > 0.001){
+m += float2(sin(gT * 1.30 + h.x * 6.2831853),
+          cos(gT * 1.10 + h.y * 6.2831853)) * turbulence * 0.12;
+}
+return m;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+gT = amTime;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  c0  = centre - float2(0.5);
+c0.x *= asp;
+float2  q   = lp - float2(0.5);
+q.x *= asp;
+q -= c0;
+
+float cells = max(density, 4.0);
+float2  g = q * cells;
+float2  id = floor(g);
+float2  f  = fract(g);
+
+// ---- nearest particle over the 3x3 neighbourhood -----------------------
+float bd  = 9.0;
+float2  bid = id;
+for (int j = -1; j <= 1; j++){
+for (int i = -1; i <= 1; i++){
+float2 n  = float2(float(i), float(j));
+float2 c  = id + n;
+float2 h  = float2(h21(c), h22(c));
+float2 pt = n + float2(0.5) + (h - 0.5) * spread + particleMotion(c, h);
+float d = length(pt - f);
+if (d < bd){ bd = d; bid = c; }
+}
+}
+
+// ---- this particle's own values ----------------------------------------
+float2 hb   = float2(h21(bid), h22(bid));
+float2 bpos = (bid - id) + float2(0.5) + (hb - 0.5) * spread + particleMotion(bid, hb);
+float2 mdir = particleMotion(bid, hb);
+
+float hv = hb.x;
+float rad = size * cells * (1.0 + (hv - 0.5) * sizeVar);
+
+// ---- anisotropic trail --------------------------------------------------
+// Squash the distance along the direction of travel: that is a streak. The
+// squared term is written out by hand because pow() with a negative base is
+// undefined GLSL ES.
+float2 rel = f - bpos;
+float dEff = bd;
+if (trails > 0.001){
+float ml = length(mdir);
+if (ml > 1.0e-4){
+float2  md    = mdir / ml;
+float along = dot(rel, md) / (1.0 + trails * 5.0);
+float perp  = dot(rel, float2(-md.y, md.x));
+dEff = sqrt(perp * perp + along * along);
+}
+}
+
+float aa  = 0.004;
+float cov = 1.0 - smoothstep(rad - aa, rad + aa, dEff);
+float halo = 1.0 - smoothstep(rad, rad + max(glow, 0.001) * 0.09, dEff);
+
+// ---- birth / death ------------------------------------------------------
+// Each particle has its own phase, so they do not all pop together.
+float age  = fract(gT / max(lifetime, 0.1) + hv);
+float live = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.65, 1.0, age));
+
+// ---- colour ------------------------------------------------------------
+// Back to layer space: undo the aspect correction on x and re-add the lattice
+// centre, so the particle's colour is read from where it actually sits.
+float2 plp = (bid + float2(0.5)) / cells;
+plp.x /= asp;
+plp += centre;
+half3 pcol = strL(plp) * colourBoost * (0.65 + 0.75 * hv);
+
+half3 pv = pcol * cov * live;
+pv += pcol * halo * glow * 0.35 * live;
+
+// ---- composite ----------------------------------------------------------
+// The layer stays behind at a controlled strength so the effect reads as the
+// picture breaking into particles rather than as particles on a black plate.
+half3 bg = sc * background;
+half3 v  = bg + pv;
+
+v = sat3v(v);
+half3  col = mix(sc, v, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

@@ -1,0 +1,164 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader focusMap;
+uniform float2 focusMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float useMap;
+uniform float focusDistance;
+uniform float boost;
+uniform float cut;
+uniform float energy;
+uniform float rotation;
+uniform shader bufV;
+float2 amCoord;
+
+
+const float PI = 3.14159265;
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+
+// 16 passos por direção. Mais que isso não muda o que se vê e custa linear; com
+// muito menos, o hexágono vira uma fileira de fantasmas em vez de um borrão.
+const int PASSOS = 16;
+
+float2 paraUv(float2 v) { return float2(v.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), v.y); }
+
+float2 direcao(float graus) {
+    float a = (graus + rotation) * PI / 180.0;
+    return float2(sin(a), cos(a));
+}
+
+// A separação de profundidade (0..1) que já conta como "totalmente fora de
+// foco" — mesma constante e mesmo raciocínio de `depth-map.xml`: sem isto, só
+// uma separação extrema entre assunto e fundo chegaria perto do raio cheio.
+const float FAIXA_DE_QUEDA = 0.3;
+
+/**
+ * O raio naquele ponto, já considerando o mapa de profundidade.
+ *
+ * O mapa entra como MULTIPLICADOR e não como substituto: assim o slider de raio
+ * continua sendo o controle mestre, e o mapa só decide onde ele vale.
+ *
+ * `profundidade - focusDistance` é o MESMO termo de `depth-map.xml`: o plano
+ * escolhido em `focusDistance` fica nítido, e quem está mais longe dele (pra
+ * qualquer lado) desfoca proporcionalmente — não é mais "claro borra, escuro
+ * não", que ignorava qual profundidade a pessoa queria manter nítida.
+ */
+float raioEm(float2 uv) {
+    if (useMap <= 0.0) return radius;
+    float profundidade = dot(focusMap.eval((uv) * focusMapSize).rgb, LUMA);
+    float queda = clamp(abs(profundidade - focusDistance) / FAIXA_DE_QUEDA, 0.0, 1.0);
+    return radius * mix(1.0, queda, useMap);
+}
+
+/** A cor da fonte já preparada para somar: realçada e em energia. */
+float4 fonteEm(float2 uv) {
+    float4 c = image.eval((uv) * screen.zw + screen.xy);
+
+    // Realce só do que já é claro. Espalhar tudo igualmente clarearia a imagem
+    // inteira em vez de acender as luzes.
+    float luz = dot(c.rgb, LUMA);
+
+    // A borda de cima passa de 1,0 quando o corte está alto, e isso é proposital:
+    // apertar as duas bordas no mesmo valor faria `smoothstep` dividir por zero, o
+    // que a especificação não define. Com o corte no máximo, nada acende — que é
+    // exatamente o que o controle promete.
+    float acima = smoothstep(cut, cut + 0.25, luz);
+    half3 realcada = c.rgb * (1.0 + boost * acima);
+
+    return float4(pow(max(realcada, 0.0), float3(energy)), c.a);
+}
+
+/**
+ * Borra em UMA direção, somando em energia.
+ *
+ * O alfa entra multiplicando a cor e sai dividindo: pixel transparente não tem
+ * cor que signifique alguma coisa, e misturá-la puxaria a borda para preto.
+ */
+
+float4 borrarDirecao_inputImg(float2 uv, float2 dir, float raio, bool jaEmEnergia) {
+    if (raio <= 0.0) {
+        return jaEmEnergia ? image.eval((uv) * screen.zw + screen.xy) : fonteEm(uv);
+    }
+
+    float2 passo = paraUv(dir) * (raio / float(PASSOS));
+    half3 soma = float3(0.0);
+    float peso = 0.0;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i <= PASSOS)) break; 
+        float2 p = uv + passo * float(i);
+        float4 c = jaEmEnergia ? image.eval((p) * screen.zw + screen.xy) : fonteEm(p);
+        soma += c.rgb * c.a;
+        peso += c.a;
+    }
+
+    return float4(soma / max(peso, 1e-4), peso / float(PASSOS + 1));
+}
+
+float4 borrarDirecao_bufV(float2 uv, float2 dir, float raio, bool jaEmEnergia) {
+    if (raio <= 0.0) {
+        return jaEmEnergia ? bufV.eval((uv) * screen.zw + screen.xy) : fonteEm(uv);
+    }
+
+    float2 passo = paraUv(dir) * (raio / float(PASSOS));
+    half3 soma = float3(0.0);
+    float peso = 0.0;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i <= PASSOS)) break; 
+        float2 p = uv + passo * float(i);
+        half4 c = jaEmEnergia ? bufV.eval((p) * screen.zw + screen.xy) : fonteEm(p);
+        soma += c.rgb * c.a;
+        peso += c.a;
+    }
+
+    return float4(soma / max(peso, 1e-4), peso / float(PASSOS + 1));
+}
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float raio = raioEm(AcScreenNorm(coord));
+
+    // As três direções do diafragma, a 120° uma da outra: é a menor quantidade
+    // de direções que fecha um polígono convexo.
+    float2 cima = direcao(0.0);
+    float2 baixoEsq = direcao(120.0);
+    float2 baixoDir = direcao(240.0);
+
+    
+        return borrarDirecao_inputImg( AcScreenNorm(coord), baixoEsq, raio, false);
+        return half4(0.0);
+    
+}

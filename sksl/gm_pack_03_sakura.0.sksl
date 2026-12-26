@@ -1,0 +1,144 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float sakuraEvolution;
+uniform float sakuraAnimate;
+uniform float sakuraSpeed;
+uniform float sakuraFall;
+uniform float sakuraSide;
+uniform float sakuraDensity;
+uniform float sakuraFocus;
+uniform float4 sakuraPetalColor;
+uniform float4 sakuraOutlineColor;
+uniform float4 sakuraSkyBottom;
+uniform float4 sakuraSkyTop;
+uniform float gmMix;
+uniform float gmClip;
+float4 N14(float t) {
+return fract(sin(t*float4(123., 104., 145., 24.))*float4(657., 345., 879., 154.));
+}
+float4 sakura(float2 uv, float2 id, float blur)
+{
+float time = (sakuraEvolution + ((sakuraAnimate > 0.5) ? amTime * sakuraSpeed : 0.0)) + 45.0;
+half4 rnd = N14(mod(id.x, 500.0) * 5.4 + mod(id.y, 500.0) * 13.67);
+uv *= mix(0.75, 1.3, rnd.y);
+uv.x += sin(time * rnd.z * 0.3) * 0.6;
+uv.y += sin(time * rnd.w * 0.45) * 0.4;
+float angle = atan(uv.y, uv.x) + rnd.x * 421.47 + (sakuraEvolution + ((sakuraAnimate > 0.5) ? amTime * sakuraSpeed : 0.0)) * mix(-0.6, 0.6, rnd.x);
+float dist = length(uv);
+float petal = 1.0 - abs(sin(angle * 2.5));
+float sqPetal = petal * petal;
+petal = mix(petal, sqPetal, 0.7);
+float petal2 = 1.0 - abs(sin(angle * 2.5 + 1.5));
+petal += petal2 * 0.2;
+float sakuraDist = dist + petal * 0.25;
+float shadowblur = 0.3;
+float shadow = smoothstep(0.5 + shadowblur,0.5 - shadowblur,sakuraDist) * 0.4;
+float sakuraMask = smoothstep(0.5 + blur,0.5 - blur,sakuraDist);
+half3 sakuraCol = sakuraPetalColor.rgb;
+sakuraCol += (0.5 -  dist) * 0.2;
+half3 outlineCol = sakuraOutlineColor.rgb;
+float outlineMask = smoothstep(0.5 - blur,0.5,sakuraDist + 0.045);
+float polarSpace = angle * 1.9098 + 0.5;
+float polarPistil = fract(polarSpace) - 0.5;
+outlineMask += smoothstep(0.035 + blur,0.035 - blur,dist);
+float petalBlur = blur * 2.0;
+float pistilMask = smoothstep(0.12 + blur,0.12,dist) * smoothstep(0.05,0.05 + blur,dist);
+float barW = 0.2 - dist * 0.7;
+float pistilBar = smoothstep(-barW,-barW + petalBlur,polarPistil) * smoothstep(barW + petalBlur,barW,polarPistil);
+float pistilDotLen = length(float2(polarPistil * 0.10, dist) - float2(0, 0.16)) * 9.0;
+float pistilDot = smoothstep(0.1 + petalBlur,0.1 - petalBlur,pistilDotLen);
+outlineMask += pistilMask * pistilBar + pistilDot;
+sakuraCol = mix(sakuraCol, outlineCol, clamp(outlineMask,0.0,1.0) * 0.5);
+sakuraCol = mix(float3(0.2, 0.2, 0.8) * shadow, sakuraCol, sakuraMask);
+sakuraMask = clamp(sakuraMask + shadow,0.0,1.0);
+return float4(sakuraCol, sakuraMask);
+}
+float3 premulMix(half4 src, half3 dst)
+{
+return dst.rgb * (1.0 - src.a) + src.rgb;
+}
+float4 premulMix(half4 src, half4 dst)
+{
+half4 res;
+res.rgb = premulMix(src, dst.rgb);
+res.a = 1.0 - (1.0 - src.a) * (1.0 - dst.a);
+return res;
+}
+float4 layer(float2 uv, float blur)
+{
+float2 cellUV = fract(uv) - 0.5;
+float2 cellId = floor(uv);
+half4 accum = float4(0.0);
+for (int __i0 = 0; __i0 < 512; __i0++) { float y = (-1.0) + (1.0) * float(__i0); if (!(y <= 1.0)) break; 
+for (int __i1 = 0; __i1 < 512; __i1++) { float x = (-1.0) + (1.0) * float(__i1); if (!(x <= 1.0)) break; 
+float2 offset = float2(x, y);
+float4 sakura = sakura(cellUV - offset, cellId + offset, blur);
+accum = premulMix(sakura, accum);
+}
+}
+return accum;
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 nominalUV = fragCoord/float3(acScreenSize, 1.0).xy;
+float2 uv = nominalUV - 0.5;
+uv.x *= float3(acScreenSize, 1.0).x / float3(acScreenSize, 1.0).y;
+uv.y += (sakuraEvolution + ((sakuraAnimate > 0.5) ? amTime * sakuraSpeed : 0.0)) * sakuraFall;
+uv.x -= (sakuraEvolution + ((sakuraAnimate > 0.5) ? amTime * sakuraSpeed : 0.0)) * sakuraSide + sin((sakuraEvolution + ((sakuraAnimate > 0.5) ? amTime * sakuraSpeed : 0.0))) * 0.1;
+uv *= sakuraDensity;
+float screenY = nominalUV.y;
+float3 col = mix(sakuraSkyBottom.rgb, sakuraSkyTop.rgb, screenY);
+float blur = abs(nominalUV.y - 0.5) * 2.0;
+blur *= blur * sakuraFocus;
+float4 layer1 = layer(uv, 0.015 + blur);
+float4 layer2 = layer(uv * 1.5 + float2(124.5, 89.30), 0.05 + blur);
+layer2.rgb *= mix(0.7, 0.95, screenY);
+float4 layer3 = layer(uv * 2.3 + float2(463.5, -987.30), 0.08 + blur);
+layer3.rgb *= mix(0.55, 0.85, screenY);
+col = premulMix(layer3, col);
+col = premulMix(layer2, col);
+col = premulMix(layer1, col);
+col += float3(nominalUV.y * nominalUV.y) * 0.2;
+fragColor = float4(col,1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

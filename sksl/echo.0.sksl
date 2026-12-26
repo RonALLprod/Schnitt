@@ -1,0 +1,131 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader eco1;
+uniform float2 eco1Size;
+uniform shader eco2;
+uniform float2 eco2Size;
+uniform shader eco3;
+uniform float2 eco3Size;
+uniform shader eco4;
+uniform float2 eco4Size;
+uniform shader eco5;
+uniform float2 eco5Size;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float count;
+uniform float gap;
+uniform float decay;
+uniform float mode;
+uniform float4 tint;
+uniform float scatter;
+
+
+float2 paraUv(float2 v) { return float2(v.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), v.y); }
+
+float4 sobre(half4 baixo, half4 cima) {
+    float a = cima.a + baixo.a * (1.0 - cima.a);
+    if (a <= 0.0) return float4(0.0);
+    return float4((cima.rgb * cima.a + baixo.rgb * baixo.a * (1.0 - cima.a)) / a, a);
+}
+
+/**
+ * Junta um rastro ao que já está montado.
+ *
+ * O deslocamento existe para o caso em que a camada está PARADA: sem ele, cinco
+ * cópias no mesmo lugar não aparecem, e o efeito parece desligado. Um empurrão
+ * pequeno por rastro já mostra a escada.
+ */
+float4 juntar(half4 acumulado, half4 rastro, float peso) {
+    if (rastro.a <= 0.0 || peso <= 0.0) return acumulado;
+
+    half3 corRastro = mix(rastro.rgb, tint.rgb, tint.a);
+    half4 pintado = float4(corRastro, rastro.a * peso);
+
+    if (mode == 1) {
+        // Somar luz: o rastro ACENDE o que já está lá. É o que se quer em
+        // fogo, faísca e texto brilhante.
+        return float4(acumulado.rgb + pintado.rgb * pintado.a,
+                    max(acumulado.a, pintado.a));
+    }
+    if (mode == 2) {
+        // Mais claro: fica o maior dos dois, canal a canal. Não estoura o
+        // branco como a soma, e mantém a silhueta limpa.
+        return float4(max(acumulado.rgb, pintado.rgb),
+                    max(acumulado.a, pintado.a));
+    }
+    // Por trás: o rastro aparece ONDE a camada atual não está. É o padrão
+    // porque é o que preserva a imagem de agora intacta.
+    return sobre(pintado, acumulado);
+}
+
+half4 main(float2 coord) {
+    float4 agora = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    int quantos = amClampI(int(count + 0.5), 0, 5);
+    if (quantos == 0) {
+        return agora;
+        return half4(0.0);
+    }
+
+    // Começa do rastro mais VELHO e vai chegando no atual: assim o mais novo
+    // fica por cima, que é a ordem natural de um rastro.
+    half4 montado = float4(0.0);
+
+    for (int i = 5; i >= 1; i--) {
+        if (i > quantos) continue;
+
+        float2 desvio = paraUv(float2(scatter * float(i), 0.0));
+        float2 uv = AcScreenNorm(coord) - desvio;
+
+        half4 rastro;
+        if (i == 1) rastro = eco1.eval((uv) * eco1Size);
+        else if (i == 2) rastro = eco2.eval((uv) * eco2Size);
+        else if (i == 3) rastro = eco3.eval((uv) * eco3Size);
+        else if (i == 4) rastro = eco4.eval((uv) * eco4Size);
+        else rastro = eco5.eval((uv) * eco5Size);
+
+        montado = juntar(montado, rastro, pow(max(decay, 0.001), float(i)));
+    }
+
+    // O quadro de agora entra por último, sempre inteiro: o rastro é o que
+    // acompanha, não o que substitui.
+    if (mode == 1) {
+        return float4(montado.rgb * (1.0 - agora.a) + agora.rgb * agora.a,
+                         max(montado.a, agora.a));
+    } else {
+        return sobre(montado, agora);
+    }
+}
+
+    

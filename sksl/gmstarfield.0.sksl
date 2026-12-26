@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float starDensity;
+uniform float warpSpeed;
+uniform float streakLen;
+uniform float starSize;
+uniform float4 starTint;
+uniform float skyReplace;
+uniform float mixStars;
+uniform float warpCX;
+uniform float warpCY;
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float gmStarLayer(float2 uv, float2 c, float gridN, float speed, float streak, float sizePx, float seed, float t, float aspect, float gate){
+float2 p = (uv - c) * float2(1.0, aspect);
+float ang = atan(p.y, p.x);
+float rad = length(p) + 1e-4;
+float cellA = floor((ang / 6.2831853 + 0.5) * gridN);
+float h = gmHash2(float2(cellA, seed));
+if (h < gate) return 0.0;
+float h2 = gmHash2(float2(cellA * 1.9, seed * 2.3));
+float travel = fract(h2 + t * speed * (0.25 + h * 0.5));
+float starR = pow(travel, 2.2) * 1.4;
+float dR = rad - starR;
+float trail = exp(-max(dR, 0.0) * 60.0 / streak);
+float core = exp(-abs(dR) * 600.0 / max(sizePx, 0.2));
+float starA = (cellA + 0.15 + 0.7 * h) / gridN * 6.2831853 - 3.14159265;
+float2 sp = float2(cos(starA), sin(starA)) * starR;
+float dA = length(p - sp);
+float dotM = exp(-dA * dA * 9000.0 / max(sizePx * sizePx, 0.04));
+float bright = (0.3 + 0.7 * h2) * (0.25 + travel);
+return (dotM * 1.2 + trail * dotM * 0.6) * bright;
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float aspect = max(acLayerSize.x / max(acLayerSize.y, 1.0), 0.5);
+float2 c = float2(warpCX * 0.01, warpCY * 0.01);
+float gate = 1.0 - starDensity * 0.01;
+float t = amTime * warpSpeed;
+float s1 = gmStarLayer(uv, c, 90.0, 0.35, streakLen, starSize, 3.0, t, aspect, gate);
+float s2 = gmStarLayer(uv, c, 60.0, 0.5, streakLen * 1.4, starSize * 1.4, 17.0, t, aspect, gate);
+float s3 = gmStarLayer(uv, c, 36.0, 0.7, streakLen * 2.0, starSize * 2.0, 41.0, t, aspect, gate);
+float stars = (s1 * 0.7 + s2 * 1.0 + s3 * 1.4) * mixStars;
+if (skyReplace > 0.5) {
+half3 sky = float3(0.008, 0.010, 0.030);
+return float4(sky + starTint.rgb * stars, src.a);
+} else {
+return float4(src.rgb * src.a + starTint.rgb * min(stars, 3.0) * src.a, src.a);
+}
+}

@@ -1,0 +1,103 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float2 center;
+uniform float angle;
+uniform float threshold;
+uniform float strength;
+uniform float quality;
+uniform float intensity;
+uniform float4 streakColor;
+
+
+const int MAX_SAMPLES = 48;
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    int samples = amClampI(int(quality + 0.5), 2, MAX_SAMPLES);
+
+    float2 toCenter = AcScreenNorm(coord) - center;
+    float rad = radians(angle);
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 axis = float2(cos(rad), sin(rad)) * (float2(1.0) / max(acLayerSize, float2(1.0))) * (strength * 700.0 * (acLayerSize.x / max(screen.zw.x, 1.0)));
+
+    half3 streak = float3(0.0);
+    float weightSum = 0.0;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_SAMPLES)) break; 
+        if (i >= samples) break;
+        // Vai dos dois lados a partir do pixel: o rastro se estende pra
+        // frente e pra trás no caminho, como o Risco anamórfico já faz.
+        float t = (float(i) / float(samples - 1)) * 2.0 - 1.0;
+
+        float2 uv;
+        if (mode == 1) {
+            // Giro: a amostra gira em torno do centro — mesma trajetória do
+            // modo "Giro" de `radial-blur.xml`.
+            float ang = strength * 1.5708 * t;
+            float c = cos(ang);
+            float s = sin(ang);
+            uv = center + float2x2(c, -s, s, c) * toCenter;
+        } else if (mode == 2) {
+            // Zoom: a amostra anda na direção do centro (ou se afasta, do
+            // lado negativo de t) — mesma trajetória do modo "Zoom".
+            uv = center + toCenter * (1.0 - strength * t);
+        } else {
+            // Linear: acumula ao longo de um eixo fixo.
+            uv = AcScreenNorm(coord) + axis * t;
+        }
+
+        float4 texel = image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+        float luma = dot(texel.rgb, float3(0.299, 0.587, 0.114)) * texel.a;
+        float bright = smoothstep(threshold, min(threshold + 0.2, 1.0), luma);
+
+        // Peso caindo com a distância: sem isso o rastro tem a mesma força
+        // na ponta e no meio, e parece uma barra em vez de um brilho.
+        float weight = 1.0 - abs(t);
+        streak += texel.rgb * bright * weight;
+        weightSum += weight;
+    }
+
+    streak *= intensity / max(weightSum, 0.0001);
+
+    // Somado: luz se acumula por cima. Misturar deixaria a imagem lavada
+    // em vez de acesa.
+    half3 result = original.rgb + streak * streakColor.rgb * streakColor.a;
+    return float4(clamp(result, 0.0, 1.0), original.a);
+}
+
+    

@@ -1,0 +1,124 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float copies;
+uniform float mode;
+uniform float radius;
+uniform float2 center;
+uniform float startAngle;
+uniform float arc;
+uniform float lineAngle;
+uniform float seed;
+uniform float spin;
+uniform float faceCenter;
+uniform float shrink;
+uniform float fade;
+uniform float keepOriginal;
+
+
+const float PI = 3.14159265;
+
+float hash(float x) {
+    return fract(sin(x * 127.1 + seed * 37.13) * 43758.5453);
+}
+
+float2 girar(float2 v, float rad) {
+    float c = cos(rad);
+    float s = sin(rad);
+    return float2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+float4 sobre(half4 baixo, half4 cima) {
+    float a = cima.a + baixo.a * (1.0 - cima.a);
+    if (a <= 0.0) return float4(0.0);
+    return float4((cima.rgb * cima.a + baixo.rgb * baixo.a * (1.0 - cima.a)) / a, a);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    int quantas = amClampI(int(copies + 0.5), 1, 16);
+    float2 meio = float2(center.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), center.y);
+    float2 p = float2(AcScreenNorm(coord).x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), AcScreenNorm(coord).y);
+
+    half4 montado = float4(0.0);
+    float abertura = arc * PI / 180.0;
+    float inicio = startAngle * PI / 180.0;
+
+    // De trás para frente: a cópia 1 acaba por cima, que é a que se lê como "a
+    // original" quando elas se cruzam.
+    for (int i = 16; i >= 1; i--) {
+        if (i > quantas) continue;
+        float indice = float(i - 1);
+
+        // Onde esta cópia está.
+        float2 desloca;
+        float giro = spin * PI / 180.0 * indice;
+
+        if (mode == 0) {
+            // O arco fechado (360°) divide por N; o arco aberto divide por N-1,
+            // senão a primeira e a última cópia caem em cima uma da outra.
+            float divisor = abertura >= 6.2 ? float(quantas) : max(float(quantas - 1), 1.0);
+            float ang = inicio + abertura * indice / divisor;
+            desloca = float2(cos(ang), sin(ang)) * radius;
+            if (faceCenter > 0.5) giro += ang + PI * 0.5;
+        } else if (mode == 1) {
+            float ang = lineAngle * PI / 180.0;
+            desloca = float2(cos(ang), sin(ang)) * radius * indice;
+        } else {
+            desloca = float2(hash(indice * 3.7) - 0.5, hash(indice * 7.1) - 0.5) * radius * 2.0;
+            giro += (hash(indice * 11.3) - 0.5) * 2.0 * PI * 0.15;
+        }
+
+        float escala = 1.0 + shrink * indice;
+        if (abs(escala) < 0.02) continue;
+
+        // A volta: tira o deslocamento, desfaz o giro, desfaz a escala.
+        float2 local = girar(p - meio - desloca, -giro) / escala + meio;
+        float2 uv = float2(local.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), local.y);
+
+        // Fora do quadro não há camada — e sem este corte, o CLAMP_TO_EDGE
+        // esticaria a borda da imagem por toda a tela.
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+
+        float4 copia = image.eval((uv) * screen.zw + screen.xy);
+        copia.a *= max(1.0 - fade * indice, 0.0);
+        montado = sobre(montado, copia);
+    }
+
+    return (keepOriginal > 0.5) ? sobre(montado, original) : montado;
+}
+
+    

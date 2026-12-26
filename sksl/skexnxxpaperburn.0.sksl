@@ -1,0 +1,101 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader gs;
+uniform float2 gsSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color;
+uniform float progressa;
+uniform float feather;
+uniform float alpha;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float Hash( float2 p)
+{
+half3 p2 = float3(p.xy,1.0);
+return fract(sin(dot(p2,float3(37.1,61.7, 12.4)))*3758.5453123);
+}
+float noise(float2 p)
+{
+float2 i = floor(p);
+float2 f = fract(p);
+f *= f * (3.0-2.0*f);
+return mix(mix(Hash(i + float2(0.,0.)), Hash(i + float2(1.,0.)),f.x),
+mix(Hash(i + float2(0.,1.)), Hash(i + float2(1.,1.)),f.x),
+f.y);
+}
+float fbm(float2 p)
+{
+float v = 0.0;
+v += noise(p*1.)*.5;
+v += noise(p*2.)*.25;
+v += noise(p*4.)*.125;
+v += noise(p*8.)*.0625;
+v += noise(p*16.)*.03125;
+return v;
+}
+half4 main(float2 coord)
+{
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 result;
+float2 uv = AcScreenNorm(coord);
+float2 uvDisplace = uv;
+bool apply = true;
+float factor = (1.-(0.14+progressa));
+if(!apply)
+factor = 0.0;
+float factorInv = 1.0 - factor;
+float2 p = uv * 10.;
+float noiseControl = noise(uv * 3. + 2.5)*1.3;
+float noiseBurn = fbm(uv * 15. );
+float burn = (noiseBurn + factor);
+if(apply)
+burn = pow(burn, feather);
+burn = clamp(burn, 0.0, 1.0);
+float displace = -mix(0.0, burn * 0.03, factor);
+uvDisplace += displace;
+half3 src = float3(color.rgb);
+float3 tgt = image.eval((uv) * screen.zw + screen.xy).rgb;
+half3 col = src;
+col = float3(burn);
+if(apply)
+col = mix(src, tgt, burn);
+result = float4(col, 1.0);
+half4 factorx = result * alpha;
+factorx *= texColor.a;
+half4 resultfinal = factorx + (texColor*(1.0-factorx.a));
+return resultfinal;
+}

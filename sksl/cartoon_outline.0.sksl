@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float outlineWidth;
+uniform float outlineIntensity;
+uniform float4 outlineColor;
+uniform float edgeThreshold;
+uniform float smoothEdges;
+uniform float preserveOriginal;
+float3 rgb2gray(half3 c) {
+return float3(dot(c, float3(0.299, 0.587, 0.114)));
+}
+float sobelEdge(float2 uv, float threshold) {
+float s = outlineWidth * 0.001;
+float gx = 0.0;
+float gy = 0.0;
+float tl = rgb2gray(image.eval((uv + float2(-s, -s)) * screen.zw + screen.xy).rgb).r;
+float tm = rgb2gray(image.eval((uv + float2(0.0, -s)) * screen.zw + screen.xy).rgb).r;
+float tr = rgb2gray(image.eval((uv + float2(s, -s)) * screen.zw + screen.xy).rgb).r;
+float ml = rgb2gray(image.eval((uv + float2(-s, 0.0)) * screen.zw + screen.xy).rgb).r;
+float mr = rgb2gray(image.eval((uv + float2(s, 0.0)) * screen.zw + screen.xy).rgb).r;
+float bl = rgb2gray(image.eval((uv + float2(-s, s)) * screen.zw + screen.xy).rgb).r;
+float bm = rgb2gray(image.eval((uv + float2(0.0, s)) * screen.zw + screen.xy).rgb).r;
+float br = rgb2gray(image.eval((uv + float2(s, s)) * screen.zw + screen.xy).rgb).r;
+gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
+gy = -tl - 2.0 * tm - tr + bl + 2.0 * bm + br;
+float edge = sqrt(gx * gx + gy * gy);
+return smoothstep(threshold, threshold * 2.0, edge);
+}
+float advancedEdge(float2 uv, float threshold) {
+float edge1 = sobelEdge(uv, threshold);
+float s2 = outlineWidth * 0.002;
+float center = rgb2gray(image.eval((uv) * screen.zw + screen.xy).rgb).r;
+float edge2 = 0.0;
+for (int i = 0; i < 8; i++) {
+float angle = float(i) * 3.14159 / 4.0;
+float2 offset = float2(cos(angle), sin(angle)) * s2;
+float sample = rgb2gray(image.eval((uv + offset) * screen.zw + screen.xy).rgb).r;
+edge2 += abs(center - sample);
+}
+edge2 /= 8.0;
+return max(edge1, smoothstep(threshold * 0.5, threshold, edge2));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 originalColor = image.eval((uv) * screen.zw + screen.xy);
+float edge = advancedEdge(uv, edgeThreshold);
+if (smoothEdges > 0.5) {
+edge = smoothstep(0.0, 1.0, edge * outlineIntensity);
+} else {
+edge = step(0.1, edge * outlineIntensity);
+}
+half4 outline = float4(outlineColor.rgb, outlineColor.a * edge);
+half4 result;
+if (preserveOriginal > 0.5) {
+result = mix(originalColor, outline, outline.a);
+} else {
+result = mix(originalColor, outline, edge);
+}
+result.a = originalColor.a;
+return result;
+}

@@ -1,0 +1,61 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float gridSize;
+uniform float rotationSpeed;
+uniform float zoomSpeed;
+uniform float warpAmount;
+uniform float warpFrequency;
+uniform float4 gridColor;
+uniform float4 bgColor;
+float2x2 rotate2d(float angle){
+return float2x2(cos(angle), -sin(angle),
+sin(angle), cos(angle));
+}
+half4 main(float2 coord) {
+float2 uv = AcLayerNorm(coord);
+uv -= 0.5;
+uv.x *= acLayerSize.x / acLayerSize.y;
+float time = amTime;
+float zoom = exp(time * zoomSpeed);
+float angle = time * rotationSpeed;
+uv = rotate2d(angle) * uv;
+uv *= zoom;
+uv.x += sin(uv.y * warpFrequency + time * 0.5) * warpAmount;
+uv.y += cos(uv.x * warpFrequency - time * 0.3) * warpAmount;
+float2 grid = fract(uv * gridSize);
+float lineWidth = 0.05;
+float lineX = step(1.0 - lineWidth, grid.x) + step(lineWidth, grid.x) * step(grid.x, lineWidth);
+float lineY = step(1.0 - lineWidth, grid.y) + step(lineWidth, grid.y) * step(grid.y, lineWidth);
+float isGridLine = min(lineX + lineY, 1.0);
+half3 finalColor = mix(bgColor.rgb, gridColor.rgb, isGridLine);
+return float4(finalColor, 1.0);
+}

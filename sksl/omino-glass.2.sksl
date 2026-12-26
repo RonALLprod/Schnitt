@@ -1,0 +1,379 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float wrap;
+uniform float refraction;
+uniform float aberration;
+uniform float featureSize;
+uniform float samples;
+uniform float4 tintcolor;
+uniform float blend;
+uniform float shadingType;
+uniform float lightIntensity;
+uniform float lightShine;
+uniform float lightSpec;
+uniform float lightAmbient;
+uniform float4 lightColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float useLumaHeight;
+uniform float roughness;
+uniform float roughnessScale;
+uniform float evolution;
+uniform float seed;
+uniform shader blurBuf;
+float2 amCoord;
+
+
+        float3 mod289(half3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        float2 mod289(float2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        float4 mod289(half4 x) {
+          return x - floor(x * (1.0 / 289.0)) * 289.0;
+        }
+        float3 permute(half3 x) { return mod289(((x*34.0)+1.0)*x); }
+        float4 permute(half4 x) {
+             return mod289(((x*34.0)+1.0)*x);
+        }
+
+        float4 taylorInvSqrt(half4 r)
+        {
+          return 1.79284291400159 - 0.85373472095314 * r;
+        }
+
+        float snoise(half3 v)
+          {
+          const float2  C = float2(1.0/6.0, 1.0/3.0) ;
+          const half4  D = float4(0.0, 0.5, 1.0, 2.0);
+
+        // First corner
+          half3 i  = floor(v + dot(v, C.yyy) );
+          half3 x0 =   v - i + dot(i, C.xxx) ;
+
+        // Other corners
+          half3 g = step(x0.yzx, x0.xyz);
+          half3 l = 1.0 - g;
+          half3 i1 = min( g.xyz, l.zxy );
+          half3 i2 = max( g.xyz, l.zxy );
+
+          //   x0 = x0 - 0.0 + 0.0 * C.xxx;
+          //   x1 = x0 - i1  + 1.0 * C.xxx;
+          //   x2 = x0 - i2  + 2.0 * C.xxx;
+          //   x3 = x0 - 1.0 + 3.0 * C.xxx;
+          half3 x1 = x0 - i1 + C.xxx;
+          half3 x2 = x0 - i2 + C.yyy; // 2.0*C.x = 1/3 = C.y
+          half3 x3 = x0 - D.yyy;      // -1.0+3.0*C.x = -0.5 = -D.y
+
+        // Permutations
+          i = mod289(i);
+          half4 p = permute( permute( permute(
+                     i.z + float4(0.0, i1.z, i2.z, 1.0 ))
+                   + i.y + float4(0.0, i1.y, i2.y, 1.0 ))
+                   + i.x + float4(0.0, i1.x, i2.x, 1.0 ));
+
+        // Gradients: 7x7 points over a square, mapped onto an octahedron.
+        // The ring size 17*17 = 289 is close to a multiple of 49 (49*6 = 294)
+          float n_ = 0.142857142857; // 1.0/7.0
+          half3  ns = n_ * D.wyz - D.xzx;
+
+          half4 j = p - 49.0 * floor(p * ns.z * ns.z);  //  mod(p,7*7)
+
+          half4 x_ = floor(j * ns.z);
+          half4 y_ = floor(j - 7.0 * x_ );    // mod(j,N)
+
+          half4 x = x_ *ns.x + ns.yyyy;
+          half4 y = y_ *ns.x + ns.yyyy;
+          half4 h = 1.0 - abs(x) - abs(y);
+
+          half4 b0 = float4( x.xy, y.xy );
+          half4 b1 = float4( x.zw, y.zw );
+
+          //half4 s0 = float4(lessThan(b0,0.0))*2.0 - 1.0;
+          //half4 s1 = float4(lessThan(b1,0.0))*2.0 - 1.0;
+          half4 s0 = floor(b0)*2.0 + 1.0;
+          half4 s1 = floor(b1)*2.0 + 1.0;
+          half4 sh = -step(h, float4(0.0));
+
+          half4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+          half4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+
+          half3 p0 = float3(a0.xy,h.x);
+          half3 p1 = float3(a0.zw,h.y);
+          half3 p2 = float3(a1.xy,h.z);
+          half3 p3 = float3(a1.zw,h.w);
+
+        //Normalise gradients
+          half4 norm = taylorInvSqrt(float4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+          p0 *= norm.x;
+          p1 *= norm.y;
+          p2 *= norm.z;
+          p3 *= norm.w;
+
+        // Mix final noise value
+          half4 m = max(0.6 - float4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m * m;
+          return 42.0 * dot( m*m, float4( dot(p0,x0), dot(p1,x1),
+                                        dot(p2,x2), dot(p3,x3) ) );
+        }
+
+        float snoise(float2 v) {
+
+            // Precompute values for skewed triangular grid
+            const half4 C = float4(0.211324865405187,
+                                // (3.0-sqrt(3.0))/6.0
+                                0.366025403784439,
+                                // 0.5*(sqrt(3.0)-1.0)
+                                -0.577350269189626,
+                                // -1.0 + 2.0 * C.x
+                                0.024390243902439);
+                                // 1.0 / 41.0
+
+            // First corner (x0)
+            float2 i  = floor(v + dot(v, C.yy));
+            float2 x0 = v - i + dot(i, C.xx);
+
+            // Other two corners (x1, x2)
+            float2 i1 = float2(0.0);
+            i1 = (x0.x > x0.y)? float2(1.0, 0.0):float2(0.0, 1.0);
+            float2 x1 = x0.xy + C.xx - i1;
+            float2 x2 = x0.xy + C.zz;
+
+            // Do some permutations to avoid
+            // truncation effects permutation
+            i = mod289(i);
+            half3 p = permute(
+                    permute( i.y + float3(0.0, i1.y, 1.0))
+                        + i.x + float3(0.0, i1.x, 1.0 ));
+
+            half3 m = max(0.5 - float3(
+                                dot(x0,x0),
+                                dot(x1,x1),
+                                dot(x2,x2)
+                                ), 0.0);
+
+            m = m*m ;
+            m = m*m ;
+
+            // Gradients:
+            //  41 pts uniformly over a line, mapped onto a diamond
+            //  The ring size 17*17 = 289 is close to a multiple
+            //      of 41 (41*7 = 287)
+
+            half3 x = 2.0 * fract(p * C.www) - 1.0;
+            half3 h = abs(x) - 0.5;
+            half3 ox = floor(x + 0.5);
+            half3 a0 = x - ox;
+
+            // Normalise gradients implicitly by scaling m
+            // Approximation of: m *= inversesqrt(a0*a0 + h*h);
+            m *= 1.79284291400159 - 0.85373472095314 * (a0*a0+h*h);
+
+            // Compute final noise value at P
+            half3 g = float3(0.0);
+            g.x  = a0.x  * x0.x  + h.x  * x0.y;
+            g.yz = a0.yz * float2(x1.x,x2.x) + h.yz * float2(x1.y,x2.y);
+            return 130.0 * dot(m, g);
+        }
+
+        float2x2 rot2(float a) {
+            float s = sin(a);
+            float c = cos(a);
+            return float2x2(c,-s,s,c);
+        }
+
+        float turbulence (float2 st, int OCTAVES, float2 parallax, float evolution) {
+            // Initial values
+            float value = 0.0;
+            float amplitude = .5;
+            float frequency = 0.;
+            float2x2 rr = rot2(0.3);
+            //
+            // Loop of octaves
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < OCTAVES)) break; 
+                value += amplitude * abs(snoise(float3(st,evolution)));
+                st *= 2.;
+                st = st * rr;
+                st += parallax;
+                amplitude *= .5;
+            }
+            return value;
+        }
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+        
+        float4 sampleNearestDistort(float2 p) {
+            return half4(0.0);
+        }
+        
+        float sampleDistortLuma(float2 p) {
+            float4 samp = half4(0.0);
+            float luma = dot( samp.rgb, luminanceWeighting );
+            if( strength>0.0 ) {
+                float4 blurSamp = blurBuf.eval((p/acScreenSize) * screen.zw + screen.xy);
+                float p = min(blurSamp.a,samp.a);
+                //p = 1.-pow((1.-p),edgeexp);
+                luma += p;
+                luma *= smoothstep( 0.5, 1.0, blurSamp.a);
+            }
+            return luma;
+        }
+        
+        float4 sampleLinearSrc(float2 p, half4 texColor) {
+            half4 tc = texColor * (1.-tintcolor.a) + float4(tintcolor.rgb,1.)*tintcolor.a;
+            float4 c = backdrop.eval((p/acScreenSize) * screen.zw + screen.xy);
+            c = mix(c,tc/max(0.0001,tc.a)*c,blend*tc.a);
+            return c;
+        }
+        
+        float4 pluckColor(half4 texColor, float2 xy,float4 rgb)
+        {
+            //if(wrap > 0)
+            //    xy = mod(xy,acScreenSize);
+            half4 c = sampleLinearSrc(xy,texColor);
+            c *= rgb;
+            return c;
+        }
+
+        float4 chromatizePixel(float2 xy,float2 offset,half4 texColor)
+        {
+            half4 result = float4(0,0,0,0);
+            result += pluckColor(texColor, xy - offset * 1.5,float4(.2,0,0,0.2));
+            result += pluckColor(texColor, xy - offset,float4(.3,0,0,0.2));
+            result += pluckColor(texColor, xy - offset / 2.0,float4(.5,.3333,0,0.2));
+            result += pluckColor(texColor, xy,float4(0,.33333,0,0.2));
+            result += pluckColor(texColor, xy + offset / 2.0,float4(0,.33333,.5,0.2));
+            result += pluckColor(texColor, xy + offset,float4(0,0,.3,.2));
+            result += pluckColor(texColor, xy + offset * 1.5,float4(0,0,.2,.2));
+            return result;
+        }
+        
+        float lighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos-p);
+            return dot(n,l);
+        }
+
+        float directionalLighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, -lightDepth*2.0);
+            half3 l = normalize(lightPos);
+            return dot(n,l);
+        }
+
+        float4 applyShading(half4 texColor, half3 p, half3 n ) {
+            float shine = lightShine;
+            float ambient = lightAmbient;
+            float spec = lightSpec;
+            half4 result = float4(0.);
+            if( shadingType == 0 ) {                // Flat
+                result = texColor;
+            } else if( shadingType == 1 ) {         // Point Light
+                float l = lighting(p,n);
+                half3 tc = texColor.rgb / max(texColor.a,0.0001);
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = pow(l,spec);
+                surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = clamp(float4(surface, 1.),0.,1.) * texColor.a;
+            } else if( shadingType == 2 ) {         // Directonal Light
+                float l = directionalLighting(p,n);
+                half3 tc = texColor.rgb / max(texColor.a,0.0001);
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = pow(l,spec);
+                surface = mix(surface*(1.-shine*0.1),float3(1.),shine*s);
+                result = clamp(float4(surface, 1.),0.,1.) * texColor.a;
+            }
+
+            return result;
+        }
+
+
+        float4 evaluatePixelXy(float2 srcXy, float4 texColor) {
+            float2 imageSize = acScreenSize;
+            
+            float2 slope = float2(0.);
+            float2 dx = float2(2.0,0.0);
+            float2 dy = float2(0.0,2.0);
+            float floatSamples = float(samples);
+            int intSamples = int(samples);
+            
+            for (int __n1 = 0; __n1 < 256; __n1++) { int i = (-intSamples) + (1) * __n1; if (!(i < intSamples)) break; 
+                float n = float(i);
+                slope.x += sampleDistortLuma(srcXy+dx*(n-0.5)) - sampleDistortLuma(srcXy+dx*n+(0.5));
+                slope.y += sampleDistortLuma(srcXy+dy*(n-0.5)) - sampleDistortLuma(srcXy+dy*n+(0.5));
+            }
+            slope /= floatSamples;
+            
+            half3 p = float3(slope,-0.5);
+            half3 n = normalize(p);
+            
+            float2 sourceXy = srcXy + slope * featureSize * refraction;
+            float2 aberrXy = slope * featureSize * aberration;
+
+            half4 result = chromatizePixel(sourceXy,aberrXy,texColor);
+            
+            result.a = 1.0;
+            result = clamp(result,0.,1.);
+            //result = float4(slopeX,slopeY,0.5,1.0);
+            return applyShading(result,p,n);
+        }
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            
+                half4 result = texColor;
+                if (useLumaHeight <= 0.5) {
+                    result.rgb = float3(result.a);
+                }
+                if( abs(roughness) > 0.0001 ) {
+                    float2 st = AcLayerNorm(coord);
+                    st.x *= acLayerSize.x/acLayerSize.y;
+                    float scale = 0.15 * roughnessScale;
+                    int OCTAVES = 2;
+                    float2 parallax = float2(0.,0.);
+                    float p;
+                    if( roughness < 0.0 ) {
+                        p = (turbulence((st-0.5)/scale+0.5, OCTAVES, parallax, evolution + 7391.935*seed)) * (-roughness/3.);
+                    } else {
+                        p = (1.-turbulence((st-0.5)/scale+0.5, OCTAVES, parallax, evolution + 7391.935*seed)) * (roughness/3.);
+                    }
+                    result.rgb *= (1.-p);
+                }
+                return result;
+            
+        
+}

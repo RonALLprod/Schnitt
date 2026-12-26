@@ -1,0 +1,97 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fluidSpeed;
+uniform float waveScale;
+uniform float reliefDepth;
+uniform float polish;
+uniform float lightAngle;
+uniform float4 chromeColor;
+uniform float iridAmount;
+uniform float iridBands;
+uniform float alpha;
+uniform float blendMode;
+float getLuma(half3 c) {
+return dot(c, float3(0.299, 0.587, 0.114));
+}
+float3 rainbowPal(float t) {
+half3 a = float3(0.5, 0.5, 0.5);
+half3 b = float3(0.5, 0.5, 0.5);
+half3 c = float3(1.0, 1.0, 1.0);
+half3 d = float3(0.0, 0.33, 0.67);
+return a + b * cos(2.0 * 3.14159265359 * (c * t + d));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float2 texel = 1.0 / max(acScreenSize, float2(1.0));
+float aspect = acScreenSize.x / max(acScreenSize.y, 1.0);
+float2 p = uv * float2(aspect, 1.0);
+float t = amTime * fluidSpeed;
+float waveX = sin(p.y * waveScale + t) * cos(p.x * waveScale * 0.7 - t * 0.8) * 0.015;
+float waveY = cos(p.x * waveScale + t * 0.9) * sin(p.y * waveScale * 0.8 + t * 0.7) * 0.015;
+float2 sampUv = uv + float2(waveX, waveY);
+float hC = getLuma(image.eval((sampUv) * screen.zw + screen.xy).rgb);
+float hR = getLuma(image.eval((sampUv + float2(texel.x * 2.0, 0.0)) * screen.zw + screen.xy).rgb);
+float hL = getLuma(image.eval((sampUv - float2(texel.x * 2.0, 0.0)) * screen.zw + screen.xy).rgb);
+float hT = getLuma(image.eval((sampUv + float2(0.0, texel.y * 2.0)) * screen.zw + screen.xy).rgb);
+float hB = getLuma(image.eval((sampUv - float2(0.0, texel.y * 2.0)) * screen.zw + screen.xy).rgb);
+half3 normal = normalize(float3((hL - hR) * reliefDepth, (hB - hT) * reliefDepth, 0.35));
+float rad = lightAngle * 0.0174532925;
+half3 lightDir = normalize(float3(cos(rad), sin(rad), 0.75));
+half3 viewDir = float3(0.0, 0.0, 1.0);
+half3 halfDir = normalize(lightDir + viewDir);
+float NdotL = max(dot(normal, lightDir), 0.0);
+float specPower = mix(16.0, 128.0, polish);
+float NdotH = max(dot(normal, halfDir), 0.0);
+float specular = pow(NdotH, specPower) * (1.0 + polish * 2.0);
+half3 refVec = reflect(-viewDir, normal);
+float envFresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.5);
+half3 envColor = mix(float3(0.12, 0.15, 0.2), float3(0.85, 0.9, 0.95), refVec.y * 0.5 + 0.5);
+envColor += pow(max(refVec.y, 0.0), 4.0) * float3(0.4, 0.45, 0.5);
+float iridPhase = (normal.x + normal.y) * iridBands + t * 0.2;
+half3 rainbow = rainbowPal(iridPhase) * iridAmount;
+half3 chromeBase = mix(envColor, chromeColor.rgb, 0.5);
+half3 metalRgb = (chromeBase * (NdotL * 0.5 + 0.5) + rainbow + float3(specular)) * (1.0 + envFresnel * 0.6);
+half4 result;
+if (blendMode == 0) {
+result = float4(metalRgb, src.a);
+} else if (blendMode == 1) {
+half3 overlay = mix(2.0 * src.rgb * metalRgb, 1.0 - 2.0 * (1.0 - src.rgb) * (1.0 - metalRgb), step(0.5, src.rgb));
+result = float4(overlay, src.a);
+} else if (blendMode == 2) {
+result = float4(1.0 - (1.0 - src.rgb) * (1.0 - metalRgb), src.a);
+} else {
+result = float4(src.rgb + metalRgb, src.a);
+}
+result = clamp(result, 0.0, 1.0);
+return mix(src, result, alpha);
+}

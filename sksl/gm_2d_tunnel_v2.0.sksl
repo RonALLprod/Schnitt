@@ -1,0 +1,97 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 colorBG;
+uniform float4 colorFG;
+uniform float autoProgress;
+uniform float progress;
+uniform float speed;
+uniform float twist;
+uniform float gridAmount;
+uniform float thickness1;
+uniform float thickness2;
+uniform float scale;
+uniform float2 position;
+uniform float angle;
+uniform float brightness;
+uniform float alpha;
+uniform float blendMode;
+float2x2 rot2m(float a) {
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+float baseAlpha = texColor.a;
+float2 st = ((float2(uv.x, 1.0 - uv.y) * acScreenSize) - acLayerCenter) / acLayerSize;
+st.y *= acLayerSize.y / max(acLayerSize.x, 1.0);
+st /= max(scale, 0.001);
+st *= rot2m(angle * 0.0174532925);
+st += float2(position.x, position.y) * float2(-1.0, 1.0) / 500.0;
+float t = progress;
+if (autoProgress > 0.5) {
+t += amTime * speed;
+}
+float ax = abs(st.x);
+float ay = abs(st.y);
+float radius = max(ax, ay);
+radius = max(radius, 0.0001);
+float u = 1.0 / radius + t;
+float v = atan(st.y, st.x) / 3.14159265359 + twist * radius;
+float2 tunUv = float2(u, v) * gridAmount;
+float2 grid = abs(fract(tunUv) - 0.5) * 2.0;
+float lineX = smoothstep(thickness1, thickness1 + 0.05, grid.x);
+float lineY = smoothstep(thickness2, thickness2 + 0.05, grid.y);
+float depthFade = clamp(radius * 2.0, 0.0, 1.0);
+float gridPattern = 1.0 - (lineX * lineY);
+gridPattern *= depthFade;
+half4 patternColor = mix(colorBG, colorFG, gridPattern);
+half4 factor = patternColor;
+half4 resultfinal;
+half3 tcSafe = texColor.rgb / max(texColor.a, 0.001);
+if (blendMode == 0) {
+resultfinal = factor * brightness;
+} else if (blendMode == 1) {
+factor *= brightness;
+half3 mixed = factor.rgb + float3(1.0) * (1.0 - factor.a);
+resultfinal = float4(tcSafe * mixed, 1.0);
+} else if (blendMode == 2) {
+factor *= brightness;
+resultfinal = float4(1.0 - ((1.0 - tcSafe) * (1.0 - factor.rgb)), 1.0);
+}
+resultfinal = clamp(resultfinal, 0.0, 1.0);
+resultfinal.rgb *= baseAlpha;
+resultfinal.a = baseAlpha;
+half4 outputColor = mix(texColor, resultfinal, alpha * factor.a);
+return outputColor;
+}

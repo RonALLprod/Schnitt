@@ -1,0 +1,258 @@
+#version 300
+const int acAmostras = 4;
+int amMaxI(int a, int b) { return a > b ? a : b; }
+ivec2 amMaxI(ivec2 a, ivec2 b) { return ivec2(amMaxI(a.x, b.x), amMaxI(a.y, b.y)); }
+ivec3 amMaxI(ivec3 a, ivec3 b) { return ivec3(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z)); }
+ivec4 amMaxI(ivec4 a, ivec4 b) { return ivec4(amMaxI(a.x, b.x), amMaxI(a.y, b.y), amMaxI(a.z, b.z), amMaxI(a.w, b.w)); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 anchorPoint;
+uniform float2 position;
+uniform float uniformScale;
+uniform float scaleHeight;
+uniform float scaleWidth;
+uniform float skew;
+uniform float skewAxis;
+uniform float rotation;
+uniform float opacity;
+uniform float useCompShutter;
+uniform float shutterAngle;
+uniform float sampling;
+uniform float2 anchorPointFim;
+uniform float2 positionFim;
+uniform float scaleHeightFim;
+uniform float scaleWidthFim;
+uniform float skewFim;
+uniform float skewAxisFim;
+uniform float rotationFim;
+uniform float opacityFim;
+
+
+float4 premult(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+float4 depremult(half4 c) {
+    return c.a > 0.0 ? float4(c.rgb / c.a, c.a) : float4(0.0);
+}
+
+// O Motion Tile que rodou logo antes na cadeia (camada de ajuste), dado pelo host: fora da imagem, em vez de
+// transparente, a continuação do ladrilho. Ver `LadrilhoDeMovimento.uniformsDaContinuacao`.
+uniform int   mtAtivo;     // 1: o efeito logo antes é o Motion Tile
+uniform float2  mtCentro;    // Tile Center, como o shader dele recebeu
+uniform float2  mtTam;       // Tile Width/Height, em fração da camada
+uniform float2  mtSaida;     // Output Width/Height, em fração da camada
+uniform int   mtEspelhar;  // Mirror Edges
+uniform float mtFase;      // Phase, em voltas
+uniform int   mtFaseH;     // Horizontal Phase Shift
+
+bool impar(float k) { return mod(k, 2.0) == 1.0; }
+
+/** A fração `f` do ladrilho, posta no ladrilho `k`: espelhada nos ímpares com o Mirror Edges. */
+float noLadrilho(float f, float k) { return (mtEspelhar == 1 && impar(k)) ? 1.0 - f : f; }
+
+/**
+ * Num eixo: `x` (px da camada) levado ao mesmo ponto do desenho num ladrilho que caia dentro de [0, n). `kDe` sai
+ * com o ladrilho de `x`, `kPara` com o de destino. O ladrilho maior que a camada pode não ter o ponto: a borda.
+ */
+float dobrarNoEixo(float x, float org, float t, float n, out float kDe, out float kPara) {
+    float u = (x - org) / t;
+    kDe = floor(u);
+    float f = noLadrilho(u - kDe, kDe);
+    float k0 = floor(-org / t);
+    for (int i = 0; i < 3; i++) {
+        float k = k0 + float(i);
+        float y = org + (k + noLadrilho(f, k)) * t;
+        if (y >= 0.0 && y < n) { kPara = k; return y; }
+    }
+    kPara = kDe;
+    return clamp(x, 0.0, n - 0.5);
+}
+
+/** O deslocamento da Phase no ladrilho `k` (só os ímpares andam), no outro eixo. */
+float faseDe(float k, float t) { return impar(k) ? mtFase * t : 0.0; }
+
+/** O pixel `c`, fora da imagem, na continuação do ladrilho; (-1, -1) = fora da saída do Motion Tile. */
+ivec2 continuarLadrilho(ivec2 c, ivec2 tam) {
+    // A camada dentro do buffer, como o `motion-tile.xml` a mede.
+    float2 T = float2(tam);
+    float2 n = clamp(floor(max(float2(1.0), float2(0.001)) * T + 0.5), float2(1.0), T);
+    float2 inicio = floor((T - n) * 0.5);
+    float2 x = float2(c) + 0.5 - inicio;
+    if (any(greaterThan(abs(x / n - 0.5), mtSaida * 0.5))) return ivec2(-1);
+
+    float2 t = max(mtTam * n, float2(1e-3));
+    float2 org = mtCentro * n - t * 0.5;
+    float2 y = x;
+    float kDe = 0.0;
+    float kPara = 0.0;
+    if (mtFaseH == 0) {
+        // A Phase desce as colunas ímpares: trocar de coluna troca o deslocamento em y.
+        if (x.x < 0.0 || x.x >= n.x) {
+            y.x = dobrarNoEixo(x.x, org.x, t.x, n.x, kDe, kPara);
+            y.y += faseDe(kPara, t.y) - faseDe(kDe, t.y);
+        }
+        if (y.y < 0.0 || y.y >= n.y) y.y = dobrarNoEixo(y.y, org.y, t.y, n.y, kDe, kPara);
+    } else {
+        if (x.y < 0.0 || x.y >= n.y) {
+            y.y = dobrarNoEixo(x.y, org.y, t.y, n.y, kDe, kPara);
+            y.x += faseDe(kPara, t.x) - faseDe(kDe, t.x);
+        }
+        if (y.x < 0.0 || y.x >= n.x) y.x = dobrarNoEixo(y.x, org.x, t.x, n.x, kDe, kPara);
+    }
+    return amClampI2(ivec2(floor(y + inicio)), ivec2(0), tam - 1);
+}
+
+/** Um pixel da entrada, pré-multiplicado. Fora da imagem, transparente (ou o ladrilho que continua). */
+float4 pixelDe(ivec2 c, ivec2 tam) {
+    if (c.x < 0 || c.y < 0 || c.x >= tam.x || c.y >= tam.y) {
+        if (mtAtivo != 1) return float4(0.0);
+        c = continuarLadrilho(c, tam);
+        if (c.x < 0) return float4(0.0);
+    }
+    return premult(image.eval(screen.xy + (vec2(c) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+}
+
+/** Bilinear à mão: 4 leituras. `pos` em pixels. */
+float4 lerBilinear(float2 pos, ivec2 tam) {
+    float2 p = pos - 0.5;
+    float2 base = floor(p);
+    float2 f = p - base;
+    ivec2 i = ivec2(base);
+    half4 a = pixelDe(i, tam);
+    half4 b = pixelDe(i + ivec2(1, 0), tam);
+    half4 c = pixelDe(i + ivec2(0, 1), tam);
+    half4 d = pixelDe(i + ivec2(1, 1), tam);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+/** Pesos de Catmull-Rom para os quatro vizinhos (-1, 0, 1, 2) a uma distância t. */
+float4 pesosCubicos(float t) {
+    float t2 = t * t;
+    float t3 = t2 * t;
+    return float4(
+        -0.5 * t3 + t2 - 0.5 * t,
+         1.5 * t3 - 2.5 * t2 + 1.0,
+        -1.5 * t3 + 2.0 * t2 + 0.5 * t,
+         0.5 * t3 - 0.5 * t2
+    );
+}
+
+/** Bicúbico (Catmull-Rom) à mão: 16 leituras. */
+float4 lerBicubico(float2 pos, ivec2 tam) {
+    float2 p = pos - 0.5;
+    float2 base = floor(p);
+    float2 f = p - base;
+    ivec2 i = ivec2(base);
+    half4 wx = pesosCubicos(f.x);
+    half4 wy = pesosCubicos(f.y);
+
+    half4 soma = float4(0.0);
+    for (int y = 0; y < 4; y++) {
+        half4 linha = float4(0.0);
+        for (int x = 0; x < 4; x++) {
+            linha += pixelDe(i + ivec2(x - 1, y - 1), tam) * wx[x];
+        }
+        soma += linha * wy[y];
+    }
+    // O lóbulo negativo do filtro pode passar de 0..1 perto de uma borda dura.
+    soma.a = clamp(soma.a, 0.0, 1.0);
+    soma.rgb = clamp(soma.rgb, float3(0.0), float3(soma.a));
+    return soma;
+}
+
+/** Gira `v` no sentido HORÁRIO da tela (o eixo y cresce para baixo). */
+float2 girar(float2 v, float angulo) {
+    float c = cos(angulo);
+    float s = sin(angulo);
+    return float2(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+
+/**
+ * De que ponto da ENTRADA vem o pixel `p` da saída.
+ *
+ * É a inversa de: saída = pos + inclinação(giro(escala(entrada - âncora))).
+ * Medido no After Effects: a inclinação soma tan(Skew) · x ao y, no referencial
+ * girado pelo Skew Axis, e é aplicada por FORA do giro; desfazê-la é o
+ * cisalhamento oposto, no mesmo referencial, antes de desfazer o giro.
+ */
+float2 origemDe(float2 p, float2 ancora, float2 pos, float2 escala, float inclina, float eixo, float giro) {
+    float2 v = p - pos;
+    v = girar(v, eixo);
+    v.y -= tan(inclina) * v.x;
+    v = girar(v, -eixo);
+    v = girar(v, -giro);
+    v /= escala;
+    return v + ancora;
+}
+
+half4 main(float2 coord) {
+    ivec2 tam = ivec2(acLayerSize);
+    float2 tamF = float2(tam);
+    float2 p = AcScreenNorm(coord) * tamF;
+
+    // Bicúbico custa 16 leituras por imagem: com o obturador ligado, menos imagens.
+    bool bicubico = sampling == 1;
+    int n = bicubico ? min(acAmostras, 6) : acAmostras;
+    n = amMaxI(n, 1);
+
+    half4 soma = float4(0.0);
+    for (int i = 0; i < 16; i++) {
+        if (i >= n) break;
+
+        // Onde no obturador esta imagem cai: o meio de cada fatia.
+        float f = (float(i) + 0.5) / float(n);
+
+        float2 ancora = mix(anchorPoint, anchorPointFim, f) * tamF;
+        float2 pos = mix(position, positionFim, f) * tamF;
+
+        float altura = mix(scaleHeight, scaleHeightFim, f);
+        float largura = mix(scaleWidth, scaleWidthFim, f);
+        float2 escala = (uniformScale > 0.5) ? float2(altura) : float2(largura, altura);
+
+        // Escala zero some com a imagem, e dividir por ela daria infinito.
+        if (abs(escala.x) < 1e-4 || abs(escala.y) < 1e-4) continue;
+
+        float inclina = radians(clamp(mix(skew, skewFim, f), -85.0, 85.0));
+        float eixo = radians(mix(skewAxis, skewAxisFim, f));
+        float giro = radians(mix(rotation, rotationFim, f));
+        float opaco = clamp(mix(opacity, opacityFim, f), 0.0, 1.0);
+
+        float2 q = origemDe(p, ancora, pos, escala, inclina, eixo, giro);
+        half4 c = bicubico ? lerBicubico(q, tam) : lerBilinear(q, tam);
+
+        // Opacidade em cor pré-multiplicada: escala cor e alfa juntos.
+        soma += c * opaco;
+    }
+
+    return depremult(soma / float(n));
+}
+
+    

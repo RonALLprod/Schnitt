@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float smoothing;
+uniform float threshold;
+uniform float amp;
+uniform float alpha;
+uniform float4 color2;
+uniform float4 color1;
+uniform float blendMode;
+uniform float fix;
+uniform float newMode;
+uniform float invert;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+half4 main(float2 coord) {
+float2 st = AcScreenNorm(coord);
+float2 fragSize = float2(1.)/acLayerSize * smoothing;
+float w  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float e  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float n  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float s  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float nw  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float ne  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y + fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float sw  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x - fragSize.x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float se  = dot(float3(1.),image.eval((float2(AcScreenNorm(coord).x + fragSize.x, AcScreenNorm(coord).y - fragSize.y)) * screen.zw + screen.xy).rgb*luminanceWeighting);
+float v = nw * 3. + n * 10. + ne * 3. + sw * -3. + s * -10. + se * -3.;
+float h = nw * -3. + w * -10. + sw * -3. + ne * 3. + e * 10. + se * 3.;
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+if (fix > 0.5) { v *= v; h *= h; }
+v *= amp;
+h *= amp;
+float g = clamp(sqrt(h*h + v*v)-threshold, 0., 1.);
+float edge = sqrt(h*h + v*v);
+half4 keyColor = float4(1,1,1,1);
+half4 colour = float4(edge*keyColor.r, edge*keyColor.g, edge*keyColor.b, 1.0);
+half4 edgeLine = clamp(colour-threshold,0.0,1.0)*1.0/(1.0-threshold);
+half4 edgeNew = float4(1.-edgeLine.r, 1.-edgeLine.g, 1.-edgeLine.b, edgeLine.a ) * texColor.a;
+half4 edgeOld;
+half4 edgeNewFinal;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+half4 edgeFinal;
+float luminance = dot(edgeNew.rgb, luminanceWeighting);
+edgeFinal = mix(color1,color2,luminance)*edgeNew.a;
+half4 xnxx = edgeFinal;
+if (invert > 0.5) {
+edgeNewFinal = float4( 1.-xnxx.r, 1.-xnxx.g, 1.-xnxx.b, xnxx.a ) * texColor.a;
+edgeOld = float4(g,g,g,1.) * texColor; }
+else {
+edgeNewFinal = edgeFinal * texColor.a;
+edgeOld = float4(1.-g,1.-g,1.-g,1.) * texColor.a; }
+half4 factor = (newMode > 0.5) ? edgeNewFinal : edgeOld;
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = factor * texColor.a;
+} else if( blendMode==1 ) {
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+}
+return mix(texColor, resultfinal, alpha);
+}

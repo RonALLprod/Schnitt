@@ -1,0 +1,220 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float exposure;
+uniform float gamma;
+uniform float brightness;
+uniform float contrast;
+uniform float highlights;
+uniform float shadows;
+uniform float offset;
+uniform float saturation;
+uniform float vib;
+uniform float hue;
+uniform float temperature;
+uniform float redGamma;
+uniform float greenGamma;
+uniform float blueGamma;
+uniform float red;
+uniform float green;
+uniform float blue;
+uniform float alphay;
+uniform float alphax;
+uniform shader xdist;
+float2 amCoord;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float3 colorTemperatureToRGB(const float temperature){
+float3x3 m = (temperature <= 6500.0) ? float3x3(float3(0.0, -2902.1955373783176, -8257.7997278925690),
+float3(0.0, 1669.5803561666639, 2575.2827530017594),
+float3(1.0, 1.3302673723350029, 1.8993753891711275)) :
+float3x3(float3(1745.0425298314172, 1216.6168361476490, -8257.7997278925690),
+float3(-2666.3474220535695, -2173.1012343082230, 2575.2827530017594),
+float3(0.55995389139931482, 0.70381203140554553, 1.8993753891711275));
+return mix(clamp(float3(m[0] / (float3(clamp(temperature, 1000.0, 40000.0)) + m[1]) + m[2]), float3(0.0), float3(1.0)), float3(1.0), smoothstep(1000.0, 0.0, temperature));
+}
+float3 rotUV( float3 yuv, float degrees ) {
+float rad = degrees * 0.0174533;
+float3x3 rmat = float3x3(
+1.0,  0.0,       0.0,
+0.0,  cos(rad),  sin(rad),
+0.0,  -sin(rad), cos(rad)
+);
+return yuv * rmat;
+}
+float3 hsv2rgb(half3 c)
+{
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+ float3x3 rgb2yuv = float3x3(
+0.299,     0.587,    0.114,
+-0.14713,  -0.28886,  0.436,
+0.615,    -0.51499, -0.10001
+);
+ float3x3 yuv2rgb = float3x3(
+1.0,  0.0,      1.13983,
+1.0, -0.39465, -0.58060,
+1.0,  2.03211,  0.0
+);
+float rad = hue * 0.0174533;
+ float3x3 huemat = float3x3(
+1.0,  0.0,       0.0,
+0.0,  cos(rad),  sin(rad),
+0.0,  -sin(rad), cos(rad)
+);
+half4 channel;
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float4 lift = mix(backdrop.eval((AcScreenNorm(coord)) * screen.zw + screen.xy)*texColor.a,texColor,0.0);
+half4 realTexture = (mode > 0.5) ? lift : texColor;
+float luminanceX = dot(realTexture.rgb, luminanceWeighting);
+float2 s = step(float2(0.,0.), AcLayerNorm(coord)) - step(float2(1.,1.), AcLayerNorm(coord));
+float maskFactor = s.x * s.y;
+half4 outColor = float4(0.0);
+if( realTexture.a > 0.0 )
+realTexture.rgb /= realTexture.a;
+if( red==0 ) {
+outColor.r = realTexture.r;
+} else if( red==1 ) {
+outColor.r = realTexture.g;
+} else if( red==2 ) {
+outColor.r = realTexture.b;
+} else if( red==3 ) {
+outColor.r = realTexture.a;
+} else if( red==4 ) {
+outColor.r = luminanceX;
+} else if( red==5 ) {
+outColor.r = 0.0;
+} else {
+outColor.r = 1.0;
+}
+if( green==0 ) {
+outColor.g = realTexture.r;
+} else if( green==1 ) {
+outColor.g = realTexture.g;
+} else if( green==2 ) {
+outColor.g = realTexture.b;
+} else if( green==3 ) {
+outColor.g = realTexture.a;
+} else if( green==4 ) {
+outColor.g = luminanceX;
+} else if( green==5 ) {
+outColor.g = 0.0;
+} else {
+outColor.g = 1.0;
+}
+if( blue==0 ) {
+outColor.b = realTexture.r;
+} else if( blue==1 ) {
+outColor.b = realTexture.g;
+} else if( blue==2 ) {
+outColor.b = realTexture.b;
+} else if( blue==3 ) {
+outColor.b = realTexture.a;
+} else if( blue==4 ) {
+outColor.b = luminanceX;
+} else if( blue==5 ) {
+outColor.b = 0.0;
+} else {
+outColor.b = 1.0;
+}
+if( alphay==0 ) {
+outColor.a = realTexture.r;
+} else if( alphay==1 ) {
+outColor.a = realTexture.g;
+} else if( alphay==2 ) {
+outColor.a = realTexture.b;
+} else if( alphay==3 ) {
+outColor.a = realTexture.a;
+} else if( alphay==4 ) {
+outColor.a = luminanceX;
+} else if( alphay==5 ) {
+outColor.a = 0.0;
+} else {
+outColor.a = 1.0;
+}
+outColor.rgb *= outColor.a;
+channel = outColor * maskFactor;
+half4 highshadow;
+float luminance = dot(channel.rgb, luminanceWeighting);
+float clampedShadows = clamp(shadows,1.0,2.0);
+float shadow = clamp((pow(luminance, 1.0/clampedShadows) + (-0.76)*pow(luminance, 2.0/clampedShadows)) - luminance, 0.0, 1.0);
+float highlight = clamp((1.0 - (pow(1.0-luminance, 1.0/(2.0-highlights)) + (-0.8)*pow(1.0-luminance, 2.0/(2.0-highlights)))) - luminance, -1.0, 0.0);
+ half3 result = float3(0.0, 0.0, 0.0) + ((luminance + shadow + highlight) - 0.0) * ((channel.rgb - float3(0.0, 0.0, 0.0))/(luminance - 0.0));
+float contrastedLuminance = ((luminance - 0.5) * 1.5) + 0.5;
+float whiteInterp = contrastedLuminance*contrastedLuminance*contrastedLuminance;
+float whiteTarget = clamp(highlights, 1.0, 2.0) - 1.0;
+result = mix(result, float3(1.0), whiteInterp*whiteTarget);
+float invContrastedLuminance = 1.0 - contrastedLuminance;
+float blackInterp = invContrastedLuminance*invContrastedLuminance*invContrastedLuminance;
+float blackTarget = 1.0 - clamp(shadows, 0.0, 1.0);
+result = mix(result, float3(0.0), blackInterp*blackTarget);
+highshadow = float4(result.rgb, channel.a);
+half4 exsat;
+half4 afterHs = mix(channel,highshadow,1.0) * channel.a;
+afterHs.rgb = pow(afterHs.rgb,float3(1.0/redGamma,1.0/greenGamma,1.0/blueGamma));
+ half3 rgb = afterHs.rgb;
+ float a = afterHs.a;
+ float3 yuv = rgb * rgb2yuv;
+float origSat = min(1.0,length(yuv.yz)*2.5);
+float2 satUV = yuv.yz * vib;
+yuv.yz = mix(satUV,yuv.yz,origSat);
+yuv.yz = yuv.yz * (saturation+1.0);
+rgb = yuv * yuv2rgb;
+rgb = rgb + float3(offset)*a;
+rgb = pow(rgb,float3(1.0/gamma));
+rgb = rgb * pow(2.0,exposure);
+rgb = mix(rgb, rgb * colorTemperatureToRGB(temperature * 1000.0), 0.8);
+exsat = float4(rgb,a);
+half4 bright;
+half3 rgbx = exsat.rgb;
+float ax = exsat.a;
+float3 yuvbc = rgbx * rgb2yuv;
+yuvbc.x = (yuvbc.x-0.5*ax) * (contrast+1.0) + 0.5*ax + brightness*ax;
+rgbx = yuvbc * yuv2rgb;
+bright = float4(rgbx,a);
+half4 huecolor;
+ half3 rgbxx = bright.rgb;
+ float axx = bright.a;
+ float3 yuvhue = rgbxx * rgb2yuv;
+yuvhue = yuvhue * huemat;
+rgbxx = yuvhue * yuv2rgb;
+huecolor = float4(rgbxx,a);
+return huecolor; 
+
+}

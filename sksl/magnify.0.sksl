@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float radius;
+uniform float amount;
+uniform float feather;
+uniform float rim;
+
+
+// Distância medida em unidades de ALTURA. Sem multiplicar X pelo aspecto, a
+// "lupa" sai oval em qualquer composição que não seja quadrada — e oval não
+// parece lente, parece defeito.
+float2 paraAltura(float2 uv) { return float2(uv.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), uv.y); }
+
+half4 main(float2 coord) {
+    float2 p = paraAltura(AcScreenNorm(coord));
+    float2 c = paraAltura(center);
+
+    float d = distance(p, c);
+    float raio = max(radius, 0.001);
+
+    if (d > raio) {
+        return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return half4(0.0);
+    }
+
+    // `t` vai de 0 no centro a 1 na borda. A suavidade define a partir de onde
+    // a ampliação começa a ceder.
+    float t = d / raio;
+    float inicio = 1.0 - clamp(feather, 0.0, 0.95);
+    float queda = 1.0 - smoothstep(inicio, 1.0, t);
+
+    float fator = mix(1.0, max(amount, 1.0), queda);
+
+    // A amostra é puxada para o centro no espaço NORMAL (não no de altura),
+    // senão a correção de aspecto entraria duas vezes e a imagem sairia
+    // esticada dentro da lente.
+    float2 uv = center + (AcScreenNorm(coord) - center) / fator;
+
+    float4 cor = image.eval((clamp(uv, float2(0.0), float2(1.0))) * screen.zw + screen.xy);
+
+    if (rim > 0.0) {
+        // Duas linhas de luz: uma fina bem na borda (o canto do vidro) e um
+        // brilho largo logo dentro dela (a espessura). Juntas dizem "isto é um
+        // objeto", que é o que faz a lupa parecer pousada sobre a imagem em vez
+        // de ser um buraco nela.
+        float borda = smoothstep(0.86, 1.0, t) * (1.0 - smoothstep(0.995, 1.0, t));
+        float luz = smoothstep(0.55, 0.9, t) * 0.35;
+        cor.rgb += (borda * 0.8 + luz) * rim;
+
+        // E uma sombra por fora do anel, que dá a espessura do vidro.
+        float sombra = smoothstep(0.93, 1.0, t);
+        cor.rgb *= 1.0 - sombra * rim * 0.25;
+    }
+
+    return cor;
+}
+
+    

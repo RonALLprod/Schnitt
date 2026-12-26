@@ -1,0 +1,148 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 shadowColor;
+uniform float shadowOpacity;
+uniform float shadowBlur;
+uniform float shiftX;
+uniform float shiftY;
+uniform float fgOpacity;
+uniform float matteUse;
+uniform float invertMatte;
+uniform shader bufferA;
+uniform shader bufferB;
+uniform shader bufferC;
+float2 amCoord;
+const float PI = 3.14159265;
+float getMatte(half4 col) {
+float mv;
+if (matteUse == 1) {
+mv = dot(col.rgb, float3(0.299, 0.587, 0.114));
+} else {
+mv = col.a;
+}
+if (invertMatte == 1) mv = 1.0 - mv;
+return clamp(mv, 0.0, 1.0);
+}
+
+float4 gaussianBlur_bufferA(float2 uv, float2 texOffset, float kernelSize) {
+if (kernelSize <= 0.0) return bufferA.eval((uv) * screen.zw + screen.xy);
+float adjSigma = kernelSize / 2.14596602;
+half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * PI) * adjSigma);
+ig.y = exp(-0.5 / (adjSigma * adjSigma));
+ig.z = ig.y * ig.y;
+float4 avgValue = bufferA.eval((uv) * screen.zw + screen.xy) * ig.x;
+float coeffSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= kernelSize)) break; 
+float offset0 = i;
+float offset1 = i + 1.0;
+ig.xy *= ig.yz;
+coeffSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+coeffSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (offset0 * w0 + offset1 * w1) / wL;
+avgValue += bufferA.eval((uv - oL * texOffset) * screen.zw + screen.xy) * wL;
+avgValue += bufferA.eval((uv + oL * texOffset) * screen.zw + screen.xy) * wL;
+}
+return avgValue / coeffSum;
+}
+
+float4 gaussianBlur_bufferB(float2 uv, float2 texOffset, float kernelSize) {
+if (kernelSize <= 0.0) return bufferB.eval((uv) * screen.zw + screen.xy);
+float adjSigma = kernelSize / 2.14596602;
+half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * PI) * adjSigma);
+ig.y = exp(-0.5 / (adjSigma * adjSigma));
+ig.z = ig.y * ig.y;
+float4 avgValue = bufferB.eval((uv) * screen.zw + screen.xy) * ig.x;
+float coeffSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= kernelSize)) break; 
+float offset0 = i;
+float offset1 = i + 1.0;
+ig.xy *= ig.yz;
+coeffSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+coeffSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (offset0 * w0 + offset1 * w1) / wL;
+avgValue += bufferB.eval((uv - oL * texOffset) * screen.zw + screen.xy) * wL;
+avgValue += bufferB.eval((uv + oL * texOffset) * screen.zw + screen.xy) * wL;
+}
+return avgValue / coeffSum;
+}
+
+void pass0() {
+float2 uv = AcScreenNorm(amCoord) - float2(shiftX, shiftY);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float m = getMatte(src);
+gl_FragColor = float4(m, m, m, m);
+}
+void pass1() {
+float2 uv = AcScreenNorm(amCoord);
+float kernelSize = shadowBlur / 2.0 * 1.14 / 4.0 / 3.0 * length(acPreviewSize);
+float2 texOffset = float2(1.0 / screen.zw.x, 0.0);
+gl_FragColor = gaussianBlur_bufferA( uv, texOffset, kernelSize);
+}
+void pass2() {
+float2 uv = AcScreenNorm(amCoord);
+float kernelSize = shadowBlur / 2.0 * 1.14 / 4.0 / 3.0 * length(acPreviewSize);
+float2 texOffset = float2(0.0, 1.0 / screen.zw.y);
+gl_FragColor = gaussianBlur_bufferB( uv, texOffset, kernelSize);
+}
+void pass3() {
+float2 uv = AcScreenNorm(amCoord);
+float blurredMatte = bufferC.eval((uv) * screen.zw + screen.xy).r;
+float shadowMatte = clamp(blurredMatte * shadowOpacity, 0.0, 1.0);
+half4 shadow = float4(shadowColor.rgb * shadowMatte, shadowMatte);
+float4 fg = image.eval((uv) * screen.zw + screen.xy);
+float fgA = getMatte(fg) * fgOpacity;
+half3 rgb = shadow.rgb * (1.0 - fgA) + fg.rgb * fgA;
+float a   = shadow.a + fgA * (1.0 - shadow.a);
+gl_FragColor = float4(rgb, a);
+}
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+
+pass3();
+
+
+
+return amColor;
+}

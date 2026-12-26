@@ -1,0 +1,131 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bipolarEvolution;
+uniform float bipolarAnimate;
+uniform float bipolarSpeed;
+uniform float bipolarPoleDistance;
+uniform float bipolarSpiralTurns;
+uniform float bipolarSpiral;
+uniform float bipolarZoom;
+uniform float bipolarTeeth;
+uniform float4 bipolarBackground;
+uniform float4 bipolarGearColor;
+uniform float gmMix;
+uniform float gmClip;
+float2 complex_mul(float2 factorA, float2 factorB){
+return float2( factorA.x*factorB.x - factorA.y*factorB.y, factorA.x*factorB.y + factorA.y*factorB.x);
+}
+float2 complex_div(float2 numerator, float2 denominator){
+return float2( numerator.x*denominator.x + numerator.y*denominator.y,
+numerator.y*denominator.x - numerator.x*denominator.y)/
+float2(denominator.x*denominator.x + denominator.y*denominator.y);
+}
+float2 wrap_flip(float2 uv){
+return float2(1.)-abs(fract(uv*.5)*2.-1.);
+}
+float border(float2 domain, float thickness){
+float2 uv = fract(domain-float2(0.5));
+uv = min(uv,1.-uv)*2.;
+return clamp(max(uv.x,uv.y)-1.+thickness,0.,1.)/(thickness);
+}
+float circle(float2 uv, float2 aspect, float scale){
+return clamp( 1. - length((uv-0.5)*aspect*scale), 0., 1.);
+}
+float sigmoid(float x) {
+return 2./(1. + exp2(-x)) - 1.;
+}
+float smoothcircle(float2 uv, float2 center, float2 aspect, float radius, float sharpness){
+return 0.5 - sigmoid( ( length( (uv - center) * aspect) - radius) * sharpness) * 0.5;
+}
+float lum(half3 color){
+return dot(float3(0.30, 0.59, 0.11), color);
+}
+float2 spiralzoom(float2 domain, float2 center, float n, float spiral_factor, float zoom_factor, float2 pos){
+float2 uv = domain - center;
+float angle = atan(uv.y, uv.x);
+float d = length(uv);
+return float2( angle*n*0.159154943091895335768883763372 + log(d)*spiral_factor, -log(d)*zoom_factor) + pos;
+}
+float2 mobius(float2 domain, float2 zero_pos, float2 asymptote_pos){
+return complex_div( domain - zero_pos, domain - asymptote_pos);
+}
+float3 gear(float2 domain, float phase, float2 pos){
+float angle = atan(domain.y - pos.y, domain.x - pos.x);
+float d = 0.2 + sin((angle + phase) * bipolarTeeth)*0.1;
+half3 col = smoothcircle(domain, pos, float2(1), d, 128.)*float3(1.);
+col = mix(col, float3(1,0.8,0), smoothcircle(domain, pos, float2(1), 0.05, 256.));
+return col;
+}
+float3 geartile(float2 domain, float phase){
+domain = fract(domain);
+return
+gear(domain, -phase, float2(-0.25,0.25)) +
+gear(domain, phase, float2(-0.25,0.75)) +
+gear(domain, phase, float2(1.25,0.25)) +
+gear(domain,- phase, float2(1.25,0.75)) +
+gear(domain, -phase, float2(0.25,-0.25)) +
+gear(domain, phase, float2(0.75,-0.25)) +
+gear(domain, phase, float2(0.25,1.25)) +
+gear(domain, -phase, float2(0.75,1.25)) +
+gear(domain, phase, float2(0.25,0.25)) +
+gear(domain, -phase, float2(0.25,0.75)) +
+gear(domain, -phase, float2(0.75,0.25)) +
+gear(domain, phase, float2(0.75,0.75));
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 uv = fragCoord.xy / float3(acScreenSize, 1.0).xy;
+float2 aspect = float2(1.,float3(acScreenSize, 1.0).y/float3(acScreenSize, 1.0).x);
+float2 uv_correct = 0.5 + (uv -0.5)/ aspect.yx;
+float2 mouse_correct = 0.5 + ( float4(acScreenSize * 0.5, 0.0, 0.0).xy / float3(acScreenSize, 1.0).xy - 0.5) / aspect.yx;
+float phase = (bipolarEvolution + ((bipolarAnimate > 0.5) ? amTime * bipolarSpeed : 0.0))*0.5;
+float dist = bipolarPoleDistance;
+float2 uv_bipolar = mobius(uv_correct, float2(0.5 - dist*0.5, 0.5), float2(0.5 + dist*0.5, 0.5));
+uv_bipolar = spiralzoom(uv_bipolar, float2(0.), bipolarSpiralTurns, bipolarSpiral*3.141592653589793238462643383279, bipolarZoom, float2(-0.125,0.125)*phase);
+uv_bipolar = float2(-uv_bipolar.y,uv_bipolar.x);
+float3 gear = geartile(uv_bipolar, -phase*1.);
+fragColor.xyz = mix(float3(0.0), bipolarBackground.rgb, uv.y);
+fragColor.xyz = mix(fragColor.xyz, bipolarGearColor.rgb, gear);
+fragColor.w = 1.;
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

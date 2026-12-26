@@ -1,0 +1,87 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float ghostCount;
+uniform float trailDist;
+uniform float trailAngle;
+uniform float decay;
+uniform float scaleStep;
+uniform float pulseSpeed;
+uniform float4 ghostTint1;
+uniform float4 ghostTint2;
+uniform float chromaSplit;
+uniform float alpha;
+uniform float blendMode;
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+float rad = trailAngle * 0.0174532925;
+float2 dir = float2(cos(rad), sin(rad));
+float aspect = acScreenSize.x / max(acScreenSize.y, 1.0);
+dir.y /= aspect;
+float pulse = 1.0 + sin(amTime * pulseSpeed * 3.14159) * 0.25;
+half3 accumGhosts = float3(0.0);
+float maxAlpha = original.a;
+int numGhosts = int(clamp(ghostCount, 2.0, 10.0));
+for(int i = 1; i <= 10; i++) {
+if (i > numGhosts) break;
+float fi = float(i);
+float stepFraction = fi / float(numGhosts);
+float ghostWeight = pow(decay, fi);
+float totalDist = fi * trailDist * pulse;
+float2 sampleUv = uv + dir * totalDist;
+float currentScale = pow(scaleStep, fi);
+sampleUv = (sampleUv - 0.5) / currentScale + 0.5;
+float2 chromaOff = dir * (chromaSplit * fi);
+float sR = image.eval((clamp(sampleUv + chromaOff, 0.0, 1.0)) * screen.zw + screen.xy).r;
+float sG = image.eval((clamp(sampleUv, 0.0, 1.0)) * screen.zw + screen.xy).g;
+float sB = image.eval((clamp(sampleUv - chromaOff, 0.0, 1.0)) * screen.zw + screen.xy).b;
+float4 sFull = image.eval((clamp(sampleUv, 0.0, 1.0)) * screen.zw + screen.xy);
+half3 ghostRgb = float3(sR, sG, sB);
+half3 tint = mix(ghostTint1.rgb, ghostTint2.rgb, stepFraction);
+ghostRgb = mix(ghostRgb, ghostRgb * tint * 2.0, 0.7);
+accumGhosts += ghostRgb * ghostWeight * sFull.a;
+maxAlpha = max(maxAlpha, sFull.a * ghostWeight);
+}
+half4 result;
+if (blendMode == 0) {
+float ghostAlpha = clamp(length(accumGhosts) * 0.5, 0.0, 1.0);
+half3 mixed = mix(original.rgb, accumGhosts, ghostAlpha * (1.0 - original.a * 0.5));
+result = float4(mixed + accumGhosts * 0.5, maxAlpha);
+} else if (blendMode == 2) {
+float3 screened = 1.0 - (1.0 - original.rgb) * (1.0 - clamp(accumGhosts, 0.0, 1.0));
+result = float4(screened, maxAlpha);
+} else {
+result = float4(original.rgb + accumGhosts, maxAlpha);
+}
+result = clamp(result, 0.0, 1.0);
+return mix(original, result, alpha);
+}

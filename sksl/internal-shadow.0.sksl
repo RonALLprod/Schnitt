@@ -1,0 +1,163 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float sigma;
+uniform float sdx;
+uniform float sdy;
+uniform float4 color;
+uniform float alpha;
+uniform shader downImg;
+uniform shader hblur;
+float2 amCoord;
+
+
+
+        
+float4 blurInternal_downImg(float2 texOffset, float2 st, float rate) {
+            if(sigma <= 0.0) {
+                if(st.x >= 0.0 && st.x <= 1.0 && st.y >= 0.0 && st.y <= 1.0)
+                    return downImg.eval((st) * screen.zw + screen.xy).rgba;
+                else
+                    return float4(0, 0, 0, 0);
+            }
+            const float PI = 3.14159265;
+            //To get gauss(x) <= gauss(0)*0.1
+            //x>=sigma*sqrt(2*ln10) = 2.14596602...
+            //If you want to get gauss(x) <= gauss(0)*0.01 to get more dedicated result,
+            //x>=2.0*sigma*sqrt(ln10) = 3.03485425....
+            //currently, my thought, 0.1 of the center pixel will be enough.
+            float adjSigma = sigma * rate;
+            float numBlurPixelsPerSide = (2.14596602 * adjSigma);
+
+
+             half3 incrementalGaussian;
+            incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * adjSigma);
+            incrementalGaussian.y = exp(-0.5 / (adjSigma * adjSigma));
+            incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+
+            half4 avgValue = float4(0.0, 0.0, 0.0, 0.0);
+             float coefficientSum = 0.0;
+
+            if(st.x >= 0.0 && st.x <= 1.0 && st.y >= 0.0 && st.y <= 1.0)
+                avgValue += (downImg.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x);
+            coefficientSum += incrementalGaussian.x;
+
+            for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= numBlurPixelsPerSide)) break; 
+
+                float offset0 = i;
+                float offset1 = i + 1.0;
+
+                incrementalGaussian.xy *= incrementalGaussian.yz;
+                coefficientSum += (2.0 * incrementalGaussian.x);
+                float weight0 = incrementalGaussian.x;
+                incrementalGaussian.xy *= incrementalGaussian.yz;
+                coefficientSum += (2.0 * incrementalGaussian.x);
+                float weight1 = incrementalGaussian.x;
+                float weightL = weight0 + weight1;
+                float offsetL = (offset0*weight0 + offset1*weight1) / weightL;
+                float2 stL = st - offsetL * texOffset;
+                float2 stR = st + offsetL * texOffset;
+                if(stL.x >= 0.0 && stL.x <= 1.0 && stL.y >= 0.0 && stL.y <= 1.0)
+                    avgValue += (downImg.eval((stL) * screen.zw + screen.xy) * weightL);
+                if(stR.x >= 0.0 && stR.x <= 1.0 && stR.y >= 0.0 && stR.y <= 1.0)
+                    avgValue += (downImg.eval((stR) * screen.zw + screen.xy) * weightL);
+            }
+
+            return avgValue / coefficientSum;
+        }
+
+float4 blurInternal_hblur(float2 texOffset, float2 st, float rate) {
+            if(sigma <= 0.0) {
+                if(st.x >= 0.0 && st.x <= 1.0 && st.y >= 0.0 && st.y <= 1.0)
+                    return hblur.eval((st) * screen.zw + screen.xy).rgba;
+                else
+                    return float4(0, 0, 0, 0);
+            }
+            const float PI = 3.14159265;
+            //To get gauss(x) <= gauss(0)*0.1
+            //x>=sigma*sqrt(2*ln10) = 2.14596602...
+            //If you want to get gauss(x) <= gauss(0)*0.01 to get more dedicated result,
+            //x>=2.0*sigma*sqrt(ln10) = 3.03485425....
+            //currently, my thought, 0.1 of the center pixel will be enough.
+            float adjSigma = sigma * rate;
+            float numBlurPixelsPerSide = (2.14596602 * adjSigma);
+
+
+             half3 incrementalGaussian;
+            incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * adjSigma);
+            incrementalGaussian.y = exp(-0.5 / (adjSigma * adjSigma));
+            incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+
+            half4 avgValue = float4(0.0, 0.0, 0.0, 0.0);
+             float coefficientSum = 0.0;
+
+            if(st.x >= 0.0 && st.x <= 1.0 && st.y >= 0.0 && st.y <= 1.0)
+                avgValue += (hblur.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x);
+            coefficientSum += incrementalGaussian.x;
+
+            for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= numBlurPixelsPerSide)) break; 
+
+                float offset0 = i;
+                float offset1 = i + 1.0;
+
+                incrementalGaussian.xy *= incrementalGaussian.yz;
+                coefficientSum += (2.0 * incrementalGaussian.x);
+                float weight0 = incrementalGaussian.x;
+                incrementalGaussian.xy *= incrementalGaussian.yz;
+                coefficientSum += (2.0 * incrementalGaussian.x);
+                float weight1 = incrementalGaussian.x;
+                float weightL = weight0 + weight1;
+                float offsetL = (offset0*weight0 + offset1*weight1) / weightL;
+                float2 stL = st - offsetL * texOffset;
+                float2 stR = st + offsetL * texOffset;
+                if(stL.x >= 0.0 && stL.x <= 1.0 && stL.y >= 0.0 && stL.y <= 1.0)
+                    avgValue += (hblur.eval((stL) * screen.zw + screen.xy) * weightL);
+                if(stR.x >= 0.0 && stR.x <= 1.0 && stR.y >= 0.0 && stR.y <= 1.0)
+                    avgValue += (hblur.eval((stR) * screen.zw + screen.xy) * weightL);
+            }
+
+            return avgValue / coefficientSum;
+        }
+
+        
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+            
+                float2 texOffset = float2(0.0, 1.0/acProjectSize.y);
+                float4 result = blurInternal_hblur( texOffset, float2(AcScreenNorm(coord).s, AcScreenNorm(coord).t + sdy*(texOffset.y/1.0)), 0.5);
+                float4 original = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+                result = original + color*result.a*alpha*(1.0-original.a);
+                return result;
+            
+        
+}

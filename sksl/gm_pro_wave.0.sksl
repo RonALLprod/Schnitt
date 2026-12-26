@@ -1,0 +1,175 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float waveShape;
+uniform float waveAxis;
+uniform float amplitude;
+uniform float wavelength;
+uniform float speed;
+uniform float phase;
+uniform float angle;
+uniform float harmonics;
+uniform float harmonicFall;
+uniform float crossWave;
+uniform float turbulence;
+uniform float taper;
+uniform float2 centre;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The wave is generated from layer coordinates and every read
+// comes back through the layer transform, so it deforms the layer itself.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// One period of each waveform, all returning -1..1 so they can be summed.
+float waveEval(float ph){
+if (waveShape <= 0) return sin(ph);
+if (waveShape <= 1) return 0.6366198 * asin(clamp(sin(ph), -1.0, 1.0));
+if (waveShape <= 2) return sign(sin(ph));
+if (waveShape <= 3) return 2.0 * fract(ph / 6.2831853) - 1.0;
+if (waveShape <= 4) return vnoise(float2(ph * 0.35, 0.0)) * 2.0 - 1.0;
+if (waveShape <= 5) return sin(ph) * exp(-abs(ph) * 0.20);
+return sin(ph);
+}
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  c0  = centre - float2(0.5);
+c0.x *= asp;
+float2  q   = lp - float2(0.5);
+q.x *= asp;
+q -= c0;
+
+// ---- direction and phase coordinate ------------------------------------
+// These are deliberately separate: a radial wave displaces outward but its
+// phase runs on the radius, an angular wave displaces tangentially but its
+// phase runs on the angle. Coupling them would make half the combinations
+// impossible to express.
+float coord;
+float2  dir;
+if (waveAxis <= 0){
+coord = lp.y;
+dir   = float2(1.0, 0.0);
+} else if (waveAxis <= 1){
+coord = lp.x;
+dir   = float2(0.0, 1.0);
+} else if (waveAxis <= 2){
+coord = length(q);
+float ql = max(length(q), 1.0e-4);
+dir = q / ql;
+} else if (waveAxis <= 3){
+coord = atan(q.y, q.x) / 6.2831853;
+float ql = max(length(q), 1.0e-4);
+dir = float2(-q.y, q.x) / ql;
+} else {
+float ra = radians(angle);
+float2  ax = float2(cos(ra), sin(ra));
+coord = dot(q, ax);
+dir   = float2(-ax.y, ax.x);
+}
+
+float ph = (coord * wavelength + phase / 360.0 + amTime * speed) * 6.2831853;
+
+// ---- harmonic stack -----------------------------------------------------
+float acc  = 0.0;
+float wsum = 0.0;
+float amp  = 1.0;
+float k    = 1.0;
+for (int i = 0; i < 4; i++){
+if (float(i) >= float(harmonics)) break;
+acc  += amp * waveEval(ph * k);
+wsum += amp;
+amp  *= max(harmonicFall, 0.05);
+k    += 1.0;
+}
+float d = acc / max(wsum, 1.0e-4);
+
+// ---- cross wave ---------------------------------------------------------
+if (crossWave > 0.001){
+float coord2 = (waveAxis <= 0) ? lp.x : lp.y;
+float ph2 = (coord2 * wavelength * 1.7 - amTime * speed * 1.3) * 6.2831853;
+d += waveEval(ph2) * crossWave * 0.6;
+}
+
+// ---- turbulence / taper / flag -----------------------------------------
+if (turbulence > 0.001){
+d += (vnoise(lp * 6.0 + float2(amTime * 0.20, amTime * 0.13)) - 0.5) * turbulence * 0.60;
+}
+if (waveShape >= 6){
+// Flag: anchored at the left edge, so amplitude grows across the layer.
+d *= clamp(lp.x, 0.0, 1.0);
+}
+d *= 1.0 - taper * smoothstep(0.0, 0.5, abs(lp.x - 0.5) * 2.0);
+d *= amplitude;
+
+float2 dpos = lp + dir * d;
+float4 got  = image.eval((clamp(lpToScreen(edgeFix(dpos)), 0.0, 1.0)) * screen.zw + screen.xy);
+float ga  = max(got.a, 1.0e-4);
+half3 gc   = got.rgb / ga;
+
+half3  col = mix(sc, gc, mixAmt);
+float oA  = got.a * opacity;
+return float4(col * oA, oA);
+}

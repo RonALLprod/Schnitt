@@ -1,0 +1,105 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float radius;
+uniform float feather;
+uniform float expansion;
+uniform float opacity;
+uniform float scatter;
+uniform float4 color1;
+uniform float4 color2;
+uniform float suave;
+uniform float blend;
+
+
+/** O ruído do Scatter, com o hash inteiro do plugin (0x45d9f3b) e o resto em C. */
+float ruido(int x, int y, float semente) {
+    uint s = uint(int(semente));
+    uint h = uint(y) * uint(y) + s + uint(x);
+    h = ((h >> 16u) ^ h) * 0x45d9f3bu;
+    h = ((h >> 16u) ^ h) * 0x45d9f3bu;
+    h = (h >> 16u) ^ h;
+    // h % 512 com o sinal de int32 (truncado para zero, como em C).
+    bool negativo = (h >> 31u) != 0u;
+    uint modulo = (negativo ? (~h + 1u) : h) & 511u;
+    int r = negativo ? -int(modulo) : int(modulo);
+    return float(r - 256);
+}
+
+half4 main(float2 coord) {
+    float4 fonte = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float esc = max((acLayerSize.x / max(screen.zw.x, 1.0)), 1e-4);
+    ivec2 p = ivec2(floor(AcScreenNorm(coord) * acPreviewSize));
+    float2 c = center * acPreviewSize;
+    float d = length(float2(p) - c);
+    float R = radius * esc;
+    float F = feather * esc;
+    float ex = expansion / 100.0;
+
+    float v = -2.0;
+    if (R > d) {
+        if (ex > 0.0) v = d / (ex * R) + 1.0 - 1.0 / ex;
+    } else if (F > 0.0) {
+        v = 1.0 - (d - R) / F;
+    }
+    if (scatter > 0.0) {
+        v += ruido(p.x, p.y, scatter * scatter * 256.0) * scatter * 1e-6;
+    }
+    v = clamp(v, 0.0, 1.0);
+    if (suave > 0.5) v = (1.0 - cos(v * 3.14159265359)) * 0.5;
+    float m = v * (opacity / 100.0);
+    half3 cor = color2.rgb + (color1.rgb - color2.rgb) * m;
+
+    float A = fonte.a;
+    half4 o;
+    if (blend == 0) {
+        o = float4(cor, m);
+    } else if (blend == 1 || blend == 2) {
+        float a = 1.0 - (1.0 - m) * (1.0 - A);
+        float k = a != 0.0 ? m / a : 0.0;
+        half3 rgb = blend == 1
+            ? cor * k + fonte.rgb * (1.0 - k)
+            : min(k * (cor + A * fonte.rgb) + (1.0 - k) * fonte.rgb, float3(1.0));
+        o = float4(rgb, a);
+    } else {
+        half3 t = fonte.rgb * A * cor * m;
+        if (blend == 3) {
+            o = float4(t, 1.0);
+        } else {
+            float a = max(t.r, max(t.g, t.b));
+            o = a > 0.0 ? float4(t / a, a) : float4(0.0);
+        }
+    }
+    return o;
+}
+
+    

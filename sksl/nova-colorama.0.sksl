@@ -1,0 +1,217 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader addPhaseLayer;
+uniform float2 addPhaseLayerSize;
+uniform shader maskLayer;
+uniform float2 maskLayerSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float getPhase;
+uniform float phaseShift;
+uniform float velocidade;
+uniform float repeticoes;
+uniform float addPhaseFrom;
+uniform float addMode;
+uniform float modify;
+uniform float modifyAlpha;
+uniform float changeEmpty;
+uniform float matchMode;
+uniform float4 matchColor;
+uniform float matchTolerance;
+uniform float matchSoftness;
+uniform float maskMode;
+uniform float compositeOver;
+float4 aurea_cycle(float t) {
+    float h = fract(t) * 6.0;
+    float3 c = h + float3(0.0, 4.0, 2.0);
+    c = c - 6.0 * floor(c / 6.0);
+    return float4(clamp(abs(c - 3.0) - 1.0, 0.0, 1.0), 1.0);
+}
+
+
+// ============================================================================
+//  OS ATRIBUTOS DE COR
+// ============================================================================
+
+float luma(half3 c) {
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+
+/** HSL: matiz 0..1 (0 = vermelho), saturação e luminosidade. */
+float3 paraHsl(half3 c) {
+    float maior = max(c.r, max(c.g, c.b));
+    float menor = min(c.r, min(c.g, c.b));
+    float l = (maior + menor) * 0.5;
+    float d = maior - menor;
+    if (d < 1e-5) return float3(0.0, 0.0, l);
+    float s = l > 0.5 ? d / (2.0 - maior - menor) : d / (maior + menor);
+    float h;
+    if (maior == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);
+    else if (maior == c.g) h = (c.b - c.r) / d + 2.0;
+    else h = (c.r - c.g) / d + 4.0;
+    return float3(h / 6.0, s, l);
+}
+
+float canalDaMatiz(float p, float q, float t) {
+    t = t - floor(t);
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
+
+float3 deHsl(half3 hsl) {
+    if (hsl.y < 1e-5) return float3(hsl.z);
+    float q = hsl.z < 0.5 ? hsl.z * (1.0 + hsl.y) : hsl.z + hsl.y - hsl.z * hsl.y;
+    float p = 2.0 * hsl.z - q;
+    return float3(
+        canalDaMatiz(p, q, hsl.x + 1.0 / 3.0),
+        canalDaMatiz(p, q, hsl.x),
+        canalDaMatiz(p, q, hsl.x - 1.0 / 3.0));
+}
+
+/** A fase de um pixel pelo atributo escolhido (a lista do "Get Phase From"). */
+float faseDe(half4 c, int atributo) {
+    if (atributo == 0) return (c.r + c.g + c.b) / 3.0;   // Intensity: a média simples (o print)
+    if (atributo == 1) return c.r;
+    if (atributo == 2) return c.g;
+    if (atributo == 3) return c.b;
+    if (atributo == 4) return paraHsl(c.rgb).x;
+    if (atributo == 5) return paraHsl(c.rgb).z;
+    if (atributo == 6) return paraHsl(c.rgb).y;
+    if (atributo == 7) return max(c.r, max(c.g, c.b));
+    if (atributo == 8) return c.a;
+    return 0.0;                                           // Zero
+}
+
+// ============================================================================
+//  A RODA
+// ============================================================================
+
+/** A cor da roda em t (0 = topo, começo; 1 = topo, fim). */
+float4 naRoda(float t) {
+    float x = clamp(t, 0.0, 1.0) * 256.0;
+    int i = amMinI(int(floor(x)), 255);
+    float f = x - float(i);
+    return mix(aurea_cycle(float(i) / 256.0), aurea_cycle(float(i + 1) / 256.0), f);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float fase = faseDe(original, int(getPhase));
+
+    // ------------------------------------------------ a segunda fase
+    // Sem camada escolhida o motor entrega uma textura 1×1 (empty="transparent"):
+    // aí não há segunda fase.
+    if (int2(max(acLayerSize, float2(1.0))).x > 1) {
+        float outra = faseDe(addPhaseLayer.eval((AcScreenNorm(coord)) * addPhaseLayerSize), int(addPhaseFrom));
+        if (addMode == 0) fase = fase + outra;                           // Wrap: dá a volta
+        else if (addMode == 1) fase = min(fase + outra, 1.0);             // Clamp
+        else if (addMode == 2) fase = (fase + outra) * 0.5;               // Average
+        else fase = 1.0 - (1.0 - fase) * (1.0 - outra);                   // Screen
+    }
+
+    // ------------------------------------------------ a volta na roda
+    // O Phase Shift positivo leva o começo no sentido horário; "Girar com o
+    // tempo" é o mesmo giro andando sozinho.
+    float voltas = fase * repeticoes + phaseShift / 360.0 + velocidade * amTime;
+    float t = voltas - floor(voltas);
+    // Uma volta inteira e exata (o branco, com uma repetição) é o FIM da roda,
+    // e não o começo de novo: numa rampa, o branco tem que ficar branco.
+    if (t == 0.0 && voltas > 0.0) t = 1.0;
+    half4 nova = naRoda(t);
+
+    // ------------------------------------------------ o que a cor nova troca
+    half3 cor = original.rgb;
+    if (modify == 1) {
+        cor = nova.rgb;
+    } else if (modify == 2) {
+        cor.r = nova.r;
+    } else if (modify == 3) {
+        cor.g = nova.g;
+    } else if (modify == 4) {
+        cor.b = nova.b;
+    } else if (modify >= 5 && modify <= 7) {
+        half3 a = paraHsl(original.rgb);
+        half3 b = paraHsl(nova.rgb);
+        if (modify == 5) a.x = b.x;
+        if (modify == 6) a.z = b.z;
+        if (modify == 7) a.y = b.y;
+        cor = deHsl(a);
+    } else if (modify == 8) {
+        // Value: o maior canal vira o da cor nova, e a cor mantém a proporção.
+        float v = max(original.r, max(original.g, original.b));
+        float vNovo = max(nova.r, max(nova.g, nova.b));
+        cor = v > 1e-5 ? original.rgb * (vNovo / v) : float3(vNovo);
+    }
+
+    float alfa = original.a;
+    if (modifyAlpha > 0.5) {
+        alfa = (changeEmpty > 0.5) ? nova.a : original.a * nova.a;
+    }
+
+    // ------------------------------------------------ em quais pixels
+    float quanto = 1.0;
+    if (matchMode > 0) {
+        float d;
+        if (matchMode == 1) {
+            d = distance(original.rgb, matchColor.rgb) / sqrt(3.0);
+        } else if (matchMode == 2) {
+            float dh = abs(paraHsl(original.rgb).x - paraHsl(matchColor.rgb).x);
+            d = min(dh, 1.0 - dh) * 2.0;
+        } else {
+            // Chroma: a cor sem a luz (os eixos de cor do YIQ), boa para foto:
+            // a sombra de uma calça azul continua azul.
+            float2 a = float2(dot(original.rgb, float3(0.596, -0.274, -0.322)), dot(original.rgb, float3(0.211, -0.523, 0.312)));
+            float2 b = float2(dot(matchColor.rgb, float3(0.596, -0.274, -0.322)), dot(matchColor.rgb, float3(0.211, -0.523, 0.312)));
+            d = clamp(distance(a, b) / 1.2, 0.0, 1.0);
+        }
+        quanto = 1.0 - smoothstep(matchTolerance, matchTolerance + matchSoftness + 0.0001, d);
+    }
+    if (maskMode > 0 && int2(max(acLayerSize, float2(1.0))).x > 1) {
+        float4 m = maskLayer.eval((AcScreenNorm(coord)) * maskLayerSize);
+        float v = maskMode <= 2 ? luma(m.rgb) * m.a : m.a;
+        if (maskMode == 2 || maskMode == 4) v = 1.0 - v;
+        quanto *= v;
+    }
+
+    // ------------------------------------------------ a saída
+    // Composite Over Layer desligado: só os pixels modificados aparecem.
+    if (compositeOver > 0.5) {
+        return float4(mix(original.rgb, clamp(cor, 0.0, 1.0), quanto), mix(original.a, alfa, quanto));
+    } else {
+        return float4(clamp(cor, 0.0, 1.0), alfa * quanto);
+    }
+}
+    

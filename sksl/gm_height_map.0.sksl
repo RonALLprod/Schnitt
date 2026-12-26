@@ -1,0 +1,148 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float heightScale;
+uniform float preBlur;
+uniform float displace;
+uniform float heightMode;
+uniform float lightAngle;
+uniform float lightHeight;
+uniform float reliefStrength;
+uniform float contourStep;
+uniform float contourWidth;
+uniform float4 inkCol;
+uniform float4 paperCol;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. The height field is sampled through the layer transform, so
+// the terrain is the layer's own picture and not the composition behind it.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+// Luminance with the premultiply undone - a semi-transparent dark pixel would
+// otherwise read as pure black and punch a hole the terrain.
+float lumL(float2 lp){
+half4 s = fetchL(lp);
+return lum(s.rgb / max(s.a, 1e-4));
+}
+
+// Height with an optional 5-tap average. Raw luminance is too noisy to shade:
+// every compression artefact becomes a spike the normal.
+float hAt(float2 lp, float r){
+float s = lumL(lp);
+if (preBlur > 0.001){
+float d = r * preBlur * 2.0;
+s += lumL(lp + float2( d, 0.0));
+s += lumL(lp + float2(-d, 0.0));
+s += lumL(lp + float2(0.0,  d));
+s += lumL(lp + float2(0.0, -d));
+s /= 5.0;
+}
+return s;
+}
+
+// Central-difference slope, height units per layer unit.
+float2 hGrad(float2 lp, float e){
+float gx = hAt(lp + float2(e, 0.0), e) - hAt(lp - float2(e, 0.0), e);
+float gy = hAt(lp + float2(0.0, e), e) - hAt(lp - float2(0.0, e), e);
+return float2(gx, gy) / (2.0 * e);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+float e  = 2.0 / max(acLayerSize.y, 1.0);
+
+float h  = hAt(lp, e) * heightScale;
+float2  g  = hGrad(lp, e * 1.5) * heightScale;
+
+// Surface normal. The z term is set by the height scale, so turning the scale
+// up genuinely steepens the relief rather than just brightening it.
+half3 n = normalize(float3(-g.x, -g.y, 1.0 / max(heightScale, 0.05)));
+
+float la = radians(lightAngle);
+float el = mix(0.15, 1.45, clamp(lightHeight, 0.0, 1.0));
+half3  L  = normalize(float3(cos(la) * cos(el), sin(la) * cos(el), sin(el)));
+float sh = clamp(dot(n, L), 0.0, 1.0);
+
+half3 c;
+if (heightMode <= 0){
+// Shaded Relief - slopes facing the sun go to paper, slopes facing away to ink.
+c = mix(paperCol.rgb, inkCol.rgb, clamp(1.0 - sh, 0.0, 1.0) * reliefStrength);
+} else if (heightMode <= 1){
+// Contour Lines - distance to the nearest multiple of the spacing, measured
+// from both sides so the line has the same width wherever it lands.
+float st = max(contourStep, 0.005);
+float f  = fract(h / st);
+float d  = min(f, 1.0 - f);
+float w  = max(contourWidth, 0.002);
+float ln = 1.0 - smoothstep(w * 0.5, w, d);
+c = mix(paperCol.rgb, inkCol.rgb, ln);
+} else if (heightMode <= 2){
+// Emboss - keep the picture and modulate it by the light. Cheapest mode and
+// the one that reads best on text.
+c = sc + (sh - 0.5) * reliefStrength;
+} else if (heightMode <= 3){
+// Normal Map - the raw normal as an RGB colour, ready to be used as a source.
+c = n * 0.5 + float3(0.5);
+} else if (heightMode <= 4){
+// Displace - actually move the pixels along the slope. This is the only mode
+// that changes the layer's geometry rather than its shading.
+float2 dpos = lp + g * displace;
+half4 ds   = fetchL(dpos);
+c = ds.rgb / max(ds.a, 1e-4);
+} else {
+// Slate Bands - quantise the terrain into flat layers and shade each one, so
+// it reads as stacked rock rather than as a photograph.
+float bands = floor(h * 8.0) / 8.0;
+c = mix(paperCol.rgb, inkCol.rgb, clamp(bands, 0.0, 1.0));
+c *= 0.55 + 0.75 * sh;
+}
+
+c = sat3v(c);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

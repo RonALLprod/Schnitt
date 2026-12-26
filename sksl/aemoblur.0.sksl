@@ -1,0 +1,144 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float tune;
+uniform float2 PANGLE;
+uniform float2 PSCALE;
+uniform float samples;
+uniform float shutter;
+uniform float phase;
+uniform float shutterSamples;
+uniform float shutterBias;
+uniform float shutterCurve;
+uniform float shutterShape;
+uniform float gaussSigma;
+uniform float exposureComp;
+uniform float softenHi;
+uniform float blueNoiseSeed;
+uniform float useHybrid;
+uniform float hybridMix;
+uniform float zoomMix;
+uniform float usePos;
+uniform float useScale;
+uniform float useAngle;
+uniform float swirlStrength;
+uniform float quality;
+float3 toLinear(half3 c){ return pow(max(c, 0.0), float3(2.2)); }
+float3 toSRGB(half3 c){ return pow(max(c, 0.0), float3(1.0/2.2)); }
+float halton(int i, int b){
+float f = 1.0;
+float r = 0.0;
+int n = i;
+for(int j=0; j<20; j++){
+if(n <= 0) break;
+f /= float(b);
+float digit = mod(float(n), float(b));
+r += f * digit;
+n = n / b;
+}
+return r;
+}
+float shutterWeight(float t, int shape, float curve, float sigma){
+t = clamp(t, -0.5, 0.5);
+float x = abs(t*2.0);
+if(shape==0) return 1.0;
+if(shape==1) return pow(max(0.0, 1.0-x), curve);
+if(shape==2) return max(0.0, cos(3.14159265*t));
+float g = exp(-(t*t)/(2.0*sigma*sigma));
+return pow(g, curve);
+}
+half4 main(float2 coord) {
+float angle = abs(acAngularVelocity) * (shutter/360.0) * tune;
+float cx = PANGLE.x + acLayerPivot.x/acLayerSize.x;
+float cy = PANGLE.y - acLayerPivot.y/acLayerSize.y;
+float2 image_size = acLayerSize;
+float maxF = max(acScreenSize.x, acScreenSize.y);
+float2 texelSize = 1.0 / float2(maxF, maxF);
+float2 center = (float3(cx, cy, 1.0) * acLayerToScreen).xy;
+float2 v = AcScreenNorm(coord).st - center;
+v.y *= image_size.y / image_size.x;
+float r = length(v);
+float rN = clamp(r, 0.0, 1.0);
+float swirl = 1.0 + swirlStrength * rN;
+float d = 6.283185*r;
+float l = d*angle/360.0;
+float a = angle * 0.0174533;
+float speed = l/texelSize.x;
+int q = int(quality + 0.5);
+float samplesQ = float(samples);
+float capQ = float(shutterSamples);
+float curveQ = shutterCurve;
+if (q == 0) { samplesQ = max(4.0, samplesQ * 0.5); capQ = max(4.0, capQ * 0.5); curveQ = max(0.25, curveQ * 0.8); }
+else if (q == 2) { samplesQ = samplesQ * 1.5; capQ = capQ * 2.0; curveQ = curveQ * 1.5; }
+int nMax = int(samplesQ + 0.5);
+int nSamples = int(clamp(speed, 1.01, float(nMax)+0.01));
+int nCap = int(capQ + 0.5);
+nSamples = amMinI(nSamples, nCap);
+half4 accum = float4(0.0);
+float wsum = 0.0;
+int shape = int(shutterShape + 0.5);
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < nSamples)) break; 
+float u = halton(i, 2);
+float k = mix(0.5, 2.0, (shutterBias + 1.0) * 0.5);
+u = pow(u, k);
+float jitter = (fract(sin(dot(float4(coord, 0.0, 1.0).xy+float(i)+blueNoiseSeed, float2(12.9898,78.233))) * 43758.5453) - 0.5) / float(nSamples);
+float t = clamp(u - 0.5 + phase + jitter, -0.5, 0.5);
+float sampleAngle = t * a * swirl;
+float s = sin(sampleAngle);
+float c = cos(sampleAngle);
+float2x2 rot = float2x2(c, -s, s, c);
+float2 temp = v*rot;
+temp.y = temp.y * image_size.x / image_size.y;
+float2 sampleUV = center + temp;
+float w = shutterWeight(t, shape, curveQ, gaussSigma);
+float lod = clamp(speed/150.0, 0.0, 1.0) * softenHi;
+float2 px = float2(1.0) / max(float2(image_size.x, image_size.y), 1.0);
+float4 raw = image.eval((sampleUV) * screen.zw + screen.xy);
+float4 soft = (raw + image.eval((sampleUV + px) * screen.zw + screen.xy) + image.eval((sampleUV - px) * screen.zw + screen.xy)) / 3.0;
+half4 col = mix(raw, soft, lod);
+accum.rgb += toLinear(col.rgb) * col.a * w;
+accum.a   += col.a * w;
+wsum += w;
+}
+float4 base = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+accum.rgb += toLinear(base.rgb) * base.a;
+accum.a   += base.a;
+wsum += 1.0;
+half3 outPremultLin = accum.rgb / max(wsum, 1e-6);
+float outA = accum.a / max(wsum, 1e-6);
+half3 outLin = outPremultLin / max(outA, 1e-6);
+half3 outSRGB = toSRGB(outLin) * exposureComp;
+return float4(outSRGB, outA);
+}

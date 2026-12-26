@@ -1,0 +1,134 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float size;
+uniform float depth;
+uniform float lightAngle;
+uniform float shape;
+uniform float4 lightColor;
+uniform float4 darkColor;
+uniform float innerShadow;
+uniform float innerSize;
+uniform float innerGlow;
+uniform float4 glowColor;
+
+
+const float PI = 3.14159265;
+
+float2 paraUv(float2 v) { return float2(v.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), v.y); }
+
+/**
+ * A coroa de amostras: devolve a rampa da borda em `x` e a direção dela em `yz`.
+ *
+ * Uma leitura no centro e oito em volta. A média é a rampa (1 fundo dentro, 0
+ * fora); a soma vetorial aponta para FORA, porque o alfa cresce para dentro e o
+ * sinal é invertido na soma.
+ */
+float3 bordaEm(float2 ph, float raio) {
+    float media = image.eval((paraUv(ph)) * screen.zw + screen.xy).a * 0.2;
+    float2 soma = float2(0.0);
+
+    for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.78539816;
+        float2 dir = float2(cos(ang), sin(ang));
+        float a = image.eval((paraUv(ph + dir * raio)) * screen.zw + screen.xy).a;
+        media += a * 0.1;
+        soma -= dir * a;
+    }
+
+    float comp = length(soma);
+    return float3(media, comp > 1e-5 ? soma / comp : float2(0.0));
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    if (original.a <= 0.0) {
+        return original;
+        return half4(0.0);
+    }
+
+    float2 ph = float2(AcScreenNorm(coord).x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), AcScreenNorm(coord).y);
+
+    float3 borda = bordaEm(ph, max(size, 0.001));
+    float rampa = clamp(borda.x, 0.0, 1.0);
+    float2 normal = borda.yz;
+
+    // O formato do chanfro é a curva aplicada à rampa. São três respostas
+    // diferentes para "como a superfície sobe da borda até o platô":
+    //   Suave    — meia volta de seno, sem canto nenhum
+    //   Duro     — reta, com quina no topo (metal, plástico rígido)
+    //   Almofada — sobe rápido e achata, como estofado
+    float perfil;
+    if (shape == 1) {
+        perfil = rampa;
+    } else if (shape == 2) {
+        perfil = sqrt(clamp(rampa, 0.0, 1.0));
+    } else {
+        perfil = 0.5 - 0.5 * cos(clamp(rampa, 0.0, 1.0) * PI);
+    }
+
+    // A inclinação é a DERIVADA do perfil: no platô ela é zero (nada de luz), e
+    // na beirada é máxima. Aproximada pela diferença entre perfil e rampa, que é
+    // suficiente e custa zero amostras a mais.
+    float inclinacao = (1.0 - abs(rampa * 2.0 - 1.0)) * depth;
+
+    float ang = lightAngle * PI / 180.0;
+    float2 luz = float2(cos(ang), -sin(ang));
+    float voltadoParaLuz = dot(normal, luz);
+
+    float claro = max(voltadoParaLuz, 0.0) * inclinacao;
+    float escuro = max(-voltadoParaLuz, 0.0) * inclinacao;
+
+    half3 cor = original.rgb;
+    cor = mix(cor, lightColor.rgb, clamp(claro * lightColor.a, 0.0, 1.0));
+    cor = mix(cor, darkColor.rgb, clamp(escuro * darkColor.a, 0.0, 1.0));
+
+    // ------------------------------------------------------- sombra interna
+    //
+    // Ela mora DENTRO da forma, encostada na borda do lado contrário à luz.
+    // Amostrar o alfa deslocado na direção da luz é o que produz isso: onde o
+    // deslocamento cai fora da silhueta, há sombra.
+    if (innerShadow > 0.0) {
+        float aDeslocado = image.eval((paraUv(ph + luz * innerSize)) * screen.zw + screen.xy).a;
+        float dentroDaSombra = clamp(1.0 - aDeslocado, 0.0, 1.0) * innerShadow;
+        cor = mix(cor, darkColor.rgb, dentroDaSombra * darkColor.a * original.a);
+    }
+
+    // O brilho interno é a mesma ideia sem direção: ele acompanha a borda toda.
+    if (innerGlow > 0.0) {
+        float perto = 1.0 - clamp(rampa, 0.0, 1.0);
+        cor = mix(cor, glowColor.rgb, perto * innerGlow * glowColor.a);
+    }
+
+    return float4(cor, original.a);
+}
+
+    

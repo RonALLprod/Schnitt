@@ -1,0 +1,1061 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader anterior1;
+uniform float2 anterior1Size;
+uniform shader anterior2;
+uniform float2 anterior2Size;
+uniform shader mascaraPropria;
+uniform float2 mascaraPropriaSize;
+uniform shader reflexo;
+uniform float2 reflexoSize;
+uniform shader maskLayerImg;
+uniform float2 maskLayerImgSize;
+uniform shader somImg;
+uniform float2 somImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float patternMode;
+uniform float intensity;
+uniform float lineCount;
+uniform float thickness;
+uniform float spacing;
+uniform float softness;
+uniform float angle;
+uniform float speed;
+uniform float glow;
+uniform float noiseAmt;
+uniform float rgbShift;
+uniform float vignette;
+uniform float mixAmt;
+uniform float beamModel;
+uniform float lineStyle;
+uniform float phase;
+uniform float beamSharpness;
+uniform float beamExpansion;
+uniform float beamSpot;
+uniform float gapBrightness;
+uniform float4 lineColor;
+uniform float lineBrightness;
+uniform float keepBrightness;
+uniform float shiftR;
+uniform float shiftG;
+uniform float shiftB;
+uniform float rollAmount;
+uniform float rollSpeed;
+uniform float imageOffset;
+uniform float lineNoise;
+uniform float noiseScale;
+uniform float noiseSpeed;
+uniform float noiseType;
+uniform float noiseMono;
+uniform float blockSize;
+uniform float flicker;
+uniform float bandAmount;
+uniform float bandWidth;
+uniform float bandSpeed;
+uniform float bandSoftness;
+uniform float interlace;
+uniform float interlaceRate;
+uniform float interlaceAmount;
+uniform float persistence;
+uniform float persistenceMode;
+uniform float waveAmount;
+uniform float waveScale;
+uniform float waveSpeed;
+uniform float lineDistort;
+uniform float jitter;
+uniform float tearAmount;
+uniform float tearFrequency;
+uniform float tearSpeed;
+uniform float maskType;
+uniform float maskStrength;
+uniform float maskSize;
+uniform float customMaskSize;
+uniform float convergence;
+uniform float subpixelFilter;
+uniform float curvatureX;
+uniform float colorBleed;
+uniform float sourceBlur;
+uniform float frameAmount;
+uniform float frameRoundness;
+uniform float curvatureModel;
+uniform float screenAspect;
+uniform float overscan;
+uniform float tiltX;
+uniform float tiltY;
+uniform float reflectionAmount;
+uniform float reflectionScale;
+uniform float reflectionMirror;
+uniform float glassSheen;
+uniform float glowMode;
+uniform float glowRadius;
+uniform float glowThreshold;
+uniform float4 glowColor;
+uniform float glowSpill;
+uniform float vignetteRoundness;
+uniform float vignetteSize;
+uniform float vignetteSoftness;
+uniform float4 vignetteColor;
+uniform float brightness;
+uniform float contrast;
+uniform float gammaValue;
+uniform float saturationAmt;
+uniform float4 tintColor;
+uniform float tintAmount;
+uniform float maskSource;
+uniform float maskInvert;
+uniform float maskFeather;
+uniform float gradientAngle;
+uniform float gradientPosition;
+uniform float audioAmount;
+uniform float audioTarget;
+uniform float audioSensitivity;
+uniform float quality;
+uniform float view;
+uniform shader tela;
+uniform shader brilhoA;
+float2 amCoord;
+
+
+// ============================================================================
+//  FERRAMENTAS
+// ============================================================================
+
+const float PI = 3.14159265359;
+const float TAU = 6.28318530718;
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+
+// Hash sem seno: estável nas GPUs de celular, onde `sin` de número grande
+// perde precisão e o ruído vira faixas. Técnica pública conhecida.
+float hash11(float p) {
+    p = fract(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash21(float2 p) {
+    half3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+/** Ruído de valor, contínuo, de 0 a 1. */
+float ruidoSuave(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float luma(half3 c) { return dot(c, LUMA); }
+
+/** A imagem, pré-multiplicada: a cor dos transparentes nunca vaza. */
+float4 amostraP(float2 uv) {
+    float4 c = image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+    return float4(c.rgb * c.a, c.a);
+}
+
+float3 semPreMultiplicar(half4 c) {
+    return c.a > 0.0001 ? clamp(c.rgb / c.a, 0.0, 4.0) : float3(0.0);
+}
+
+// ============================================================================
+//  A MÚSICA (item 51)
+// ============================================================================
+
+/**
+ * O grave do instante, de 0 a 1.
+ *
+ * As três primeiras faixas do espectro (por oitava, a partir de 40 Hz) são o
+ * bumbo e o baixo — é o que marca a batida num edit. O motor já dá ataque
+ * imediato e queda suave; aqui é só média e sensibilidade.
+ */
+float nivelDoSom() {
+    float s = somImg.eval((float2(0.04, 0.5)) * somImgSize).r
+            + somImg.eval((float2(0.10, 0.5)) * somImgSize).r
+            + somImg.eval((float2(0.17, 0.5)) * somImgSize).r;
+    return clamp(s / 3.0 * audioSensitivity, 0.0, 1.0);
+}
+
+/** Quanto a música empurra o alvo `alvo` agora. 5 = "Everything". */
+float reage(int alvo) {
+    if (audioAmount <= 0.0) return 0.0;
+    if (audioTarget != alvo && audioTarget != 5) return 0.0;
+    return nivelDoSom() * audioAmount;
+}
+
+// ============================================================================
+//  A GEOMETRIA DA TELA
+// ============================================================================
+
+bool foraDaTela(float2 uv) {
+    return uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
+}
+
+/** A proporção do tubo: a da camada, ou uma das clássicas. */
+float proporcaoDaTela() {
+    if (screenAspect == 1) return 4.0 / 3.0;
+    if (screenAspect == 2) return 16.0 / 9.0;
+    if (screenAspect == 3) return 1.0;
+    if (screenAspect == 4) return 21.0 / 9.0;
+    return (acPreviewSize.x / max(acPreviewSize.y, 1.0));
+}
+
+/** O tamanho da tela dentro da camada (0..1 em cada eixo), centrada. */
+float2 tamanhoDaTela() {
+    float a = proporcaoDaTela();
+    return a < (acPreviewSize.x / max(acPreviewSize.y, 1.0)) ? float2(a / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 0.0001), 1.0) : float2(1.0, (acPreviewSize.x / max(acPreviewSize.y, 1.0)) / max(a, 0.0001));
+}
+
+float3x3 girar(float ax, float ay) {
+    float cx = cos(ax);
+    float sx = sin(ax);
+    float cy = cos(ay);
+    float sy = sin(ay);
+    float3x3 rx = float3x3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
+    float3x3 ry = float3x3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy);
+    return ry * rx;
+}
+
+/**
+ * ============================================================================
+ *  A GEOMETRIA DA TELA (itens 33, 34 e o "3D screen curvature" do item 89)
+ * ============================================================================
+ *
+ * Recebe a UV da camada e devolve, em `xy`, de onde ler a IMAGEM, e em `zw`,
+ * o ponto na superfície da TELA (0..1; fora disso é a caixa da TV).
+ *
+ * Três modelos:
+ *
+ *  - **Barrel**: a conta barata de sempre — a coordenada é empurrada para fora
+ *    quanto mais longe do centro no outro eixo;
+ *  - **Spherical 3D / Cylindrical 3D**: um raio sai do olho, atravessa o pixel
+ *    e bate na superfície do tubo (uma esfera ou um cilindro vertical, com a
+ *    inclinação aplicada), e a posição na tela é o comprimento de ARCO até o
+ *    centro. É a curvatura de um vidro de verdade, que também é o que deixa
+ *    inclinar o tubo sem a imagem "descolar" dele.
+ *
+ * A inclinação vale nos três: no Barrel, o raio bate primeiro num plano
+ * inclinado e o estufamento vem depois.
+ */
+float4 geometria(float2 uvDaCamada) {
+    float2 tamanho = tamanhoDaTela();
+    float a = proporcaoDaTela();
+    float2 q = ((uvDaCamada - 0.5) / tamanho) * 2.0;   // -1..1 dentro da tela
+
+    bool temInclinacao = abs(tiltX) + abs(tiltY) > 0.001;
+    bool modelo3D = curvatureModel > 0 && max(curvatureX, curvatureX) > 0.0;
+
+    float2 s = q;
+    if (temInclinacao || modelo3D) {
+        float distancia = 2.4;
+        half3 origem = float3(0.0);
+        half3 direcao = normalize(float3(q.x * a, q.y, distancia));
+        float3x3 inversa = girar(-radians(tiltY), -radians(tiltX));
+        half3 pivo = float3(0.0, 0.0, distancia);
+        half3 o = inversa * (origem - pivo);
+        half3 d = inversa * direcao;
+
+        if (modelo3D) {
+            float c = (curvatureModel == 2 ? curvatureX : max(curvatureX, curvatureX)) * 0.9;
+            float raio = max(a, 1.0) * 1.2 / max(c, 0.001);
+            half3 centro = float3(0.0, 0.0, raio);
+            half3 oc = o - centro;
+            if (curvatureModel == 2) {
+                // Cilindro de eixo vertical: só X e Z contam.
+                float2 oc2 = oc.xz;
+                float2 d2 = d.xz;
+                float qa = dot(d2, d2);
+                float qb = dot(oc2, d2);
+                float qc = dot(oc2, oc2) - raio * raio;
+                float disc = qb * qb - qa * qc;
+                if (disc < 0.0) return float4(-1.0);
+                float t = (-qb - sqrt(disc)) / max(qa, 1e-6);
+                half3 h = o + t * d;
+                s = float2(raio * asin(clamp(h.x / raio, -1.0, 1.0)) / a, h.y);
+            } else {
+                float qb = dot(oc, d);
+                float qc = dot(oc, oc) - raio * raio;
+                float disc = qb * qb - qc;
+                if (disc < 0.0) return float4(-1.0);
+                float t = -qb - sqrt(disc);
+                half3 h = o + t * d;
+                s = float2(raio * asin(clamp(h.x / raio, -1.0, 1.0)) / a,
+                         raio * asin(clamp(h.y / raio, -1.0, 1.0)));
+            }
+        } else {
+            // Plano inclinado.
+            if (abs(d.z) < 1e-5) return float4(-1.0);
+            float t = -o.z / d.z;
+            if (t <= 0.0) return float4(-1.0);
+            half3 h = o + t * d;
+            s = float2(h.x / a, h.y);
+        }
+    }
+
+    if (!modelo3D && (curvatureX > 0.0 || curvatureX > 0.0)) {
+        float2 b = s;
+        s.x = b.x * (1.0 + curvatureX * 0.3 * b.y * b.y);
+        s.y = b.y * (1.0 + curvatureX * 0.3 * b.x * b.x);
+    }
+
+    float2 local = s * 0.5 + 0.5;                                   // na superfície da tela
+    float2 naCamada = (local - 0.5) * tamanho + 0.5;                // de volta na camada
+    float2 conteudo = (naCamada - 0.5) / (1.0 + overscan) + 0.5;    // a imagem, com overscan
+    return float4(conteudo, local);
+}
+
+/** Da superfície da tela para a imagem — o mesmo caminho do fim de [geometria]. */
+float2 conteudoDoLocal(float2 local) {
+    float2 naCamada = (local - 0.5) * tamanhoDaTela() + 0.5;
+    return (naCamada - 0.5) / (1.0 + overscan) + 0.5;
+}
+
+/**
+ * A coordenada do padrão: a altura da camada vale 1, o X é corrigido pela
+ * proporção (item 6) e o conjunto é girado. É nela que as linhas nascem — e,
+ * como ela vem da UV JÁ curvada, as linhas acompanham o vidro (item 34).
+ */
+float2 coordDoPadrao(float2 uv) {
+    float2 p = uv - 0.5;
+    p.x *= proporcaoDaTela();
+    float a = radians(angle);
+    float s = sin(a);
+    float c = cos(a);
+    return float2(c * p.x + s * p.y, -s * p.x + c * p.y);
+}
+
+/** O caminho de volta, para amostrar o centro de uma célula no modo Squares. */
+float2 uvDoPadrao(float2 p) {
+    float a = radians(angle);
+    float s = sin(a);
+    float c = cos(a);
+    float2 q = float2(c * p.x - s * p.y, s * p.x + c * p.y);
+    q.x /= max(proporcaoDaTela(), 0.0001);
+    return q + 0.5;
+}
+
+// ============================================================================
+//  A LINHA
+// ============================================================================
+
+/**
+ * O perfil de UMA linha (itens 9, 12 e 35).
+ *
+ * `y` é a coordenada em "linhas"; `meia` é meia espessura, em fração do período;
+ * `fw` é quanto `y` anda por pixel — a frequência real do padrão na tela.
+ *
+ * Os três modelos: Hard Digital (degrau, só com o antisserrilhado), Soft
+ * (transição suave) e Beam CRT (a linha é o perfil de um feixe de luz).
+ *
+ * Quando a linha fica menor que uns dois pixels, nenhum perfil sobrevive — vira
+ * moiré e cintila em movimento. Nesse ponto o padrão é trocado pela MÉDIA dele
+ * (a fração acesa do período), que é o que o olho veria de longe.
+ */
+float perfil(float y, float meia, float fw) {
+    float d = abs(fract(y) - 0.5);
+    float m;
+    if (beamModel == 0) {
+        m = 1.0 - smoothstep(meia - fw * 0.5, meia + fw * 0.5, d);
+    } else if (beamModel == 1) {
+        m = 1.0 - smoothstep(meia, meia + softness * 0.5 + fw, d);
+    } else if (beamModel == 2) {
+        float potencia = mix(1.6, 9.0, beamSharpness);
+        m = exp(-pow(d / max(meia, 0.001), potencia));
+        // O feixe também precisa do antisserrilhado na borda.
+        m = mix(m, 1.0 - smoothstep(meia - fw, meia + fw, d), clamp(fw * 2.0, 0.0, 1.0) * 0.5);
+    } else {
+        // Gaussian Spot: gaussiana de verdade, com o desvio crescendo junto com a
+        // meia espessura (que já cresce com o brilho — ver Beam Expansion). O
+        // `beamSharpness` estreita o miolo sem mudar o alcance.
+        float sigma = max(meia, 0.001) * mix(0.9, 0.55, beamSharpness);
+        m = exp(-0.5 * (d * d) / (sigma * sigma));
+        m = mix(m, 1.0 - smoothstep(meia - fw, meia + fw, d), clamp(fw * 2.0, 0.0, 1.0) * 0.5);
+    }
+    float cobertura = clamp(meia * 2.0, 0.0, 1.0);
+    return mix(m, cobertura, smoothstep(0.3, 0.7, fw));
+}
+
+/** O perfil, supersampleado nos modos de qualidade alta (item 60). */
+float perfilAA(float y, float meia, float dx, float dy, float fw) {
+    if (quality < 2) return perfil(y, meia, fw);
+    float soma = perfil(y + dx * 0.25 + dy * 0.25, meia, fw)
+               + perfil(y - dx * 0.25 + dy * 0.25, meia, fw)
+               + perfil(y + dx * 0.25 - dy * 0.25, meia, fw)
+               + perfil(y - dx * 0.25 - dy * 0.25, meia, fw);
+    if (quality == 3) {
+        soma += perfil(y, meia, fw) * 2.0;
+        return soma / 6.0;
+    }
+    return soma * 0.25;
+}
+
+/**
+ * O ruído DA LINHA (itens 18 e 19): a linha falha em trechos, e não a imagem.
+ * Ao longo de X, por fileira, trocando com o tempo.
+ */
+float ruidoDaLinha(float x, float fileira, float quadro) {
+    if (noiseType == 1) {
+        float bloco = floor(x * 40.0 / max(noiseScale, 0.1));
+        return hash21(float2(bloco, fileira * 1.7 + quadro));
+    }
+    return ruidoSuave(float2(x * 12.0 * noiseScale, fileira * 1.7 + quadro * 0.37));
+}
+
+// ============================================================================
+//  A MÁSCARA DE FÓSFORO (itens 26 a 28)
+// ============================================================================
+
+/**
+ * A estrutura dos subpixels, em pixels da tela, com o brilho médio devolvido.
+ *
+ * Sem a compensação, uma máscara que acende um canal por vez tira dois terços
+ * da luz, e a imagem inteira escurece — o "coloquei uma grade por cima". A
+ * divisão pela média faz a máscara REDISTRIBUIR a luz, e não apagá-la.
+ */
+float3 fosforo(float2 px, int tipo, float forca) {
+    if (tipo == 0 || forca <= 0.0) return float3(1.0);
+    float lado = max(maskSize, 1.0);
+    float apagado = 1.0 - forca;
+    half3 m = float3(1.0);
+
+    if (tipo == 1) {
+        // Tiras RGB verticais, degrau.
+        float f = fract(px.x / (lado * 3.0));
+        m = f < 0.3333 ? float3(1.0, apagado, apagado)
+          : f < 0.6667 ? float3(apagado, 1.0, apagado)
+          : float3(apagado, apagado, 1.0);
+    } else if (tipo == 2) {
+        // Tríade: as fileiras andam meia tríade, como favo.
+        float fileira = floor(px.y / (lado * 2.0));
+        float f = fract((px.x + mod(fileira, 2.0) * lado * 1.5) / (lado * 3.0));
+        m = f < 0.3333 ? float3(1.0, apagado, apagado)
+          : f < 0.6667 ? float3(apagado, 1.0, apagado)
+          : float3(apagado, apagado, 1.0);
+    } else if (tipo == 3) {
+        // Grade de abertura: as mesmas tiras, com cada uma acesa no meio e
+        // apagando para as bordas (o fio da grade).
+        half3 fase = float3(0.0, 1.0, 2.0);
+        half3 onda = 0.5 + 0.5 * cos(TAU * (px.x / lado - fase) / 3.0);
+        m = apagado + (1.0 - apagado) * onda * onda;
+    } else if (tipo == 4) {
+        // Pontos redondos, cada célula de um canal.
+        float2 celula = floor(px / lado);
+        float2 dentro = fract(px / lado) - 0.5;
+        float ponto = 1.0 - smoothstep(0.3, 0.5, length(dentro));
+        int canal = int(mod(celula.x + mod(celula.y, 2.0) * 1.0, 3.0));
+        half3 cor = canal == 0 ? float3(1.0, 0.0, 0.0) : canal == 1 ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0);
+        m = mix(float3(apagado), float3(1.0), cor * ponto);
+    } else if (tipo == 6) {
+        // A máscara própria: a camada escolhida, em ladrilho de Custom Mask
+        // Size pixels. O padrão é qualquer um, então a média (a compensação de
+        // brilho) vem de nove pontos do ladrilho. Sem camada escolhida
+        // (empty="transparent": chega 1×1 e transparente), sem máscara — em
+        // vez de uma tela preta ou da própria camada em miniatura.
+        half4 media9 = float4(0.0);
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                float4 t9 = mascaraPropria.eval(((float2(float(i), float(j)) + 0.5) / 3.0) * mascaraPropriaSize);
+                media9 += float4(t9.rgb * t9.a, t9.a);
+            }
+        }
+        media9 /= 9.0;
+        if (media9.a < 0.004) return float3(1.0);
+        float4 t = mascaraPropria.eval((fract(px / max(customMaskSize, 1.0))) * mascaraPropriaSize);
+        m = mix(float3(1.0), t.rgb * t.a, forca);
+        float mediaPropria = mix(1.0, dot(media9.rgb, float3(1.0 / 3.0)), forca);
+        return m * mix(1.0, 1.0 / max(mediaPropria, 0.05), 0.85);
+    } else {
+        // Máscara de sombra em tijolo: tiras curtas, fileiras deslocadas e um
+        // vão escuro entre elas.
+        float fileira = floor(px.y / (lado * 3.0));
+        float x = px.x + mod(fileira, 2.0) * lado * 1.5;
+        float f = fract(x / (lado * 3.0));
+        m = f < 0.3333 ? float3(1.0, apagado, apagado)
+          : f < 0.6667 ? float3(apagado, 1.0, apagado)
+          : float3(apagado, apagado, 1.0);
+        float vao = fract(px.y / (lado * 3.0));
+        m *= mix(1.0, apagado, smoothstep(0.8, 0.95, vao));
+    }
+
+    float media = (m.r + m.g + m.b) / 3.0;
+    return m * mix(1.0, 1.0 / max(media, 0.001), 0.85);
+}
+
+// ============================================================================
+//  PASSE 0 — A TELA
+// ============================================================================
+
+/**
+ * Cinco amostras em tenda, na horizontal, cobrindo uma tríade inteira
+ * (`lado` é a largura de UMA tira, em px). Pesos 1-2-3-2-1.
+ */
+float4 tenda(float2 uv, float lado) {
+    float2 h = float2(lado * 0.6 * (float2(1.0) / max(acLayerSize, float2(1.0))).x, 0.0);
+    return (amostraP(uv) * 3.0
+          + (amostraP(uv - h) + amostraP(uv + h)) * 2.0
+          + (amostraP(uv - h * 2.0) + amostraP(uv + h * 2.0))) / 9.0;
+}
+
+float4 passeDaTela() {
+    float2 uvOriginal = AcScreenNorm(amCoord);
+    float4 geo = geometria(uvOriginal);
+    float2 uv = geo.xy;
+    float2 local = geo.zw;
+    bool fora = foraDaTela(local);
+
+    float tempo = amTime;
+    float quadroDoRuido = floor(tempo * 24.0 * noiseSpeed);
+
+    // ------------------------------------------------ o SINAL (itens 39 a 42)
+    float distorcao = reage(4);
+    float onda = waveAmount + distorcao * 0.5;
+    if (onda > 0.0) {
+        uv.x += sin(uv.y * waveScale * TAU + tempo * waveSpeed * TAU) * onda * 0.012;
+    }
+    float fileiraDoSinal = floor(local.y * lineCount);
+    if (jitter > 0.0 || distorcao > 0.0) {
+        uv.x += (hash21(float2(fileiraDoSinal, floor(tempo * 30.0))) - 0.5) * (jitter + distorcao * 0.5) * 0.012;
+    }
+    if (tearAmount > 0.0) {
+        float faixa = floor(uv.y * tearFrequency);
+        float momento = floor(tempo * tearSpeed);
+        if (hash21(float2(faixa, momento)) > 1.0 - tearAmount * 0.45) {
+            uv.x += (hash11(faixa * 7.13 + momento) - 0.5) * tearAmount * 0.18;
+        }
+    }
+
+    // ------------------------------------------------ o padrão, antes da fonte
+    float espaco = 1.0 + spacing;
+    float linhasPorAltura = lineCount / espaco;
+    // As linhas moram na SUPERFÍCIE da tela, e não na imagem: com overscan a
+    // imagem cresce e as linhas ficam; com o vidro curvo, elas curvam junto.
+    // O sinal (onda, tremor, rasgo) desloca a imagem, não a tela.
+    float2 p = coordDoPadrao(local);
+
+    // No modo Squares a tela vira pixels visíveis: a cor vem do centro da célula.
+    float2 uvDaFonte = uv;
+    if (patternMode == 2) {
+        float celula = 1.0 / linhasPorAltura;
+        float2 centro = (floor(p / celula) + 0.5) * celula;
+        uvDaFonte = conteudoDoLocal(uvDoPadrao(centro)) + (uv - geo.xy);
+    }
+
+    // ------------------------------------------------ a FONTE (itens 43 e 44)
+    float rgbTotal = rgbShift + reage(3);
+    half4 c;
+    if (sourceBlur > 0.0) {
+        float2 d = (float2(1.0) / max(acLayerSize, float2(1.0))) * sourceBlur;
+        c = amostraP(uvDaFonte) * 0.4
+          + (amostraP(uvDaFonte + float2(d.x, 0.0)) + amostraP(uvDaFonte - float2(d.x, 0.0))
+           + amostraP(uvDaFonte + float2(0.0, d.y)) + amostraP(uvDaFonte - float2(0.0, d.y))) * 0.15;
+    } else {
+        c = amostraP(uvDaFonte);
+    }
+
+    /*
+     * O VERMELHO E O AZUL LIDOS FORA DO LUGAR, por dois motivos que se somam:
+     *
+     *  - Image Offset / RGB Shift: o desalinhamento de sinal, na horizontal;
+     *  - Convergence: os três feixes do tubo erram mais nas bordas que no meio,
+     *    então o erro cresce com a distância ao centro da tela.
+     */
+    float2 deslocamentoRB = float2((imageOffset + rgbTotal * 2.0) * (float2(1.0) / max(acLayerSize, float2(1.0))).x, 0.0);
+    if (convergence > 0.0) {
+        deslocamentoRB += (local - 0.5) * convergence * 0.012;
+    }
+
+    /*
+     * SUBPIXEL FILTERING, com máscara de tiras (RGB Stripe, Aperture Grille, e
+     * a do TV CRT). Sem ele, a imagem inteira aparece por baixo da máscara, com
+     * todo o detalhe dela correndo dentro de cada tira. Com ele, cada tira de
+     * fósforo acende INTEIRA, com a cor que a imagem tem em volta do centro da
+     * própria tira: é a imagem redesenhada na resolução do tubo, três amostras
+     * por tríade, e não uma grade posta por cima. Com Mask Size grande é o
+     * visual do tubo visto de perto; o preço é o detalhe mais fino que uma
+     * tríade, que o tubo de verdade também não mostra.
+     *
+     * "Em volta" é um filtro da largura da tríade, e não um ponto só: com um
+     * ponto, um risco mais fino que a tríade acende o vermelho e o verde, erra
+     * o azul, e vira uma fileira de pontinhos amarelos.
+     */
+    int tipoParaSubpixel = maskType != 0 ? maskType : (patternMode == 3 ? 3 : 0);
+    bool porSubpixel = (subpixelFilter > 0.5) && (tipoParaSubpixel == 1 || tipoParaSubpixel == 3)
+        && maskStrength > 0.0 && maskSize >= 1.5;
+    if (porSubpixel) {
+        float lado = max(maskSize, 1.0);
+        float centroDaTira = tipoParaSubpixel == 1 ? 0.5 : 0.0;
+        half3 canal = float3(0.0, 1.0, 2.0) + centroDaTira;
+        float3 n = floor((float4(amCoord, 0.0, 1.0).x / lado - canal) / 3.0 + 0.5);
+        float3 dx = (lado * (3.0 * n + canal) - float4(amCoord, 0.0, 1.0).x) * (float2(1.0) / max(acLayerSize, float2(1.0))).x;
+        float4 r = tenda(uvDaFonte + deslocamentoRB + float2(dx.r, 0.0), lado);
+        float4 g = tenda(uvDaFonte + float2(dx.g, 0.0), lado);
+        float4 b = tenda(uvDaFonte - deslocamentoRB + float2(dx.b, 0.0), lado);
+        c = float4(r.r, g.g, b.b, max(g.a, max(r.a, b.a)));
+    } else if (abs(deslocamentoRB.x) + abs(deslocamentoRB.y) > 0.0) {
+        float4 vermelho = amostraP(uvDaFonte + deslocamentoRB);
+        float4 azul = amostraP(uvDaFonte - deslocamentoRB);
+        c = float4(vermelho.r, c.g, azul.b, max(c.a, max(vermelho.a, azul.a)));
+    }
+
+    // Gaussian Spot: o ponto claro se espalha na horizontal (o feixe é um ponto,
+    // não uma linha fina), e só nas altas.
+    if (beamModel == 3 && beamSpot > 0.0) {
+        float2 h = float2((float2(1.0) / max(acLayerSize, float2(1.0))).x * (1.0 + beamSpot * 3.0), 0.0);
+        float4 espalhado = (amostraP(uvDaFonte - h) + amostraP(uvDaFonte + h)) * 0.5;
+        float claro = smoothstep(0.25, 0.9, luma(semPreMultiplicar(c)));
+        c = mix(c, espalhado, beamSpot * claro * 0.6);
+    }
+
+    /*
+     * A PERSISTÊNCIA DO FÓSFORO (itens 37 e 38).
+     *
+     * Phosphor Trail: o fósforo que estava aceso demora a apagar. Cada canal
+     * fica com o MAIOR entre o agora e os quadros anteriores já esmaecidos — e
+     * por isso uma imagem parada não muda nada (o anterior é igual ao atual), e
+     * só o que se mexe deixa rastro.
+     *
+     * Temporal Smooth: a média com os anteriores, presos à vizinhança do valor
+     * atual. A prisão é o que rejeita o fantasma: um pixel que mudou de verdade
+     * (um corte, um objeto passando) não carrega o passado junto.
+     */
+    if (persistence > 0.0) {
+        float4 a1 = anterior1.eval((clamp(uvDaFonte, 0.0, 1.0)) * anterior1Size);
+        float4 a2 = anterior2.eval((clamp(uvDaFonte, 0.0, 1.0)) * anterior2Size);
+        half4 p1 = float4(a1.rgb * a1.a, a1.a);
+        half4 p2 = float4(a2.rgb * a2.a, a2.a);
+        // Sem o quadro (o primeiro depois de pular no tempo), o anel entrega
+        // transparente: vale o atual, para a média não puxar para o preto.
+        if (a1.a <= 0.0) p1 = c;
+        if (a2.a <= 0.0) p2 = p1;
+        if (persistenceMode == 0) {
+            c = max(c, max(p1 * persistence, p2 * persistence * persistence));
+        } else {
+            half4 janela = float4(0.08);
+            half4 q1 = clamp(p1, c - janela, c + janela);
+            half4 q2 = clamp(p2, c - janela, c + janela);
+            c = mix(c, (q1 + q2) * 0.5, persistence * 0.7);
+        }
+    }
+
+    if (colorBleed > 0.0) {
+        float2 o = float2((float2(1.0) / max(acLayerSize, float2(1.0))).x * (1.5 + colorBleed * 3.0), 0.0);
+        float4 espalhado = amostraP(uvDaFonte - o) * 0.25 + c * 0.5 + amostraP(uvDaFonte + o) * 0.25;
+        if (quality == 3) {
+            espalhado = espalhado * 0.7
+                      + (amostraP(uvDaFonte - o * 2.0) + amostraP(uvDaFonte + o * 2.0)) * 0.15;
+        }
+        // Só nas altas: é o fósforo claro que espalha (item 66).
+        float quanto = colorBleed * smoothstep(0.3, 0.85, luma(semPreMultiplicar(c)));
+        c = mix(c, espalhado, quanto);
+    }
+
+    float alfa = c.a;
+    half3 cor = semPreMultiplicar(c);
+
+    // ------------------------------------------------ preparo da cor (item 45)
+    cor = max(cor * brightness, 0.0);
+    cor = (cor - 0.5) * contrast + 0.5;
+    cor = pow(max(cor, 0.0), float3(1.0 / max(gammaValue, 0.01)));
+    float l = luma(cor);
+    cor = max(mix(float3(l), cor, saturationAmt), 0.0);
+    l = luma(cor);
+
+    // ------------------------------------------------ as linhas
+    float fase = phase + tempo * speed;
+    float y = p.y * lineCount / espaco;
+    if (lineDistort > 0.0 || distorcao > 0.0) {
+        float torto = ruidoSuave(float2(p.x * 6.0 * noiseScale, floor(y) * 0.7 + tempo * 3.0)) - 0.5;
+        y += torto * (lineDistort + distorcao * 0.5) * 1.2;
+    }
+    y += fase;
+
+    float dx = dFdx(y);
+    float dy = dFdy(y);
+    float fw = abs(dx) + abs(dy);
+
+    // Beam Expansion: nas altas o feixe engorda e o vão fecha.
+    float meia = 0.5 * thickness / espaco;
+    meia += (0.5 - meia) * clamp(l * beamExpansion * 1.4, 0.0, 1.0);
+
+    // Fase por canal (itens 15 e 16): o desalinhamento fixo e o rolar animado.
+    float rolar = rollAmount;
+    half3 desvio = float3(shiftR + rgbTotal * 0.33, shiftG, shiftB - rgbTotal * 0.33);
+    if (rolar > 0.0) {
+        desvio += rolar * 0.5 * float3(
+            sin(tempo * rollSpeed * 2.0),
+            sin(tempo * rollSpeed * 2.0 + 2.094),
+            sin(tempo * rollSpeed * 2.0 + 4.188));
+    }
+
+    half3 linha;
+    bool porCanal = abs(desvio.r) + abs(desvio.g) + abs(desvio.b) > 0.0001;
+    if (porCanal) {
+        linha = float3(
+            perfilAA(y + desvio.r, meia, dx, dy, fw),
+            perfilAA(y + desvio.g, meia, dx, dy, fw),
+            perfilAA(y + desvio.b, meia, dx, dy, fw));
+    } else {
+        linha = float3(perfilAA(y, meia, dx, dy, fw));
+    }
+
+    // Cross e Squares: o mesmo padrão no outro eixo, multiplicado (item 25).
+    if (patternMode == 1 || patternMode == 2) {
+        float yv = p.x * lineCount / espaco + fase;
+        float dxv = dFdx(yv);
+        float dyv = dFdy(yv);
+        float fwv = abs(dxv) + abs(dyv);
+        linha *= perfilAA(yv, meia, dxv, dyv, fwv);
+    }
+
+    // O ruído da linha: trechos que falham.
+    float fileira = floor(y);
+    if (lineNoise > 0.0) {
+        float n = ruidoDaLinha(p.x, fileira, quadroDoRuido);
+        linha *= mix(1.0 - lineNoise, 1.0, n);
+    }
+
+    // A faixa de varredura (item 22): uma região mais forte, rolando.
+    float faixa = 0.0;
+    if (bandAmount > 0.0) {
+        float centroDaFaixa = fract(tempo * bandSpeed * 0.25 + 0.5);
+        float dist = abs(fract(uvOriginal.y - centroDaFaixa + 0.5) - 0.5);
+        float meiaFaixa = bandWidth * 0.5;
+        faixa = 1.0 - smoothstep(meiaFaixa * (1.0 - bandSoftness), meiaFaixa + 0.0001, dist);
+        linha = mix(linha, float3(1.0), faixa * bandAmount * 0.5);
+    }
+
+    // Entrelaçado (item 36): o campo que não é o da vez fica mais escuro.
+    if (interlace > 0) {
+        float taxa = interlace == 1 ? 30.0 : interlace == 2 ? 60.0 : interlaceRate;
+        float campo = mod(floor(tempo * taxa), 2.0);
+        if (abs(mod(fileira, 2.0) - campo) < 0.5) linha *= 1.0 - interlaceAmount * 0.6;
+    }
+
+    // ------------------------------------------------ linha + imagem (item 13)
+    float intens = clamp(intensity * (1.0 + reage(0)), 0.0, 1.0);
+    float nivelDoVao = mix(1.0, gapBrightness, intens);
+    float cobertura = clamp(meia * 2.0, 0.0, 1.0);
+    if (patternMode == 1 || patternMode == 2) cobertura *= cobertura;
+
+    half3 resultado;
+    float media;
+    if (lineStyle == 0) {
+        resultado = cor * mix(float3(nivelDoVao), float3(1.0), linha);
+        media = mix(nivelDoVao, 1.0, cobertura);
+    } else if (lineStyle == 1) {
+        resultado = cor + lineColor.rgb * lineColor.a * linha * intens * lineBrightness;
+        media = 1.0;
+    } else {
+        resultado = cor * mix(float3(nivelDoVao), float3(1.0), linha);
+        resultado += cor * linha * lineBrightness * intens * 0.6;
+        media = mix(nivelDoVao, 1.0, cobertura) + lineBrightness * intens * 0.6 * cobertura;
+    }
+    // Keep Brightness: devolve a luz que as linhas tiraram, com teto.
+    resultado *= mix(1.0, 1.0 / clamp(media, 0.35, 3.0), keepBrightness);
+
+    // ------------------------------------------------ fósforo
+    int tipoDaMascara = int(maskType);
+    float forcaDaMascara = maskStrength;
+    if (tipoDaMascara == 0 && patternMode == 3) { tipoDaMascara = 3; forcaDaMascara = 0.45; }
+    if (tipoDaMascara == 0 && patternMode == 4) { tipoDaMascara = 5; forcaDaMascara = 0.45; }
+    // A máscara some quando o fósforo fica menor que um pixel e meio: é moiré,
+    // não estrutura (item 35).
+    forcaDaMascara *= smoothstep(1.0, 1.5, maskSize);
+    resultado *= fosforo(float4(amCoord, 0.0, 1.0).xy, tipoDaMascara, forcaDaMascara);
+
+    // ------------------------------------------------ ruído da imagem (itens 17 e 20)
+    float ruidoTotal = noiseAmt + reage(2) * 0.5;
+    half3 grao = float3(0.5);
+    if (ruidoTotal > 0.0) {
+        float2 celula = noiseType == 1
+            ? floor(float4(amCoord, 0.0, 1.0).xy / max(blockSize, 1.0))
+            : floor(float4(amCoord, 0.0, 1.0).xy / max(noiseScale, 0.1));
+        if (noiseMono > 0.5) {
+            grao = float3(hash21(celula + quadroDoRuido * 13.1));
+        } else {
+            grao = float3(
+                hash21(celula + quadroDoRuido * 13.1),
+                hash21(celula + quadroDoRuido * 13.1 + 71.3),
+                hash21(celula + quadroDoRuido * 13.1 + 143.9));
+        }
+        // Mais nos meios-tons, como grão de verdade.
+        float peso = 0.35 + 2.6 * l * (1.0 - l);
+        resultado += (grao - 0.5) * ruidoTotal * 0.6 * peso;
+    }
+
+    // ------------------------------------------------ o tempo (item 21)
+    if (flicker > 0.0) {
+        float oscilacao = sin(tempo * TAU * 9.3) * 0.35 + (ruidoSuave(float2(tempo * 14.0, 3.1)) - 0.5) * 1.3;
+        resultado *= 1.0 + oscilacao * flicker * 0.3;
+    }
+    resultado *= 1.0 + faixa * bandAmount * 0.35;
+
+    resultado = max(resultado, 0.0);
+
+    /*
+     * AS ALTAS SEM MUDAR DE COR.
+     *
+     * A linha acesa passa de 1 (é luz concentrada), e cortar cada canal no 1
+     * separado muda o TOM: um amarelo forte, com o vermelho batendo no teto e o
+     * verde ainda subindo, vira amarelo-esverdeado. Aqui o pico é comprimido e
+     * os três canais descem juntos, na mesma proporção.
+     */
+    float pico = max(resultado.r, max(resultado.g, resultado.b));
+    if (pico > 0.8) {
+        float novoPico = 0.8 + 0.2 * (1.0 - exp(-(pico - 0.8) / 0.2));
+        resultado *= novoPico / pico;
+    }
+    if (fora) alfa = 0.0;
+
+    // ------------------------------------------------ os modos de ver (item 76)
+    if (view == 1) return float4(float3(dot(linha, float3(1.0 / 3.0))), 1.0);
+    if (view == 2) return float4(grao, 1.0);
+    if (view == 3) return float4(linha, 1.0);
+    if (view == 6) {
+        float2 xadrez = floor(local * 16.0);
+        float casa = mod(xadrez.x + xadrez.y, 2.0);
+        return float4(fora ? float3(0.2, 0.0, 0.0) : float3(casa * 0.6 + 0.2), 1.0);
+    }
+    if (view == 7) return float4(float3(l), 1.0);
+
+    return float4(clamp(resultado, 0.0, 1.0) * alfa, alfa);
+}
+
+// ============================================================================
+//  PASSES 1 A 3 — O BRILHO, EM RESOLUÇÃO REDUZIDA (itens 29, 30 e 67)
+// ============================================================================
+
+/** O que passa do limiar, já linearizado (o quadrado é o gama 2 aproximado). */
+float3 brilhante(float2 uv) {
+    float4 t = tela.eval((uv) * screen.zw + screen.xy);
+    half3 cor = t.rgb;
+    float w = smoothstep(glowThreshold, glowThreshold + 0.3, luma(cor));
+    return cor * cor * w;
+}
+
+
+float3 desfocar_brilhoA(float2 uv, float raio) {
+    float2 o = (float2(1.0) / max(acLayerSize, float2(1.0))) * raio;
+    float3 soma = brilhoA.eval((uv) * screen.zw + screen.xy).rgb * 0.25;
+    soma += (brilhoA.eval((uv + float2(o.x, 0.0)) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv - float2(o.x, 0.0)) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv + float2(0.0, o.y)) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv - float2(0.0, o.y)) * screen.zw + screen.xy).rgb) * 0.125;
+    soma += (brilhoA.eval((uv + o) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv - o) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv + float2(o.x, -o.y)) * screen.zw + screen.xy).rgb
+           + brilhoA.eval((uv + float2(-o.x, o.y)) * screen.zw + screen.xy).rgb) * 0.0625;
+    return soma;
+}
+
+float3 desfocar_brilhoB(float2 uv, float raio) {
+    float2 o = (float2(1.0) / max(acLayerSize, float2(1.0))) * raio;
+    float3 soma = half4(0.0).rgb * 0.25;
+    soma += (half4(0.0).rgb
+           + half4(0.0).rgb
+           + half4(0.0).rgb
+           + half4(0.0).rgb) * 0.125;
+    soma += (half4(0.0).rgb
+           + half4(0.0).rgb
+           + half4(0.0).rgb
+           + half4(0.0).rgb) * 0.0625;
+    return soma;
+}
+
+
+// ============================================================================
+//  PASSE 4 — JUNTAR
+// ============================================================================
+
+/** Onde o efeito age (item 49), de 0 a 1. */
+float ondeAplicar(float2 uv, half4 original) {
+    float m = 1.0;
+    float f = max(maskFeather, 0.001);
+    if (maskSource == 1) {
+        m = smoothstep(0.5 - f * 0.5, 0.5 + f * 0.5, luma(original.rgb));
+    } else if (maskSource == 2) {
+        m = smoothstep(0.0, f, original.a);
+    } else if (maskSource == 3) {
+        float4 camada = maskLayerImg.eval((uv) * maskLayerImgSize);
+        m = luma(camada.rgb) * camada.a;
+    } else if (maskSource == 4) {
+        float a = radians(gradientAngle);
+        float2 q = uv - 0.5;
+        q.x *= (acPreviewSize.x / max(acPreviewSize.y, 1.0));
+        float t = dot(q, float2(cos(a), sin(a))) + 0.5;
+        m = smoothstep(gradientPosition - f * 0.5, gradientPosition + f * 0.5, t);
+    } else if (maskSource == 5) {
+        float2 q = uv - 0.5;
+        q.x *= (acPreviewSize.x / max(acPreviewSize.y, 1.0));
+        m = 1.0 - smoothstep(gradientPosition - f * 0.5, gradientPosition + f * 0.5, length(q) * 1.4);
+    }
+    return (maskInvert > 0.5) ? 1.0 - m : m;
+}
+
+float4 juntar() {
+    float2 uv = AcScreenNorm(amCoord);
+    float4 base = tela.eval((uv) * screen.zw + screen.xy);
+
+    if (view == 1 || view == 2 || view == 3 || view == 6 || view == 7) return base;
+
+    // ------------------------------------------------ o brilho
+    float forcaDoBrilho = glow * (1.0 + reage(1) * 2.0);
+    half3 brilho = float3(0.0);
+    if (forcaDoBrilho > 0.0) {
+        float3 pequeno = desfocar_brilhoA( uv, glowRadius * 0.75);
+        float3 medio = half4(0.0).rgb;
+        float3 grande = half4(0.0).rgb;
+        half3 multi = pequeno;
+        if (quality >= 1) multi += medio * 0.45;
+        if (quality >= 2) multi += grande * 0.18;
+
+        if (glowMode == 0) {
+            // Glow Lines: o brilho sai das próprias linhas — um desfoque curto
+            // na direção que as atravessa, e um pouco de atmosfera por cima.
+            float a = radians(angle);
+            float2 normal = float2(-sin(a), cos(a)) / float2(max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 0.0001), 1.0);
+            float2 passo = normal * (0.5 / max(lineCount, 1.0)) * glowRadius;
+            float3 nasLinhas = brilhante(uv) * 0.4
+                + (brilhante(uv + passo) + brilhante(uv - passo)) * 0.2
+                + (brilhante(uv + passo * 2.0) + brilhante(uv - passo * 2.0)) * 0.1;
+            brilho = nasLinhas * 1.6 + multi * 0.35;
+        } else {
+            brilho = multi;
+        }
+        brilho *= forcaDoBrilho * glowColor.rgb;
+    }
+
+    if (view == 4) return float4(sqrt(brilho), 1.0);
+
+    // Soma no linear e volta: o brilho em gama somaria "leitoso" (item 72).
+    half3 lin = base.rgb * base.rgb;
+    float alfa = base.a;
+    if (glowSpill > 0.5) {
+        lin += brilho;
+        alfa = max(alfa, clamp(luma(brilho) * 1.5, 0.0, 1.0));
+    } else {
+        lin += brilho * base.a;
+    }
+    // Segura as altas em vez de estourar (item 73).
+    lin = lin / (1.0 + max(lin - 1.0, 0.0));
+    half3 cor = sqrt(lin);
+
+    float4 geo = geometria(uv);
+    float2 local = geo.zw;
+    bool fora = foraDaTela(local);
+
+    // ------------------------------------------------ o vidro (item 89)
+    if (!fora && (reflectionAmount > 0.0 || glassSheen > 0.0)) {
+        float2 r = local;
+        if (reflectionMirror > 0.5) r.x = 1.0 - r.x;
+        r = (r - 0.5) / max(reflectionScale, 0.01) + 0.5;
+        half3 vidro = float3(0.0);
+        if (reflectionAmount > 0.0 && !foraDaTela(r)) {
+            float4 refl = reflexo.eval((r) * reflexoSize);
+            // Reflexo aparece onde a tela está escura: onde ela brilha, a luz
+            // dela vence a do quarto.
+            float escuro = 1.0 - luma(cor / max(alfa, 0.0001)) * 0.8;
+            vidro += refl.rgb * refl.a * reflectionAmount * 0.45 * escuro;
+        }
+        if (glassSheen > 0.0) {
+            // O lustro: uma mancha larga vinda de cima à esquerda e a borda
+            // acendendo de raspão.
+            float2 d = local - float2(0.3, 0.2);
+            float mancha = exp(-dot(d, d) * 6.0) * 0.5;
+            float2 q = abs(local - 0.5) * 2.0;
+            float borda = pow(max(q.x, q.y), 6.0) * 0.35;
+            vidro += float3(mancha + borda) * glassSheen * 0.35;
+        }
+        // Tela (screen) em pré-multiplicado: nunca passa do alfa.
+        cor += clamp(vidro, 0.0, 1.0) * max(alfa - cor, 0.0);
+    }
+
+    // ------------------------------------------------ vinheta (item 32)
+    if (vignette > 0.0) {
+        float2 q = abs(local - 0.5) * 2.0;
+        float potencia = mix(8.0, 2.0, vignetteRoundness);
+        float d = pow(pow(q.x, potencia) + pow(q.y, potencia), 1.0 / potencia);
+        float v = smoothstep(vignetteSize, vignetteSize + vignetteSoftness, d) * vignette * vignetteColor.a;
+        cor = mix(cor, vignetteColor.rgb * alfa, v);
+    }
+
+    // ------------------------------------------------ moldura (item 69)
+    if (frameAmount > 0.0) {
+        // A caixa da TV: a tela encolhe um pouco para dentro de um aro de
+        // cantos redondos, e o que sobra (inclusive o que o vidro curvo empurrou
+        // para fora, e as faixas de uma tela 4:3 numa camada deitada) é o
+        // plástico escuro — que, ao contrário da tela, cobre a camada inteira.
+        float2 q = abs(local - 0.5) * 2.0 * (1.0 + frameAmount * 0.08);
+        float raio = max(frameRoundness * 0.3, 0.001);
+        float2 dentro = max(q - (1.0 - raio), 0.0);
+        float borda = length(dentro) - raio;
+        float moldura = max(smoothstep(-0.006, 0.006, borda), fora ? 1.0 : 0.0);
+        float quanto = moldura * clamp(frameAmount * 3.0, 0.0, 1.0);
+        float4 original0 = image.eval((uv) * screen.zw + screen.xy);
+        float alfaDaCaixa = max(alfa, original0.a);
+        cor = mix(cor, float3(0.035, 0.035, 0.045) * alfaDaCaixa, quanto);
+        alfa = mix(alfa, alfaDaCaixa, quanto);
+    }
+
+    // ------------------------------------------------ tinta
+    /*
+     * Colorir pela luminância, e não multiplicar: multiplicar um amarelo por
+     * azul dá VERDE, e o "monitor neon" saía esverdeado. Aqui o claro vira a
+     * cor escolhida e o escuro continua escuro — a tela de uma cor só.
+     */
+    if (tintAmount > 0.0) {
+        half3 tinta = tintColor.rgb / max(luma(tintColor.rgb), 0.2);
+        cor = mix(cor, luma(cor) * tinta, tintAmount);
+    }
+
+    // ------------------------------------------------ onde e quanto (itens 48 e 49)
+    float4 original = image.eval((uv) * screen.zw + screen.xy);
+    float quanto = clamp(mixAmt, 0.0, 1.0) * ondeAplicar(uv, original);
+    if (view == 5) return float4(float3(quanto), 1.0);
+
+    half4 efeito = float4(clamp(cor, 0.0, max(alfa, 0.0001)), alfa);
+    half4 originalP = float4(original.rgb * original.a, original.a);
+    half4 saida = mix(originalP, efeito, quanto);
+    return float4(semPreMultiplicar(saida), saida.a);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+     return float4(desfocar_brilhoA( AcScreenNorm(coord), 1.5 * glowRadius), 1.0); return half4(0.0); 
+}

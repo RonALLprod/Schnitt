@@ -1,0 +1,123 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 tint;
+uniform float gamma;
+
+
+        float3 hsv2rgb(half3 c)
+        {
+            half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+            half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        const  float3x3 rgb2yuv = float3x3(
+             0.299,     0.587,    0.114,
+            -0.14713,  -0.28886,  0.436,
+             0.615,    -0.51499, -0.10001
+        );
+
+        const  float3x3 yuv2rgb = float3x3(
+            1.0,  0.0,      1.13983,
+            1.0, -0.39465, -0.58060,
+            1.0,  2.03211,  0.0
+        );
+
+        half4 main(float2 coord) {
+
+            float4 source = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float luminance = dot(source.rgb, luminanceWeighting);
+
+            float gamma = tint.z+1.0;
+            luminance = pow(luminance,1.0/gamma);
+
+            float hue = tint.x /360.;
+            //float seg = (tint.x+360.) /60.;
+            float sat = tint.y;
+
+            float lowHue = hue - mod(hue, 1./6. );
+            float highHue = lowHue + 1./6.;
+
+            half3 lowColor = hsv2rgb(float3(lowHue,sat,1.0));
+            half3 baseColor = hsv2rgb(float3(hue,sat,1.0));
+            half3 highColor = hsv2rgb(float3(highHue,sat,1.0));
+
+            half3 darkColor;
+            half3 lightColor;
+            if( abs(hue-lowHue) > abs(hue-highHue) ) {
+                lightColor = highColor;
+                darkColor = lowColor;
+            } else {
+                lightColor = lowColor;
+                darkColor = highColor;
+            }
+
+            half3 blendColor = luminance < 0.5 ? mix( darkColor, baseColor, luminance*2.) :  mix( baseColor, lightColor, (luminance-0.5)*2.);
+
+            float3 yuv = blendColor * rgb2yuv;
+            yuv.x = luminance;
+            yuv.yz *= luminance;
+            blendColor = yuv * yuv2rgb;
+
+            float shineStart = .85;
+            float shineAmount = max(0.,luminance - shineStart) * (1./(1.-shineStart));
+            shineAmount = shineAmount * shineAmount * sat;
+            blendColor = mix( blendColor, float3(1.), shineAmount );
+
+            //float3 darkColor = hsv2rgb(float3(fract(hue+.95),sat,1.0)) * rgb2yuv;
+            //float3 baseColor = hsv2rgb(float3(hue,sat,1.0)) * rgb2yuv;
+            //float3 brightColor = hsv2rgb(float3(fract(hue+.05),sat,1.)) * rgb2yuv;
+            //
+            //half3 outColor;
+            //if( luminance < 0.25 ) {
+            //    outColor = mix(float3(0.),darkColor,(luminance*4.));
+            //} else if( luminance < 0.5 ) {
+            //    outColor = mix(darkColor,baseColor,((luminance-0.25)*4.));
+            //} else if( luminance < 0.75 ) {
+            //    outColor = mix(baseColor,brightColor,((luminance-0.5)*4.));
+            //} else {
+            //    outColor = brightColor; // mix(brightColor,float3(1.,0.0,0.0),((luminance-0.75)*4.));
+            //}
+            //
+            //outColor.x = luminance;
+            //
+            //float3 rgb = outColor * yuv2rgb;
+            //
+            //if( luminance >= 0.75 ) {
+            //    rgb = mix(rgb,float3(1.),((luminance-0.75)*4.));
+            //}
+            return float4(blendColor,1.0) * source.a;
+        }
+
+    

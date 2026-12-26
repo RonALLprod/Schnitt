@@ -1,0 +1,171 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader occluderImg;
+uniform float2 occluderImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float2 position;
+uniform float thresholdMode;
+uniform float threshold;
+uniform float thresholdSmooth;
+uniform float rayLength;
+uniform float amount;
+uniform float exposure;
+uniform float decay;
+uniform float direction;
+uniform float4 rayColor;
+uniform float caAmount;
+uniform float caChannels;
+uniform float repeatEdges;
+uniform float inputOpacity;
+uniform float rayBlend;
+uniform float unmult;
+uniform float view;
+uniform shader a;
+float2 amCoord;
+
+const int N = 64;
+
+// Buffers de 8 bits: a raiz quadrada dá precisão ao escuro (a ponta do raio).
+float4 guardar(half4 v) { return float4(sqrt(clamp(v.rgb, 0.0, 1.0)), clamp(v.a, 0.0, 1.0)); }
+float4 abrir(half4 g) { return float4(g.rgb * g.rgb, g.a); }
+
+/** A fonte de um pixel da camada: limiar, tinta, oclusão, pré-multiplicada; alfa 1 dentro do quadro. */
+float4 fonteEm(float2 uv) {
+    float4 c = image.eval((uv) * screen.zw + screen.xy);
+    float t = threshold * 0.01;
+    if (t > 0.0) {
+        float s = thresholdSmooth * 0.01;
+        if (thresholdMode == 0) {
+            float g = (c.r + c.g + c.b) * 0.333;
+            c.rgb *= smoothstep(t - s, t + s, g);
+        } else {
+            c.rgb *= smoothstep(float3(t - s), float3(t + s), c.rgb);
+        }
+    }
+    half3 luz = c.rgb * rayColor.rgb * c.a;
+    // Sem camada escolhida o motor entrega 1×1 (empty="transparent").
+    if (int2(max(acLayerSize, float2(1.0))).x > 1) luz *= 1.0 - occluderImg.eval((uv) * occluderImgSize).a;
+    return float4(luz, 1.0);
+}
+
+/** A fonte (passe 0) lida em qualquer uv: espelhada além da borda, ou nada (Repeat Edges). */
+float4 fonteLida(float2 uv) {
+    if (repeatEdges > 0.5) return abrir(a.eval((1.0 - abs(mod(uv, 2.0) - 1.0)) * screen.zw + screen.xy));
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return float4(0.0);
+    return abrir(a.eval((uv) * screen.zw + screen.xy));
+}
+
+/** O raio Zoom de um canal: densidade `d`, os sentidos pela Direction. */
+float4 zoom(float2 uv, float2 pos, float d, float jit) {
+    float2 passo = (uv - pos) * d / float(N);
+    float queda = 1.0 - 2.0 * decay / float(N);
+    half4 soma = float4(0.0);
+    if (direction == 0 || direction == 2) {
+        float2 p = uv - passo * (1.0 - jit);
+        float w = exposure / float(N);
+        for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < N)) break;  soma += fonteLida(p) * w; w *= queda; p -= passo; }
+    }
+    if (direction == 1 || direction == 2) {
+        float2 p = uv - passo * (1.0 - jit);
+        if (direction == 2) p += passo;
+        float w = exposure / float(N);
+        for (int __n1 = 0; __n1 < 256; __n1++) { int i = (0) + (1) * __n1; if (!(i < N)) break;  soma += fonteLida(p) * w; w *= queda; p += passo; }
+    }
+    return soma;
+}
+
+/** O giro em volta da Position (x corrigido por altura/largura, como o Crate's). */
+float2 girar(float2 uv, float2 pos, float ang) {
+    float asp = acPreviewSize.y / acPreviewSize.x;
+    float2 r = uv - pos;
+    r.x /= asp;
+    float c = cos(ang);
+    float s = sin(ang);
+    r = float2(r.x * c + r.y * s, -r.x * s + r.y * c);
+    r.x *= asp;
+    return r + pos;
+}
+
+float4 spin(float2 uv, float2 pos, float incr) {
+    float queda = 1.0 - 0.5 * decay / float(N);
+    float w = exposure / float(N);
+    float ang = 0.0;
+    half4 soma = float4(0.0);
+    for (int __n2 = 0; __n2 < 256; __n2++) { int i = (0) + (1) * __n2; if (!(i < N)) break; 
+        soma += (fonteLida(girar(uv, pos, ang)) + fonteLida(girar(uv, pos, -ang))) * w;
+        ang += incr;
+        w *= queda;
+    }
+    return soma;
+}
+
+float4 oRaio() {
+    float2 uv = AcScreenNorm(amCoord);
+    // Ruído intercalado: desloca o começo de cada pixel numa fração do passo (some na tenda).
+    float jit = fract(52.9829189 * fract(dot(float4(amCoord, 0.0, 1.0).xy, float2(0.06711056, 0.00583715))));
+    float ca = caAmount * 0.01;
+    if (mode == 1) {
+        float incr = amount * 0.01 / float(N);
+        if (ca == 0.0) return spin(uv, position, incr);
+        half3 k = caChannels == 0 ? float3(1.0 + ca, 1.0, 1.0 - ca)
+               : (caChannels == 1 ? float3(1.0 + ca, 1.0 - ca, 1.0) : float3(1.0, 1.0 + ca, 1.0 - ca));
+        float4 r = spin(uv, position, incr * k.r);
+        float4 g = spin(uv, position, incr * k.g);
+        float4 b = spin(uv, position, incr * k.b);
+        return float4(r.r, g.g, b.b, (r.a + g.a + b.a) * 0.333);
+    }
+    // Length em pixels da camada (o buffer está em escala de prévia: volta pela (acLayerSize.x / max(screen.zw.x, 1.0))).
+    float largura = float(ivec2(acLayerSize).x) / max((acLayerSize.x / max(screen.zw.x, 1.0)), 1e-4);
+    float d = min(rayLength / largura, 1.0);
+    if (ca == 0.0) return zoom(uv, position, d, jit);
+    float m = ca * 0.1;
+    half3 dd = caChannels == 0 ? float3(d + m, d, d - m) : (caChannels == 1 ? float3(d + m, d - m, d) : float3(d, d + m, d - m));
+    float4 r = zoom(uv, position, dd.r, jit);
+    float4 g = zoom(uv, position, dd.g, jit);
+    float4 b = zoom(uv, position, dd.b, jit);
+    return float4(r.r, g.g, b.b, (r.a + g.a + b.a) * 0.333);
+}
+
+/** O raio pronto, lido com uma tenda de quatro leituras (sobe de 1/2 sem degrau). */
+float4 raioPronto(float2 uv) {
+    float2 t = 0.5 / float2(int2(max(acLayerSize, float2(1.0))));
+    return 0.25 * (abrir(half4(0.0)) + abrir(half4(0.0))
+        + abrir(half4(0.0)) + abrir(half4(0.0)));
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+     return guardar(oRaio()); return half4(0.0); 
+}

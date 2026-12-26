@@ -1,0 +1,231 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float halStrength;
+uniform float halRadius;
+uniform float halSoftness;
+uniform float halThreshold;
+uniform float halKnee;
+uniform float halGamma;
+uniform float4 halColor;
+uniform float halColorStr;
+uniform float useSourceColor;
+uniform float filmStock;
+uniform float innerWeight;
+uniform float outerWeight;
+uniform float spreadRatio;
+uniform float redBleed;
+uniform float greenBleed;
+uniform float blueBleed;
+uniform float edgeHalStr;
+uniform float edgeHalRadius;
+uniform float gateWeave;
+uniform float gateFlicker;
+uniform float saturation;
+uniform float warmth;
+uniform float fadedFilm;
+uniform float blendMode;
+uniform float quality;
+uniform float halOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+uniform shader halBufA;
+uniform shader halBufB;
+uniform shader halBufC;
+uniform shader halBufD;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 s) {
+half3 lo = s / 12.92;
+half3 hi = pow((s + 0.055) / 1.055, float3(2.4));
+return mix(lo, hi, step(float3(0.04045), s));
+}
+float3 linearToSrgb(half3 l) {
+half3 lo = l * 12.92;
+half3 hi = 1.055 * pow(max(l, 0.0), float3(1.0 / 2.4)) - 0.055;
+return mix(lo, hi, step(float3(0.0031308), l));
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float getTaps(float q) {
+if (q < 1.5) return 8.0;
+if (q < 2.5) return 14.0;
+return 20.0;
+}
+
+float4 blurPass_halBufA(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return halBufA.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = halBufA.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += halBufA.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += halBufA.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float4 blurPass_halBufB(float2 texOff, float2 st, float numPx) {
+if (numPx <= 0.0) return halBufB.eval((st) * screen.zw + screen.xy);
+float sigma = numPx / 2.14596602;
+sigma = max(sigma, 0.00001);
+ half3 ig;
+ig.x = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+ig.y = exp(-0.5 / (sigma * sigma));
+ig.z = ig.y * ig.y;
+half4 avg = halBufB.eval((st) * screen.zw + screen.xy) * ig.x;
+float cSum = ig.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > numPx) break;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w0 = ig.x;
+ig.xy *= ig.yz;
+cSum += 2.0 * ig.x;
+float w1 = ig.x;
+float wL = w0 + w1;
+float oL = (i * w0 + (i + 1.0) * w1) / max(wL, 0.00001);
+avg += halBufB.eval((clamp(st - oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+avg += halBufB.eval((clamp(st + oL * texOff, 0.0, 1.0)) * screen.zw + screen.xy) * wL;
+}
+return avg / max(cSum, 0.00001);
+}
+
+float3 getFilmStockColor(float stock) {
+if (stock < 1.5) return float3(1.0);
+if (stock < 2.5) return float3(1.0, 0.15, 0.05);
+if (stock < 3.5) return float3(0.9, 0.2, 0.08);
+if (stock < 4.5) return float3(1.0, 0.12, 0.03);
+return float3(1.0, 0.3, 0.15);
+}
+float3 getFilmStockBleed(float stock) {
+if (stock < 1.5) return float3(redBleed, greenBleed, blueBleed);
+if (stock < 2.5) return float3(1.0, 0.25, 0.08);
+if (stock < 3.5) return float3(0.9, 0.3, 0.1);
+if (stock < 4.5) return float3(1.0, 0.2, 0.05);
+return float3(1.0, 0.4, 0.2);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+float fs = float(filmStock);
+float r1 = halRadius * 0.5;
+float r2 = halRadius * spreadRatio * 0.5;
+
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 baseRGB = max(src.rgb, 0.0);
+if (gateWeave > 0.00001) {
+float wv = gateWeave * 0.003;
+float offX = sin(amTime * 7.0 + uv.y * 3.0) * wv;
+float offY = cos(amTime * 5.0 + uv.x * 2.0) * wv * 0.5;
+float2 weaveUV = clamp(uv + float2(offX, offY), 0.0, 1.0);
+baseRGB = max(image.eval((weaveUV) * screen.zw + screen.xy).rgb, 0.0);
+}
+if (gateFlicker > 0.00001) {
+float flick = 1.0 + (noiseHash(float2(amTime * 15.0, 0.0)) - 0.5) * gateFlicker * 0.15;
+baseRGB *= flick;
+}
+float3 innerHal = max(halBufC.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+float3 outerHal = max(halBufD.eval((uv) * screen.zw + screen.xy).rgb, 0.0);
+half3 halLin = srgbToLinear(innerHal) * innerWeight
++ srgbToLinear(outerHal) * outerWeight;
+halLin = mix(srgbToLinear(innerHal), halLin, halSoftness);
+halLin *= halStrength;
+halLin = 1.0 - exp(-halLin * 3.0);
+half3 halSRGB = linearToSrgb(max(halLin, 0.0));
+if (halOnly > 0.5) {
+return float4(clamp(halSRGB, 0.0, 1.0), 1.0);
+return half4(0.0);
+}
+half3 baseLin = srgbToLinear(baseRGB);
+half3 halBlend = srgbToLinear(max(halSRGB, 0.0));
+half3 comp;
+float bm = float(blendMode);
+if (bm < 1.5) {
+comp = baseLin + halBlend;
+} else if (bm < 2.5) {
+comp = srgbToLinear(1.0 - (1.0 - baseRGB) * (1.0 - clamp(halSRGB, 0.0, 1.0)));
+} else {
+half3 gC = clamp(halSRGB, 0.0, 1.0);
+half3 r;
+r.r = (gC.r<0.5) ? 2.0*baseRGB.r*gC.r+baseRGB.r*baseRGB.r*(1.0-2.0*gC.r) : 2.0*baseRGB.r*(1.0-gC.r)+sqrt(max(baseRGB.r,0.0))*(2.0*gC.r-1.0);
+r.g = (gC.g<0.5) ? 2.0*baseRGB.g*gC.g+baseRGB.g*baseRGB.g*(1.0-2.0*gC.g) : 2.0*baseRGB.g*(1.0-gC.g)+sqrt(max(baseRGB.g,0.0))*(2.0*gC.g-1.0);
+r.b = (gC.b<0.5) ? 2.0*baseRGB.b*gC.b+baseRGB.b*baseRGB.b*(1.0-2.0*gC.b) : 2.0*baseRGB.b*(1.0-gC.b)+sqrt(max(baseRGB.b,0.0))*(2.0*gC.b-1.0);
+comp = srgbToLinear(r);
+}
+half3 fin = linearToSrgb(max(comp, 0.0));
+if (abs(saturation - 1.0) > 0.00001) {
+float fl = lum(fin);
+fin = mix(float3(fl), fin, saturation);
+}
+if (abs(warmth) > 0.00001) {
+fin.r += warmth * 0.06;
+fin.b -= warmth * 0.04;
+}
+if (fadedFilm > 0.00001) {
+fin = fin * (1.0 - fadedFilm * 0.15) + fadedFilm * 0.1;
+float fl = lum(fin);
+fin = mix(fin, float3(fl), fadedFilm * 0.2);
+}
+if (ditherAmt > 0.00001) {
+float2 px = floor(acLayerSize * uv);
+float n1 = fract(sin(dot(px, float2(12.9898, 78.233))) * 43758.5453);
+float n2 = fract(sin(dot(px, float2(24.123, 17.321))) * 12345.6789);
+float n3 = fract(sin(dot(px, float2(93.989, 67.345))) * 98765.4321);
+fin += (float3(n1, n2, n3) - 0.5) * ditherAmt;
+}
+fin = mix(baseRGB, fin, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, src.a);
+
+}

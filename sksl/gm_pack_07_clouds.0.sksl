@@ -1,0 +1,148 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cloudEvolution;
+uniform float cloudAnimate;
+uniform float cloudSpeed;
+uniform float cloudScale;
+uniform float cloudDrift;
+uniform float cloudWarp;
+uniform float cloudDensity;
+uniform float cloudThreshold;
+uniform float4 cloudSky;
+uniform float4 cloudEdge;
+uniform float4 cloudInterior;
+uniform float gmMix;
+uniform float gmClip;
+float2 hash2( float2 p )
+{
+p = float2( dot(p,float2(127.1,311.7)), dot(p,float2(269.5,183.3)) );
+return -1.0 + 2.0*fract(sin(p)*43758.5453123);
+}
+float voronoi( float2 x, float phase )
+{
+float2 n = floor( x );
+float2 f = fract( x );
+float md = 0.0;
+for( int j=-1; j<=1; j++ )
+for( int i=-1; i<=1; i++ )
+{
+float2 g = float2(float(i),float(j));
+float2 o = hash2( n + g );
+o = 0.5 + 0.5*sin( phase + 6.2831*o );
+float2 r = g - f + o;
+float d = dot( r, r );
+md += 1.0/pow( d, 8.0 );
+}
+return 1.0-pow( 1.0/md, 1.0/8.0 );
+}
+float flowNoise( float2 p, float t )
+{
+float2 i = floor( p );
+float2 f = fract( p );
+float2 u = f*f*(3.0-2.0*f);
+float2x2 R = float2x2(cos(t),-sin(t),sin(t),cos(t));
+if (mod(i.x+i.y,2.)==0.) R=-R;
+float g = 2.*mix( mix( dot( hash2( i + float2(0,0) ), (f - float2(0,0))*R ),
+dot( hash2( i + float2(1,0) ),-(f - float2(1,0))*R ), u.x),
+mix( dot( hash2( i + float2(0,1) ),-(f - float2(0,1))*R ),
+dot( hash2( i + float2(1,1) ), (f - float2(1,1))*R ), u.x), u.y);
+return mix( 0.0, 1.0, .5 + .5* g );
+}
+float fbm4Voronoi( float2 p, float t )
+{
+float2x2 m = float2x2( 0.80,  0.60, -0.60,  0.80 );
+float f = 0.0;
+f += 0.5000*voronoi( p, t*0.1 ); p = m*p*2.02;
+f += 0.2500*voronoi( p, t*0.2 ); p = m*p*2.03;
+f += 0.1250*voronoi( p, t*0.5 ); p = m*p*2.01;
+f += 0.0625;
+f = f/0.9375;
+return f;
+}
+float fbm4FlowNoise( float2 p, float t )
+{
+float2x2 m = float2x2( 1.6,  1.2, -1.2,  1.6 );
+float g = 0.0;
+g += 0.5000*flowNoise( p, t*0.1 ); p = m*p;
+g += 0.2500*flowNoise( p, t*0.4 ); p = m*p;
+g += 0.1250*flowNoise( p, t*0.7 ); p = m*p;
+g += 0.0625*flowNoise( p, t*0.3 ); p = m*p;
+g += 0.0325*flowNoise( p, t*0.3 ); p = m*p*2.;
+g = g * 1.2;
+return g;
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 uv = fragCoord.xy / float3(acScreenSize, 1.0).xx;
+uv.y = 0.5 - uv.y;
+float scale = cloudScale;
+float gTime = (cloudEvolution + ((cloudAnimate > 0.5) ? amTime * cloudSpeed : 0.0)) * 1.;
+float speed = gTime*0.5;
+float movement = gTime*cloudDrift;
+float offset = cloudDensity;
+uv += fbm4FlowNoise( uv * float2(scale*1.,scale*1.) + float2(0., speed*0.5), speed ) * cloudWarp;
+float f = fbm4Voronoi( uv*scale + float2(0.0,movement), speed*10.0 );
+float g = fbm4FlowNoise( uv*scale + float2(0.0,movement), speed*10.0 );
+float uvy = clamp( uv.y * 1.0, 0.0, 1.0 );
+g = smoothstep( 0.0, 1.0, g ) * uvy + offset;
+f = smoothstep( 0.0, 1.0, f ) * uvy + offset;
+float dist = 0.5;
+float threshold = cloudThreshold;
+float lowerLimit = (1.0-dist)-threshold;
+float upperLimit = (1.0-dist)+threshold;
+float val = f*g;
+val *= smoothstep( lowerLimit,upperLimit, val);
+half4 col = float4(0.0);
+half4 sky = float4(cloudSky.rgb, 1.0);
+float skyFlag = 0.2;
+half4 white = float4(cloudEdge.rgb, 1.0);
+float whiteFlag = 0.5;
+half4 interior = float4(cloudInterior.rgb, 1.0);
+float intFlag = 0.99;
+if( val < skyFlag ) col = sky;
+else if( val < whiteFlag ) col = mix( sky, white, smoothstep(0.0,1.0,(val-skyFlag)/(whiteFlag-skyFlag)) );
+else if( val < intFlag ) col = mix( white, interior, smoothstep(0.0,1.0,(val-whiteFlag)/(intFlag-whiteFlag)) );
+else col = interior;
+fragColor = col;
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

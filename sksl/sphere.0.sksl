@@ -1,0 +1,135 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float radius;
+uniform float spin;
+uniform float tilt;
+uniform float2 center;
+uniform float autoSpin;
+uniform float fov;
+uniform float shading;
+uniform float lightAngle;
+uniform float rim;
+uniform float keepLayer;
+
+
+const float PI = 3.14159265;
+
+float3 girarY(half3 v, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+
+float3 girarX(half3 v, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return float3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+}
+
+/** Latitude e longitude viram coordenada de textura equirretangular. */
+float2 paraEquirretangular(half3 dir) {
+    float u = atan(dir.z, dir.x) / (2.0 * PI) + 0.5;
+    float v = acos(clamp(dir.y, -1.0, 1.0)) / PI;
+    return float2(u, v);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float volta = (spin / 360.0 + amTime * autoSpin) * 2.0 * PI;
+    float inclinacao = tilt * PI / 180.0;
+
+    if (mode == 1) {
+        // ----------------------------------------------------- ver de dentro
+        //
+        // A câmera está no centro da esfera e olha para fora. O raio é montado
+        // a partir do campo de visão, e a direção dele já é a coordenada.
+        float2 tela = (AcScreenNorm(coord) - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0) * 2.0;
+        float f = tan(fov * PI / 360.0);
+        half3 raio = normalize(float3(tela.x * f, -tela.y * f, 1.0));
+        raio = girarX(raio, inclinacao);
+        raio = girarY(raio, volta);
+
+        return image.eval((paraEquirretangular(raio)) * screen.zw + screen.xy);
+        return half4(0.0);
+    }
+
+    // --------------------------------------------------- enrolar na esfera
+    float2 p = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float d = length(p) / max(radius, 1e-4);
+
+    if (d > 1.0) {
+        // Fora da bola: ou fica a camada, ou fica nada.
+        return (keepLayer > 0.5) ? original : float4(original.rgb, 0.0);
+        return half4(0.0);
+    }
+
+    // O ponto da esfera que este pixel enxerga. `z` sai de x²+y²+z²=1 — é a
+    // interseção do raio com a esfera, resolvida de cabeça.
+    float3 ponto = float3(p / max(radius, 1e-4), sqrt(max(1.0 - d * d, 0.0)));
+
+    half3 naEsfera = girarX(ponto, inclinacao);
+    naEsfera = girarY(naEsfera, volta);
+
+    float2 uv = paraEquirretangular(normalize(naEsfera));
+    float3 cor = image.eval((uv) * screen.zw + screen.xy).rgb;
+
+    // O sombreamento é o que faz o círculo virar bola. `ponto` já é a normal da
+    // superfície: numa esfera de raio 1 centrada na origem, as duas são a mesma
+    // coisa — e isso economiza a conta inteira.
+    float ang = lightAngle * PI / 180.0;
+    half3 luz = normalize(float3(cos(ang), -sin(ang), 0.75));
+    float difuso = max(dot(ponto, luz), 0.0);
+    cor *= mix(1.0, 0.25 + 0.75 * difuso, shading);
+
+    // Luz de contorno: a borda da esfera acende, como todo objeto redondo
+    // iluminado por trás. É o detalhe que descola a bola do fundo.
+    float contorno = pow(1.0 - ponto.z, 3.0) * rim;
+    cor += contorno;
+
+    // Uma borda suave de um pixel e meio, senão a bola sai serrilhada.
+    float suave = 1.0 - smoothstep(1.0 - 1.5 / max(acPreviewSize.y * radius, 1.0), 1.0, d);
+    float alfa = suave;
+
+    if (keepLayer > 0.5) {
+        float saidaAlfa = alfa + original.a * (1.0 - alfa);
+        half3 saidaCor = saidaAlfa > 0.0
+            ? (cor * alfa + original.rgb * original.a * (1.0 - alfa)) / saidaAlfa
+            : float3(0.0);
+        return float4(saidaCor, saidaAlfa);
+    } else {
+        return float4(cor, alfa);
+    }
+}
+
+    

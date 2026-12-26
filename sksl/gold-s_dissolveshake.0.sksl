@@ -1,0 +1,70 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float dissolvePercent;
+uniform float dissolveSpeed;
+uniform float amplitude;
+uniform float frequency;
+uniform float seed;
+uniform float mbLength;
+uniform float wrapX;
+uniform float wrapY;
+uniform float xRandAmp;
+uniform float xRandFreq;
+uniform float xWaveAmp;
+uniform float xWaveFreq;
+uniform float xPhase;
+uniform float yRandAmp;
+uniform float yRandFreq;
+uniform float yWaveAmp;
+uniform float yWaveFreq;
+uniform float yPhase;
+uniform float zRandAmp;
+uniform float zRandFreq;
+uniform float zWaveAmp;
+uniform float zWaveFreq;
+uniform float zPhase;
+uniform float tRandAmp;
+uniform float tRandFreq;
+uniform float tWaveAmp;
+uniform float tWaveFreq;
+uniform float tPhase;
+float rand(float2 co) {
+return fract(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+}
+half4 main(float2 coord) {
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float2 st = AcScreenNorm(coord);
+float t = seed + amTime * dissolveSpeed;
+float r = rand(st * (1.0 + t * 0.1) + float2(t * 1.33, t * 0.77));
+float alpha = step(dissolvePercent, r);
+return texColor * alpha;
+}

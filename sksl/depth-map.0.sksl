@@ -1,0 +1,164 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader depthMap;
+uniform float2 depthMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float channel;
+uniform float invertDepth;
+uniform float cameraX;
+uniform float cameraY;
+uniform float strength;
+uniform float focusDepth;
+uniform float edges;
+uniform float blurStrength;
+uniform float fogAmount;
+uniform float4 fogColor;
+uniform float showDepth;
+
+
+/**
+ * A profundidade naquele ponto, 0 (longe) a 1 (perto) — já com canal e
+ * inversão resolvidos.
+ */
+float profundidadeEm(float2 uv) {
+    float4 texel = depthMap.eval((uv) * depthMapSize);
+
+    float valor;
+    if (channel == 1) {
+        valor = texel.r;
+    } else if (channel == 2) {
+        valor = texel.g;
+    } else if (channel == 3) {
+        valor = texel.b;
+    } else {
+        valor = dot(texel.rgb, float3(0.299, 0.587, 0.114));
+    }
+
+    return (invertDepth > 0.5) ? 1.0 - valor : valor;
+}
+
+/** Onde buscar, respeitando o comportamento de borda escolhido — mesma regra de `displace.xml`. */
+float2 wrapUv(float2 uv) {
+    if (edges == 1) {
+        return fract(uv);
+    }
+    if (edges == 2) {
+        return abs(fract(uv * 0.5) * 2.0 - 1.0);
+    }
+    if (edges == 3) {
+        return clamp(uv, 0.0, 1.0);
+    }
+    return uv;
+}
+
+float4 fetch(float2 uv) {
+    if (edges == 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) {
+        return float4(0.0);
+    }
+    return image.eval((wrapUv(uv)) * screen.zw + screen.xy);
+}
+
+half4 main(float2 coord) {
+    float profundidade = profundidadeEm(AcScreenNorm(coord));
+
+    if (showDepth > 0.5) {
+        return float4(float3(profundidade), 1.0);
+        return half4(0.0);
+    }
+
+    // O plano do foco fica parado; mais perto anda de um jeito, mais longe do
+    // outro — ver a nota do cabeçalho sobre por que não é a profundidade crua.
+    float relativo = profundidade - focusDepth;
+
+    // Busca no sentido CONTRÁRIO ao da câmera: se a câmera anda para a
+    // direita, o que está mais perto do que o foco precisa aparecer mais
+    // para a ESQUERDA na tela (é assim que a paralaxe de verdade se
+    // comporta — o poste ao lado do carro "fica pra trás" quando o carro
+    // anda para a frente). Mesma convenção de sinal de `displace.xml`.
+    float2 uv = AcScreenNorm(coord) - float2(cameraX, cameraY) * (float2(1.0) / max(acLayerSize, float2(1.0))) * strength * (acLayerSize.x / max(screen.zw.x, 1.0)) * relativo;
+
+    float4 cor = fetch(uv);
+
+    /*
+     * DESFOQUE EMBUTIDO — barato de propósito, ver a nota do cabeçalho.
+     *
+     * O raio cresce com a DISTÂNCIA do plano de foco (`relativo`, o mesmo
+     * termo que já move a paralaxe): perto do foco, quase nada; longe dele,
+     * o raio cheio. Um círculo de 8 amostras não tem a forma de diafragma
+     * do "Desfoque de lente" — é uma média simples —, mas custa um passe só
+     * e já resolve "desfoca o fundo" sem precisar empilhar outro efeito.
+     */
+    if (blurStrength > 0.0) {
+        /*
+         * `relativo` é uma DIFERENÇA DE PROFUNDIDADE NORMALIZADA (0..1), não
+         * uma distância física — na prática ela raramente passa de ~0,3 a
+         * ~0,5 mesmo entre o assunto e o fundo bem separados. Multiplicar
+         * `blurStrength` direto por `abs(relativo)` (como era antes) fazia o
+         * slider no MÁXIMO (20 px) só chegar perto de 20 px numa separação
+         * de profundidade EXTREMA — no caso comum, o raio de verdade ficava
+         * em 3-6 px, imperceptível. `FAIXA_DE_QUEDA` é a separação que já
+         * conta como "totalmente fora de foco": a partir dali o raio é o
+         * valor CHEIO do slider, e o slider passa a significar o que o
+         * rótulo promete.
+         */
+        const float FAIXA_DE_QUEDA = 0.3;
+        float queda = clamp(abs(relativo) / FAIXA_DE_QUEDA, 0.0, 1.0);
+        float raio = blurStrength * queda;
+        if (raio > 0.2) {
+            const int AMOSTRAS = 8;
+            // Cor pré-multiplicada por alfa ao somar, e dividida de volta no
+            // fim — mesma regra de `lens-blur.xml`: um pixel transparente
+            // não tem cor que signifique nada, e somar sem isso puxaria a
+            // borda para preto.
+            half3 soma = cor.rgb * cor.a;
+            float peso = cor.a;
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < AMOSTRAS)) break; 
+                float angulo = (6.28318530718 / float(AMOSTRAS)) * float(i);
+                float2 passo = float2(cos(angulo), sin(angulo)) * raio * (acLayerSize.x / max(screen.zw.x, 1.0)) * (float2(1.0) / max(acLayerSize, float2(1.0)));
+                float4 amostra = fetch(uv + passo);
+                soma += amostra.rgb * amostra.a;
+                peso += amostra.a;
+            }
+            cor = float4(soma / max(peso, 1e-4), peso / float(AMOSTRAS + 1));
+        }
+    }
+
+    // Névoa: proporcional ao INVERSO da profundidade — o que está mais longe
+    // (profundidade baixa) pega mais névoa, como neblina de verdade.
+    if (fogAmount > 0.0) {
+        float neblina = clamp(fogAmount * (1.0 - profundidade), 0.0, 1.0);
+        cor.rgb = mix(cor.rgb, fogColor.rgb, neblina);
+    }
+
+    return cor;
+}
+
+    

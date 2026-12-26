@@ -1,0 +1,38 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float time;
+uniform float speed;
+uniform float strength;
+uniform float textureScale;
+uniform float blend;
+float3 deform(float2 p,float t){ t*=2.0; p+=0.5*sin(t*float2(1.1,1.3)+float2(0.0,0.5)); float a=atan(p.y,p.x),r=length(p),s=max(r*(1.0+0.5*cos(t*1.7)),0.002); float2 uv=0.1*t+0.05*p.yx+0.05*float2(cos(t+a*2.0),sin(t+a*2.0))/s; return image.eval((fract(0.5*uv)) * screen.zw + screen.xy).rgb; }
+half4 main(float2 coord){ float2 q=AcScreenNorm(coord), p=(-1.0+2.0*q)*textureScale; half3 col=float3(0.0); for(int i=0;i<16;i++) col+=deform(p,time*speed+float(i)*0.0035*strength); col/=16.0; col=pow(max(col,float3(0.0)),float3(0.6,0.7,0.8)); float4 src=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy); return float4(mix(src.rgb,col,blend),src.a); }

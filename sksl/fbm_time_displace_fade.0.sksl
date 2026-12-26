@@ -1,0 +1,78 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float time;
+uniform float timeDiv;
+uniform float timeScale;
+uniform float fbmScale;
+uniform float dispClamp;
+uniform float fadeBias;
+float random(float2 _st){
+return fract(sin(dot(_st.xy, float2(12.9898,78.233))) * 43758.5453123);
+}
+float noise2d(float2 _st){
+float2 i = floor(_st);
+float2 f = fract(_st);
+float a = random(i);
+float b = random(i + float2(1.0, 0.0));
+float c = random(i + float2(0.0, 1.0));
+float d = random(i + float2(1.0, 1.0));
+float2 u = f * f * (3.0 - 2.0 * f);
+return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+}
+float fbm(float2 _st){
+float v = 0.0;
+float a = 0.5;
+float2 shift = float2(100.0);
+float2x2 rot = float2x2(cos(0.5), sin(0.5), -sin(0.5), cos(0.50));
+for (int i = 0; i < 5; ++i) {
+v += a * noise2d(_st);
+_st = rot * _st * 2.0 + shift;
+a *= 0.5;
+}
+return v;
+}
+float workingPow3(float x){ return x * x * x; }
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float2 fragCoord = AcScreenNorm(coord) * res;
+float2 uv = fragCoord / res;
+float modifiedTime = workingPow3(fract(time / max(timeDiv, 0.0001)) - 0.5) * 4.0;
+float timeB = time / max(timeScale, 0.0001);
+(void)timeB;
+float verticalDisp   = clamp(fbm(fragCoord / fbmScale)    * modifiedTime, -1.0, 1.0) / max(dispClamp, 0.0001);
+float horizontalDisp = clamp(fbm(fragCoord.yx / fbmScale) * modifiedTime, -1.0, 1.0) / max(dispClamp, 0.0001);
+float2 offsetCoords = uv - float2(horizontalDisp, verticalDisp);
+float4 tex = image.eval((offsetCoords) * screen.zw + screen.xy);
+float mask = clamp(tex.a * (1.0 - (abs(modifiedTime) * 2.0 + fbm(uv * 3.0))) * fadeBias, 0.0, 1.0);
+half3 outRGB = mix(float3(0.0), tex.rgb, mask);
+return float4(outRGB, 1.0);
+}

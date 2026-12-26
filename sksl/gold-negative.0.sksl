@@ -1,0 +1,66 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float contrast;
+uniform float brightness;
+uniform float blackPoint;
+uniform float whitePoint;
+uniform float sharpness;
+uniform float grainAmount;
+float hash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 inverted = float3(1.0) - src.rgb;
+float lum = dot(inverted, float3(0.299, 0.587, 0.114));
+float str = 0.0015;
+float lumTL = dot(float3(1.0) - image.eval((uv + float2(-str,  str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumTM = dot(float3(1.0) - image.eval((uv + float2( 0.0,  str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumTR = dot(float3(1.0) - image.eval((uv + float2( str,  str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumML = dot(float3(1.0) - image.eval((uv + float2(-str,  0.0)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumMR = dot(float3(1.0) - image.eval((uv + float2( str,  0.0)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumBL = dot(float3(1.0) - image.eval((uv + float2(-str, -str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumBM = dot(float3(1.0) - image.eval((uv + float2( 0.0, -str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float lumBR = dot(float3(1.0) - image.eval((uv + float2( str, -str)) * screen.zw + screen.xy).rgb, float3(0.299, 0.587, 0.114));
+float blurred = (lumTL + lumTM + lumTR + lumML + lumMR + lumBL + lumBM + lumBR) / 8.0;
+lum = lum + (lum - blurred) * sharpness;
+lum += brightness;
+lum = (lum - 0.5) * contrast + 0.5;
+lum = (lum - blackPoint) / max(whitePoint - blackPoint, 0.001);
+lum = clamp(lum, 0.0, 1.0);
+float grain = (hash(uv * acScreenSize + fract(amTime * 100.0)) - 0.5) * grainAmount;
+lum = clamp(lum + grain, 0.0, 1.0);
+return float4(float3(lum), src.a);
+}

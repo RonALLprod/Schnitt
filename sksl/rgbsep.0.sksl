@@ -1,0 +1,82 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float angle;
+uniform float centerChannel;
+uniform float mode;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        half4 main(float2 coord) {
+            float rad = angle * 0.0174533;
+            float adjStrength = strength / 8.0;
+            float2 offset = float2(cos(rad)*adjStrength,-sin(rad)*adjStrength);
+            float2 sampleLow = (float3(AcLayerNorm(coord) - offset, 1.0) * acLayerToScreen).xy;
+            float2 sampleHigh = (float3(AcLayerNorm(coord) + offset, 1.0) * acLayerToScreen).xy;
+            float4 colorLow = image.eval((sampleLow) * screen.zw + screen.xy);
+            float4 colorHigh = image.eval((sampleHigh) * screen.zw + screen.xy);
+            float4 colorMid = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            half4 outColor;
+            if( centerChannel==0 ) {
+                outColor = float4(colorMid.r,colorLow.g,colorHigh.b,1.0);
+            } else if( centerChannel==1 ) {
+                outColor = float4(colorLow.r,colorMid.g,colorHigh.b,1.0);
+            } else {
+                outColor = float4(colorLow.r,colorHigh.g,colorMid.b,1.0);
+            }
+            if( mode==0 ) {
+                return outColor * colorMid.a;
+            } else if( mode==1 ) {
+                half4 r = float4(outColor.r, 0.0, 0.0, outColor.r);
+                half4 g = float4(0.0, outColor.g, 0.0, outColor.g);
+                half4 b = float4(0.0, 0.0, outColor.b, outColor.b);
+                half4 m = (r + g + b) / 3.;
+                half4 c = float4(0.0,0.0,0.0,0.0);
+                half4 l = float4(dot(luminanceWeighting * colorMid.rgb, float3(1.0)));
+                //c = colorMid + (c*(1.0-colorMid.a));
+                c = m + (c*(1.0-m.a));
+                c = l + (c*(1.0-l.a));
+                //c = (colorMid + m)/2.;
+                //c = r + (c*(1.0-r.a));
+                //c = g + (c*(1.0-g.a));
+                //c = b + (c*(1.0-b.a));
+                return c;
+            } else if( mode==2 ) {
+                return float4(outColor.rgb,colorMid.a);
+            } else {
+                return outColor*((colorLow.a + colorMid.a + colorHigh.a)/3.);
+            }
+
+        }
+
+    

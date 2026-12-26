@@ -1,0 +1,153 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float maskShape;
+uniform float maskPos;
+uniform float maskWidth;
+uniform float maskSoft;
+uniform float maskAngle;
+uniform float invert;
+uniform float clothAmp;
+uniform float clothFreq;
+uniform float clothSpeed;
+uniform float wind;
+uniform float hang;
+uniform float turbulence;
+uniform float foldAmt;
+uniform float foldSharp;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. Both the mask and the cloth field are measured layer
+// space, so the whole thing is welded to the layer.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Signed distance to the slice boundary: negative inside. Returning a distance
+// rather than a 0..1 coverage is what lets the edge softness be a real width
+// layer units instead of an arbitrary curve.
+float maskSd(float2 lp){
+float hw = maskWidth * 0.5;
+if (maskShape <= 0){
+return abs(lp.y - maskPos) - hw;
+} else if (maskShape <= 1){
+return abs(lp.x - maskPos) - hw;
+} else if (maskShape <= 2){
+float2 d = lp - float2(0.5);
+return abs(length(d) - maskPos * 0.7) - hw;
+} else if (maskShape <= 3){
+float ra = radians(maskAngle);
+float2  ax = float2(cos(ra), sin(ra));
+return abs(dot(lp - float2(0.5), ax) - (maskPos - 0.5)) - hw;
+} else if (maskShape <= 4){
+float pos = fract(maskPos + amTime * 0.15);
+return abs(lp.y - pos) - hw;
+}
+float2 d = lp - float2(0.5);
+return length(d) - maskPos * 0.7 - hw;
+}
+
+// The cloth field. Three sine terms at different frequencies and phases give a
+// surface that reads as fabric rather than as a single travelling wave; the
+// hang term makes the displacement grow down the layer, which is what a hanging
+// cloth actually does.
+float2 clothDisp(float2 lp){
+float t = amTime * clothSpeed;
+float w1 = sin((lp.x * clothFreq + t) * 6.2831853);
+float w2 = sin((lp.x * clothFreq * 2.3 - t * 1.4 + 1.7) * 6.2831853);
+float w3 = sin((lp.y * clothFreq * 0.7 + t * 0.8) * 6.2831853);
+float w  = w1 * 0.60 + w2 * 0.30 * wind + w3 * 0.20 * (1.0 - abs(wind));
+float dn = mix(1.0, clamp(lp.y, 0.0, 1.0), clamp(hang, 0.0, 1.0));
+float2  d  = float2(w * dn, w2 * dn * 0.25);
+if (turbulence > 0.001){
+float n1 = vnoise(lp * 5.0 + float2(t * 0.9, t * 0.5));
+float n2 = vnoise(lp * 5.0 + float2(-t * 0.6, t * 0.8) + 7.1);
+d += (float2(n1, n2) - 0.5) * turbulence * 0.06;
+}
+return d * clothAmp;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float2 cd = clothDisp(lp);
+
+// The mask boundary is evaluated at a cloth-displaced position, so the edge
+// itself ripples. This is the difference between a slice and a cloth mask.
+float sd = maskSd(lp + cd * 0.70);
+float m  = 1.0 - smoothstep(-max(maskSoft, 0.002), max(maskSoft, 0.002), sd);
+if (invert > 0.5) m = 1.0 - m;
+
+// ---- the warp itself ----------------------------------------------------
+float2 wpos = lp + cd;
+half4 got  = fetchL(wpos);
+float ga  = max(got.a, 1.0e-4);
+half3 gc   = got.rgb / ga;
+
+// ---- fold shading -------------------------------------------------------
+// cos() of the cloth phase is the surface slope, so its positive lobe is
+// exactly the side of each fold that faces the light.
+float fold = 1.0;
+if (foldAmt > 0.001){
+float fp = (lp.x * clothFreq + amTime * clothSpeed) * 6.2831853;
+float sl = cos(fp) * 0.5 + 0.5;
+fold = mix(1.0, 0.48 + 1.05 * pow(max(sl, 0.0), mix(11.0, 2.0, clamp(foldSharp, 0.0, 1.0))), clamp(foldAmt, 0.0, 1.0));
+}
+
+half3 v = mix(sc, gc, m);
+v *= mix(1.0, fold, foldAmt * m);
+
+v = sat3v(v);
+half3  col = mix(sc, v, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

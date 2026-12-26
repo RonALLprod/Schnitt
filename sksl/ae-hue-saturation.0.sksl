@@ -1,0 +1,176 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float masterHue;
+uniform float masterSaturation;
+uniform float masterLightness;
+uniform float colorize;
+uniform float colorizeHue;
+uniform float colorizeSaturation;
+uniform float colorizeLightness;
+uniform float redsHue;
+uniform float redsSaturation;
+uniform float redsLightness;
+uniform float redsRange0;
+uniform float redsRange1;
+uniform float redsRange2;
+uniform float redsRange3;
+uniform float yellowsHue;
+uniform float yellowsSaturation;
+uniform float yellowsLightness;
+uniform float yellowsRange0;
+uniform float yellowsRange1;
+uniform float yellowsRange2;
+uniform float yellowsRange3;
+uniform float greensHue;
+uniform float greensSaturation;
+uniform float greensLightness;
+uniform float greensRange0;
+uniform float greensRange1;
+uniform float greensRange2;
+uniform float greensRange3;
+uniform float cyansHue;
+uniform float cyansSaturation;
+uniform float cyansLightness;
+uniform float cyansRange0;
+uniform float cyansRange1;
+uniform float cyansRange2;
+uniform float cyansRange3;
+uniform float bluesHue;
+uniform float bluesSaturation;
+uniform float bluesLightness;
+uniform float bluesRange0;
+uniform float bluesRange1;
+uniform float bluesRange2;
+uniform float bluesRange3;
+uniform float magentasHue;
+uniform float magentasSaturation;
+uniform float magentasLightness;
+uniform float magentasRange0;
+uniform float magentasRange1;
+uniform float magentasRange2;
+uniform float magentasRange3;
+
+// ---- o fator da saturação para cada valor inteiro de −100 a 100, em 1/256 (medido; tools/huesat/benchmark/tabela.py) ----
+const float FATOR[201] = float[201](0.0, 3.0, 6.0, 8.0, 11.0, 13.0, 16.0, 18.0, 21.0, 24.0, 26.0, 29.0, 31.0, 34.0, 36.0, 39.0, 41.0, 44.0, 47.0, 49.0, 52.0, 54.0, 57.0, 59.0, 62.0, 64.0, 67.0, 70.0, 72.0, 75.0, 77.0, 80.0, 82.0, 85.0, 88.0, 90.0, 93.0, 95.0, 98.0, 100.0, 103.0, 105.0, 108.0, 111.0, 113.0, 116.0, 118.0, 121.0, 123.0, 126.0, 128.0, 131.0, 134.0, 136.0, 139.0, 141.0, 144.0, 146.0, 149.0, 152.0, 154.0, 157.0, 159.0, 162.0, 164.0, 167.0, 169.0, 172.0, 175.0, 177.0, 180.0, 182.0, 185.0, 187.0, 190.0, 192.0, 195.0, 198.0, 200.0, 203.0, 205.0, 208.0, 210.0, 213.0, 216.0, 218.0, 221.0, 223.0, 226.0, 228.0, 231.0, 233.0, 236.0, 239.0, 241.0, 244.0, 246.0, 249.0, 251.0, 254.0, 256.0, 258.0, 261.0, 263.0, 266.0, 268.0, 272.0, 274.0, 277.0, 280.0, 283.0, 286.0, 290.0, 294.0, 296.0, 300.0, 303.0, 307.0, 310.0, 315.0, 318.0, 323.0, 326.0, 331.0, 334.0, 340.0, 345.0, 349.0, 354.0, 358.0, 364.0, 368.0, 375.0, 379.0, 386.0, 390.0, 398.0, 402.0, 410.0, 418.0, 423.0, 432.0, 438.0, 447.0, 453.0, 462.0, 469.0, 480.0, 487.0, 498.0, 510.0, 518.0, 530.0, 539.0, 553.0, 562.0, 577.0, 588.0, 604.0, 615.0, 633.0, 646.0, 666.0, 687.0, 701.0, 725.0, 741.0, 768.0, 786.0, 816.0, 836.0, 870.0, 894.0, 932.0, 960.0, 1004.0, 1052.0, 1088.0, 1145.0, 1186.0, 1255.0, 1305.0, 1388.0, 1450.0, 1554.0, 1632.0, 1764.0, 1865.0, 2040.0, 2251.0, 2417.0, 2720.0, 2967.0, 3435.0, 3840.0, 4662.0, 5440.0, 7253.0, 9325.0, 16320.0, 65280.0);
+
+float fator(float v) {
+    float x = clamp(v + 100.0, 0.0, 200.0);
+    int i = amMinI(int(floor(x)), 199);
+    return mix(FATOR[i], FATOR[i + 1], x - float(i)) / 256.0;
+}
+
+/** RGB -> (matiz em voltas, saturação, luminosidade), HSL. */
+float3 paraHsl(half3 c) {
+    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
+    float l = 0.5 * (mx + mn);
+    if (d <= 0.0) return float3(0.0, 0.0, l);
+    float s = d / (l <= 0.5 ? max(mx + mn, 1e-9) : max(2.0 - mx - mn, 1e-9));
+    float h = mx == c.r ? mod((c.g - c.b) / d, 6.0) : (mx == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0);
+    return float3(h / 6.0, s, l);
+}
+
+float canalDoHsl(float p, float q, float t) {
+    t = fract(t);
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
+
+float3 deHsl(half3 hsl) {
+    float q = hsl.z <= 0.5 ? hsl.z * (1.0 + hsl.y) : hsl.z + hsl.y - hsl.z * hsl.y;
+    float p = 2.0 * hsl.z - q;
+    return float3(canalDoHsl(p, q, hsl.x + 1.0 / 3.0), canalDoHsl(p, q, hsl.x), canalDoHsl(p, q, hsl.x - 1.0 / 3.0));
+}
+
+/** Lightness (medido): para cima mistura com branco; para baixo, com preto. `v` em −1..1. */
+float3 clarear(half3 c, float v) {
+    return v >= 0.0 ? c + (1.0 - c) * v : c * (1.0 + v);
+}
+
+/** Um ponto da faixa em graus de verdade: no matiz inteiro de lá (1536 por volta) ele cai em round(g · 1540 / 360). */
+float ponto(float g) {
+    return floor(g * 1540.0 / 360.0 + 0.5) * 360.0 / 1536.0;
+}
+
+/** O peso da faixa (início da rampa, início do miolo, fim do miolo, fim da rampa) no matiz `hg`, em graus. */
+float peso(float hg, half4 faixa) {
+    float a = ponto(faixa.x);
+    float x = mod(hg - a, 360.0);
+    float b = mod(ponto(faixa.y) - a, 360.0), c = mod(ponto(faixa.z) - a, 360.0), d = mod(ponto(faixa.w) - a, 360.0);
+    if (x >= d) return 0.0;
+    if (x < b) return clamp(x / max(b, 1e-6), 0.0, 1.0);
+    if (x > c) return clamp((d - x) / max(d - c, 1e-6), 0.0, 1.0);
+    return 1.0;
+}
+
+/** Soma o ajuste de uma cor: (matiz em voltas, luminosidade em −1..1, saturação em fator − 1). */
+void somar(float hg, half4 faixa, half3 hsl, inout half3 soma) {
+    if (hsl == float3(0.0)) return;
+    float w = peso(hg, faixa);
+    soma += w * float3(hsl.x / 360.0, hsl.z / 100.0, fator(hsl.y) - 1.0);
+}
+
+half4 main(float2 coord) {
+    float4 cor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 c = cor.rgb;
+    if (colorize > 0.5) {
+        float l = paraHsl(clarear(c, colorizeLightness / 100.0)).z;
+        return float4(deHsl(float3(colorizeHue / 360.0, clamp(colorizeSaturation / 100.0, 0.0, 1.0), l)), cor.a);
+        return half4(0.0);
+    }
+    // as seis cores, antes do master: pesam pela faixa do matiz do pixel de entrada (cinza não entra)
+    half3 hsl0 = paraHsl(c);
+    if (hsl0.y > 0.0) {
+        float hg = hsl0.x * 360.0;
+        half3 soma = float3(0.0);
+        somar(hg, float4(redsRange0, redsRange1, redsRange2, redsRange3), float3(redsHue, redsSaturation, redsLightness), soma);
+        somar(hg, float4(yellowsRange0, yellowsRange1, yellowsRange2, yellowsRange3), float3(yellowsHue, yellowsSaturation, yellowsLightness), soma);
+        somar(hg, float4(greensRange0, greensRange1, greensRange2, greensRange3), float3(greensHue, greensSaturation, greensLightness), soma);
+        somar(hg, float4(cyansRange0, cyansRange1, cyansRange2, cyansRange3), float3(cyansHue, cyansSaturation, cyansLightness), soma);
+        somar(hg, float4(bluesRange0, bluesRange1, bluesRange2, bluesRange3), float3(bluesHue, bluesSaturation, bluesLightness), soma);
+        somar(hg, float4(magentasRange0, magentasRange1, magentasRange2, magentasRange3), float3(magentasHue, magentasSaturation, magentasLightness), soma);
+        if (soma != float3(0.0)) {
+            float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+            // luminosidade por cor: até o maior canal (para cima) ou até o menor (para baixo)
+            c = soma.y >= 0.0 ? c + (mx - c) * soma.y : c - (c - mn) * (-soma.y);
+            half3 h = paraHsl(c);
+            c = deHsl(float3(h.x + soma.x, clamp(h.y * max(1.0 + soma.z, 0.0), 0.0, 1.0), h.z));
+        }
+    }
+    half3 h = paraHsl(clarear(c, masterLightness / 100.0));
+    return float4(clamp(deHsl(float3(h.x + masterHue / 360.0, clamp(h.y * fator(masterSaturation), 0.0, 1.0), h.z)), 0.0, 1.0), cor.a);
+}

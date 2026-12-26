@@ -1,0 +1,97 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float hotSphereSize;
+uniform float hotGlowDistance;
+uniform float hotPerturb;
+uniform float hotDisplacement;
+uniform float4 hotPlanetColor;
+uniform float hotEvolution;
+uniform float hotAnimate;
+uniform float hotSpeed;
+uniform float hotWindScale;
+uniform float hotStepSize;
+uniform float hotRaySteps;
+uniform float hotFractalIterations;
+uniform float hotBrightness;
+uniform float hotFade;
+uniform float hotGlow;
+uniform float gmMix;
+uniform float gmClip;
+const float steps=110.;
+const int iterations=13;
+const float fractparam=.7;
+const float3 offset=float3(1.5,2.,-1.5);
+float wind(float3 p) {
+float d=max(0.,hotGlowDistance-max(0.,length(p)-hotSphereSize)/hotSphereSize)/hotGlowDistance;
+float x=max(0.2,p.x*2.);
+p.y*=1.+max(0.,-p.x-hotSphereSize*.25)*1.5;
+p-=d*normalize(p)*hotPerturb;
+p+=float3((hotEvolution + ((hotAnimate > 0.5) ? amTime * hotSpeed : 0.0))*hotWindScale,0.,0.);
+p=abs(fract((p+offset)*.1)-.5);
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < iterations)) break;  if(i >= hotFractalIterations) break;
+p=abs(p)/dot(p,p)-fractparam;
+}
+return length(p)*(1.+d*hotGlow*x)+d*hotGlow*x;
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 uv = fragCoord.xy / float3(acScreenSize, 1.0).xy-.5;
+float3 dir=float3(uv,1.);
+dir.x*=float3(acScreenSize, 1.0).x/float3(acScreenSize, 1.0).y;
+float3 from=float3(0.,0.,-2.+image.eval((uv*.5+(hotEvolution + ((hotAnimate > 0.5) ? amTime * hotSpeed : 0.0))) * screen.zw + screen.xy).x*hotStepSize);
+float v=0., l=-0.0001, t=(hotEvolution + ((hotAnimate > 0.5) ? amTime * hotSpeed : 0.0))*hotWindScale*.2;
+for (int __i0 = 0; __i0 < 512; __i0++) { float r = (10.) + (1.0) * float(__i0); if (!(r < steps)) break;  if(r >= hotRaySteps) break;
+float3 p=from+r*dir*hotStepSize;
+float tx=image.eval((uv*.2+float2(t,0.)) * screen.zw + screen.xy).x*hotDisplacement;
+if (length(p)-hotSphereSize-tx>0.)
+v+=min(50.,wind(p))*max(0.,1.-r*hotFade);
+else if (l<0.)
+l=pow(max(.53,dot(normalize(p),normalize(float3(-1.,.5,-0.3)))),4.)
+*(.5+image.eval((uv*float2(2.,1.)*(1.+p.z*.5)+float2(tx+t*.5,0.)) * screen.zw + screen.xy).x*2.);
+}
+v/=max(hotRaySteps,1.0); v*=hotBrightness;
+half3 col=float3(v*1.25,v*v,v*v*v)+l*hotPlanetColor.rgb;
+col*=1.-length(pow(abs(uv),float2(5.)))*14.;
+fragColor = float4(col,1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcScreenNorm(coord)*acScreenSize);
+float4 gmSource=image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

@@ -1,0 +1,183 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float3 position;
+uniform float2 stretch;
+uniform float depth;
+uniform float scale;
+uniform float MAX_ITER;
+uniform float inton;
+uniform float4 interiorColor;
+uniform float interiorBlend;
+uniform float4 fadeColor;
+uniform float fadeBlend;
+float4x4 rotationAxisAngle( half3 v, float angle )
+{
+float s = sin( angle );
+float c = cos( angle );
+float ic = 1.0 - c;
+return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+0.0,                0.0,                0.0,                1.0 );
+}
+float4x4 __amVertex_rotateAndOrient() {
+    float4x4 rotateAndOrient;
+half3 r = rotate * 0.0174533;
+float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+    rotateAndOrient = orient * rz * rx * ry;
+    return rotateAndOrient;
+}
+
+float sdBox( half3 p, half3 b )
+{
+half3 d = abs(p) - b;
+return length(max(d,0.0))
++ min(max(d.x,max(d.y,d.z)),0.0);
+}
+float2x2 rot(float a) {
+float c = cos(a);
+float s = sin(a);
+return float2x2(
+c, -s,
+s, c
+);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float2 sdExtrude( half3 p, half3 r, half3 rd ) {
+float2 st = (((p.xy/r.xy)*float2(1.,1.))+1.)/2.;
+float4 texColor = image.eval((l2s(st)) * screen.zw + screen.xy);
+half4 blurColor = float4(1.,1.,1.,texColor.a);
+float t = max(clamp(blurColor.a*1.5, 0.0, 1.0),texColor.a);
+float z = ((p.z/r.z) + 1.)/2.;
+float maxdim = length(r);
+float td = (1.-t) * (maxdim*2.*(1.0))/MAX_ITER;
+return float2( max(td,sdBox(p,r*float3(2.,2.,1.))), z);
+}
+float2 dist(half3 p, half3 rd) {
+p = p-(position/100.);
+p = (float4(p,1.) * __amVertex_rotateAndOrient()).xyz;
+return sdExtrude(p,float3((stretch.x*0.5*acLayerSize.x/max(acLayerSize.x,acLayerSize.y) ),(stretch.y*0.5*acLayerSize.y/max(acLayerSize.x,acLayerSize.y) ),depth),rd);
+}
+float2 march(half3 ro, half3 rd) {
+float d = 0.0;
+float dz = -1.0;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(MAX_ITER))) break; 
+half3 p = ro + rd*d;
+float2 dinf = dist(p,rd);
+float dd = dinf.x;
+d += dd;
+if( dd < 0.0000001 || d > 10000.0 ) {
+dz = dinf.y;
+break;
+}
+}
+return float2(d,dz);
+}
+
+float4x4 vecToVec( half3 from, half3 to ) {
+half3 w = cross(normalize(from),normalize(to));
+half3 axis = normalize(w);
+float angle = asin(length(w));
+return rotationAxisAngle(axis,angle);
+}
+float3 calcNormal(half3 p, half3 rd) {
+float d = dist(p,rd).x;
+float2 e = float2(0.01,0.);
+return normalize(d - float3(
+dist(p-e.xyy,rd).x,
+dist(p-e.yxy,rd).x,
+dist(p-e.yyx,rd).x));
+}
+float4 applyShading(half4 texColor, half3 p, half3 n, float d ) {
+half4 result = float4(0.);
+float a = smoothstep(30.0,9.,d);
+a *= smoothstep(0.3,0.2,n.z);
+result = texColor * a;
+return result;
+}
+half4 main(float2 coord) {
+float2 st = AcLayerNorm(coord);
+st -= 0.5;
+if( acLayerSize.x < acLayerSize.y ) {
+st.x *= acLayerSize.x/acLayerSize.y;
+} else {
+st.y *= acLayerSize.y/acLayerSize.x;
+}
+st /= scale;
+st /= 6.0;
+half3 ro = float3(0., 1., -1.);
+half3 rd = normalize(float3(st, 1.));
+float2 dinf = march(ro,rd);
+float d = dinf.x;
+float dz = dinf.y;
+half3 p = ro + rd * d;
+half3 n = calcNormal(p,rd);
+half3 nn = n;
+float4 localCoord = float4(p-(position/100.), 1.);
+n = (float4(n,0.) * __amVertex_rotateAndOrient()).xyz;
+localCoord *= __amVertex_rotateAndOrient();
+float4 pp = localCoord;
+half4 qq = pp * (vecToVec(n,pp.xyz*float3(0.,1.,0.)));
+pp /= float4((stretch.x*0.5*acLayerSize.x/max(acLayerSize.x,acLayerSize.y) ),(stretch.y*0.5*acLayerSize.y/max(acLayerSize.x,acLayerSize.y) ),depth,1.);
+float2 texCoord;
+float a;
+texCoord = (pp.xy+1.)/2.;
+a = (stretch.x*0.5*acLayerSize.x/max(acLayerSize.x,acLayerSize.y) )<0.0105 || (stretch.y*0.5*acLayerSize.y/max(acLayerSize.x,acLayerSize.y) )<0.0105 ? 0.0 : 1.0;
+float2 tc = l2s(texCoord);
+float4 baseColor = image.eval((tc) * screen.zw + screen.xy);
+float4 blurColor = image.eval((tc) * screen.zw + screen.xy);
+half4 texColor;
+if( blurColor.a > baseColor.a && blurColor.a > 0.25 ) {
+texColor = blurColor / blurColor.a;
+} else if( baseColor.a > 0.25 ) {
+texColor = baseColor / baseColor.a;
+} else {
+texColor = baseColor;
+}
+if (inton > 0.5) {
+if( dz > 0.001 && dz < 0.999 ) {
+if( interiorBlend > 0.0 ) {
+texColor = mix(texColor,interiorColor*texColor.a,interiorBlend);
+}
+if( fadeBlend > 0.0 ) {
+texColor = mix(texColor,fadeColor*texColor.a,fadeBlend*dz);
+}
+}
+}
+return applyShading(texColor, p, nn, d) * a;
+}

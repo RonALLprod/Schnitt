@@ -1,0 +1,65 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float radius;
+uniform float threshold;
+uniform float protectShadows;
+uniform float protectHighlights;
+uniform float alpha;
+float getLuma(half3 color) {
+return dot(color, float3(0.299, 0.587, 0.114));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 originalColor = image.eval((uv) * screen.zw + screen.xy);
+float2 texelSize = float2(radius) / acScreenSize;
+float3 top = image.eval((uv + float2(0.0, -texelSize.y)) * screen.zw + screen.xy).rgb;
+float3 bottom = image.eval((uv + float2(0.0, texelSize.y)) * screen.zw + screen.xy).rgb;
+float3 left = image.eval((uv + float2(-texelSize.x, 0.0)) * screen.zw + screen.xy).rgb;
+float3 right = image.eval((uv + float2(texelSize.x, 0.0)) * screen.zw + screen.xy).rgb;
+half3 blur = (top + bottom + left + right) * 0.25;
+half3 diff = originalColor.rgb - blur;
+float diffLuma = abs(getLuma(diff));
+float threshMask = smoothstep(threshold, threshold + 0.02, diffLuma);
+half3 sharpened = originalColor.rgb + (diff * amount * threshMask);
+float origLuma = getLuma(originalColor.rgb);
+float protection = 1.0;
+if (protectShadows > 0.5) {
+protection *= smoothstep(0.0, 0.2, origLuma);
+}
+if (protectHighlights > 0.5) {
+protection *= smoothstep(1.0, 0.8, origLuma);
+}
+half3 finalRgb = mix(originalColor.rgb, sharpened, protection);
+half4 finalColor = float4(clamp(finalRgb, 0.0, 1.0), originalColor.a);
+return mix(originalColor, finalColor, alpha);
+}

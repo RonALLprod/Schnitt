@@ -1,0 +1,128 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 offs;
+uniform float2 parr;
+uniform float mag;
+uniform float scale;
+uniform float intensity;
+uniform float offsx;
+uniform float offsy;
+uniform float parrx;
+uniform float parry;
+uniform float screenSpace;
+uniform float octaves;
+uniform float defringe;
+
+
+
+        float random (float2 st) {
+            return fract(sin(dot(st.xy,
+                                 float2(12.9898,78.233)))*
+                43758.5453123);
+        }
+
+        // Based on Morgan McGuire @morgan3d
+        // https://www.shadertoy.com/view/4dS3Wd
+        float noise (float2 st) {
+            float2 i = floor(st);
+            float2 f = fract(st);
+
+            // Four corners 2D of a tile
+            float a = random(i);
+            float b = random(i + float2(1.0, 0.0));
+            float c = random(i + float2(0.0, 1.0));
+            float d = random(i + float2(1.0, 1.0));
+
+            float2 u = f * f * (3.0 - 2.0 * f);
+
+            return mix(a, b, u.x) +
+                    (c - a)* u.y * (1.0 - u.x) +
+                    (d - b) * u.x * u.y;
+        }
+
+        float fbm (float2 st, float2 parallax, int octaveCount, float intens) {
+            // Initial values
+            float value = 0.;
+            float amplitude = 0.5;
+            float frequency = 0.;
+            //
+            // Loop of octaves
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < octaveCount)) break; 
+                value += amplitude * noise(st);
+                st *= 2.0;
+                st += parallax;
+                amplitude *= intens;
+            }
+            return value;
+        }
+
+
+        half4 main(float2 coord) {
+
+            float2 st;
+            if (screenSpace > 0.5) {
+                st = AcScreenNorm(coord);
+                st.x *= acScreenSize.x/acScreenSize.y;
+            } else {
+                st = AcLayerNorm(coord);
+                st.x *= acLayerSize.x/acLayerSize.y;
+            }
+
+            st += offs/1000. * float2(-1.,1.); //float2(offsx,offsy);
+
+            float2 parallax = parr/200. * float2(-1.,1.); //float2(parrx, parry);
+
+            float dx = fbm( (st-float2(0.5,0.5))*3.0*scale+float2(0.5,0.5), parallax, int(octaves), intensity);
+            float dy = fbm( ((st+float2(25.3,12.9))-float2(0.5,0.5))*3.0*scale+float2(0.5,0.5), parallax, int(octaves), intensity);
+
+            float2 sample;
+            if (screenSpace > 0.5) {
+                sample = AcScreenNorm(coord);
+            } else {
+                sample = AcLayerNorm(coord);
+            }
+            sample = sample + float2(dx-0.5,dy-0.5) * mag;
+
+            if (screenSpace <= 0.5) {
+                sample = (float3(sample, 1.0) * acLayerToScreen).st;
+            }
+
+            float4 texColor = image.eval((sample) * screen.zw + screen.xy);
+
+            return texColor;
+
+            //half4 rcolor = mix(color1,color2,);
+            //rcolor *= texColor.a;
+            //return rcolor + texColor*(1.0-rcolor.a);
+        }
+
+    

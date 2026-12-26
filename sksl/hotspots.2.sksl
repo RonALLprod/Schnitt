@@ -1,0 +1,186 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader maskImg;
+uniform float2 maskImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float preset;
+uniform float mode;
+uniform float threshold;
+uniform float softness;
+uniform float blur;
+uniform float brightness;
+uniform float saturation;
+uniform float opacity;
+uniform float colorFromBlur;
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float addColorEnabled;
+uniform float4 addColor;
+uniform float addColorAmount;
+uniform float addColorRadius;
+uniform float linearLuma;
+uniform float useMask;
+uniform float invertMask;
+uniform shader hBlur;
+float2 amCoord;
+
+
+// Rec.709 — os mesmos pesos de `extract.xml` e `luma-key.xml`.
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+
+// Treze leituras por passe, de -6 a +6. O sigma é de duas leituras, então as
+// pontas (±6) caem a três sigmas do centro — o mesmo corte de uma gaussiana de
+// verdade. O espaçamento entre leituras é o raio dividido por seis: cresce com
+// o desfoque, e por isso o custo por pixel é sempre o mesmo, de raio 1 a 100.
+// Espaçamento igual a meio sigma é denso o bastante para não deixar "pente".
+const int METADE = 6;
+
+struct Ajustes {
+    float limiar;
+    float suavidade;
+    float borrao;
+    float brilho;
+    float saturacao;
+};
+
+// As predefinições do documento de especificação. Personalizado (0) devolve os
+// controles como estão.
+Ajustes ajustes() {
+    if (preset == 1) return Ajustes(0.70, 0.10, 8.0, 1.0, 1.0);   // realces suaves
+    if (preset == 2) return Ajustes(0.85, 0.05, 3.0, 1.5, 1.1);   // realces fortes
+    if (preset == 3) return Ajustes(0.65, 0.15, 10.0, 1.2, 1.0);  // fonte de bloom
+    if (preset == 4) return Ajustes(0.90, 0.03, 2.0, 1.0, 1.0);   // só luz
+    return Ajustes(threshold, softness, blur, brightness, saturation);
+}
+
+// Pixels de uma composição de 1080 de lado curto. Ver o cabeçalho.
+float escalaDePixel() {
+    return min(acPreviewSize.x, acPreviewSize.y) / 1080.0;
+}
+
+// Cor pré-multiplicada -> cor reta. Sem a guarda, alfa 0 dividiria por zero e o
+// NaN viraria pixel preto ou branco aleatório, conforme o driver.
+float3 desmultiplicar(half4 cor) {
+    return cor.a > 0.0001 ? cor.rgb / cor.a : float3(0.0);
+}
+
+// sRGB -> luz linear, a curva exata (com o trecho reto perto do preto).
+float3 paraLinear(half3 cor) {
+    half3 baixo = cor / 12.92;
+    half3 alto = pow((max(cor, float3(0.0)) + 0.055) / 1.055, float3(2.4));
+    return mix(alto, baixo, step(cor, float3(0.04045)));
+}
+
+// Uma direção do borrão gaussiano separável. SAI pré-multiplicado: é a única
+// forma de o borrão não misturar a cor "escondida" de um pixel transparente com
+// a dos vizinhos. `deEntrada` diz que a textura ainda é cor reta (a camada
+// original) e precisa ser pré-multiplicada na leitura; os buffers intermediários
+// já são.
+
+float4 borrar_inputImg(float2 direcao, float raioPx, bool deEntrada) {
+    float2 passoUv = direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) * (raioPx / float(METADE));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float x = float(i);
+        float peso = exp(-0.125 * x * x);   // -x²/(2·σ²), com σ = 2
+        float4 leitura = image.eval((AcScreenNorm(amCoord) + passoUv * x) * screen.zw + screen.xy);
+        if (deEntrada) leitura.rgb *= leitura.a;
+        soma += leitura * peso;
+        pesos += peso;
+    }
+    return soma / pesos;
+}
+
+float4 borrar_hBlur(float2 direcao, float raioPx, bool deEntrada) {
+    float2 passoUv = direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) * (raioPx / float(METADE));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float x = float(i);
+        float peso = exp(-0.125 * x * x);   // -x²/(2·σ²), com σ = 2
+        float4 leitura = hBlur.eval((AcScreenNorm(amCoord) + passoUv * x) * screen.zw + screen.xy);
+        if (deEntrada) leitura.rgb *= leitura.a;
+        soma += leitura * peso;
+        pesos += peso;
+    }
+    return soma / pesos;
+}
+
+float4 borrar_hot(float2 direcao, float raioPx, bool deEntrada) {
+    float2 passoUv = direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) * (raioPx / float(METADE));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float x = float(i);
+        float peso = exp(-0.125 * x * x);   // -x²/(2·σ²), com σ = 2
+        float4 leitura = half4(0.0);
+        if (deEntrada) leitura.rgb *= leitura.a;
+        soma += leitura * peso;
+        pesos += peso;
+    }
+    return soma / pesos;
+}
+
+float4 borrar_glowH(float2 direcao, float raioPx, bool deEntrada) {
+    float2 passoUv = direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) * (raioPx / float(METADE));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-METADE) + (1) * __n0; if (!(i <= METADE)) break; 
+        float x = float(i);
+        float peso = exp(-0.125 * x * x);   // -x²/(2·σ²), com σ = 2
+        float4 leitura = half4(0.0);
+        if (deEntrada) leitura.rgb *= leitura.a;
+        soma += leitura * peso;
+        pesos += peso;
+    }
+    return soma / pesos;
+}
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    Ajustes aj = ajustes();
+    float escala = escalaDePixel();
+    float raioDeEntrada = aj.borrao * escala;
+    bool temBorrao = raioDeEntrada >= 0.5;
+
+    // ---------------------------------------------- 0 e 1: borrão da entrada
+    
+        if (!temBorrao) { return float4(0.0); return half4(0.0); }
+        return borrar_hBlur( float2(0.0, 1.0), raioDeEntrada, false);
+        return half4(0.0);
+    
+}

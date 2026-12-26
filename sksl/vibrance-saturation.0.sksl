@@ -1,0 +1,82 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float brightness;
+uniform float contrast;
+uniform float saturation;
+uniform float vib;
+uniform float hue;
+
+
+        half4 main(float2 coord) {
+            //float hue = 0.0;
+             float3x3 rgb2yuv = float3x3(
+                 0.299,     0.587,    0.114,
+                -0.14713,  -0.28886,  0.436,
+                 0.615,    -0.51499, -0.10001
+            );
+             float3x3 yuv2rgb = float3x3(
+                1.0,  0.0,      1.13983,
+                1.0, -0.39465, -0.58060,
+                1.0,  2.03211,  0.0
+            );
+            //float rad = hue * 0.0174533;
+            // float3x3 huemat = float3x3(
+            //    1.0,  0.0,       0.0,
+            //    0.0,  cos(rad),  sin(rad),
+            //    0.0,  -sin(rad), cos(rad)
+            //);
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+             half3 rgb = texColor.rgb;
+             float a = texColor.a;
+             float3 yuv = rgb * rgb2yuv;
+
+            //-- Vibrance 1 --
+            float origSat = min(1.0,length(yuv.yz)*2.5); //
+            float2 satUV = yuv.yz * vib;
+            yuv.yz = mix(satUV,yuv.yz,origSat);
+            //--------------
+
+            //-- Vibrance 2 --
+            //float origSat = min(1.0,length(yuv.yz)*2.5); //
+            //float2 satUV = yuv.yz * pow(origSat+1.0,vib);
+            //yuv.yz = mix(satUV,yuv.yz,origSat);
+            //--------------
+
+            yuv.yz = yuv.yz * (saturation+1.0);
+            //yuv = yuv * huemat;
+            //yuv.x = (yuv.x-0.5*a) * (contrast+1.0) + 0.5*a + brightness*a;
+            rgb = yuv * yuv2rgb;
+            //rgb = (rgb - 0.5) * (contrast+1.0) + 0.5 + brightness;
+            return float4(rgb,a);
+        }
+
+    

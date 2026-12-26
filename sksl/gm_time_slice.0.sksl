@@ -1,0 +1,153 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float sliceMode;
+uniform float slices;
+uniform float direction;
+uniform float offset;
+uniform float curve;
+uniform float bandScale;
+uniform float speed;
+uniform float stagger;
+uniform float seed;
+uniform float feather;
+uniform float blur;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The bands are cut from layer coordinates and every read
+// comes back through the layer transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 1.71, float2(127.1, 311.7))) * 43758.5453123); }
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  q   = float2((lp.x - 0.5) * asp, lp.y - 0.5);
+
+float ra   = radians(direction);
+float2  ax   = float2(cos(ra), sin(ra));
+float2  perp = float2(-ax.y, ax.x);
+
+float n  = max(slices, 2.0);
+float s  = dot(q, ax);
+float sf = (s + 1.0) * 0.5 * n;
+float si = floor(sf);
+float sfr = sf - si;
+
+// Feathering the band INDEX rather than blending two separate results: the
+// offset is a continuous function of the index, so a fractional index gives a
+// smooth cross-fade for free.
+float fe = clamp(feather, 0.0, 0.95);
+float edge = smoothstep(1.0 - max(fe, 0.001), 1.0, sfr);
+float sif  = mix(si, si + 1.0, edge * fe);
+float bc   = (sif + 0.5) / n * 2.0 - 1.0;
+
+float t   = amTime * speed;
+float acc = pow(clamp((sif + 0.5) / n, 0.0, 1.0), max(curve, 0.05));
+float off = acc * offset * 2.0
+          + (h21(float2(floor(si), floor(t * 3.0))) - 0.5) * stagger * 0.25
+          + t * 0.12;
+
+// ---- construction -------------------------------------------------------
+float2 qd = q;
+if (sliceMode <= 0){
+qd = q + perp * off;
+} else if (sliceMode <= 1){
+// Replace the slice coordinate with this band's own centre, so the picture is
+// sampled from one line and smeared across the band.
+qd = q + ax * (bc - s);
+} else if (sliceMode <= 2){
+// Reflect about the band centre - twice the displacement, opposite sign.
+qd = q + ax * ((bc - s) * 2.0);
+} else if (sliceMode <= 3){
+// Polar version: the bands are angular sectors and the offset is radial.
+float ang = atan(q.y, q.x);
+float af  = (ang / 6.2831853 + 0.5) * n;
+float ai  = floor(af);
+float accR = pow(clamp((ai + 0.5) / n, 0.0, 1.0), max(curve, 0.05));
+float offR = accR * offset * 2.0
+           + (h21(float2(ai, floor(t * 3.0)) + 5.0) - 0.5) * stagger * 0.25
+           + t * 0.12;
+qd = q * (1.0 + offR);
+} else if (sliceMode <= 4){
+// Scale each band around its own centre.
+float sc2 = 1.0 + (s - bc) * bandScale;
+qd = q + ax * (s * (sc2 - 1.0));
+} else {
+// Freeze Column - every band reads from the first one.
+float bc0 = 0.5 / n * 2.0 - 1.0;
+qd = q + ax * (bc0 - s);
+}
+
+float2 dpos = float2(qd.x / max(asp, 1.0e-3), qd.y) + float2(0.5);
+
+half3 c = strL(edgeFix(dpos));
+if (blur > 0.001){
+// A small perpendicular average inside the band: takes the hard edge off the
+// sampling without bleeding across band boundaries.
+float bw = blur * 0.014;
+c += strL(edgeFix(dpos + perp * bw));
+c += strL(edgeFix(dpos - perp * bw));
+c /= 3.0;
+}
+
+c = sat3v(c);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

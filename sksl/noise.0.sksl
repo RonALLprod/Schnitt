@@ -1,0 +1,81 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float feather;
+uniform float overshoot;
+uniform float mono;
+uniform float clampRange;
+uniform float freeze;
+uniform float extremes;
+uniform float offsetx;
+uniform float offsety;
+
+
+        float rand(float2 co)
+        {
+            float a = 719.310;
+            float b = 178.233;
+            float c = 33758.5453;
+            float dt= dot(co.xy ,float2(a,b));
+            float sn= mod(dt,3.14);
+            return fract(sin(sn) * c);
+        }
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = floor((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter+float2(offsetx,offsety))/acLayerSize;
+            float c = overshoot; //(clampRange > 0.5) ? 1.0 : 2.0;
+            float t = (freeze > 0.5) ? 1.0 : amTime;
+            if (mono > 0.5) {
+                float t = mod(t,2.8)+2.7;
+                float r = rand( st*t );
+                if (extremes > 0.5) r = step(0.5,r);
+                r = (r * amount * c) + 1.0 - amount;
+                return float4(float3(r),1.0)*texColor;
+            } else {
+                float tr = mod(t,4.7)+2.87;
+                float tg = mod(t,2.8)+1.55;
+                float tb = mod(t,3.25)+6.271;
+                float r = rand( st*tr );
+                float g = rand( st*tg );
+                float b = rand( st*tb );
+                if (extremes > 0.5) r = step(0.5,r);
+                if (extremes > 0.5) g = step(0.5,g);
+                if (extremes > 0.5) b = step(0.5,b);
+                r = (r * amount * c) + 1.0 - amount;
+                g = (g * amount * c) + 1.0 - amount;
+                b = (b * amount * c) + 1.0 - amount;
+                return float4(float3(r,g,b),1.0)*texColor;
+            }
+        }
+
+    

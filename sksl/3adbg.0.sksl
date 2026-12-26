@@ -1,0 +1,273 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float time;
+uniform float camX;
+uniform float camY;
+uniform float camZ;
+uniform float3 camRotate;
+uniform float yawDeg;
+uniform float pitchDeg;
+uniform float fovDeg;
+uniform float autoRotate;
+uniform float rotateSpeed;
+uniform float cam2X;
+uniform float cam2Y;
+uniform float cam2Z;
+uniform float3 cam2Rotate;
+uniform float yaw2Deg;
+uniform float pitch2Deg;
+uniform float fov2Deg;
+uniform float autoRotate2;
+uniform float rotateSpeed2;
+uniform float3 skyRotate;
+uniform float linkCamSky;
+uniform float bgFeatherEnabled;
+uniform float bgFeather;
+uniform float bgFeatherPower;
+uniform float roomEnabled;
+uniform float roomWidth;
+uniform float roomHeight;
+uniform float roomDepth;
+uniform float roomScale;
+uniform float floorEnabled;
+uniform float floorPosY;
+uniform float floorYaw;
+uniform float floorPitch;
+uniform float floorRoll;
+uniform float floorScaleX;
+uniform float floorScaleY;
+uniform float floorOpacity;
+uniform float placeLayer;
+uniform float planeSource;
+uniform float objPosX;
+uniform float objPosY;
+uniform float objPosZ;
+uniform float objYaw;
+uniform float objPitch;
+uniform float objRoll;
+uniform float objWidth;
+uniform float objHeight;
+uniform float objScale;
+uniform float objOpacity;
+uniform float objDepthTest;
+float2 getResolution() {
+float2 s = acLayerSize;
+if (s.x <= 0.0 || s.y <= 0.0) s = float2(1920.0, 1080.0);
+return s;
+}
+const float PI = 3.14159265358979323846;
+float radiansf(float d){ return d * (PI / 180.0); }
+float3x3 rotX(float a){ float c=cos(a), s=sin(a); return float3x3(1,0,0, 0,c,-s, 0,s,c); }
+float3x3 rotY(float a){ float c=cos(a), s=sin(a); return float3x3(c,0,s, 0,1,0, -s,0,c); }
+float3x3 rotZ(float a){ float c=cos(a), s=sin(a); return float3x3(c,-s,0, s,c,0, 0,0,1); }
+float2 dirToEquirectUV(half3 d) {
+d = normalize(d);
+float u = atan(d.x, d.z) / (2.0*PI) + 0.5;
+float v = asin(clamp(d.y,-1.0,1.0)) / PI + 0.5;
+return float2(u,v);
+}
+struct Hit {
+float t;
+float2 uv;
+bool hit;
+};
+Hit intersectPlane(float3 ro, float3 rd, float3 center, float3x3 R, float2 halfSize) {
+half3 n = R * float3(0.0, 0.0, 1.0);
+float denom = dot(rd, n);
+Hit h; h.t = -1.0; h.uv = float2(0.0); h.hit = false;
+if (abs(denom) < 1e-6) return h;
+float t = dot(center - ro, n) / denom;
+if (t <= 0.0) return h;
+half3 p = ro + rd * t;
+half3 v = p - center;
+half3 lp = float3(dot(v, R[0]), dot(v, R[1]), dot(v, R[2]));
+if (abs(lp.x) <= halfSize.x && abs(lp.y) <= halfSize.y) {
+float2 uv = (lp.xy / (halfSize*2.0)) + 0.5;
+h.t = t;
+h.uv = uv;
+h.hit = true;
+}
+return h;
+}
+struct BoxHit {
+float t;
+half3 p;
+int  face;
+bool hit;
+};
+bool within(half3 p, half3 c, half3 hw, int axis){
+if(axis==0 || axis==1) return abs(p.y - c.y) <= hw.y && abs(p.z - c.z) <= hw.z;
+if(axis==2 || axis==3) return abs(p.x - c.x) <= hw.x && abs(p.z - c.z) <= hw.z;
+return abs(p.x - c.x) <= hw.x && abs(p.y - c.y) <= hw.y;
+}
+BoxHit intersectRoom(half3 ro, half3 rd, half3 c, half3 hw){
+BoxHit h; h.t = 1e20; h.p = float3(0.0); h.face = -1; h.hit = false;
+if (abs(rd.x) > 1e-6) {
+float tpos = (c.x + hw.x - ro.x) / rd.x;
+if (tpos > 0.0) {
+half3 ppos = ro + rd*tpos;
+if (within(ppos,c,hw,0) && tpos < h.t) { h.t = tpos; h.p = ppos; h.face = 0; h.hit = true; }
+}
+float tneg = (c.x - hw.x - ro.x) / rd.x;
+if (tneg > 0.0) {
+half3 pneg = ro + rd*tneg;
+if (within(pneg,c,hw,1) && tneg < h.t) { h.t = tneg; h.p = pneg; h.face = 1; h.hit = true; }
+}
+}
+if (abs(rd.y) > 1e-6) {
+float tpos = (c.y + hw.y - ro.y) / rd.y;
+if (tpos > 0.0) {
+half3 ppos = ro + rd*tpos;
+if (within(ppos,c,hw,2) && tpos < h.t) { h.t = tpos; h.p = ppos; h.face = 2; h.hit = true; }
+}
+float tneg = (c.y - hw.y - ro.y) / rd.y;
+if (tneg > 0.0) {
+half3 pneg = ro + rd*tneg;
+if (within(pneg,c,hw,3) && tneg < h.t) { h.t = tneg; h.p = pneg; h.face = 3; h.hit = true; }
+}
+}
+if (abs(rd.z) > 1e-6) {
+float tpos = (c.z + hw.z - ro.z) / rd.z;
+if (tpos > 0.0) {
+half3 ppos = ro + rd*tpos;
+if (within(ppos,c,hw,4) && tpos < h.t) { h.t = tpos; h.p = ppos; h.face = 4; h.hit = true; }
+}
+float tneg = (c.z - hw.z - ro.z) / rd.z;
+if (tneg > 0.0) {
+half3 pneg = ro + rd*tneg;
+if (within(pneg,c,hw,5) && tneg < h.t) { h.t = tneg; h.p = pneg; h.face = 5; h.hit = true; }
+}
+}
+return h;
+}
+float4 samplePlane(float2 uv01){
+if (planeSource == 1) {
+return backdrop.eval((uv01) * screen.zw + screen.xy);
+}
+float4 scr =(float3(uv01, 1.0) * acLayerToScreen);
+return image.eval((scr.xy) * screen.zw + screen.xy);
+}
+half4 main(float2 coord) {
+float iTime = amTime + time;
+float2 iResolution = getResolution();
+float2 uv = AcScreenNorm(coord) * 2.0 - 1.0;
+uv.x *= iResolution.x / iResolution.y;
+half3 camPos = float3(camX, camY, camZ) / 100.0;
+camPos += float3(cam2X, cam2Y, cam2Z) / 100.0;
+half3 camEuler1 = camRotate * 0.017453292519943295;
+half3 camEuler2 = cam2Rotate * 0.017453292519943295;
+float yawAll = radiansf(yawDeg) + radiansf(yaw2Deg) + camEuler1.y + camEuler2.y
++ ((autoRotate > 0.5) ? radiansf(rotateSpeed) * amTime : 0.0)
++ ((autoRotate2 > 0.5) ? radiansf(rotateSpeed2) * amTime : 0.0);
+float pitchAll = radiansf(pitchDeg) + radiansf(pitch2Deg) + camEuler1.x + camEuler2.x;
+float rollAll = camEuler1.z + camEuler2.z;
+half3 forward = float3(0.0, 0.0, 1.0);
+half3 right = float3(1.0, 0.0, 0.0);
+half3 up = float3(0.0, 1.0, 0.0);
+float tanHalfFov = tan(radiansf(fovDeg + fov2Deg) * 0.5);
+float3 rd = normalize(forward + (uv.x * tanHalfFov) * right + (uv.y * tanHalfFov) * up);
+float3x3 sceneRInv = rotY(-yawAll) * rotX(-pitchAll) * rotZ(-rollAll);
+half3 camPosScene = sceneRInv * camPos;
+half3 rdScene = sceneRInv * rd;
+half3 skyEuler = skyRotate * 0.017453292519943295;
+if (linkCamSky > 0.5) skyEuler.xy += float2(pitchAll, yawAll);
+float3x3 skyR = rotZ(skyEuler.z) * rotX(skyEuler.x) * rotY(skyEuler.y);
+half3 skyDir = normalize(skyR * rdScene);
+float2 suv = dirToEquirectUV(skyDir);
+float4 sky = backdrop.eval((suv) * screen.zw + screen.xy);
+half4 outColor = sky;
+BoxHit rh; rh.t = 1e20; rh.p = float3(0.0); rh.face = -1; rh.hit = false;
+if (roomEnabled > 0.5) {
+float3 roomCenter = float3(0.0);
+half3 hw = float3(roomWidth, roomHeight, roomDepth) * 0.5 * roomScale;
+rh = intersectRoom(camPosScene, rdScene, roomCenter, hw);
+if (rh.hit) {
+float2 texCoord;
+if (rh.face == 0) {
+texCoord = float2( (rh.p.z - roomCenter.z)/(hw.z*2.0)+0.5, (rh.p.y - roomCenter.y)/(hw.y*2.0)+0.5 );
+} else if (rh.face == 1) {
+texCoord = float2( 1.0 - ((rh.p.z - roomCenter.z)/(hw.z*2.0)+0.5), (rh.p.y - roomCenter.y)/(hw.y*2.0)+0.5 );
+} else if (rh.face == 2) {
+texCoord = float2( (rh.p.x - roomCenter.x)/(hw.x*2.0)+0.5, (rh.p.z - roomCenter.z)/(hw.z*2.0)+0.5 );
+} else if (rh.face == 3) {
+texCoord = float2( 1.0 - ((rh.p.x - roomCenter.x)/(hw.x*2.0)+0.5), 1.0 - ((rh.p.z - roomCenter.z)/(hw.z*2.0)+0.5) );
+} else if (rh.face == 4) {
+texCoord = float2( 1.0 - ((rh.p.x - roomCenter.x)/(hw.x*2.0)+0.5), (rh.p.y - roomCenter.y)/(hw.y*2.0)+0.5 );
+} else {
+texCoord = float2( (rh.p.x - roomCenter.x)/(hw.x*2.0)+0.5, (rh.p.y - roomCenter.y)/(hw.y*2.0)+0.5 );
+}
+float4 wall = backdrop.eval((texCoord) * screen.zw + screen.xy);
+outColor = wall;
+}
+}
+if (floorEnabled > 0.5) {
+float3 floorCenter = float3(0.0, floorPosY/100.0, 0.0);
+float sx = floorScaleX * 0.5;
+float sy = floorScaleY * 0.5;
+float3x3 RF = rotZ(radiansf(floorRoll)) * rotX(radiansf(floorPitch)) * rotY(radiansf(floorYaw));
+Hit fh = intersectPlane(camPosScene, rdScene, floorCenter, RF, float2(sx, sy));
+if (fh.hit) {
+bool occluded = ((roomEnabled > 0.5) && rh.hit && (fh.t > rh.t + 1e-4));
+if (!occluded) {
+float4 floorPix = backdrop.eval((fh.uv) * screen.zw + screen.xy);
+outColor = mix(outColor, floorPix, floorOpacity);
+}
+}
+}
+if (placeLayer == 1) {
+float3 objCenter = float3(objPosX, objPosY, objPosZ) / 100.0;
+float sx = objWidth * objScale;
+float sy = objHeight * objScale;
+float objYawRad = radiansf(objYaw);
+float objPitchRad = radiansf(objPitch);
+float objRollRad = radiansf(objRoll);
+float3x3 R = rotZ(objRollRad) * rotX(objPitchRad) * rotY(objYawRad);
+Hit h = intersectPlane(camPosScene, rdScene, objCenter, R, float2(sx, sy));
+if (h.hit) {
+bool occluded = ((objDepthTest > 0.5) && (roomEnabled > 0.5) && rh.hit && (h.t > rh.t + 1e-4));
+if (!occluded) {
+float4 planePix = samplePlane(h.uv);
+float a = objOpacity * planePix.a;
+outColor = mix(outColor, float4(planePix.rgb, 1.0), a);
+}
+}
+}
+if (bgFeatherEnabled > 0.5) {
+float2 uv01 = AcScreenNorm(coord);
+float edge = min(min(uv01.x, 1.0 - uv01.x), min(uv01.y, 1.0 - uv01.y));
+float mask = pow(smoothstep(0.0, bgFeather, edge), bgFeatherPower);
+float4 compPix = backdrop.eval((uv01) * screen.zw + screen.xy);
+outColor = mix(compPix, outColor, mask);
+}
+return outColor;
+}

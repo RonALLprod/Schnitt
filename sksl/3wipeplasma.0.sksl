@@ -1,0 +1,128 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float wipe_percent;
+uniform float edge_softness;
+uniform float frequency;
+uniform float freq_rel_x;
+uniform float octaves;
+uniform float layers;
+uniform float seed;
+uniform float plasma_grad;
+uniform float plasma_grad_angle;
+uniform float grad_add;
+uniform float grad_angle;
+uniform float shift_x;
+uniform float shift_y;
+uniform float phase_start;
+uniform float phase_speed;
+uniform float warp_strength;
+uniform float warp_freq;
+uniform float lines_enable;
+uniform float lines_density;
+uniform float lines_width;
+uniform float lines_alpha;
+uniform float4 fill_color;
+uniform float fill_alpha;
+const float PI = 3.14159265358979323846;
+float hash11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453123); }
+float2x2 rot(float a){ float c = cos(a), s = sin(a); return float2x2(c,-s,s,c); }
+float plasmaBase(float2 p, float t){
+float val = 0.0;
+val += sin(p.x + t);
+val += sin(p.y + t*1.13);
+val += sin((p.x + p.y)*0.7 + t*0.7);
+return val * (1.0/3.0);
+}
+float fbmPlasma(float2 p, float t, int oct){
+float sum = 0.0;
+float amp = 0.5;
+float freq = 1.0;
+for(int i=0;i<8;i++){
+if(i>=oct) break;
+float ang = hash11(float(i) + seed) * 6.2831853;
+float2 q = rot(ang) * p * freq + float2(hash11(float(i)+seed*2.0), hash11(float(i)+seed*3.0));
+sum += amp * plasmaBase(q, t * (1.0 + 0.35*float(i)) + float(i));
+freq *= 1.9;
+amp *= 0.55;
+}
+return sum;
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 shiftUV = float2(shift_x / max(acScreenSize.x, 1.0), shift_y / max(acScreenSize.y, 1.0));
+uv += shiftUV;
+float baseFreq = max(frequency, 0.0001);
+float fx = baseFreq * max(freq_rel_x, 0.0001) * (acScreenSize.x / max(acScreenSize.y, 1.0));
+float fy = baseFreq;
+float2 p = float2(uv.x * fx, uv.y * fy);
+float t = phase_start + amTime * phase_speed;
+float layersF = float(layers);
+float layerSum = 0.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 16.0)) break; 
+if(i>=layersF) break;
+float ang = i * (PI * 2.0 / max(layersF,1.0));
+float2 dir = rot(ang) * float2(1.0, 0.0);
+float off = hash11(i + seed) * 10.0;
+layerSum += sin(dot(p, dir) + t + off);
+}
+layerSum /= max(layersF, 1.0);
+float2 warpVec;
+warpVec.x = fbmPlasma(p * warp_freq + 17.0, t*0.8, int(octaves));
+warpVec.y = fbmPlasma(p * (warp_freq*1.3) - 11.0, t*0.8 + 3.14, int(octaves));
+p += warp_strength * warpVec;
+float n = 0.55 * layerSum + 0.45 * fbmPlasma(p, t, int(octaves));
+float gradA = plasma_grad_angle * (PI/180.0);
+float2 gdir = float2(cos(gradA), sin(gradA));
+n += plasma_grad * dot(uv - 0.5, gdir);
+float gA2 = grad_angle * (PI/180.0);
+float2 gdir2 = float2(cos(gA2), sin(gA2));
+n += grad_add * dot(uv - 0.5, gdir2);
+n = 0.5 + 0.5 * clamp(n, -1.0, 1.0);
+float th = clamp(wipe_percent / 100.0, 0.0, 1.0);
+float s = max(edge_softness, 0.0);
+float mask = smoothstep(th - s, th + s, n);
+float lc = 0.0;
+if (lines_enable > 0.5){
+float den = max(lines_density, 0.001);
+float stripe = fract(n * den);
+float w = max(lines_width, 0.0001);
+float line = 1.0 - smoothstep(0.5 - w*0.5, 0.5 + w*0.5, stripe);
+lc = clamp(line, 0.0, 1.0) * lines_alpha;
+}
+float4 src = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 revealed = float4(src.rgb * src.a, src.a) * mask;
+half4 fill = float4(fill_color.rgb * fill_alpha, fill_alpha) * (1.0 - mask);
+half4 base = revealed + fill;
+half4 lines = float4(float3(0.0), lc);
+half4 outc = lines + base * (1.0 - lines.a);
+return outc;
+}

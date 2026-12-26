@@ -1,0 +1,107 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 voxelColor;
+uniform float4 fogColor;
+uniform float speed;
+uniform float twist;
+uniform float tunnelSize;
+uniform float voxelScale;
+uniform float brightness;
+uniform float alpha;
+uniform float blendMode;
+float2x2 rot(float a) {
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float sdBox(half3 p, half3 b) {
+half3 q = abs(p) - b;
+return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+float map(float3 p) {
+float t = length(p.xy) - tunnelSize;
+p.xy *= rot(p.z * twist * 0.1);
+float vSize = voxelScale * 0.5;
+half3 q = p;
+q = mod(q + vSize, vSize * 2.0) - vSize;
+float box = sdBox(q, float3(vSize * 0.8));
+float d = max(-t, box);
+d = max(d, tunnelSize - length(p.xy) - 0.5);
+return d;
+}
+float3 getNormal(half3 p) {
+float d = map(p);
+float2 e = float2(0.01, 0);
+half3 n = d - float3(
+map(p - e.xyy),
+map(p - e.yxy),
+map(p - e.yyx));
+return normalize(n);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+float baseAlpha = texColor.a;
+float2 st = (uv - 0.5);
+st.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+half3 ro = float3(0.0, 0.0, amTime * speed);
+half3 rd = normalize(float3(st.x, st.y, 1.0));
+rd.xy *= rot(sin(amTime * 0.5) * 0.2);
+float d0 = 0.0;
+half3 p;
+for(int i = 0; i < 60; i++) {
+p = ro + rd * d0;
+float dS = map(p);
+d0 += dS;
+if(d0 > 40.0 || abs(dS) < 0.01) break;
+}
+half3 finalColor = fogColor.rgb;
+if(d0 < 40.0) {
+half3 n = getNormal(p);
+half3 lightDir = normalize(float3(1.0, 2.0, -1.0));
+float dif = clamp(dot(n, lightDir), 0.0, 1.0);
+half3 col = voxelColor.rgb * (dif * 0.8 + 0.2);
+float fog = exp(-d0 * 0.05);
+finalColor = mix(fogColor.rgb, col, fog);
+}
+finalColor *= brightness;
+half4 result;
+if (blendMode == 0) {
+result = float4(finalColor, 1.0);
+} else {
+result = float4(1.0 - (1.0 - texColor.rgb) * (1.0 - finalColor), 1.0);
+}
+result = clamp(result, 0.0, 1.0);
+result *= baseAlpha;
+half4 outputColor = mix(texColor, result, alpha);
+return outputColor;
+}

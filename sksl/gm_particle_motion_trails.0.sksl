@@ -1,0 +1,99 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float useLayerVelocity;
+uniform float velocityScale;
+uniform float angle;
+uniform float distancePx;
+uniform float particleCount;
+uniform float particleSizePx;
+uniform float density;
+uniform float decay;
+uniform float seed;
+uniform float evolution;
+uniform float4 trailColor;
+uniform float colorMix;
+uniform float strength;
+uniform float blendMode;
+float gmHash21(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+float2 uv = AcScreenNorm(coord);
+float2 texSize = max(acLayerSize, float2(1.0));
+float2 manualMotion = float2(cos(angle), sin(angle)) * distancePx / texSize;
+float2 velocityMotion = acVelocity * velocityScale / max(acScreenSize, float2(1.0));
+float2 trailVector = (useLayerVelocity > 0.5) ? velocityMotion : manualMotion;
+if (length(trailVector) < 0.000001) {
+trailVector = manualMotion;
+}
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 trailRgb = float3(0.0);
+float trailAlpha = 0.0;
+float normalization = 0.0;
+float sampleWeight = 1.0;
+float safeSize = max(particleSizePx, 1.0);
+for (int i = 0; i < 24; i++) {
+float enabled = step(float(i) + 0.5, particleCount);
+float t = float(i + 1) / max(particleCount, 1.0);
+float2 sampleUv = uv - trailVector * t;
+float2 particleCoord = sampleUv * texSize / safeSize;
+float2 cell = floor(particleCoord);
+float2 local = fract(particleCoord) - 0.5;
+float randomValue = gmHash21(cell + float2(float(i) * 1.73 + seed, evolution * 3.17));
+float selected = step(1.0 - density, randomValue);
+float circle = 1.0 - smoothstep(0.22, 0.5, length(local));
+float particleMask = selected * circle * enabled;
+float4 sampleColor = image.eval((clamp(sampleUv, 0.0, 1.0)) * screen.zw + screen.xy);
+half3 tinted = mix(sampleColor.rgb, trailColor.rgb * sampleColor.a, colorMix);
+trailRgb += tinted * particleMask * sampleWeight;
+trailAlpha += sampleColor.a * particleMask * sampleWeight;
+normalization += particleMask * sampleWeight;
+sampleWeight *= decay;
+}
+half3 particles = trailRgb / max(normalization, 0.0001);
+float particlesAlpha = clamp(trailAlpha / max(normalization, 0.0001) * strength, 0.0, 1.0);
+half3 resultRgb;
+if (blendMode == 1) {
+resultRgb = src.rgb + particles * particlesAlpha;
+} else if (blendMode == 2) {
+resultRgb = src.rgb + particles * particlesAlpha * (1.0 - src.a);
+} else {
+float3 screenColor = 1.0 - (1.0 - src.rgb) * (1.0 - clamp(particles, 0.0, 1.0));
+resultRgb = mix(src.rgb, screenColor, particlesAlpha);
+}
+float resultAlpha = src.a + particlesAlpha * (1.0 - src.a);
+return float4(resultRgb, resultAlpha);
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

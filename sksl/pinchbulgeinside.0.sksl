@@ -1,0 +1,86 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 centerPoint;
+uniform float strength;
+uniform float radius;
+uniform float feather;
+uniform float gaussian;
+
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+        float gsmooth(float low, float high, float value) {
+            float p = clamp((value-low)/(high-low),0.,1.);
+            p -= 1.0;
+            return pow(2.71828,-((p*p)/0.125));
+        }
+
+        half4 main(float2 coord) {
+            float2 st = AcLayerNorm(coord);
+            float2 center = centerPoint/1000. * float2(1.,-1.);
+
+            float insideLayer = step(0.0,AcLayerNorm(coord).x) * step(AcLayerNorm(coord).x,1.0) * step(0.0,AcLayerNorm(coord).y) * step(AcLayerNorm(coord).y,1.0);
+            float damping = smoothstep(0.0,feather,AcLayerNorm(coord).x) * smoothstep(0.0,feather,AcLayerNorm(coord).y) * smoothstep(1.0,1.0-feather,AcLayerNorm(coord).x) * smoothstep(1.0,1.0-feather,AcLayerNorm(coord).y);
+
+            st -= 0.5;
+            st.x *= acLayerSize.x / acLayerSize.y;
+            st -= center;
+            float dist = length(st);
+            float2 prevSt = st;
+            if ( dist < radius ) {
+                float p = dist / radius;
+
+                //p *= damping * insideLayer;
+
+                if(strength > 0.) {
+                    if (gaussian > 0.5) {
+                        st *= mix(1.0, gsmooth(0.0, radius / dist, p), strength * 0.75);
+                    } else {
+                        st *= mix(1.0, smoothstep(0.0, radius / dist, p), strength * 0.75);
+                    }
+                } else {
+                    st *= mix(1.0, pow(p, 1.0 + strength * 0.75) * radius / dist, 1.0 - p);
+                }
+
+                st = mix(prevSt,st,damping*insideLayer);
+            }
+            st += center;
+            st.x /= acLayerSize.x / acLayerSize.y;
+            st += 0.5;
+
+            return image.eval((l2s(st)) * screen.zw + screen.xy);
+
+        }
+
+    

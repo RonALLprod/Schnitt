@@ -1,0 +1,57 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float radius;
+
+
+half4 main(float2 coord) {
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 offset = (float2(1.0) / max(acLayerSize, float2(1.0))) * (radius * (acLayerSize.x / max(screen.zw.x, 1.0)));
+    float4 center = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Média dos quatro vizinhos = uma versão borrada barata da imagem.
+    float3 blurred = (
+        image.eval((AcScreenNorm(coord) + float2( offset.x, 0.0)) * screen.zw + screen.xy).rgb +
+        image.eval((AcScreenNorm(coord) + float2(-offset.x, 0.0)) * screen.zw + screen.xy).rgb +
+        image.eval((AcScreenNorm(coord) + float2(0.0,  offset.y)) * screen.zw + screen.xy).rgb +
+        image.eval((AcScreenNorm(coord) + float2(0.0, -offset.y)) * screen.zw + screen.xy).rgb
+    ) * 0.25;
+
+    // "Unsharp mask": nitidez é a imagem MAIS a diferença entre ela e sua
+    // versão borrada. Onde não há detalhe, a diferença é zero e nada muda —
+    // por isso o efeito realça borda sem tocar em área lisa.
+    half3 detail = center.rgb - blurred;
+    return float4(clamp(center.rgb + detail * amount, 0.0, 1.0), center.a);
+}
+
+    

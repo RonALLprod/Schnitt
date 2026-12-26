@@ -1,0 +1,76 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float hue;
+uniform float hueRange;
+uniform float softness;
+uniform float amount;
+uniform float invert;
+
+
+// A mesma conversão RGB→HSV de `replace-color.xml`/`hsl-range-selection.xml`
+// — provada ali, repetida aqui porque cada efeito deste catálogo é
+// autocontido (sem import entre arquivos de shader).
+float3 paraHsv(half3 c) {
+    half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+    half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+half4 main(float2 coord) {
+    float4 cor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 hsv = paraHsv(clamp(cor.rgb, 0.0, 1.0));
+
+    float alvoHue = hue / 360.0;
+    float dh = abs(hsv.x - alvoHue);
+    dh = min(dh, 1.0 - dh); // distância circular: 350° e 10° são vizinhos
+
+    float faixaNorm = clamp(hueRange, 0.0, 180.0) / 360.0;
+    float suave = max(softness, 0.001) * 0.5;
+    float selecionado = 1.0 - smoothstep(faixaNorm - suave, faixaNorm + suave, dh);
+
+    // Pixel quase sem saturação não tem matiz de verdade — sem isto, cinzas
+    // e brancos cairiam pra fora da seleção por um motivo que o olho não
+    // enxerga, e ficariam dessaturados por cima de algo que já é neutro.
+    selecionado = mix(1.0, selecionado, smoothstep(0.0, 0.15, hsv.y));
+
+    if (invert > 0.5) selecionado = 1.0 - selecionado;
+
+    float luma = dot(cor.rgb, float3(0.299, 0.587, 0.114));
+    half3 dessaturado = mix(cor.rgb, float3(luma), amount);
+
+    return float4(mix(dessaturado, cor.rgb, selecionado), cor.a);
+}
+
+    

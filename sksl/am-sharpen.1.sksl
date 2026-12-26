@@ -1,0 +1,96 @@
+#version 300
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float radius;
+float2 amCoord;
+
+// O fundo (a cena montada atrás da camada) no pixel da tela, pré-multiplicado (o do Anel).
+float3 fundoNoPixel() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 px = amClampI2(ivec2(floor(acTela(AcScreenNorm(amCoord)) * float2(T))), ivec2(0), T - 1);
+    float4 f = backdrop.eval(screen.xy + (vec2(px) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return f.rgb * f.a;
+}
+
+// A saída pré-multiplicada do AM (`q`, já em 8 bits) em cor reta. O comum (cor ≤ alfa) é só dividir — no opaco, a
+// própria cor. Onde a cor passa do alfa (a luz que a composição do AM SOMA ao que está atrás, `p + fundo·(1 − op·alfa)`),
+// o pixel leva junto o fundo dele: com o menor alfa `a` em que a cor reta `s = fundo + (q − fundo·alfa)/a` cabe entre 0
+// e 1, a composição Normal do Nova, `s·a·op + fundo·(1 − a·op)`, dá o mesmo do AM com QUALQUER opacidade da camada. Não
+// cabe só quando a soma passa de 1: com a opacidade cheia ela vira 1 lá e aqui; com menos, aqui sai um pouco mais escuro.
+float4 paraReta(half4 q) {
+    if (all(lessThanEqual(q.rgb, float3(q.a)))) return q.a > 0.0 ? float4(q.rgb / q.a, q.a) : float4(0.0);
+    half3 d = fundoNoPixel();
+    half3 sobra = q.rgb - d * q.a;
+    half3 folga = 1.0 - d;
+    float a = q.a;
+    for (int i = 0; i < 3; i++) {
+        // Canal com o fundo cheio (1): lá e aqui a soma fica em 1 com qualquer alfa, então ele não pede nada.
+        if (sobra[i] > 0.0 && folga[i] > 0.0) a = max(a, sobra[i] / folga[i]);
+    }
+    a = min(a, 1.0);
+    return a > 0.0 ? float4(clamp(d + sobra / a, 0.0, 1.0), a) : float4(0.0);
+}
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        // A camada do AM chega pré-multiplicada EM 8 BITS, pelo mais perto (o premul do Android). O Sharpen multiplica
+        // a diferença de um nível por até 81 (1 + 4 × 20): o arredondamento é o da conta, e não o da GPU que grava (a
+        // AMD do PC grava com viés). No opaco a cor já é o float da textura, bit a bit.
+        float4 c = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        half3 p = c.rgb;
+        if (c.a < 1.0) {
+            half3 k = floor(c.rgb * c.a * 255.0 + 0.5);
+            p = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+        }
+        return float4(p, c.a);
+        return half4(0.0);
+    
+}

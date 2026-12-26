@@ -1,0 +1,139 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float invertMode;
+uniform float amount;
+uniform float threshold;
+uniform float brightness;
+uniform float contrast;
+uniform float saturation;
+uniform float blend;
+float3 saturateCol(half3 col, float sat) {
+float grey = dot(col, float3(0.2126, 0.7152, 0.0722));
+return mix(float3(grey), col, sat);
+}
+float3 applyContrast(half3 col, float con) {
+return (col - 0.5) * con + 0.5;
+}
+float getLuma(half3 col) {
+return dot(col, float3(0.2126, 0.7152, 0.0722));
+}
+float3 rgb2hsv(half3 c) {
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 col = src.rgb;
+float alpha = src.a;
+half3 invertCol = col;
+if (invertMode == 0) {
+invertCol = 1.0 - col;
+}
+else if (invertMode == 1) {
+float luma = getLuma(col);
+float invertLuma = 1.0 - luma;
+invertCol = col * (invertLuma / max(luma, 0.001));
+}
+else if (invertMode == 2) {
+half3 hsv = rgb2hsv(col);
+hsv.x = fract(hsv.x + 0.5);
+invertCol = hsv2rgb(hsv);
+}
+else if (invertMode == 3) {
+invertCol = float3(1.0 - col.r, col.g, col.b);
+}
+else if (invertMode == 4) {
+invertCol = float3(col.r, 1.0 - col.g, col.b);
+}
+else if (invertMode == 5) {
+invertCol = float3(col.r, col.g, 1.0 - col.b);
+}
+else if (invertMode == 6) {
+invertCol = float3(1.0 - col.r, 1.0 - col.g, col.b);
+}
+else if (invertMode == 7) {
+invertCol = float3(1.0 - col.r, col.g, 1.0 - col.b);
+}
+else if (invertMode == 8) {
+invertCol = float3(col.r, 1.0 - col.g, 1.0 - col.b);
+}
+else if (invertMode == 9) {
+half3 inv = 1.0 - col;
+float luma = getLuma(inv);
+invertCol = float3(luma);
+}
+else if (invertMode == 10) {
+invertCol = pow(1.0 - col, float3(0.7));
+}
+else if (invertMode == 11) {
+float luma = getLuma(col);
+float mask = 1.0 - smoothstep(0.0, threshold, luma);
+invertCol = mix(col, 1.0 - col, mask);
+}
+else if (invertMode == 12) {
+float luma = getLuma(col);
+float mask = smoothstep(threshold, 1.0, luma);
+invertCol = mix(col, 1.0 - col, mask);
+}
+else if (invertMode == 13) {
+float luma = getLuma(col);
+float lo = threshold * 0.5;
+float hi = threshold + (1.0 - threshold) * 0.5;
+float mask = smoothstep(lo, threshold, luma) * (1.0 - smoothstep(threshold, hi, luma));
+invertCol = mix(col, 1.0 - col, mask);
+}
+else if (invertMode == 14) {
+invertCol = float3(1.0) - col * float3(0.95, 0.85, 0.75);
+invertCol = clamp(invertCol, 0.0, 1.0);
+}
+else if (invertMode == 15) {
+float luma = getLuma(col);
+float mask = step(threshold, luma);
+invertCol = mix(col, 1.0 - col, mask);
+}
+half3 result = mix(col, invertCol, amount);
+result += brightness;
+result = applyContrast(result, contrast);
+result = saturateCol(result, saturation);
+result = clamp(result, 0.0, 1.0);
+return float4(result, alpha) * blend + (1.0 - blend) * src;
+}

@@ -1,0 +1,115 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader heightMap;
+uniform float2 heightMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float heightSource;
+uniform float heightScale;
+uniform float bumpIntensity;
+uniform float normalRes;
+uniform float quality;
+uniform float lightType;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float lightIntensity;
+uniform float ambient;
+uniform float roughness;
+uniform float specularIntensity;
+uniform float4 specularTint;
+uniform float preserveAlpha;
+uniform float unpremultBeforeShade;
+uniform float exposure;
+const half3 W = float3(0.2126, 0.7152, 0.0722);
+float luma(half3 c){ return dot(c, W); }
+float heightAt(float2 uv){
+if (heightSource == 1) {
+float4 h = heightMap.eval((uv) * heightMapSize);
+return luma(h.rgb) * heightScale;
+}
+float4 s = image.eval((uv) * screen.zw + screen.xy);
+return luma(s.rgb) * heightScale;
+}
+float3 computeNormal(float2 uv, float2 texel, float radius){
+float r = radius;
+if (quality == 1) {
+float tl = heightAt(uv + float2(-texel.x,  texel.y) * r);
+float tc = heightAt(uv + float2( 0.0     ,  texel.y) * r);
+float tr = heightAt(uv + float2( texel.x ,  texel.y) * r);
+float ml = heightAt(uv + float2(-texel.x,  0.0    ) * r);
+float mr = heightAt(uv + float2( texel.x ,  0.0    ) * r);
+float bl = heightAt(uv + float2(-texel.x, -texel.y) * r);
+float bc = heightAt(uv + float2( 0.0     , -texel.y) * r);
+float br = heightAt(uv + float2( texel.x , -texel.y) * r);
+float dx = (tr + 2.0*mr + br) - (tl + 2.0*ml + bl);
+float dy = (tl + 2.0*tc + tr) - (bl + 2.0*bc + br);
+return normalize(float3(-dx * bumpIntensity, -dy * bumpIntensity, 1.0));
+} else {
+float hR = heightAt(uv + float2(texel.x * r, 0.0));
+float hL = heightAt(uv - float2(texel.x * r, 0.0));
+float hU = heightAt(uv + float2(0.0, texel.y * r));
+float hD = heightAt(uv - float2(0.0, texel.y * r));
+float dx = (hR - hL);
+float dy = (hU - hD);
+return normalize(float3(-dx * bumpIntensity, -dy * bumpIntensity, 1.0));
+}
+}
+float shininessFromRoughness(float r){
+return mix(256.0, 8.0, clamp(r, 0.0, 1.0));
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 texel = 1.0 / acScreenSize;
+float4 base = image.eval((uv) * screen.zw + screen.xy);
+half4 src = base;
+if ((unpremultBeforeShade > 0.5) && src.a > 0.0) src.rgb /= src.a;
+float3 n = computeNormal(uv, texel, normalRes);
+half3 V = float3(0.0, 0.0, 1.0);
+half3 L;
+if (lightType == 1) {
+half3 lightPos = float3(lightDir.x / 2.0, -lightDir.y / 2.0, -lightDepth * 0.02);
+float3 p = float3(uv * 2.0 - 1.0, 0.0);
+L = normalize(lightPos - p);
+} else {
+L = normalize(float3(lightDir.x, -lightDir.y, lightDepth));
+}
+float diff = max(dot(n, L), 0.0) * lightIntensity;
+half3 H = normalize(L + V);
+float specPow = shininessFromRoughness(roughness);
+float spec = pow(max(dot(n, H), 0.0), specPow) * specularIntensity;
+float amb = ambient;
+half3 lit = src.rgb * (amb + diff * (1.0 - amb));
+lit += specularTint.rgb * spec;
+lit *= exposure;
+half4 outC = float4(lit, src.a);
+if ((unpremultBeforeShade > 0.5) && src.a > 0.0) outC.rgb *= src.a;
+if (preserveAlpha > 0.5) outC.a = base.a;
+return outC;
+}

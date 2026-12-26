@@ -1,0 +1,217 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 targetColor;
+uniform float hueCenter;
+uniform float hueRange;
+uniform float hueSoftness;
+uniform float useTargetColor;
+uniform float satMin;
+uniform float satMax;
+uniform float satSoftness;
+uniform float lumMin;
+uniform float lumMax;
+uniform float lumSoftness;
+uniform float keyDenoise;
+uniform float keyExpand;
+uniform float keyBlur;
+uniform float keyInvert;
+uniform float gradeHueShift;
+uniform float gradeHueRotate;
+uniform float gradeSaturation;
+uniform float gradeVibrance;
+uniform float gradeLuminance;
+uniform float gradeContrast;
+uniform float gradeGamma;
+uniform float4 gradeTint;
+uniform float gradeTintStrength;
+uniform float gradeTemperature;
+uniform float outsideSaturation;
+uniform float outsideLuminance;
+uniform float outsideContrast;
+uniform float viewKey;
+uniform float viewIsolation;
+uniform float globalMix;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 rgb2hsl(half3 c) {
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+float l = (mx + mn) * 0.5;
+float d = mx - mn;
+float s = 0.0;
+float h = 0.0;
+if (d > 0.00001) {
+s = (l > 0.5) ? d / max(2.0 - mx - mn, 0.00001) : d / max(mx + mn, 0.00001);
+if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+else { h = (c.r - c.g) / d + 4.0; }
+h /= 6.0;
+}
+return float3(h, s, l);
+}
+float h2r(float p, float q, float t) {
+if (t < 0.0) t += 1.0;
+if (t > 1.0) t -= 1.0;
+if (t < 1.0/6.0) return p + (q - p) * 6.0 * t;
+if (t < 0.5) return q;
+if (t < 2.0/3.0) return p + (q - p) * (2.0/3.0 - t) * 6.0;
+return p;
+}
+float3 hsl2rgb(half3 c) {
+if (c.y < 0.00001) return float3(c.z);
+float q = (c.z < 0.5) ? c.z * (1.0 + c.y) : c.z + c.y - c.z * c.y;
+float p = 2.0 * c.z - q;
+return float3(
+h2r(p, q, c.x + 1.0/3.0),
+h2r(p, q, c.x),
+h2r(p, q, c.x - 1.0/3.0)
+);
+}
+float noiseHash(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float computeHueMask(float pixelHue, float centerHue, float range, float soft) {
+float rangeNorm = range / 360.0;
+float softNorm = soft / 360.0;
+float dist = abs(pixelHue - centerHue);
+dist = min(dist, 1.0 - dist);
+float mask = 1.0 - smoothstep(rangeNorm - softNorm, rangeNorm + softNorm, dist);
+return mask;
+}
+float computeRangeMask(float value, float minVal, float maxVal, float soft) {
+float lower = smoothstep(minVal - soft, minVal + soft, value);
+float upper = 1.0 - smoothstep(maxVal - soft, maxVal + soft, value);
+return lower * upper;
+}
+float computeKey(half3 hsl, float targetHue) {
+float hueMask = computeHueMask(hsl.x, targetHue, hueRange, hueSoftness);
+float satMask = computeRangeMask(hsl.y, satMin, satMax, satSoftness);
+float lumMask = computeRangeMask(hsl.z, lumMin, lumMax, lumSoftness);
+float key = hueMask * satMask * lumMask;
+if (keyDenoise > 0.00001) {
+float threshold = keyDenoise;
+key = smoothstep(threshold, threshold + 0.1, key);
+}
+if (abs(keyExpand) > 0.00001) {
+if (keyExpand > 0.0) {
+key = smoothstep(0.0, 1.0 - keyExpand, key);
+} else {
+key = smoothstep(-keyExpand, 1.0, key);
+}
+}
+if (keyBlur > 0.00001) {
+float blurMix = keyBlur * 0.5;
+key = mix(key, smoothstep(0.2, 0.8, key), blurMix);
+}
+if (keyInvert > 0.5) {
+key = 1.0 - key;
+}
+return clamp(key, 0.0, 1.0);
+}
+float3 gradeInside(half3 rgb, half3 hsl) {
+half3 graded = hsl;
+float hueShift = gradeHueShift / 360.0;
+if (gradeHueRotate > 0.00001) {
+hueShift += amTime * gradeHueRotate;
+}
+graded.x = fract(graded.x + hueShift);
+graded.y = clamp(graded.y + gradeSaturation, 0.0, 1.0);
+if (abs(gradeVibrance) > 0.00001) {
+float currentSat = graded.y;
+float vibranceMod = 1.0 - clamp(currentSat * 2.0, 0.0, 1.0);
+graded.y = clamp(graded.y + gradeVibrance * vibranceMod, 0.0, 1.0);
+}
+graded.z = clamp(graded.z + gradeLuminance * 0.5, 0.0, 1.0);
+if (abs(gradeContrast) > 0.00001) {
+float c = 1.0 + gradeContrast;
+graded.z = clamp((graded.z - 0.5) * c + 0.5, 0.0, 1.0);
+}
+if (abs(gradeGamma - 1.0) > 0.00001) {
+graded.z = pow(max(graded.z, 0.0), 1.0 / max(gradeGamma, 0.00001));
+}
+half3 result = hsl2rgb(graded);
+if (gradeTintStrength > 0.00001) {
+result = mix(result, result * gradeTint.rgb, gradeTintStrength);
+}
+if (abs(gradeTemperature) > 0.00001) {
+result.r += gradeTemperature * 0.06;
+result.b -= gradeTemperature * 0.04;
+}
+return result;
+}
+float3 gradeOutside(half3 rgb, half3 hsl) {
+half3 graded = hsl;
+graded.y = clamp(graded.y + outsideSaturation, 0.0, 1.0);
+graded.z = clamp(graded.z + outsideLuminance * 0.5, 0.0, 1.0);
+if (abs(outsideContrast) > 0.00001) {
+float c = 1.0 + outsideContrast;
+graded.z = clamp((graded.z - 0.5) * c + 0.5, 0.0, 1.0);
+}
+return hsl2rgb(graded);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(original.rgb, 0.0);
+half3 hsl = rgb2hsl(rgb);
+float targetHue;
+if (useTargetColor > 0.5) {
+half3 targetHSL = rgb2hsl(targetColor.rgb);
+targetHue = targetHSL.x;
+} else {
+targetHue = hueCenter / 360.0;
+}
+float key = computeKey(hsl, targetHue);
+if (viewKey > 0.5) {
+return float4(float3(key), 1.0);
+return half4(0.0);
+}
+if (viewIsolation > 0.5) {
+return float4(rgb * key, original.a);
+return half4(0.0);
+}
+half3 insideGraded = gradeInside(rgb, hsl);
+half3 outsideGraded = gradeOutside(rgb, hsl);
+half3 result = mix(outsideGraded, insideGraded, key);
+bool outsideActive = (abs(outsideSaturation) > 0.00001 ||
+abs(outsideLuminance) > 0.00001 ||
+abs(outsideContrast) > 0.00001);
+if (!outsideActive) {
+result = mix(rgb, insideGraded, key);
+}
+result = mix(rgb, result, globalMix);
+result = clamp(result, 0.0, 1.0);
+return float4(result, original.a);
+}

@@ -1,0 +1,110 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float depthSource;
+uniform float invertDepth;
+uniform float gridSize;
+uniform float depthAmplitude;
+uniform float fillMode;
+uniform float voxelSize;
+uniform float bevel;
+uniform float depthFalloff;
+uniform float saturation;
+uniform float positionX;
+uniform float positionY;
+uniform float positionZ;
+uniform float rotationX;
+uniform float rotationY;
+uniform float rotationZ;
+uniform float blend;
+float2 amCoord;
+
+// Calibrados no benchmark (tools/voxelsorter/benchmark):
+const float FOCO = 1.3889;          // o zoom da câmera padrão do AE, em larguras do quadro
+const float ALTURA = 0.5;      // a coluna de brilho 1, em larguras do quadro
+
+float2 tamanho() { return float2(ivec2(acLayerSize)); }
+
+float brilho(half4 c) {
+    float v = depthSource == 1 ? c.a : (c.r + c.g + c.b) / 3.0 * c.a;    // medido: a média dos três canais
+    return (invertDepth > 0.5) ? 1.0 - v : v;
+}
+
+/** A cor da célula (i, j) da grade. */
+float4 celula(float2 ij, float2 celulas) { return half4(0.0); }
+
+/**
+ * A altura da coluna de brilho 1, em larguras do quadro. Medido: com Grid Size 512 (16:9) as colunas
+ * param em 112 cubos, não em 256 — bate com um teto de 2^24 voxels na grade inteira (512 × 288 × 113),
+ * arredondado para baixo de 16 em 16. Com 256 o teto não é alcançado (128 cubos, a metade da largura).
+ */
+float alturaMaxima() {
+    float2 R = tamanho();
+    float linhas = ceil(R.y * gridSize / R.x - 0.001);
+    float teto = max(floor(16777216.0 / (gridSize * linhas) / 16.0) * 16.0, 16.0);
+    return min(ALTURA, teto / gridSize);
+}
+
+/** Quantos cubos de profundidade a célula tem. */
+float cubosDe(half4 c, float G) {
+    return max(floor(brilho(c) * alturaMaxima() * G + 0.5), 1.0);
+}
+
+/** A altura (px) da coluna vizinha (0 fora da grade). */
+float altDaVizinha(float2 ij, float2 celulas, float G, float lado, float propria) {
+    if (ij.x < 0.0) return propria;
+    // medido (e só isto): na borda DIREITA, a coluna de brilho máximo (branco puro) ganha parede até o fundo
+    if (ij.x >= celulas.x) return propria >= alturaMaxima() * G * lado - 0.5 ? 0.0 : propria;
+    if (ij.y < 0.0 || ij.y >= celulas.y) return propria;
+    half4 c = celula(ij, celulas);
+    return c.a > 0.01 ? cubosDe(c, G) * lado : propria;
+}
+
+float3x3 giro() {
+    half3 a = radians(float3(rotationX, rotationY, rotationZ));
+    half3 s = sin(a), c = cos(a);
+    float3x3 rx = float3x3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x);
+    float3x3 ry = float3x3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y);
+    float3x3 rz = float3x3(c.z, s.z, 0.0, -s.z, c.z, 0.0, 0.0, 0.0, 1.0);
+    return rx * ry * rz;
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+    float2 R = tamanho();
+    
+        return image.eval((uv) * screen.zw + screen.xy); return half4(0.0);      // (o filtro linear já faz a média de 2 × 2)
+    
+}

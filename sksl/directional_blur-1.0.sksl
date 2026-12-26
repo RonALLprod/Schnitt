@@ -1,0 +1,171 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float blurLength;
+uniform float direction;
+uniform float samples;
+uniform float blurShape;
+uniform float falloff;
+uniform float sideMode;
+uniform float angleSpread;
+uniform float spread;
+uniform float thin;
+uniform float threshold;
+uniform float displacePixels;
+uniform float clampEdges;
+uniform float centerX;
+uniform float centerY;
+uniform float radialFalloff;
+uniform float mixAmount;
+uniform float blendMode;
+float4 sampleTex(float2 uv){
+if (clampEdges > 0.5){
+uv = clamp(uv, 0.0, 1.0);
+}
+return image.eval((uv) * screen.zw + screen.xy);
+}
+float weightGaussian(float t, float fo){
+float sigma = 0.4 / max(fo, 0.01);
+return exp(-(t*t) / (2.0*sigma*sigma));
+}
+float weightLinear(float t, float fo){
+return max(0.0, 1.0 - abs(t) * fo);
+}
+float weightBox(float t){
+return 1.0;
+}
+float weightSinc(float t, float fo){
+if(abs(t) < 0.001) return 1.0;
+float x = t * fo * 3.14159265359 * 2.5;
+float sinc = sin(x) / x;
+float lx = t * fo * 3.14159265359;
+float window = (abs(lx) < 3.14159265359) ? (sin(lx)/lx) : 0.0;
+return clamp(sinc * window, 0.0, 1.0);
+}
+float getWeight(float t){
+if(blurShape==0) return weightGaussian(t, falloff);
+if(blurShape==1) return weightLinear(t, falloff);
+if(blurShape==2) return weightBox(t);
+return weightSinc(t, falloff);
+}
+float4 blurSample(float2 uv, float2 blurVec, float halfLen,
+float sampleCount, int side){
+half4  acc   = float4(0.0);
+float wsum  = 0.0;
+float N     = sampleCount;
+float thinStep = 1.0 + thin * 3.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 64.0)) break; 
+if(i >= N) break;
+if(mod(i, max(thinStep, 1.0)) > 0.5 && i > 0.0) continue;
+float t = (N <= 1.0) ? 0.0 : i / (N - 1.0);
+float signedT;
+if(side == 0){
+signedT = t * 2.0 - 1.0;
+} else if(side == 1){
+signedT = t;
+} else {
+signedT = -t;
+}
+if(spread > 0.001){
+signedT = sign(signedT) * pow(abs(signedT), 1.0 - spread * 0.7);
+}
+float2 offset = blurVec * signedT * halfLen;
+float2 sampleUV;
+if (displacePixels > 0.5){
+sampleUV = uv + blurVec * halfLen + offset;
+} else {
+sampleUV = uv + offset;
+}
+float4  s = sampleTex(sampleUV);
+float w = getWeight(signedT);
+acc   += s * w;
+wsum  += w;
+}
+return (wsum > 0.0) ? acc / wsum : sampleTex(uv);
+}
+half4 main(float2 coord){
+float2 uv     = AcScreenNorm(coord);
+float4 orig   = image.eval((uv) * screen.zw + screen.xy);
+float2 res    = acScreenSize;
+if(blurLength < 0.1){
+return orig;
+return half4(0.0);
+}
+float dirRad  = direction * 3.14159265359 / 180.0;
+float2  blurDir = float2(cos(dirRad), -sin(dirRad));
+float halfLen = (blurLength * 0.5) / res.x;
+float radMask = 1.0;
+if(radialFalloff > 0.001){
+float2  ctr  = float2(centerX, centerY);
+float dist = length((uv - ctr) * float2(1.0, res.y/res.x));
+radMask = 1.0 - smoothstep(0.0, radialFalloff, dist);
+radMask = clamp(radMask, 0.0, 1.0);
+}
+half4  blurred = float4(0.0);
+float totalW  = 0.0;
+int   spreadSteps = (angleSpread > 0.5) ? 3 : 1;
+float spreadRad   = angleSpread * 3.14159265359 / 180.0;
+for(int ai = 0; ai < 3; ai++){
+if(ai >= spreadSteps) break;
+float aOffset = 0.0;
+if(spreadSteps == 3){
+aOffset = (float(ai) - 1.0) * spreadRad * 0.5;
+}
+float ang = dirRad + aOffset;
+float2  bv  = float2(cos(ang), -sin(ang));
+float angleW = (ai == 1) ? 0.5 : 1.0;
+blurred += blurSample(uv, bv, halfLen, samples, int(sideMode)) * angleW;
+totalW  += angleW;
+}
+blurred /= max(totalW, 0.001);
+if(radialFalloff > 0.001){
+blurred = mix(orig, blurred, radMask);
+}
+if(threshold > 0.001){
+float origL   = dot(orig.rgb, float3(0.299,0.587,0.114));
+float blurL   = dot(blurred.rgb, float3(0.299,0.587,0.114));
+float diff    = abs(origL - blurL);
+float tMask   = smoothstep(0.0, threshold, diff);
+blurred = mix(orig, blurred, tMask);
+}
+half4 result = mix(orig, blurred, mixAmount);
+half3 origRGB   = orig.rgb   / max(orig.a,   0.001);
+half3 resultRGB = result.rgb / max(result.a, 0.001);
+if(blendMode == 1){
+resultRGB = origRGB + resultRGB;
+} else if(blendMode == 2){
+resultRGB = 1.0-(1.0-origRGB)*(1.0-resultRGB);
+} else if(blendMode == 3){
+resultRGB = origRGB * resultRGB;
+}
+resultRGB = clamp(resultRGB, 0.0, 1.0);
+return float4(resultRGB, orig.a) * orig.a;
+}

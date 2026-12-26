@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float facets;
+uniform float refractionPx;
+uniform float bevel;
+uniform float dispersionPx;
+uniform float rotation;
+uniform float seed;
+uniform float highlight;
+uniform float mixAmount;
+float h(float2 p){return fract(sin(dot(p,float2(127.1,311.7))+seed)*43758.5453);}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float c=cos(rotation),s=sin(rotation);float2 p=float2x2(c,-s,s,c)*(uv-.5)*facets;float2 cell=floor(p),f=fract(p)-.5;float rnd=h(cell),a=rnd*6.2831853;float2 normal=normalize(float2(cos(a),sin(a))+f*1.4);float edge=min(.5-abs(f.x),.5-abs(f.y));float bevelMask=1.0-smoothstep(0.0,bevel,edge);float2 off=normal*refractionPx/sz*(.35+.65*bevelMask);float2 chroma=normal*dispersionPx/sz;float4 src=image.eval((uv) * screen.zw + screen.xy),mid=image.eval((clamp(uv+off,0.0,1.0)) * screen.zw + screen.xy);float3 rgb=float3(image.eval((clamp(uv+off+chroma,0.0,1.0)) * screen.zw + screen.xy).r,mid.g,image.eval((clamp(uv+off-chroma,0.0,1.0)) * screen.zw + screen.xy).b)+bevelMask*highlight;return float4(mix(src.rgb,rgb,mixAmount),mix(src.a,mid.a,mixAmount));}

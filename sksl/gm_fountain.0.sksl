@@ -1,0 +1,155 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cameraX;
+uniform float cameraY;
+uniform float cameraZ;
+uniform float cameraYaw;
+uniform float cameraPitch;
+uniform float cameraRoll;
+uniform float focalLength;
+uniform float zoom;
+uniform float centerX;
+uniform float centerY;
+uniform float evolution;
+uniform float autoAnimate;
+uniform float speed;
+uniform float depthFlow;
+uniform float orbitFlow;
+uniform float radiusBias;
+uniform float heightOffset;
+uniform float surfaceLevel;
+uniform float frequencyBase;
+uniform float frequencyGrowth;
+uniform float turbulence;
+uniform float stepLength;
+uniform float4 lowColor;
+uniform float4 highColor;
+uniform float4 hotColor;
+uniform float hotCore;
+uniform float intensity;
+uniform float contrast;
+uniform float invert;
+uniform float quality;
+uniform float blendMode;
+uniform float mixAmount;
+uniform float clipToLayer;
+float gmSafeDivide(float numerator, float denominator){
+float safeDenominator = max(abs(denominator), 0.01);
+return numerator / safeDenominator;
+}
+float3x3 gmRotateX(float angle){
+float s = sin(angle);
+float c = cos(angle);
+return float3x3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c);
+}
+float3x3 gmRotateY(float angle){
+float s = sin(angle);
+float c = cos(angle);
+return float3x3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+}
+float3x3 gmRotateZ(float angle){
+float s = sin(angle);
+float c = cos(angle);
+return float3x3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0);
+}
+float gmFountainField(float2 screen, float timeValue, int stepBudget, int octaveBudget){
+float3 ray = float3(screen, focalLength);
+ray = gmRotateZ(cameraRoll) * gmRotateX(cameraPitch) * gmRotateY(cameraYaw) * ray;
+half3 queryPosition = float3(cameraX, cameraY, cameraZ);
+half3 position = float3(0.0);
+float stepValue = 0.0;
+float radius = 0.0;
+float energy = 0.0;
+float normalization = max(float(stepBudget) - 0.9, 1.0);
+float intensityFrequency = frequencyBase * pow(frequencyGrowth, 6.0);
+for(int i = 0; i < 95; i++){
+if(i >= stepBudget) break;
+float guardedStep = clamp(stepValue, -2.0, 2.0);
+queryPosition += ray * guardedStep * radius * stepLength;
+queryPosition = clamp(queryPosition, float3(-10000.0), float3(10000.0));
+position = queryPosition;
+radius = length(position) + max(radiusBias, 1.0);
+float normalizedDepth = gmSafeDivide(position.z, radius);
+position = float3(
+log(max(radius, 0.0001)) - timeValue * depthFlow,
+exp(-clamp(normalizedDepth, -0.1, 1.4)) + heightOffset,
+atan(position.y, position.x) + timeValue * orbitFlow
+);
+position.y -= surfaceLevel;
+stepValue = position.y;
+float frequency = frequencyBase;
+for(int octave = 0; octave < 6; octave++){
+if(octave >= octaveBudget) break;
+half3 waveA = sin(position.zxx * frequency);
+half3 waveB = float3(1.0) - cos(position.yyz * frequency);
+stepValue += gmSafeDivide(dot(waveA, waveB), frequency) * turbulence;
+frequency *= frequencyGrowth;
+}
+energy += clamp(stepValue * intensityFrequency, 0.0, 1.0) / normalization;
+}
+return clamp(energy, 0.0, 1.5);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 source = image.eval((uv) * screen.zw + screen.xy);
+float timeValue = evolution;
+if (autoAnimate > 0.5) timeValue += amTime * speed;
+float2 center = float2(0.5 + centerX * 0.5, 0.5 + centerY * 0.5);
+float2 screen = uv - center;
+screen.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+screen *= zoom;
+int stepBudget = 48;
+int octaveBudget = 4;
+if(quality == 1){
+stepBudget = 70;
+octaveBudget = 5;
+}else if(quality == 2){
+stepBudget = 95;
+octaveBudget = 6;
+}
+float field = gmFountainField(screen, timeValue, stepBudget, octaveBudget);
+field = pow(max(field * intensity, 0.0), contrast);
+field = clamp(field, 0.0, 1.0);
+half3 generated = mix(lowColor.rgb, highColor.rgb, field);
+float coreMask = smoothstep(0.55, 1.0, field) * hotCore;
+generated = mix(generated, hotColor.rgb, coreMask);
+if (invert > 0.5) generated = float3(1.0) - generated;
+half3 effected = generated;
+if(blendMode == 1){
+effected = clamp(source.rgb + generated, 0.0, 1.0);
+}else if(blendMode == 2){
+effected = float3(1.0) - (float3(1.0) - source.rgb) * (float3(1.0) - generated);
+}
+half3 outputColor = mix(source.rgb, effected, mixAmount);
+float outputAlpha = (clipToLayer > 0.5) ? source.a : 1.0;
+return float4(outputColor * outputAlpha, outputAlpha);
+}

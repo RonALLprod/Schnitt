@@ -1,0 +1,80 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 position;
+uniform float radius;
+uniform float brightness;
+uniform float shine;
+uniform float4 color;
+uniform float pointCount;
+uniform float alpha;
+uniform float blendMode;
+
+
+        //float2 ((float3(float2 v, 1.0) * acLayerToScreen).xy) {
+        //    return (float3(v, 1.0) * acLayerToScreen).xy;
+        //}
+        
+
+        float star(float2 st, float2 center, float r, float insideRadiusScale, float points) {
+            float2 dc = st-center;
+            float ir = r*insideRadiusScale;
+            float a = (atan(dc.x,dc.y)+3.14159)/2.;
+            float p = smoothstep(r,ir,length(dc));
+
+            a = smoothstep(p,ir,abs(sin(a*points)));
+            return clamp((p*1.264+a)*p*p,0.,1.);
+        }
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord);
+            st.y = 1. - st.y;
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            float p = star(st,position/1000.0,radius,shine*0.995,pointCount);
+
+            half4 adjColor = clamp(float4(mix(color.rgb+float3(0.15,0.15,0.15),float3(1.),0.05)*p*brightness,1.),0.,1.)*p;
+
+            half4 result;
+            if( blendMode==1 ) {
+                result = float4((texColor.rgb/texColor.a)*adjColor.rgb,1.0) * texColor.a;
+            } else if( blendMode==2 ) {
+                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-adjColor.rgb)),1.0) * texColor.a;
+            } else {
+                result = adjColor*texColor.a;
+                result = texColor*(1.-result.a) + result;
+            }
+            return mix(texColor,result,alpha);
+        }
+
+    

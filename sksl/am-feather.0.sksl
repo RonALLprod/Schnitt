@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float iter;
+uniform shader ds1;
+uniform shader ds2;
+uniform shader hblur;
+float2 amCoord;
+
+// Uma caixa do AM no alfa de `fonte`: o centro e n amostras de cada lado até ±alcance, com o filtro linear. As contas
+// são escritas como as do AM (o ângulo em graus × 0,0174533, a velocidade ÷ o texel) para dar o mesmo n.
+
+float caixa_ds2(float graus, float alcance) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    float rad = graus * 0.0174533;
+    float2 velocidade = float2(cos(rad) * alcance, -sin(rad) * alcance);
+    int n = int(clamp(length(velocidade / texel), 2.01, 100.01));
+    float soma = ds2.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy).a;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < n)) break; 
+        float2 d = velocidade * (float(i) / float(n - 1));
+        soma += ds2.eval((AcScreenNorm(amCoord) + d) * screen.zw + screen.xy).a;
+        soma += ds2.eval((AcScreenNorm(amCoord) - d) * screen.zw + screen.xy).a;
+    }
+    return soma / float(n * 2 - 1);
+}
+
+float caixa_hblur(float graus, float alcance) {
+    float2 texel = 1.0 / float2(int2(max(acLayerSize, float2(1.0))));
+    float rad = graus * 0.0174533;
+    float2 velocidade = float2(cos(rad) * alcance, -sin(rad) * alcance);
+    int n = int(clamp(length(velocidade / texel), 2.01, 100.01));
+    float soma = hblur.eval((AcScreenNorm(amCoord)) * screen.zw + screen.xy).a;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < n)) break; 
+        float2 d = velocidade * (float(i) / float(n - 1));
+        soma += hblur.eval((AcScreenNorm(amCoord) + d) * screen.zw + screen.xy).a;
+        soma += hblur.eval((AcScreenNorm(amCoord) - d) * screen.zw + screen.xy).a;
+    }
+    return soma / float(n * 2 - 1);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    if (strength <= 0.005) {
+        return camada;
+        return half4(0.0);
+    }
+    float alcance = strength / 4.0 / iter;
+    // Um ramo por passe, cada um terminando em `return`: é o formato que a poda do motor (`PodaDoPasse`)
+    // corta por passe — um `else if` encadeado deixaria `else` solto no programa do último.
+    
+    float a = caixa_hblur( 90.0, alcance);                  // na vertical, já subindo para a resolução cheia
+    return float4(camada.rgb, camada.a * a * a);         // reta: a cor fica, o alfa afina
+
+}

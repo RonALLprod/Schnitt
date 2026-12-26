@@ -1,0 +1,62 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float contentSrc;
+uniform float speed;
+uniform float blockWidthScale;
+uniform float blockHeightScale;
+uniform float strengthPix;
+uniform float thresholdLevel;
+uniform float cropEdges;
+float2 getResolution(){ float2 s=screen.zw; if(s.x<=0.0||s.y<=0.0) s=acLayerSize; if(s.x<=0.0||s.y<=0.0) s=float2(1920.0,1080.0); return s; }
+float fractf(float x){ return fract(x); }
+float3 hash33(half3 p3){ p3=fract(p3*float3(.1031,.1030,.0973)); p3+=dot(p3,p3.yxz+33.33); return fract((p3.xxy+p3.yxx)*p3.zyx); }
+float2 hash21(float p){ half3 p3=fract(float3(p)*float3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
+float4 sampleContent(float2 uv01){ if(contentSrc==1) return backdrop.eval((uv01) * screen.zw + screen.xy); return image.eval((uv01) * screen.zw + screen.xy); }
+half4 main(float2 coord){
+float2 iResolution=getResolution();
+float2 uv=AcScreenNorm(coord);
+float t=floor(amTime*speed);
+float2 randomValues=hash21(t);
+float2 randomScale=randomValues*100.0+50.0;
+float2 lod=(iResolution/randomScale)*float2(blockWidthScale,blockHeightScale);
+float2 p=floor(uv*lod);
+half3 rng=hash33(float3(p,t));
+float2 offset=(rng.xy-0.5)*2.0;
+float fade=sin(fractf(amTime*speed)*3.14);
+float th=step(thresholdLevel,rng.z);
+float2 strength=float2(strengthPix)/iResolution;
+float2 glitchUV=uv+offset*th*fade*strength;
+float4 col=sampleContent(glitchUV);
+if (cropEdges > 0.5){ col.rgb*=step(0.0,glitchUV.x)*step(glitchUV.x,1.0)*step(0.0,glitchUV.y)*step(glitchUV.y,1.0); }
+return col;
+}

@@ -1,0 +1,155 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float levels;
+uniform float channelSpread;
+uniform float exposure;
+uniform float contrast;
+uniform float gamma;
+uniform float saturation;
+uniform float quantMode;
+uniform float ditherAmount;
+uniform float ditherScale;
+uniform float dotGain;
+uniform float dotAngle;
+uniform float4 shadowCol;
+uniform float4 highlightCol;
+uniform float tintAmount;
+uniform float tintBias;
+uniform float mixAmt;
+uniform float opacity;
+float3  sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. Every lookup into the source goes through here, which is what
+// pins the quantiser to the layer's own pixels instead of the frame.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+
+// Recursive Bayer lattice. bayer2 is the 2x2 seed, bayer4 doubles it, bayer8
+// doubles that again - 8x8 is the classic print screen and reads as grain
+// rather than as a checkerboard.
+float bayer2(float2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(float2 a){ return bayer2(a * 0.5) * 0.25 + bayer2(a); }
+float bayer8(float2 a){ return bayer4(a * 0.5) * 0.25 + bayer2(a); }
+
+float2 rot2(float2 p, float a){ float c = cos(a); float s = sin(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+// Pixels arrive premultiplied. Undo that for the colour work, redo it at the
+// very end - grading premultiplied rgb would crush anything semi-transparent.
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+// ---- tone stage ---------------------------------------------------------
+half3 c = sat3v(sc * pow(2.0, exposure));
+c = sat3v((c - float3(0.5)) * (1.0 + contrast) + float3(0.5));
+c = pow(max(c, float3(0.0)), float3(1.0 / max(gamma, 0.05)));
+float l = lum(c);
+c = mix(float3(l), c, max(saturation, 0.0));
+
+// ---- level counts -------------------------------------------------------
+float lv   = max(levels, 2.0);
+float lvl  = max(lv, 2.0);
+// Channel Spread tilts the level count per channel, so R/B land on different
+// step boundaries and the bands separate into colour fringes.
+half3  lvc  = max(float3(lv) * (float3(1.0) + float3(-0.5, 0.0, 0.5) * channelSpread * 2.0), float3(2.0));
+
+float patS = ditherScale * max(acLayerSize.y, 1.0) * 0.06;
+float2  pat  = lp * patS;
+
+half3 q = c;
+if (quantMode <= 0){
+// Channel Levels - the plain quantiser.
+q = floor(c * lvc + float3(0.5)) / lvc;
+} else if (quantMode <= 1){
+// Luma Bands - band the luminance, then put the colour back by ratio. Flat
+// areas hold their hue instead of sliding toward grey the way a plain
+// per-channel quantise does.
+float lq = floor(l * lvl + 0.5) / lvl;
+q = sat3v(c * (lq / max(l, 1e-4)));
+} else if (quantMode <= 2){
+// Ordered Dither - the Bayer threshold is offset by half a step either way, so
+// the hard edge between two levels breaks into a stipple.
+float d = (bayer8(pat) - 0.5) * ditherAmount / lvl;
+q = floor((c + float3(d)) * lvc + float3(0.5)) / lvc;
+} else if (quantMode <= 3){
+// Noise Dither - same idea with a hash. Softer than Bayer, no visible lattice.
+float d = (h21(floor(pat)) - 0.5) * ditherAmount / lvl;
+q = floor((c + float3(d)) * lvc + float3(0.5)) / lvc;
+} else if (quantMode <= 4){
+// Halftone Dots - one dot per cell, radius driven by darkness, and each cell
+// gets its own hash rotation so the screen does not look printed by a machine.
+float px   = ditherScale * max(acLayerSize.y, 1.0) / 9.0;
+float2  cell = lp * px;
+float2  cid  = floor(cell);
+float2  f    = fract(cell) - float2(0.5);
+float ang  = radians(dotAngle) + (bayer4(cid) - 0.5) * 1.1;
+float r    = length(rot2(f, ang));
+float rad  = clamp((1.0 - l) * 0.62 * dotGain, 0.0, 0.72);
+float cov  = 1.0 - smoothstep(rad - 0.05, rad + 0.05, r);
+q = mix(float3(1.0), c * 0.30, cov);
+} else {
+// Riso Offset - two ink passes sampled from opposite corners. Multiplying them
+// keeps the darker of the two wherever they disagree, which is what makes the
+// misregistration read as a second print run.
+float o    = max(ditherScale, 0.25) * 0.014;
+half3  inkA = sat3v(fetchL(lp + float2( o,  o)).rgb);
+half3  inkB = sat3v(fetchL(lp + float2(-o, -o)).rgb);
+half3  m1   = floor(inkA * lvc + float3(0.5)) / lvc;
+half3  m2   = floor(inkB * lvc + float3(0.5)) / lvc;
+q = sat3v(m1 * m2 * 1.7);
+}
+q = sat3v(q);
+
+// ---- duotone ramp -------------------------------------------------------
+float ql   = lum(q);
+float bias = clamp((ql - 0.5) * (1.0 + (tintBias - 0.5) * 1.6) + 0.5, 0.0, 1.0);
+half3  ramp = mix(shadowCol.rgb, highlightCol.rgb, bias);
+q = mix(q, ramp, tintAmount);
+
+// ---- blend --------------------------------------------------------------
+half3 col  = mix(sc, q, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

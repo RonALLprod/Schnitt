@@ -1,0 +1,91 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float yWidth;
+uniform float glowRadius;
+uniform float blurType;
+uniform float triangleIterations;
+uniform float mirrorEdge;
+float2 clampMirror(float2 uv){
+if (mirrorEdge > 0.5){
+uv = float2(1.0,1.0) - abs(mod(uv,float2(2.0,2.0)) - float2(1.0,1.0));
+} else {
+uv = clamp(uv, float2(0.0), float2(1.0));
+}
+return uv;
+}
+float4 sample(float2 uv){ return image.eval((clampMirror(uv)) * screen.zw + screen.xy); }
+float4 blurBox(float2 uv, float radiusPx){
+if(radiusPx<=0.0) return sample(uv);
+float2 texel = 1.0/acLayerSize;
+int r = int(max(1.0,radiusPx));
+half4 acc = float4(0.0); float w = 0.0;
+for(int i=-64;i<=64;i++){
+if(i<-r) continue; if(i>r) break;
+float2 offs = float2(0.0,float(i)*texel.y);
+acc += sample(uv+offs);
+w += 1.0;
+}
+return acc/max(1.0,w);
+}
+float gaussW(float x, float sigma){ return exp(-(x*x)/(2.0*sigma*sigma)); }
+float4 blurGaussian(float2 uv, float radiusPx){
+if(radiusPx<=0.0) return sample(uv);
+float2 texel = 1.0/acLayerSize;
+int r = int(max(1.0,radiusPx));
+float sigma = radiusPx*0.35;
+half4 acc = float4(0.0); float wsum = 0.0;
+for(int i=-64;i<=64;i++){
+if(i<-r) continue; if(i>r) break;
+float w = gaussW(float(i), sigma);
+acc += sample(uv + float2(0.0,float(i)*texel.y)) * w;
+wsum += w;
+}
+return acc/max(0.0001,wsum);
+}
+float4 blurTriangle(float2 uv, float radiusPx, int iterations){
+float4 c = sample(uv);
+half4 outC = c;
+for(int it=0; it<4; it++){
+if(it>=iterations) break;
+outC = blurBox(uv, radiusPx);
+}
+return outC;
+}
+half4 main(float2 coord){
+float radiusPx = yWidth * (glowRadius/100.0);
+float2 uv = AcScreenNorm(coord);
+half4 col;
+if(blurType==0){ col = blurTriangle(uv, radiusPx, int(triangleIterations)); }
+else if(blurType==1){ col = blurGaussian(uv, radiusPx); }
+else { col = blurBox(uv, radiusPx); }
+return col;
+}

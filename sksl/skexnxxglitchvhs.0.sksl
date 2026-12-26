@@ -1,0 +1,118 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progressa;
+uniform float AMOUNT;
+uniform float alpha;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float sat( float t ) {
+return clamp( t, 0.0, 1.0 );
+}
+float2 sat( float2 t ) {
+return clamp( t, 0.0, 1.0 );
+}
+float remap  ( float t, float a, float b ) {
+return sat( (t - a) / (b - a) );
+}
+float linterp( float t ) {
+return sat( 1.0 - abs( 2.0*t - 1.0 ) );
+}
+float3 spectrum_offset( float t ) {
+float t0 = 3.0 * t - 1.5;
+return clamp( float3( -t0, 1.0-abs(t0), t0), 0.0, 1.0);
+}
+float rand( float2 n ) {
+return fract(sin(dot(n.xy, float2(12.9898, 78.233)))* 43758.5453);
+}
+float srand( float2 n ) {
+return rand(n) * 2.0 - 1.0;
+}
+float mytrunc( float x, float num_levels )
+{
+return floor(x*num_levels) / num_levels;
+}
+float2 mytrunc( float2 x, float num_levels )
+{
+return floor(x*num_levels) / num_levels;
+}
+half4 main(float2 coord)
+{
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 syamjaidtz;
+syamjaidtz = AcScreenNorm(coord);
+half4 result;
+float aspect = acScreenSize.x / acScreenSize.y;
+float2 uv = syamjaidtz;
+float time = mod(progressa, 32.0);
+float GLITCH = 0.1 + 0.0 / syamjaidtz.x;
+float gnm = sat( GLITCH );
+float rnd0 = rand( mytrunc( float2(time, time), 6.0 ) );
+float r0 = sat((1.0-gnm)*0.7 + rnd0);
+float rnd1 = rand( float2(mytrunc( uv.x, 10.0*r0 ), time) );
+float r1 = 0.5 - 0.5 * gnm + rnd1;
+r1 = 1.0 - max( 0.0, ((r1<1.0) ? r1 : 0.9999999) );
+float rnd2 = rand( float2(mytrunc( uv.y, 40.0*r1 ), time) );
+float r2 = sat( rnd2 );
+float rnd3 = rand( float2(mytrunc( uv.y, 10.0*r0 ), time) );
+float r3 = (1.0-sat(rnd3+0.8)) - 0.1;
+float pxrnd = rand( uv + time );
+float ofs = 0.05 * r2 * GLITCH * ( rnd0 > 0.5 ? 1.0 : -1.0 );
+ofs += 0.5 * pxrnd * ofs;
+uv.y += 0.1 * r3 * GLITCH;
+float RCP_NUM_SAMPLES_F = 1.0 / AMOUNT;
+half4 sum = float4(0.0);
+half3 wsum = float3(0.0);
+for( int i=0; i<int(AMOUNT); ++i )
+{
+float t = float(i) * RCP_NUM_SAMPLES_F;
+uv.x = sat( uv.x + ofs * t );
+float4 samplecol = image.eval((uv) * screen.zw + screen.xy);
+half3 s = spectrum_offset( t );
+samplecol.rgb = samplecol.rgb * s;
+sum += samplecol;
+wsum += s;
+}
+sum.rgb /= wsum;
+sum.a *= RCP_NUM_SAMPLES_F;
+result.a = sum.a;
+result.rgb = sum.rgb;
+half4 factor = mix(texColorX,result,1.0);
+half4 resultfinal = (factor * 1.0) * texColor.a;
+return mix(texColor,resultfinal,alpha);
+}

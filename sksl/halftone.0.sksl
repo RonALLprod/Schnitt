@@ -1,0 +1,207 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float shape;
+uniform float colorMode;
+uniform float dotSize;
+uniform float gridAngle;
+uniform float phase;
+uniform float softness;
+uniform float4 inkColor;
+uniform float4 paperColor;
+uniform float transparentPaper;
+
+
+const float PI = 3.14159265;
+
+float luminancia(half3 c) {
+    return dot(c, float3(0.299, 0.587, 0.114));
+}
+
+/*
+ * Onde este pixel está na retícula.
+ *
+ * `local` é a posição dentro da célula, de -0.5 a 0.5. `uvDoCentro` é onde a
+ * imagem é lida para decidir o tamanho do ponto — o centro da célula, levado
+ * de volta pelo giro da grade.
+ *
+ * Nas LINHAS não há célula no comprimento: a linha é contínua. Ela é lida no
+ * centro só na espessura, e ao longo dela no próprio pixel — é o que faz a
+ * linha engrossar e afinar suavemente acompanhando a imagem.
+ */
+struct Celula {
+    float2 local;
+    float2 uvDoCentro;
+};
+
+Celula celulaEm(float2 uv, float anguloGraus, bool continuaNoComprimento) {
+    // Células quadradas em qualquer proporção de composição: sem o (acPreviewSize.x / max(acPreviewSize.y, 1.0)),
+    // um projeto 9:16 teria pontos ovais.
+    float porAltura = acPreviewSize.y / (max(dotSize, 1.0) * (acLayerSize.x / max(screen.zw.x, 1.0)));
+    float2 p = float2(uv.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), uv.y) * porAltura;
+
+    float ang = radians(anguloGraus);
+    float c = cos(ang);
+    float s = sin(ang);
+    float2 r = float2(p.x * c - p.y * s, p.x * s + p.y * c) + float2(phase, 0.0);
+
+    float2 centro = floor(r) + 0.5;
+    if (continuaNoComprimento) centro.x = r.x;
+
+    float2 rc = centro - float2(phase, 0.0);
+    // O giro inverso é a transposta: a matriz de rotação é ortogonal.
+    float2 pc = float2(rc.x * c + rc.y * s, -rc.x * s + rc.y * c);
+
+    Celula cel;
+    cel.local = r - centro;
+    cel.uvDoCentro = float2(pc.x / porAltura / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), pc.y / porAltura);
+    return cel;
+}
+
+/*
+ * Quanto da célula a forma cobre neste pixel, para uma quantidade de tinta.
+ *
+ * O limite de cada forma sai da ÁREA: `tinta` é a fração da célula que deve
+ * ficar coberta. Um quadrado de lado 2L cobre 4L², então L = √tinta / 2. O
+ * círculo cobre πr² até encostar nas bordas (78% da célula) e daí cresce até
+ * fechar os cantos. O losango cobre 2L² até encostar, e depois perde só os
+ * quatro triângulos dos cantos.
+ */
+float cobertura(float2 local, float tinta, int forma, float borda) {
+    float t = clamp(tinta, 0.0, 1.0);
+    float metrica;
+    float limite;
+
+    if (forma == 1) {
+        metrica = abs(local.y);
+        limite = t * 0.5;
+    } else if (forma == 2) {
+        metrica = max(abs(local.x), abs(local.y));
+        limite = sqrt(t) * 0.5;
+    } else if (forma == 3) {
+        metrica = abs(local.x) + abs(local.y);
+        limite = t <= 0.5 ? sqrt(t * 0.5) : 1.0 - sqrt((1.0 - t) * 0.5);
+    } else {
+        metrica = length(local);
+        float encosta = PI * 0.25;
+        limite = t <= encosta
+            ? sqrt(t / PI)
+            : mix(0.5, 0.7072, (t - encosta) / (1.0 - encosta));
+    }
+
+    if (t <= 0.0) return 0.0;
+    return 1.0 - smoothstep(limite - borda, limite + borda, metrica);
+}
+
+float4 paraCmyk(half3 cor) {
+    float k = 1.0 - max(max(cor.r, cor.g), cor.b);
+    float resto = max(1.0 - k, 1e-4);
+    return float4(
+        (1.0 - cor.r - k) / resto,
+        (1.0 - cor.g - k) / resto,
+        (1.0 - cor.b - k) / resto,
+        k
+    );
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    bool linhas = shape == 1;
+
+    // Um pixel, medido em células: a borda antisserrilhada tem essa largura.
+    // A borda macia soma por cima, até meia célula.
+    float borda = 0.75 / (max(dotSize, 1.0) * (acLayerSize.x / max(screen.zw.x, 1.0))) + softness * 0.5;
+
+    half3 sobrePapel;   // o resultado impresso no papel escolhido
+    half3 soTinta;      // a cor da tinta sozinha, para o papel transparente
+    float quantaTinta; // quanto do pixel tem tinta, de 0 a 1
+
+    if (colorMode == 2) {
+        float base = gridAngle - 45.0;
+        Celula cC = celulaEm(AcScreenNorm(coord), base + 15.0, linhas);
+        Celula cM = celulaEm(AcScreenNorm(coord), base + 75.0, linhas);
+        Celula cY = celulaEm(AcScreenNorm(coord), base + 0.0, linhas);
+        Celula cK = celulaEm(AcScreenNorm(coord), base + 45.0, linhas);
+
+        float4 aC = image.eval((cC.uvDoCentro) * screen.zw + screen.xy);
+        float4 aM = image.eval((cM.uvDoCentro) * screen.zw + screen.xy);
+        float4 aY = image.eval((cY.uvDoCentro) * screen.zw + screen.xy);
+        float4 aK = image.eval((cK.uvDoCentro) * screen.zw + screen.xy);
+
+        // Fora da camada não há tinta: o transparente guarda preto, e sem o
+        // alfa aqui ele viraria retícula preta em volta do recorte.
+        float covC = cobertura(cC.local, paraCmyk(aC.rgb).x * aC.a, int(shape), borda);
+        float covM = cobertura(cM.local, paraCmyk(aM.rgb).y * aM.a, int(shape), borda);
+        float covY = cobertura(cY.local, paraCmyk(aY.rgb).z * aY.a, int(shape), borda);
+        float covK = cobertura(cK.local, paraCmyk(aK.rgb).w * aK.a, int(shape), borda);
+
+        // Tinta sobre tinta MULTIPLICA: o ciano tira o vermelho da luz, o
+        // magenta tira o verde, e onde os dois caem juntos sobra azul.
+        half3 filtro = mix(float3(1.0), float3(0.0, 1.0, 1.0), covC)
+                    * mix(float3(1.0), float3(1.0, 0.0, 1.0), covM)
+                    * mix(float3(1.0), float3(1.0, 1.0, 0.0), covY)
+                    * mix(float3(1.0), float3(0.0), covK);
+
+        sobrePapel = paperColor.rgb * filtro;
+        quantaTinta = 1.0 - (1.0 - covC) * (1.0 - covM) * (1.0 - covY) * (1.0 - covK);
+        // A cor que, pousada com esse alfa sobre branco, dá o mesmo filtro.
+        soTinta = quantaTinta > 0.0
+            ? (filtro - (1.0 - quantaTinta)) / quantaTinta
+            : float3(0.0);
+    } else {
+        Celula cel = celulaEm(AcScreenNorm(coord), gridAngle, linhas);
+        float4 lida = image.eval((cel.uvDoCentro) * screen.zw + screen.xy);
+
+        float lumaPapel = luminancia(paperColor.rgb);
+        half3 corDaTinta = colorMode == 1 ? lida.rgb : inkColor.rgb;
+        // Nas cores da imagem a tinta é "o contrário do papel": o ponto cresce
+        // no escuro sobre papel claro, e no claro sobre papel escuro.
+        float lumaTinta = colorMode == 1
+            ? (lumaPapel > 0.5 ? 0.0 : 1.0)
+            : luminancia(inkColor.rgb);
+
+        float faixa = lumaTinta - lumaPapel;
+        float tinta = abs(faixa) < 0.02
+            ? 1.0 - luminancia(lida.rgb)
+            : (luminancia(lida.rgb) - lumaPapel) / faixa;
+
+        quantaTinta = cobertura(cel.local, tinta * lida.a, int(shape), borda);
+        sobrePapel = mix(paperColor.rgb, corDaTinta, quantaTinta);
+        soTinta = corDaTinta;
+    }
+
+    half4 impresso = (transparentPaper > 0.5) ? float4(clamp(soTinta, 0.0, 1.0), quantaTinta * original.a)
+        : float4(sobrePapel, original.a);
+
+    return impresso;
+}
+
+    

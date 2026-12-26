@@ -1,0 +1,92 @@
+#version 300
+int amMinI(int a, int b) { return a < b ? a : b; }
+ivec2 amMinI(ivec2 a, ivec2 b) { return ivec2(amMinI(a.x, b.x), amMinI(a.y, b.y)); }
+ivec3 amMinI(ivec3 a, ivec3 b) { return ivec3(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z)); }
+ivec4 amMinI(ivec4 a, ivec4 b) { return ivec4(amMinI(a.x, b.x), amMinI(a.y, b.y), amMinI(a.z, b.z), amMinI(a.w, b.w)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader atlas;
+uniform float2 atlasSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float vibrance;
+uniform float saturation;
+
+// Os valores de Vibrance que têm tabela, em ordem; o 0 (índice 12) é a própria cor e não ocupa linha.
+const int N_VALORES = 23;
+const int INDICE_DO_ZERO = 12;
+const float VALORES[23] = float[23](-100.0, -90.0, -80.0, -70.0, -60.0, -50.0, -40.0, -30.0, -20.0, -10.0, -5.0, -2.0, 0.0,
+                                    10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0);
+
+// A LUT 33³ do atlas: 33 ladrilhos 33×33 lado a lado (x = b·33 + r, y = linha0 + g).
+float3 lut(float3 c, float linha0) {
+    float2 tam = float2(int2(max(acLayerSize, float2(1.0))));
+    half3 p = clamp(c, 0.0, 1.0) * 32.0;
+    float b0 = floor(p.b);
+    float b1 = min(b0 + 1.0, 32.0);
+    float t = p.b - b0;
+    float v = (linha0 + p.g + 0.5) / tam.y;
+    float3 a = atlas.eval((float2((b0 * 33.0 + p.r + 0.5) / tam.x, v)) * atlasSize).rgb;
+    float3 d = atlas.eval((float2((b1 * 33.0 + p.r + 0.5) / tam.x, v)) * atlasSize).rgb;
+    return mix(a, d, t);
+}
+
+/** A resposta medida no valor de índice `i` da lista. */
+float3 medido(half3 c, int i) {
+    if (i == INDICE_DO_ZERO) return c;
+    return lut(c, 33.0 * float(i < INDICE_DO_ZERO ? i : i - 1));
+}
+
+float3 paraLuz(half3 c) { return mix(pow((c + 0.055) / 1.055, float3(2.4)), c / 12.92, float3(lessThanEqual(c, float3(0.04045)))); }
+float3 paraTela(half3 l) { return mix(1.055 * pow(max(l, float3(0.0)), float3(1.0 / 2.4)) - 0.055, l * 12.92, float3(lessThanEqual(l, float3(0.0031308)))); }
+
+half4 main(float2 coord) {
+    ivec2 T = ivec2(acLayerSize);
+    float4 fonte = image.eval(screen.xy + (vec2(ivec2(min(floor(AcScreenNorm(coord) * float2(T)), float2(T) - 1.0))) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    half3 c = fonte.rgb;
+
+    // Vibrance: mistura linear entre as duas tabelas vizinhas do valor.
+    float v = clamp(vibrance, -100.0, 100.0);
+    if (v != 0.0) {
+        int i = 0;
+        for (int __n0 = 0; __n0 < 256; __n0++) { int k = (0) + (1) * __n0; if (!(k < N_VALORES - 1)) break;  if (v >= VALORES[k]) i = k; }
+        i = amMinI(i, N_VALORES - 2);
+        float t = (v - VALORES[i]) / (VALORES[i + 1] - VALORES[i]);
+        c = mix(medido(c, i), medido(c, i + 1), t);
+    }
+
+    // Saturation (medido, exato): em luz linear, em volta da luminância com os pesos do ProPhoto.
+    if (saturation != 0.0) {
+        half3 l = paraLuz(c);
+        float y = dot(l, float3(0.2880, 0.7119, 0.0001));
+        c = clamp(paraTela(clamp(y + (l - y) * (1.0 + clamp(saturation, -100.0, 100.0) / 100.0), 0.0, 1.0)), 0.0, 1.0);
+    }
+
+    return float4(c, fonte.a);
+}

@@ -1,0 +1,70 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fov;
+uniform float reverse;
+uniform float fovOrientation;
+uniform float2 viewCenter;
+
+/** Um ponto da camada, pré-multiplicado; fora dela, transparente. */
+float4 ponto(ivec2 p, ivec2 T) {
+    if (p.x < 0 || p.y < 0 || p.x >= T.x || p.y >= T.y) return float4(0.0);
+    float4 c = image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+    return float4(c.rgb * c.a, c.a);
+}
+
+half4 main(float2 coord) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 tam = float2(T);
+    float2 pos = floor(min(AcScreenNorm(coord) * tam, tam - 1.0)) + 0.5;
+    float2 centro = viewCenter * tam;
+    float2 d = pos - centro;
+
+    float2 lido = pos;
+    bool existe = true;
+    float a = radians(clamp(fov, 0.0, 179.99));
+    if (a > 0.0) {
+        float meia = fovOrientation == 0 ? 0.5 * tam.x : (fovOrientation == 1 ? 0.5 * tam.y : 0.5 * length(tam));
+        float f = meia / tan(0.5 * a);
+        float u2 = dot(d, d) / (f * f);
+        if (reverse > 0.5) lido = centro + d / sqrt(1.0 + u2);
+        else if (u2 < 1.0) lido = centro + d / sqrt(1.0 - u2);
+        else existe = false;
+    }
+    if (!existe) { return float4(0.0); return half4(0.0); }
+
+    // Bilinear na cor pré-multiplicada (medido: é como o AE lê).
+    float2 q = lido - 0.5;
+    ivec2 b = ivec2(floor(q));
+    float2 t = q - float2(b);
+    half4 c = mix(mix(ponto(b, T), ponto(b + ivec2(1, 0), T), t.x), mix(ponto(b + ivec2(0, 1), T), ponto(b + ivec2(1, 1), T), t.x), t.y);
+    return c.a > 0.0 ? float4(min(c.rgb / c.a, float3(1.0)), c.a) : float4(0.0);
+}

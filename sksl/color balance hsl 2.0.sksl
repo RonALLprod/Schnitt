@@ -1,0 +1,141 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float shCyanRed;
+uniform float shMagGreen;
+uniform float shYelBlue;
+uniform float midCyanRed;
+uniform float midMagGreen;
+uniform float midYelBlue;
+uniform float hlCyanRed;
+uniform float hlMagGreen;
+uniform float hlYelBlue;
+uniform float shSatAdjust;
+uniform float shLumAdjust;
+uniform float midSatAdjust;
+uniform float midLumAdjust;
+uniform float hlSatAdjust;
+uniform float hlLumAdjust;
+uniform float masterSaturation;
+uniform float masterBrightness;
+uniform float shBoundary;
+uniform float hlBoundary;
+uniform float preserveLuminance;
+uniform float globalMix;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 balanceCMYRGB(half3 rgb, float cr, float mg, float yb, float zoneMask) {
+if (abs(cr) < 0.5 && abs(mg) < 0.5 && abs(yb) < 0.5) return rgb;
+float crN = cr / 100.0;
+float mgN = mg / 100.0;
+float ybN = yb / 100.0;
+crN *= zoneMask;
+mgN *= zoneMask;
+ybN *= zoneMask;
+float rShift = crN * 0.1;
+float gShift = -crN * 0.05;
+float bShift = -crN * 0.05;
+gShift += mgN * 0.1;
+rShift -= mgN * 0.05;
+bShift -= mgN * 0.03;
+bShift += ybN * 0.1;
+rShift -= ybN * 0.03;
+gShift -= ybN * 0.05;
+rgb.r += rShift;
+rgb.g += gShift;
+rgb.b += bShift;
+return rgb;
+}
+float3 adjustSaturation(half3 rgb, float amount, float zoneMask) {
+if (abs(amount) < 0.5) return rgb;
+float a = amount / 100.0 * zoneMask;
+float l = lum(rgb);
+return mix(float3(l), rgb, 1.0 + a);
+}
+float3 adjustBrightness(half3 rgb, float amount, float zoneMask) {
+if (abs(amount) < 0.5) return rgb;
+float a = amount / 100.0 * 0.3 * zoneMask;
+float l = lum(rgb);
+float origL = max(l, 0.00001);
+float newL = max(l + a, 0.0);
+return rgb * (newL / origL);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(original.rgb, 0.0);
+half3 baseRGB = rgb;
+float l = lum(rgb);
+float origLum = l;
+float shMask = 1.0 - smoothstep(max(shBoundary - 0.15, 0.0), shBoundary + 0.05, l);
+float hlMask = smoothstep(hlBoundary - 0.05, min(hlBoundary + 0.15, 1.0), l);
+float midMask = 1.0 - shMask - hlMask;
+midMask = max(midMask, 0.0);
+float totalMask = shMask + midMask + hlMask;
+if (totalMask > 0.00001) {
+shMask /= totalMask;
+midMask /= totalMask;
+hlMask /= totalMask;
+}
+half3 shResult = balanceCMYRGB(rgb, shCyanRed, shMagGreen, shYelBlue, 1.0);
+shResult = adjustSaturation(shResult, shSatAdjust, 1.0);
+shResult = adjustBrightness(shResult, shLumAdjust, 1.0);
+half3 midResult = balanceCMYRGB(rgb, midCyanRed, midMagGreen, midYelBlue, 1.0);
+midResult = adjustSaturation(midResult, midSatAdjust, 1.0);
+midResult = adjustBrightness(midResult, midLumAdjust, 1.0);
+half3 hlResult = balanceCMYRGB(rgb, hlCyanRed, hlMagGreen, hlYelBlue, 1.0);
+hlResult = adjustSaturation(hlResult, hlSatAdjust, 1.0);
+hlResult = adjustBrightness(hlResult, hlLumAdjust, 1.0);
+half3 result = shResult * shMask
++ midResult * midMask
++ hlResult * hlMask;
+if (abs(masterSaturation - 100.0) > 0.5) {
+float ml = lum(result);
+result = mix(float3(ml), result, masterSaturation / 100.0);
+}
+if (abs(masterBrightness) > 0.5) {
+float mb = masterBrightness / 100.0 * 0.3;
+float rl = lum(result);
+float origRL = max(rl, 0.00001);
+float newRL = max(rl + mb, 0.0);
+result *= newRL / origRL;
+}
+if (preserveLuminance > 0.5) {
+float newLum = lum(result);
+if (newLum > 0.00001) {
+result *= origLum / newLum;
+}
+}
+result = mix(baseRGB, result, globalMix);
+result = clamp(result, 0.0, 1.0);
+return float4(result, original.a);
+}

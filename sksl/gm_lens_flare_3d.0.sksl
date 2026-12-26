@@ -1,0 +1,58 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 lightPosition;
+uniform float brightness;
+uniform float ghostCount;
+uniform float ghostSize;
+uniform float haloSize;
+uniform float streak;
+uniform float dispersion;
+uniform float4 flareColor;
+uniform float mixAmount;
+float gmRing(float d,float r,float w){return exp(-abs(d-r)/max(w,0.0001));}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+float2 uv=AcScreenNorm(coord), aspect=float2(acScreenSize.x/max(acScreenSize.y,1.0),1.0); float2 p=(uv-lightPosition)*aspect;
+float d=length(p); float core=0.004/max(d*d,0.0008); float halo=gmRing(d,haloSize,haloSize*0.16)*0.28;
+float streakMask=exp(-abs(p.y)/(0.003+0.018*(1.0-streak)))*exp(-abs(p.x)*1.7)*streak;
+half3 flare=(core+halo+streakMask)*flareColor.rgb; float2 axis=(float2(0.5)-lightPosition)*aspect;
+for(int i=0;i<10;i++){
+float enabled=step(float(i)+0.5,ghostCount); float fi=float(i)+1.0; float2 center=axis*(fi/(ghostCount+1.0))*1.8;
+float gd=length((uv-float2(0.5))*aspect-center); float disk=1.0-smoothstep(ghostSize*(0.45+fi*0.08),ghostSize*(0.65+fi*0.08),gd);
+half3 spectral=0.55+0.45*cos(float3(0.0,2.1,4.2)+fi*dispersion); flare+=disk*spectral*flareColor.rgb*enabled/(1.0+fi*0.35);
+}
+flare*=brightness; float4 src=image.eval((uv) * screen.zw + screen.xy); float3 screen=1.0-(1.0-src.rgb)*(1.0-clamp(flare,0.0,1.0));
+return float4(mix(src.rgb,screen,mixAmount),src.a+clamp(max(max(flare.r,flare.g),flare.b),0.0,1.0)*mixAmount*(1.0-src.a));
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

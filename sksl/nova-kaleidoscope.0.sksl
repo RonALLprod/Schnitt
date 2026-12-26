@@ -1,0 +1,62 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float sides;
+uniform float spin;
+uniform float zoom;
+uniform float amount;
+
+
+const float TAU = 6.28318530718;
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 offset = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float radius = length(offset) / max(zoom, 0.01);
+    float angle = atan(offset.y, offset.x) + radians(spin);
+
+    float segment = TAU / max(sides, 2.0);
+    angle = mod(angle, segment);
+    // Dobra a fatia ao meio. É este `abs` que faz o desenho espelhar em vez de
+    // apenas se repetir — sem ele o resultado é um ventilador, não um
+    // caleidoscópio.
+    angle = abs(angle - segment * 0.5);
+
+    float2 warped = float2(cos(angle), sin(angle)) * radius;
+    float2 sampleUv = warped / float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0) + center;
+    sampleUv = clamp(sampleUv, 0.0, 1.0);
+
+    return mix(original, image.eval((sampleUv) * screen.zw + screen.xy), amount);
+}
+
+    

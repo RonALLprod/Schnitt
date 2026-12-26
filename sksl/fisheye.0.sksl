@@ -1,0 +1,127 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float fov;
+uniform float projection;
+uniform float zoom;
+uniform float2 center;
+uniform float circular;
+uniform float squeeze;
+uniform float edge;
+
+
+const float PI = 3.14159265;
+
+half4 main(float2 coord) {
+    // Coordenada com a proporção corrigida: sem isso, o "círculo" do olho de
+    // peixe sai oval em composição que não é quadrada, e o efeito inteiro fica
+    // errado num vídeo vertical — que é a maioria aqui.
+    float2 p = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0) * 2.0 / max(zoom, 1e-3);
+
+    // Achatar: uma lente anamórfica de pobre. Positivo estica na horizontal.
+    p.x *= 1.0 + squeeze;
+    p.y *= 1.0 - squeeze;
+
+    float raio = length(p);
+    float meioCampo = radians(fov) * 0.5;
+    float tanMeio = tan(min(meioCampo, radians(89.0)));
+
+    float fator;
+
+    if (mode == 1) {
+        // ------------------------------------------------------ desfazer
+        //
+        // O caminho de volta: a tela é a imagem já entortada, e queremos onde
+        // aquele ponto estaria numa lente reta. É a mesma conta ao contrário.
+        float theta;
+        if (projection == 1) {
+            theta = 2.0 * atan(raio * tan(meioCampo * 0.5));
+        } else if (projection == 2) {
+            theta = asin(clamp(raio * sin(meioCampo), -1.0, 1.0));
+        } else {
+            theta = raio * meioCampo;
+        }
+        fator = (raio > 1e-5) ? (tan(min(theta, radians(89.0))) / tanMeio) / raio : 1.0;
+    } else {
+        // ------------------------------------------------------- aplicar
+        //
+        // O ângulo que este pixel representa, e onde a fonte reta seria lida.
+        float theta = atan(raio * tanMeio);
+
+        float rProjetado;
+        if (projection == 1) {
+            // Estereográfica: r = 2·tan(θ/2), normalizada pelo campo.
+            rProjetado = 2.0 * tan(theta * 0.5) / (2.0 * tan(meioCampo * 0.5));
+        } else if (projection == 2) {
+            // Ortográfica: r = sin(θ).
+            rProjetado = sin(theta) / sin(meioCampo);
+        } else {
+            // Equidistante: r = θ.
+            rProjetado = theta / meioCampo;
+        }
+
+        // A razão entre "onde deveria estar" e "onde está" é o que estica ou
+        // encolhe cada anel da imagem.
+        fator = (rProjetado > 1e-5) ? (raio / rProjetado) : 1.0;
+    }
+
+    float2 fonte = center + (p * fator) / (2.0 * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0));
+
+    // Fora da imagem: três respostas, e a diferença se vê nas quinas.
+    half4 cor;
+    bool fora = fonte.x < 0.0 || fonte.x > 1.0 || fonte.y < 0.0 || fonte.y > 1.0;
+
+    if (!fora) {
+        cor = image.eval((fonte) * screen.zw + screen.xy);
+    } else if (edge == 1) {
+        // Esticar: a textura já é CLAMP_TO_EDGE, então basta ler aparado.
+        cor = image.eval((clamp(fonte, 0.0, 1.0)) * screen.zw + screen.xy);
+    } else if (edge == 2) {
+        // Espelhar: dobra a coordenada de volta para dentro.
+        float2 espelhada = abs(fract(fonte * 0.5) * 2.0 - 1.0);
+        cor = image.eval((espelhada) * screen.zw + screen.xy);
+    } else {
+        cor = float4(0.0);
+    }
+
+    // O recorte circular, com a borda macia de um pixel e meio — é o que faz o
+    // resultado parecer uma lente, e não uma imagem entortada.
+    if (circular > 0.5) {
+        float suave = 1.5 / max(acPreviewSize.y, 1.0) * 2.0;
+        float dentro = 1.0 - smoothstep(1.0 - suave, 1.0, raio);
+        cor *= dentro;
+    }
+
+    return cor;
+}
+
+    

@@ -1,0 +1,213 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 start;
+uniform float2 end;
+uniform float evolution;
+uniform float seed;
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float limit;
+uniform float intensity;
+uniform float glow;
+uniform float core;
+uniform float alpha;
+uniform float count;
+uniform float octaves;
+uniform float smooth;
+uniform float blendMode;
+
+
+
+        float sdLine( float2 p, float2 a, float2 b )
+        {
+            float2 pa = p-a, ba = b-a;
+            float h = clamp( dot(pa,ba)/dot(ba,ba), 0.0, 1.0 );
+            return length( pa - ba*h );
+        }
+
+        float2 projectAndClamp(float2 a, float2 b) {
+            return clamp(dot(a,b)/dot(b,b),0.0,1.0) * b;
+        }
+
+        // 2D Random
+        float random (float2 st) {
+            return fract(sin(dot(st.xy,
+                                 float2(12.9898,78.233)))
+                         * 43758.5453123);
+        }
+
+        // 2D Noise based on Morgan McGuire @morgan3d
+        // https://www.shadertoy.com/view/4dS3Wd
+        float noise (float2 st) {
+            float2 i = floor(st);
+            float2 f = fract(st);
+
+            // Four corners 2D of a tile
+            float a = random(i);
+            float b = random(i + float2(1.0, 0.0));
+            float c = random(i + float2(0.0, 1.0));
+            float d = random(i + float2(1.0, 1.0));
+
+            // Interpolation
+            float2 u;
+            if (smooth > 0.5){
+                // Cubic Hermine Curve.  Same as SmoothStep()
+                //u = f*f*(3.0-2.0*f);
+                u = smoothstep(0., 1., f);
+            } else {
+                // Jagged noise for lightning
+                u = f;
+            }
+
+            // Mix 4 coorners percentages
+            return mix(a, b, u.x) +
+                    (c - a)* u.y * (1.0 - u.x) +
+                    (d - b) * u.x * u.y;
+        }
+
+        //float xnoise(float2 st) {
+        //    float n = noise(st);
+        //    n = abs(n);
+        //    n = 0.9-n;
+        //    n = n*n;
+        //    n = mod(n,1.) * 2. - 1.;
+        //    return n;
+        //}
+
+        float fractNoise (float2 st, int octaves) {
+            st *= 4.;
+            float result = noise(st);
+            if ( octaves >= 2 )
+                result += noise(st*2.)*0.5;
+            if ( octaves >= 3 )
+                result += noise(st*4.)*0.3;
+            if ( octaves >= 4 )
+                result += noise(st*8.)*0.2;
+            if ( octaves >= 5 )
+                result += noise(st*16.)*0.1;
+            return result;
+        }
+
+
+        float2 l2s( float2 v, float4x4 acLTS ) {
+            return (float4(v,0.,1.)*acLTS).xy;
+        }
+
+        float3 lightning( float2 st, float2 a, float2 b, float scale, float seed, float width, float limit ) {
+
+            float2 ab = b - a;
+            float2 n = normalize(ab).yx;
+            n.y *= -1.;
+
+            float2 p = projectAndClamp(st-a, ab)+a;
+            float t = distance(p,a)/distance(b,a);
+            float f = smoothstep(0.,0.5,0.5-abs(t-0.5));
+
+            st += n*(fractNoise(float2(t,seed),int(octaves))-1.)* scale * 0.3 * length(ab)*f;
+
+            //float c = sdLine(st,a,b);
+            float c = length(st - p);
+            float l = smoothstep(clamp(limit,0.,0.5)-0.5, .5, abs(0.5-t));
+            float xl = clamp(limit-0.5, 0., 1.);
+            l = l * (1. - xl) + xl;
+            return float3(smoothstep(0.006*width*core,0.,c),smoothstep(0.034*width,-0.032,c),smoothstep(0.034*width*glow,0.,c)) * l;
+        }
+
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            half3 lcolor = float3(0.);
+
+            float adjseed = mod(258.35 + 42.78*seed,138.971);
+            float w = 0.1;
+            float slimit = 0.2;
+
+            float2 a = start / 1000.;
+            float2 b = end / 1000.;
+
+            a.y *= -1.;
+            b.y *= -1.;
+
+            int icount = int(count);
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < icount)) break; 
+                w += 0.2;
+                slimit += 7.4;
+                adjseed = mod(adjseed * sin(adjseed+1.2)+4.3,45.32);
+                lcolor += lightning(st,a,b, 1., evolution+adjseed, pow((noise(float2(w,evolution))+1.)/2.,1.584), pow((noise(float2(slimit,evolution))*limit+1.)/2.584,1.584)) * intensity;
+            }
+
+            //if( tint.r >= tint.g && tint.g >= tint.b ) {
+            //} else if( tint.r >= tint.b && tint.b >= tint.g ) {
+            //}
+
+            //half4 color = float4(lcolor,max(max(lcolor.r,lcolor.g),lcolor.b));
+
+            half4 color = ((color1 * lcolor.r) + (color2 * lcolor.g) + (color3 * lcolor.b)) / 3.;  // max(1., lcolor.r + lcolor.g + lcolor.b);
+
+            color *= alpha;
+
+            half4 result;
+            if( blendMode==0 ) {                // normal
+                color *= texColor.a;
+                result = color + (texColor*(1.0-color.a));
+            } else if( blendMode==1 ) {         // multiply
+                half4 c = color + float4(1.)*(1.-color.a);
+                result = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+            } else if( blendMode==2 ) {         // screen
+                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-color.rgb)),1.0) * texColor.a;
+            //} else if( blendMode==3 ) {         // overflow
+            //    result = color;
+            } else if( blendMode==4 ) {         // punchout
+                result = texColor * (1.0-color.a);
+            } else if( blendMode==6 ) {         // sourceonly
+                result = color;
+            } else if( blendMode==5 ) {         // overlay
+                half3 top = color.rgb / color.a;
+                half3 bot = texColor.rgb / texColor.a;
+                half3 t = smoothstep(0.5,0.5,bot);
+                half3 r3 =
+                        t * (1. - (1.-2.*(bot-0.5)) * (1.-top)) +
+                        (1.-t) * ((2.*bot) * top);
+                half4 r4 = float4(r3, 1.0) * color.a * texColor.a;
+                result = texColor * (1.-r4.a) + r4;
+            }
+
+            return result;
+
+        }
+
+    

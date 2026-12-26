@@ -1,0 +1,146 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader black;
+uniform float2 blackSize;
+uniform shader white;
+uniform float2 whiteSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float blendMode;
+uniform float4 color;
+uniform float progressa;
+uniform float density;
+uniform float highlight;
+uniform float feather;
+uniform float scalex;
+uniform float2 position;
+uniform float angle;
+uniform float alpha;
+float4 newLayer( half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float hash( float2 p ) {return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453123);}
+float smoothNoise( float2 p) {
+float2 i = floor( p ); float2 f = fract( p );
+float2 u = f*f*(3.0-2.0*f);
+float a = hash( i + float2(0.0,0.0) );
+float b = hash( i + float2(1.0,0.0) );
+float c = hash( i + float2(0.0,1.0) );
+float d = hash( i + float2(1.0,1.0) );
+return float(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y)/4.;
+}
+float rotatedMirror(float t, float r){
+t = fract(t+r);
+return 2.*abs(t-0.5);
+}
+const float2x2 m2 = float2x2(0.90,0.44,-0.44,0.90);
+float radialPerlinNoise(float t, float d){
+const float BUMP_MAP_UV_SCALE = 44.2;
+d = pow(d,0.01);
+float dOffset = -floor(progressa*10.)*0.1;
+float2 p = float2(rotatedMirror(t,0.1),d+dOffset);
+float f1 = smoothNoise(p*BUMP_MAP_UV_SCALE);
+p = 2.1*float2(rotatedMirror(t,0.4),d+dOffset);
+float f2 = smoothNoise(p*BUMP_MAP_UV_SCALE);
+p = 3.7*float2(rotatedMirror(t,0.8),d+dOffset);
+float f3 = smoothNoise(p*BUMP_MAP_UV_SCALE);
+p = 5.8*float2(rotatedMirror(t,0.0),d+dOffset);
+float f4 = smoothNoise(p*BUMP_MAP_UV_SCALE);
+return (f1+0.5*f2+0.25*f3+0.125*f4)*3.;
+}
+float3 colorize(float f){
+f = clamp(f*.95,0.0,1.0);
+half3 c = mix(float3(0,0,0), float3(color.rgb), f);
+c = mix(c, float3(1,1,1), f*4.-3.0);
+half3 cAttenuated = mix(float3(0), c, f+0.1);
+return cAttenuated;
+}
+half4 main(float2 coord)
+{
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 result;
+float2 uv = AcScreenNorm(coord);
+uv += float2((250.0+position.x), (-250.0+position.y))*float2(-1.,1.)/500.;
+uv *= 1.7 * scalex;
+uv *= rot2m(angle*0.0174533);
+float d = dot(uv,uv);
+float t = 0.5+atan(uv.y,uv.x)/density;
+float v = radialPerlinNoise(t,d);
+v = -2.38+v*highlight;
+v = mix(0.0,v, 0.5*smoothstep(0.3, (0.35+feather), d));
+result.rgb = colorize(v);
+half4 nx = mix(float4(0), color, v) * texColor.a;
+half4 nxx = mix(float4(1), color, v) * texColor.a;
+half4 factora = float4(0.30,0.30,0.30,1.0) + result;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+half4 gradmap;
+float luminance = dot(factora.rgb, luminanceWeighting);
+half4 resultfinal;
+if( blendMode==0 ) {
+half4 rrr = newLayer(float4(0,0,0,1), nx) * texColor.a;
+half4 targetLuma = rrr;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float luma = dot(targetLuma.rgb, luminanceWeighting);
+float lowThresholdB = (0.4*(1.0+0.05))-0.001;
+float lowThresholdA = lowThresholdB-max(0.05,0.00001);
+float highThresholdA = (1.0*(1.0+0.05)-0.05)+0.001;
+float highThresholdB = highThresholdA+max(0.05,0.00001);
+float lowBlend = smoothstep( lowThresholdA, lowThresholdB, luma );
+float highBlend = 1. - smoothstep( highThresholdA, highThresholdB, luma );
+float lumafx = min(lowBlend,highBlend);
+half4 fxLuma = targetLuma*lumafx;
+resultfinal = newLayer(texColor, fxLuma) * texColor.a;
+}
+else if( blendMode==1 ) {
+gradmap = mix(float4(1.0),color,luminance)*nxx.a;
+half4 factor = gradmap;
+half3 top = texColor.rgb;
+half3 bot = nxx.rgb * texColor.a;
+half3 mx = min(top,bot);
+resultfinal = float4(mx,texColor.a);
+}
+else if( blendMode==2 ) {
+gradmap = mix(float4(0.,0.,0.,1.0),color,luminance)*factora.a;
+half4 factor = gradmap;
+half3 top = texColor.rgb;
+half3 bot = result.rgb * texColor.a;
+half3 mx = max(top,bot);
+resultfinal = float4(mx,texColor.a);
+}
+return mix(texColor,resultfinal,alpha) * texColor.a;
+}

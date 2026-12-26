@@ -1,0 +1,82 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float reach;
+uniform float angle;
+uniform float softness;
+uniform float opacity;
+uniform float4 shadowColor;
+uniform float shadowOnly;
+uniform shader shadowMask;
+uniform shader blurH;
+float2 amCoord;
+
+
+// Gaussiana de 9 amostras fundida em 5 leituras bilineares — ~44% menos leituras por passe.
+const int TAPS = 5;
+const float TAP_OFFSETS[5] = float[5](-3.2307692308, -1.3846153846, 0.0, 1.3846153846, 3.2307692308);
+const float WEIGHTS[5] = float[5](0.0702702703, 0.3162162162, 0.2270270270, 0.3162162162, 0.0702702703);
+
+
+float4 blurPass_shadowMask(float2 direction) {
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stepUv = direction * (float2(1.0) / max(acLayerSize, float2(1.0))) * max(softness * (acLayerSize.x / max(screen.zw.x, 1.0)) / 4.0, 0.001);
+    half4 sum = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < TAPS)) break; 
+        sum += shadowMask.eval((AcScreenNorm(amCoord) + stepUv * TAP_OFFSETS[i]) * screen.zw + screen.xy) * WEIGHTS[i];
+    }
+    return sum;
+}
+
+float4 blurPass_blurH(float2 direction) {
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stepUv = direction * (float2(1.0) / max(acLayerSize, float2(1.0))) * max(softness * (acLayerSize.x / max(screen.zw.x, 1.0)) / 4.0, 0.001);
+    half4 sum = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < TAPS)) break; 
+        sum += blurH.eval((AcScreenNorm(amCoord) + stepUv * TAP_OFFSETS[i]) * screen.zw + screen.xy) * WEIGHTS[i];
+    }
+    return sum;
+}
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        return blurPass_blurH( float2(0.0, 1.0));
+        return half4(0.0);
+    
+}

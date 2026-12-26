@@ -1,0 +1,108 @@
+#version 300
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scale;
+uniform float scaleMask;
+uniform float sampling;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre o fundo PRÉ-multiplicado (a textura do AM é assim): os 4 pixels em
+// volta, presos à borda como o CLAMP_TO_EDGE.
+float4 fundoNoPonto(float2 uv) {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(backdrop.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(backdrop.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(backdrop.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(backdrop.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// A volta do `acTela`: UV da tela → UV do buffer da camada (a homografia inversa).
+float2 daTela(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+// O alfa da camada num pixel da TELA, como o compositor o pinta: o buffer lido no meio do pixel; fora do
+// buffer, nada. O pixel fora da tela vira o da borda (o CLAMP_TO_EDGE da textura do AM).
+float alfaDoPixel(ivec2 px, ivec2 T) {
+    px = amClampI2(px, ivec2(0), T - 1);
+    float2 uv = daTela((float2(px) + 0.5) / float2(T));
+    if (any(lessThan(uv, float2(0.0))) || any(greaterThan(uv, float2(1.0)))) return 0.0;
+    return image.eval((uv) * screen.zw + screen.xy).a;
+}
+
+// A camada já na tela, filtrada de novo no ponto ampliado: a leitura do `inputImg` do AM com Camada ampliada.
+float alfaNoPonto(float2 uv) {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    return mix(
+        mix(alfaDoPixel(a, T), alfaDoPixel(a + ivec2(1, 0), T), f.x),
+        mix(alfaDoPixel(a + ivec2(0, 1), T), alfaDoPixel(a + ivec2(1, 1), T), f.x),
+        f.y
+    );
+}
+
+half4 main(float2 coord) {
+    // Tudo no espaço da tela do `acTela` (o mesmo do fundo): o centro e o ponto andam juntos, em qualquer
+    // orientação. O meio do conteúdo é o meio do buffer da camada, levado à tela pela `acLayerToScreen` — que
+    // vale também quando a cadeia já roda na tela (`stage="screen"`: aí o `acTela` é a identidade).
+    float2 tela = acTela(AcScreenNorm(coord));
+    float2 centro = acCamadaNaTela(float2(0.5));
+
+    // O ponto da camada aproximado do meio dela ÷ Escala, de volta na tela (a conta do AM, sem a ida e volta
+    // pela coordenada da camada, que é afim).
+    float2 ponto = centro + (tela - centro) / scale;
+    if (sampling == 0) {
+        // Mais próximo: o meio do pixel da composição.
+        ponto *= acScreenSize;
+        ponto = floor(ponto) + 0.5;
+        ponto /= acScreenSize;
+    }
+
+    half4 fundo = fundoNoPonto(ponto);
+    float alfa = (scaleMask > 0.5) ? alfaNoPonto(ponto) : image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+    half4 saida = fundo * alfa;   // pré-multiplicada, como o AM
+    return saida.a > 0.0 ? float4(saida.rgb / saida.a, saida.a) : float4(0.0);
+}
+    

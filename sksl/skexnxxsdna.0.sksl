@@ -1,0 +1,140 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float4 color2;
+uniform float autop;
+uniform float PROGRESS;
+uniform float SIN_DENSITY;
+uniform float COLOR_DIFFERENCE;
+uniform float scale;
+uniform float angle;
+uniform float2 position;
+uniform float2 stretch;
+uniform float alpha;
+uniform float hardness;
+uniform float blendMode;
+uniform shader xcipher;
+float2 amCoord;
+float4 newLayer( half4 a, half4 b) { return a * (1. - b.a) + b;  }
+float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }
+float2 l2s( float2 v ) { return (float3(v, 1.0) * acLayerToScreen).xy; }
+float linearstep(float a, float b, float x)
+{
+return clamp((b - x) / (b - a), 0.0, 1.0);
+}
+float2 circle(float2 uv, float pixelSize, float sinDna, float cosDna, float _sign)
+{
+float height = _sign * sinDna;
+float depth = abs((_sign * 0.5 + 0.5) - (cosDna * 0.25 + 0.5));
+float size = 0.2 + depth * 0.1;
+float alpha = 1.0 - smoothstep(size - pixelSize,
+size + pixelSize,
+distance(uv, float2(0.5, height)));
+return float2(
+alpha,
+depth * COLOR_DIFFERENCE + (1.0 - COLOR_DIFFERENCE)
+);
+}
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 image_size = acLayerSize;
+float2 iResolution = float2(acScreenSize.x, acScreenSize.y);
+float2 syamjaidtz;
+syamjaidtz = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+syamjaidtz.y*=acLayerSize.y/acLayerSize.x;
+syamjaidtz /= scale;
+syamjaidtz *= rot2m((0.0+angle)*0.0174533);
+syamjaidtz += float2((0.0+position.x), (0.0-position.y))*float2(-1.,1.)/500.;
+float2 scaleVec;
+scaleVec = float2(scale*stretch.x,scale*stretch.y);
+syamjaidtz /= scaleVec;
+float TIME = (autop > 0.5) ? PROGRESS + amTime : PROGRESS;
+float2 uv = syamjaidtz;
+float angle = 0.3;
+uv *= float2x2(cos(angle + float4(0,11,33,0)));
+uv.x -= TIME * 0.5;
+float pixelSize = 10.0 / iResolution.y;
+float2 baseUV = uv;
+uv.x = fract(uv.x);
+float lineIndex = floor(baseUV.x);
+float dnaTimeIndex = lineIndex * SIN_DENSITY + TIME;
+float sinDna = sin(dnaTimeIndex) * 2.0;
+float cosDna = cos(dnaTimeIndex) * 2.0;
+float lineSDF = abs(uv.x - 0.5);
+float line = smoothstep(pixelSize * 2.0, 0.0, lineSDF);
+float sinCutLineUp = abs(sinDna);
+float sinCutMaskUp = smoothstep(sinCutLineUp + pixelSize, sinCutLineUp - pixelSize, uv.y);
+float sinCutLineDown = -abs(sinDna);
+float sinCutMaskDown = smoothstep(sinCutLineDown - pixelSize, sinCutLineDown + pixelSize, uv.y);
+float2 circle1 = circle(uv, pixelSize, sinDna, cosDna, 1.0);
+float2 circle2 = circle(uv, pixelSize, sinDna, cosDna, -1.0);
+float lineGradient = linearstep(sinCutLineUp, sinCutLineDown, uv.y);
+if (sin(lineIndex * SIN_DENSITY + TIME) > 0.0) lineGradient = 1.0 - lineGradient;
+lineGradient = mix(circle1.y, circle2.y, lineGradient);
+float helis = 0.0;
+if (circle1.y < circle2.y)
+{
+helis = mix(helis, circle1.y, circle1.x);
+helis = mix(helis, lineGradient, line * sinCutMaskUp * sinCutMaskDown);
+helis = mix(helis, circle2.y, circle2.x);
+}
+else
+{
+helis = mix(helis, circle2.y, circle2.x);
+helis = mix(helis, lineGradient, line * sinCutMaskUp * sinCutMaskDown);
+helis = mix(helis, circle1.y, circle1.x);
+}
+return float4(helis);
+amColor.rgb *= color2.rgb;
+half4 factor = newLayer(color1,amColor);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * hardness) * texColor.a; }
+else if( blendMode==1 ) { factor *= hardness;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }
+else if( blendMode==2 ) { factor *= hardness;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }
+else if( blendMode==3 ) { factor *= hardness;
+resultfinal = (newLayer(texColor, factor) * hardness) * texColor.a; }
+return mix(texColor, resultfinal, alpha);
+
+
+
+return amColor;
+}

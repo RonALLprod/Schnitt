@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scale;
+uniform float refractionPx;
+uniform float viscosity;
+uniform float dispersionPx;
+uniform float caustics;
+uniform float evolution;
+uniform float mixAmount;
+float h(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}float n(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+float2(1,0)),f.x),mix(h(i+float2(0,1)),h(i+1.0),f.x),f.y);}float f(float2 p){float v=0.0,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=float2x2(1.6,-1.2,1.2,1.6)*p;a*=.5;}return v;}
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float t=amTime*(0.08+0.22*(1.0-viscosity))+evolution;float2 p=uv*scale+float2(t,-t*.73);float e=.02;float c=f(p),dx=f(p+float2(e,0))-f(p-float2(e,0)),dy=f(p+float2(0,e))-f(p-float2(0,e));float2 normal=float2(dx,dy)/e;float2 off=normal*refractionPx/sz;float4 src=image.eval((uv) * screen.zw + screen.xy);float2 duv=clamp(uv+off,0.0,1.0);float2 d=normalize(normal+float2(.0001))*dispersionPx/sz;float4 base=image.eval((duv) * screen.zw + screen.xy);float3 rgb=float3(image.eval((clamp(duv+d,0.0,1.0)) * screen.zw + screen.xy).r,base.g,image.eval((clamp(duv-d,0.0,1.0)) * screen.zw + screen.xy).b);rgb+=pow(clamp(abs(dx+dy)*2.5,0.0,1.0),3.0)*caustics;return float4(mix(src.rgb,rgb,mixAmount),mix(src.a,base.a,mixAmount));}

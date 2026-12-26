@@ -1,0 +1,202 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float moreDamage;
+uniform float moreOften;
+uniform float punchIt;
+uniform float effectScale;
+uniform float randomSeed;
+uniform float colorizeOn;
+uniform float srcBrightness;
+uniform float srcContrast;
+uniform float highlightR;
+uniform float highlightG;
+uniform float highlightB;
+uniform float midtoneR;
+uniform float midtoneG;
+uniform float midtoneB;
+uniform float shadowR;
+uniform float shadowG;
+uniform float shadowB;
+uniform float colorizeAmt;
+uniform float glowOn;
+uniform float glowThresh;
+uniform float glowRadius;
+uniform float glowIntensity;
+uniform float scanLinesOn;
+uniform float scanDistance;
+uniform float scanThickness;
+uniform float scanDir;
+uniform float linesOn;
+uniform float lineSpeed;
+uniform float lineHeight;
+uniform float colorSepOn;
+uniform float colorSepAmt;
+uniform float colorSepChance;
+uniform float staticOn;
+uniform float staticOpacity;
+uniform float glitchOn;
+uniform float glitchChance;
+uniform float glitchAmt;
+uniform float glitchSize;
+uniform float glitchSpeed;
+uniform float flickerOn;
+uniform float flickerMin;
+uniform float flickerChance;
+uniform float lowResOn;
+uniform float lowResPct;
+uniform float tvDistOn;
+uniform float tvDistAmt;
+uniform float blend;
+float hashV(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+float noiseV(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+f = f*f*(3.0-2.0*f);
+return mix(
+mix(hashV(i),           hashV(i+float2(1,0)), f.x),
+mix(hashV(i+float2(0,1)), hashV(i+float2(1,1)), f.x),
+f.y
+);
+}
+half4 main(float2 coord) {
+float2 uv  = AcScreenNorm(coord);
+float t  = amTime;
+float sc = effectScale;
+float4 src = image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+float2 sampleUV = uv;
+if (lowResOn > 0.5) {
+float res = max(lowResPct, 0.05);
+float2 blockSize = float2(1.0) / (acPreviewSize * res);
+sampleUV = floor(uv / blockSize) * blockSize + blockSize * 0.5;
+sampleUV = clamp(sampleUV, 0.0, 1.0);
+}
+if (tvDistOn > 0.5) {
+float tvWave = noiseV(float2(uv.y * 5.0, t * 2.0)) * 2.0 - 1.0;
+sampleUV.x += tvWave * tvDistAmt * moreDamage;
+sampleUV = clamp(sampleUV, 0.0, 1.0);
+}
+float3 col = image.eval((sampleUV) * screen.zw + screen.xy).rgb;
+if (glitchOn > 0.5) {
+float gTime  = floor(t * glitchSpeed);
+float bSize  = glitchSize * sc;
+float2  block  = floor(uv / max(bSize, 0.01));
+float gRnd   = hashV(block + float2(gTime, randomSeed * 100.0));
+float thresh = 1.0 - glitchAmt * moreOften;
+float fired  = step(thresh, gRnd);
+float cRnd   = hashV(float2(gTime + 5.0, randomSeed));
+fired *= step(1.0 - glitchChance * 2.0, cRnd);
+float dispX  = (hashV(block + float2(gTime + 1.0, 0.5)) * 2.0 - 1.0) * bSize * 3.0;
+float3  gCol   = image.eval((clamp(sampleUV + float2(dispX * fired, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+col = mix(col, gCol, fired);
+}
+if (colorSepOn > 0.5) {
+float cRnd  = hashV(float2(floor(t * 4.0), randomSeed + 7.0));
+float fired = step(1.0 - colorSepChance * 2.0, cRnd);
+float ca    = colorSepAmt * moreDamage * fired;
+col.r = mix(col.r,
+image.eval((clamp(sampleUV + float2( ca, 0), 0.0, 1.0)) * screen.zw + screen.xy).r,
+fired);
+col.b = mix(col.b,
+image.eval((clamp(sampleUV - float2( ca, 0), 0.0, 1.0)) * screen.zw + screen.xy).b,
+fired);
+}
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+luma = clamp(luma + srcBrightness, 0.0, 1.0);
+luma = clamp((luma - 0.5) * (1.0 + srcContrast) + 0.5, 0.0, 1.0);
+if (colorizeOn > 0.5) {
+half3 shadow    = float3(shadowR,    shadowG,    shadowB);
+half3 midtone   = float3(midtoneR,   midtoneG,   midtoneB);
+half3 highlight = float3(highlightR, highlightG, highlightB);
+half3 colorized = mix(shadow, midtone,   smoothstep(0.0, 0.5, luma));
+colorized      = mix(colorized, highlight, smoothstep(0.5, 1.0, luma));
+col = mix(col, colorized, colorizeAmt);
+}
+if (glowOn > 0.5) {
+float gr    = glowRadius * 15.0 * sc;
+float2  px    = float2(gr / acPreviewSize.x, gr / acPreviewSize.y);
+float lumaC = dot(col, float3(0.2126, 0.7152, 0.0722));
+float gmask = smoothstep(glowThresh - 0.1, glowThresh + 0.1, lumaC);
+float3 g0 = image.eval((clamp(sampleUV+float2( px.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 g1 = image.eval((clamp(sampleUV-float2( px.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 g2 = image.eval((clamp(sampleUV+float2(0.0,  px.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 g3 = image.eval((clamp(sampleUV-float2(0.0,  px.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+half3 gBlur = (g0 + g1 + g2 + g3) * 0.25 * gmask;
+half3 glow  = gBlur * glowIntensity * moreDamage;
+col = 1.0 - (1.0 - col) * (1.0 - glow * 0.7);
+}
+if (scanLinesOn > 0.5) {
+float sd  = float(scanDir);
+float sDist = max(scanDistance * sc, 1.0);
+float sThk  = scanThickness / sDist * 0.5;
+sThk = clamp(sThk, 0.01, 0.49);
+float hMask = 1.0;
+float vMask = 1.0;
+if (sd < 0.5 || sd > 1.5) {
+float hp = fract(uv.y * acPreviewSize.y / sDist);
+hMask = mix(0.25, 1.0,
+1.0 - smoothstep(sThk*0.5, sThk, hp) * (1.0 - smoothstep(1.0-sThk, 1.0-sThk*0.5, hp)));
+}
+if (sd > 0.5) {
+float vp = fract(uv.x * acPreviewSize.x / sDist);
+vMask = mix(0.25, 1.0,
+1.0 - smoothstep(sThk*0.5, sThk, vp) * (1.0 - smoothstep(1.0-sThk, 1.0-sThk*0.5, vp)));
+}
+col *= hMask * vMask;
+}
+if (linesOn > 0.5) {
+float luPos  = fract(uv.y + t * lineSpeed);
+float luMask = smoothstep(0.0, lineHeight, luPos) *
+(1.0 - smoothstep(lineHeight, lineHeight*1.1, luPos));
+float ldPos  = fract(uv.y - t * lineSpeed * 0.7);
+float ldMask = smoothstep(0.0, lineHeight, ldPos) *
+(1.0 - smoothstep(lineHeight, lineHeight*1.1, ldPos));
+float lineMask = max(luMask, ldMask);
+col = mix(col, col * 1.5, lineMask * 0.6);
+}
+if (staticOn > 0.5) {
+float sNoise = hashV(float2(
+floor(uv.x * acPreviewSize.x) + floor(t * 30.0) * 1000.0,
+floor(uv.y * acPreviewSize.y) + randomSeed * 500.0
+));
+col += (sNoise - 0.5) * staticOpacity * moreDamage;
+}
+if (flickerOn > 0.5) {
+float fRnd  = hashV(float2(floor(t * 15.0), randomSeed * 30.0));
+float fired = step(1.0 - flickerChance * 2.0, fRnd);
+float flOp  = mix(1.0, flickerMin, fired);
+col *= flOp;
+}
+col = clamp(col, 0.0, 1.0);
+return float4(mix(src.rgb, col, blend), src.a);
+}

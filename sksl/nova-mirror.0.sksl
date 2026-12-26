@@ -1,0 +1,80 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mode;
+uniform float slices;
+uniform float2 center;
+uniform float rotation;
+
+
+const float TAU = 6.28318530718;
+
+half4 main(float2 coord) {
+    float2 uv = AcScreenNorm(coord);
+
+    if (mode == 0) {
+        // Reflete a metade esquerda na direita.
+        uv.x = center.x - abs(uv.x - center.x);
+    } else if (mode == 1) {
+        uv.y = center.y - abs(uv.y - center.y);
+    } else if (mode == 2) {
+        uv = center - abs(uv - center);
+    } else {
+        // Caleidoscópio: converte para coordenada polar, dobra o ângulo dentro
+        // de uma fatia, e volta. O `abs` no ângulo dobrado é o que cria o
+        // espelhamento dentro de cada fatia — sem ele as fatias ficam iguais e
+        // giradas, o que parece um leque e não um caleidoscópio.
+        float2 p = (uv - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        float angle = atan(p.y, p.x) + radians(rotation);
+        float radius = length(p);
+
+        // `max(slices, 2.0)` e nao `max(slices, 2)`: TODO slider vira
+        // `uniform float`, inclusive o de type="integer" — o `2` inteiro nao
+        // casava com nenhuma sobrecarga e o shader inteiro deixava de compilar.
+        // Este efeito estava quebrado desde que nasceu, e so apareceu quando os
+        // shaders passaram a ser compilados no `./gradlew test`.
+        float slice = TAU / max(slices, 2.0);
+        angle = mod(angle, slice);
+        angle = abs(angle - slice * 0.5);
+
+        p = float2(cos(angle), sin(angle)) * radius;
+        uv = center + p / float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    }
+
+    // Depois de dobrar as coordenadas é comum sair do intervalo válido.
+    // Refletir de volta (em vez de cortar) mantém a imagem contínua.
+    uv = abs(uv);
+    uv = mix(uv, 2.0 - uv, step(1.0, uv));
+
+    return image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+}
+
+    

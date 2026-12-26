@@ -1,0 +1,151 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float twirlMode;
+uniform float angle;
+uniform float radius;
+uniform float falloff;
+uniform float speed;
+uniform float spiral;
+uniform float pinch;
+uniform float rings;
+uniform float ringFreq;
+uniform float turbulence;
+uniform float2 centre;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+// LAYER -> SCREEN. The twirl centre is a layer point, so the vortex is part of
+// the layer rather than of the composition.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 rot2(float2 p, float a){ float c = cos(a); float s = sin(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  c0  = centre - float2(0.5);
+c0.x *= asp;
+float2  q   = lp - float2(0.5);
+q.x *= asp;
+q -= c0;
+
+float r = length(q);
+
+// ---- twist profile ------------------------------------------------------
+// t is 1 at the centre and 0 at the twirl radius. Raising it to a power is what
+// the falloff control does: a low exponent spreads the twist over the whole
+// disc, a high one keeps it knotted near the middle.
+float t = clamp(1.0 - r / max(radius, 1.0e-4), 0.0, 1.0);
+float w = pow(t, mix(0.35, 3.20, clamp(falloff, 0.0, 1.0)));
+
+float tw = radians(angle) * w + amTime * speed * w;
+
+// Double Twirl - two counter-rotating lobes. A smoothstep on sin(2*angle)
+// rather than a sign() so there is no seam where they meet.
+if (twirlMode >= 5){
+float a0 = atan(q.y, q.x);
+tw *= mix(-1.0, 1.0, smoothstep(-0.25, 0.25, sin(a0 * 2.0)));
+}
+
+// Ring ripple: modulate the twist radially so the rotation comes bands.
+if (rings > 0.001){
+tw += sin(r * ringFreq * 6.2831853 - amTime * 1.5) * rings * w * 0.55;
+}
+
+// ---- radial scale -------------------------------------------------------
+// Spiral couples the radius to the angle; Whirlpool and Black Hole lean on the
+// same term with a preset bias, which is why they are one code path.
+float rs = 1.0;
+float spiralAmt = spiral;
+if (twirlMode >= 1 && twirlMode <= 1) spiralAmt = max(spiral, 0.35);
+if (twirlMode >= 4 && twirlMode <= 4) spiralAmt = min(spiral, -0.30);
+rs *= 1.0 + spiralAmt * tw * 0.35;
+if (twirlMode >= 3 && twirlMode <= 3) rs *= 1.0 + 0.55 * w;
+
+float pinchAmt = pinch;
+if (twirlMode >= 4 && twirlMode <= 4) pinchAmt = min(pinch, -0.65);
+rs *= 1.0 + pinchAmt * w * 0.55;
+
+// ---- rebuild the coordinate --------------------------------------------
+float2 rot = rot2(q, tw) * max(rs, 0.02);
+float2 dpos = centre + float2(rot.x / max(asp, 1.0e-3), rot.y);
+
+if (turbulence > 0.001){
+float n1 = vnoise(lp * 7.0 + float2(amTime * 0.4, 0.0));
+float n2 = vnoise(lp * 7.0 + float2(0.0, amTime * 0.4) + 9.1);
+dpos += (float2(n1, n2) - 0.5) * turbulence * 0.05;
+}
+
+float4 got = image.eval((clamp(lpToScreen(edgeFix(dpos)), 0.0, 1.0)) * screen.zw + screen.xy);
+float ga = max(got.a, 1.0e-4);
+half3 gc  = got.rgb / ga;
+
+// Black Hole darkens the core, where the pull is strongest.
+if (twirlMode >= 4 && twirlMode <= 4){
+gc *= mix(1.0, 0.10 + 0.90 * smoothstep(0.0, 0.55, r), clamp(w, 0.0, 1.0));
+}
+
+half3  col = mix(sc, gc, mixAmt);
+float oA  = got.a * opacity;
+return float4(col * oA, oA);
+}

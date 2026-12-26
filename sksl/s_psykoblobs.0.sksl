@@ -1,0 +1,151 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float noiseFreq;
+uniform float sourceScale;
+uniform float blobOctaves;
+uniform float warp;
+uniform float freqColors;
+uniform float phaseSpeed;
+uniform float saturation;
+uniform float brightness;
+uniform float outlineStrength;
+uniform float contour;
+uniform float mixWithSource;
+uniform float opacity;
+float gAsp = 1.0;
+
+float gray(half3 c){ return dot(c, float3(0.299, 0.587, 0.114)); }
+float satv(float x){ return clamp(x, 0.0, 1.0); }
+float3  satv(half3 c){ return clamp(c, 0.0, 1.0); }
+
+// LAYER -> SCREEN. The blob field is generated layer space and the luma it
+// is driven by is read from the layer's own pixels, so the pattern is printed on
+// the layer and travels with it instead of sitting on the screen.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+// PREMULTIPLIED in: the luma that drives the bands must be straight colour. On
+// premultiplied pixels every soft edge of the layer reads as black and gets
+// pushed to the bottom of the ramp, which is what made this effect look broken.
+float3 colL(float2 lp){
+half4 s = fetchL(lp);
+return s.rgb / max(s.a, 1e-4);
+}
+
+float hash(float2 p){
+return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453123);
+}
+float smoothNoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+float bottom = mix(hash(i), hash(i + float2(1.0, 0.0)), f.x);
+float top = mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x);
+return mix(bottom, top, f.y);
+}
+float fbm(float2 p){
+float v = 0.0;
+float a = 0.5;
+float2 shift = float2(100.0);
+for (int i = 0; i < 6; i++){
+if (float(i) >= float(blobOctaves)) break;
+v += a * smoothNoise(p);
+p = p * 2.0 + shift;
+a *= 0.5;
+}
+return v;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp = AcLayerNorm(coord);
+gAsp = acLayerSize.x / max(acLayerSize.y, 1.0);
+half4 srcSample = fetchL(lp);
+float sA = srcSample.a;
+half3 srcRGB = srcSample.rgb / max(sA, 1e-4);
+float srcLuma = gray(srcRGB);
+
+// The field is generated aspect-corrected layer space so the blobs stay round
+// whatever shape the layer is.
+float2 noiseUV = float2(lp.x * gAsp, lp.y) * noiseFreq;
+
+// Domain warp: displacing the coordinate by another fbm before evaluating it is
+// what turns round blobs into the folded, lava-lamp shapes the effect is named
+// for. Cheap, and it is the difference between this and plain noise contours.
+if (warp > 0.001){
+float2 w = float2(fbm(noiseUV * 0.7 + float2(3.1, 1.7)),
+              fbm(noiseUV * 0.7 + float2(9.2, 5.3)));
+noiseUV += (w - float2(0.5)) * warp * 2.0;
+}
+
+float blobs = fbm(noiseUV);
+float combinedVal = (srcLuma * sourceScale) + blobs;
+
+// The time term is wrapped with fract() before it reaches sin(). Left
+// unbounded it grows with amTime until the argument exceeds what the driver's
+// precision can resolve, at which point sin() returns garbage and the whole
+// effect freezes into flat bands - that was the original bug. Wrapping it also
+// makes the animation loop seamlessly.
+float ph = fract(amTime * phaseSpeed * 0.2);
+half3 freqRGB = float3(1.0, 1.15, 1.3);
+half3 phaseRGB = float3(0.0, 0.33, 0.67);
+half3 colorPhase = (combinedVal * freqColors * freqRGB) + phaseRGB + ph;
+half3 outCol = 0.5 + 0.5 * sin(colorPhase * 6.283185);
+
+// ---- contour lines --------------------------------------------------------
+// Drawn where the band value crosses an integer: these are the iridescent rings
+// the effect is supposed to have, and they were missing entirely before.
+if (contour > 0.001){
+half3 cf = fract(combinedVal * freqColors * freqRGB);
+half3 cd = min(cf, 1.0 - cf);
+float c = 1.0 - smoothstep(0.0, 0.06 + (1.0 - contour) * 0.3, min(min(cd.x, cd.y), cd.z));
+outCol = mix(outCol, float3(1.0) - outCol, c * contour);
+}
+
+float lumaOut = gray(outCol);
+outCol = mix(float3(lumaOut), outCol, saturation);
+outCol *= brightness;
+
+float outlineMask = smoothstep(0.05, 0.3 * max(outlineStrength, 0.001), srcLuma);
+outCol *= mix(1.0, outlineMask, satv(outlineStrength));
+
+half3 finalCol = mix(outCol, srcRGB, satv(mixWithSource));
+finalCol = satv(finalCol);
+// Back to premultiplied on the way out.
+return float4(finalCol * sA, sA * opacity);
+}

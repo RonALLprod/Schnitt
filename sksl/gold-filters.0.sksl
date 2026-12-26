@@ -1,0 +1,305 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float filterMode;
+uniform float intensity;
+uniform float overlayStrength;
+uniform float vhsMode;
+uniform float bloomStrength;
+uniform float vignette;
+uniform float brightness;
+uniform float contrast;
+uniform float saturation;
+uniform float blend;
+float3 saturateCol(half3 col, float sat) {
+float grey = dot(col, float3(0.2126, 0.7152, 0.0722));
+return mix(float3(grey), col, sat);
+}
+float3 applyContrast(half3 col, float con) {
+return (col - 0.5) * con + 0.5;
+}
+float hash(float2 p) {
+return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+float noise(float2 p) {
+float2 i = floor(p); float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(hash(i), hash(i + float2(1,0)), f.x),
+mix(hash(i + float2(0,1)), hash(i + float2(1,1)), f.x), f.y);
+}
+float getGrain(float2 uv, float t) {
+return hash(uv + t);
+}
+float getScratches(float2 uv, float t) {
+float x = uv.x * 200.0;
+float r = hash(float2(floor(x), floor(t * 10.0)));
+if (r > 0.99) return smoothstep(0.1, 0.0, abs(fract(x) - 0.5));
+return 0.0;
+}
+float getDust(float2 uv, float t) {
+float2 p = uv * 50.0;
+float n = noise(p + t * 5.0);
+return step(0.98, n) * hash(uv + t);
+}
+float3 getLightLeaks(float2 uv, float t) {
+float2 p = uv + float2(t * 0.1, sin(t * 0.5) * 0.2);
+float n = noise(p * 2.0);
+half3 c1 = float4(1.0, 0.4, 0.2, 1.0).rgb * smoothstep(0.4, 0.8, n);
+half3 c2 = float4(0.2, 0.4, 1.0, 1.0).rgb * smoothstep(0.4, 0.8, noise(p * 3.0 + 10.0));
+return (c1 + c2) * 0.5;
+}
+float3 applyBloom(half3 col, float str) {
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+half3 highlight = col * smoothstep(0.6, 1.0, luma);
+return col + highlight * str * 2.0;
+}
+float3 applyVignette(float3 col, float2 uv, float str) {
+float d = distance(uv, float2(0.5));
+return col * smoothstep(0.8, 0.4 + (1.0 - str) * 0.4, d);
+}
+float3 getGlitch(float2 uv, float t, float str) {
+float2 gUv = uv;
+float gNoise = hash(float2(floor(t * 10.0), floor(uv.y * 10.0)));
+if (gNoise > 0.98) gUv.x += (hash(float2(t)) - 0.5) * 0.05 * str;
+return image.eval((gUv) * screen.zw + screen.xy).rgb;
+}
+float getLensDirt(float2 uv, float t) {
+float dirt = noise(uv * 10.0 + t * 0.05);
+return smoothstep(0.7, 1.0, dirt) * 0.1;
+}
+float3 applyLetterbox(float3 col, float2 uv, float str) {
+float mask = step(0.1 * str, uv.y) * step(uv.y, 1.0 - 0.1 * str);
+return col * mask;
+}
+float getStatic(float2 uv, float t) {
+return hash(uv + t * 20.0);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float t = amTime;
+float ca = vhsMode * 0.005;
+float4 srcR = image.eval((uv + float2(ca, 0)) * screen.zw + screen.xy);
+float4 srcG = image.eval((uv) * screen.zw + screen.xy);
+float4 srcB = image.eval((uv - float2(ca, 0)) * screen.zw + screen.xy);
+half3 col = float3(srcR.r, srcG.g, srcB.b);
+float alpha = srcG.a;
+if (vhsMode > 0.1) {
+float jitter = (hash(float2(t, uv.y)) - 0.5) * 0.01 * vhsMode;
+if (hash(float2(t * 0.5)) > 0.98) uv.x += jitter;
+col = image.eval((uv) * screen.zw + screen.xy).rgb;
+}
+half3 filterCol = col;
+if (filterMode == 0) {
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+filterCol.r = pow(col.r, 0.8) * 1.25;
+filterCol.g = col.g;
+filterCol.b = pow(col.b, 1.2) * 0.85;
+filterCol = mix(filterCol, float3(luma * 1.5, luma * 1.0, luma * 0.8), 0.15);
+}
+else if (filterMode == 1) {
+filterCol = col * float3(0.8, 0.9, 1.1);
+filterCol = applyContrast(filterCol, 1.2);
+filterCol = mix(filterCol, float3(dot(filterCol, float3(0.3, 0.59, 0.11))), 0.2);
+}
+else if (filterMode == 2) {
+filterCol = col * float3(1.15, 0.95, 0.8);
+filterCol.r = smoothstep(0.0, 1.0, filterCol.r * 1.1);
+filterCol.b = pow(filterCol.b, 1.3);
+}
+else if (filterMode == 3) {
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+half3 overlay = (luma < 0.5) ? (2.0 * col * luma) : (1.0 - 2.0 * (1.0 - col) * (1.0 - luma));
+filterCol = mix(col, overlay, 0.6);
+filterCol = saturateCol(filterCol, 0.4);
+}
+else if (filterMode == 4) {
+filterCol = col * float3(1.1, 0.8, 1.2);
+filterCol.r = pow(filterCol.r, 0.9);
+filterCol.b = pow(filterCol.b, 0.85);
+filterCol = applyContrast(filterCol, 1.1);
+}
+else if (filterMode == 5) {
+filterCol = col * float3(1.1, 1.05, 0.85);
+filterCol = mix(filterCol, float3(0.2, 0.15, 0.1), 0.1);
+filterCol = saturateCol(filterCol, 0.8);
+}
+else if (filterMode == 6) {
+filterCol = col * float3(0.9, 1.1, 1.25);
+filterCol += 0.05;
+filterCol = applyContrast(filterCol, 0.95);
+}
+else if (filterMode == 7) {
+filterCol = pow(col, float3(0.8));
+filterCol = saturateCol(filterCol, 1.1);
+filterCol = mix(filterCol, float3(1.0), 0.1);
+}
+else if (filterMode == 8) {
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+filterCol = float3(pow(luma, 1.4) * 1.2);
+filterCol = applyContrast(filterCol, 1.3);
+}
+else if (filterMode == 9) {
+float luma = dot(col, float3(0.299, 0.587, 0.114));
+filterCol = float3(smoothstep(0.1, 0.9, luma));
+filterCol *= 0.9;
+}
+else if (filterMode == 10) {
+filterCol = col * float3(1.3, 0.9, 0.7);
+filterCol.g = pow(filterCol.g, 1.1);
+filterCol.b = pow(filterCol.b, 1.4);
+}
+else if (filterMode == 11) {
+filterCol = col * float3(0.9, 1.15, 0.95);
+filterCol.rb = pow(filterCol.rb, float2(1.2));
+filterCol = mix(filterCol, float3(0.0, 0.1, 0.05), 0.1);
+}
+else if (filterMode == 12) {
+filterCol = col * float3(1.0, 1.0, 0.9);
+filterCol = applyContrast(filterCol, 1.15);
+filterCol = mix(filterCol, float3(0.1, 0.1, 0.2), 0.1);
+filterCol = saturateCol(filterCol, 0.9);
+}
+else if (filterMode == 13) {
+float luma = dot(col, float3(0.21, 0.72, 0.07));
+filterCol = float3(luma * 1.2, luma * 0.5, luma * 0.9);
+filterCol.r = smoothstep(0.1, 0.9, filterCol.r);
+}
+else if (filterMode == 14) {
+filterCol = col * float3(1.1, 1.0, 0.8);
+filterCol = saturateCol(filterCol, 1.25);
+filterCol = applyContrast(filterCol, 1.1);
+}
+else if (filterMode == 15) {
+float luma = dot(col, float3(0.21, 0.72, 0.07));
+filterCol = float3(luma * 0.2, luma * 1.5, luma * 0.2);
+}
+else if (filterMode == 16) {
+float luma = dot(col, float3(0.21, 0.72, 0.07));
+filterCol = float3(luma) * float3(1.2, 1.0, 0.8);
+filterCol = applyContrast(filterCol, 1.1);
+}
+else if (filterMode == 17) {
+filterCol = pow(col, float3(0.8));
+filterCol = saturateCol(filterCol, 1.5);
+filterCol = applyContrast(filterCol, 1.2);
+}
+else if (filterMode == 18) {
+filterCol = col * float3(1.15, 1.05, 0.9);
+filterCol = mix(filterCol, float3(1.0, 0.8, 0.5), 0.05);
+}
+else if (filterMode == 19) {
+filterCol = applyContrast(col, 1.3);
+filterCol.r = pow(filterCol.r, 0.9);
+float luma = dot(col, float3(0.299, 0.587, 0.114));
+filterCol = float3(smoothstep(0.1, 0.9, luma));
+filterCol *= 0.9;
+}
+else if (filterMode == 20) {
+filterCol = col * float3(1.1, 0.95, 0.8);
+filterCol = applyContrast(filterCol, 1.2);
+filterCol += getLightLeaks(uv, t) * 0.3;
+}
+else if (filterMode == 21) {
+float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+filterCol = mix(col, float3(luma), 0.7);
+filterCol = applyContrast(filterCol, 1.5);
+}
+else if (filterMode == 22) {
+filterCol = col * float3(0.7, 0.85, 1.2);
+filterCol.r = pow(filterCol.r, 1.3);
+}
+else if (filterMode == 23) {
+filterCol = col * float3(1.2, 1.1, 0.9);
+filterCol = mix(filterCol, float3(1.0, 0.9, 0.7), 0.1);
+}
+else if (filterMode == 24) {
+filterCol = col * float3(1.4, 0.5, 1.2);
+filterCol = applyContrast(filterCol, 1.2);
+}
+else if (filterMode == 25) {
+filterCol = col * float3(0.5, 1.4, 0.5);
+filterCol = applyContrast(filterCol, 1.3);
+}
+else if (filterMode == 26) {
+filterCol = col * 0.8 + 0.2;
+filterCol = saturateCol(filterCol, 0.6);
+}
+else if (filterMode == 27) {
+filterCol = pow(col, float3(0.7)) * 1.1;
+filterCol = saturateCol(filterCol, 0.8);
+}
+else if (filterMode == 28) {
+filterCol = pow(col, float3(1.8));
+filterCol = applyContrast(filterCol, 1.1);
+}
+else if (filterMode == 29) {
+filterCol = applyBloom(col, 0.5);
+filterCol = saturateCol(filterCol, 1.1);
+}
+float grain = getGrain(uv, t) * 0.15;
+float scratches = getScratches(uv, t) * 0.5;
+float dust = getDust(uv, t) * 0.8;
+float scanline = sin(uv.y * 800.0) * 0.04;
+float3 leaks = getLightLeaks(uv, t) * 0.6;
+if (overlayStrength > 0.01) {
+bool isVintage = (filterMode == 5 || filterMode == 12 || filterMode == 14 || filterMode == 16 || filterMode == 17 || filterMode == 19 || filterMode == 20 || filterMode == 23 || filterMode == 26);
+bool isDigital = (filterMode == 4 || filterMode == 13 || filterMode == 15 || filterMode == 24 || filterMode == 25);
+bool isBright = (filterMode == 2 || filterMode == 6 || filterMode == 7 || filterMode == 10 || filterMode == 27 || filterMode == 29);
+bool isCinematic = (filterMode == 0 || filterMode == 1 || filterMode == 3 || filterMode == 8 || filterMode == 9 || filterMode == 11 || filterMode == 18 || filterMode == 21 || filterMode == 22 || filterMode == 28);
+if (isVintage) {
+filterCol += (grain + scratches + dust) * overlayStrength;
+filterCol += leaks * overlayStrength * 0.5;
+filterCol *= 1.0 + (sin(t * 12.0) * 0.02 * overlayStrength);
+}
+if (isDigital) {
+filterCol -= scanline * overlayStrength;
+filterCol += getStatic(uv, t) * 0.05 * overlayStrength;
+if (hash(float2(t)) > 0.98) filterCol = getGlitch(uv, t, overlayStrength);
+}
+if (isBright) {
+filterCol += getLensDirt(uv, t) * overlayStrength;
+filterCol += leaks * 0.3 * overlayStrength;
+filterCol = applyBloom(filterCol, 0.2 * overlayStrength);
+}
+if (isCinematic) {
+filterCol = applyVignette(filterCol, uv, 0.6 * overlayStrength);
+filterCol = applyLetterbox(filterCol, uv, 0.5 * overlayStrength);
+filterCol += grain * 0.1 * overlayStrength;
+}
+}
+col = mix(col, filterCol, intensity);
+col += brightness;
+col = applyContrast(col, contrast);
+col = saturateCol(col, saturation);
+col = applyBloom(col, bloomStrength);
+col = applyVignette(col, uv, vignette);
+return float4(col, alpha) * blend + (1.0 - blend) * srcG;
+}

@@ -1,0 +1,140 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader blurMap;
+uniform float2 blurMapSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float maxBlur;
+uniform float mapChannel;
+uniform float invertBlur;
+uniform float iterations;
+uniform shader hblur;
+float2 amCoord;
+
+
+/*
+ * Até 49 leituras por passe, espaçadas de no máximo ~um pixel e meio. Eram 9
+ * leituras fixas espalhadas pelo raio inteiro: com raio 57 o passo era de 14 px,
+ * e o "borrão" era 9 cópias da imagem lado a lado — o "blur feião" do relato de
+ * 28/09/2026. Agora o número de leituras acompanha o raio, com peso gaussiano
+ * (sigma = raio/2), e raio pequeno continua barato.
+ */
+const int MAX_LEITURAS = 49;
+
+/** O quanto borrar neste ponto, de 0 a 1, lido do mapa. */
+float valorDoMapa(float2 uv) {
+    float4 m = blurMap.eval((uv) * blurMapSize);
+
+    // Pré-multiplicado: o que é transparente no mapa vale preto, e preto não
+    // borra. Sem isto, o RGB guardado num pixel invisível — que pode ser
+    // branco — mandaria borrar onde não há mapa nenhum.
+    half3 c = m.rgb * m.a;
+
+    float v;
+    if (mapChannel == 1) v = m.a;
+    else if (mapChannel == 2) v = c.r;
+    else if (mapChannel == 3) v = c.g;
+    else if (mapChannel == 4) v = c.b;
+    else v = dot(c, float3(0.299, 0.587, 0.114));
+
+    v = clamp(v, 0.0, 1.0);
+    return (invertBlur > 0.5) ? (1.0 - v) : v;
+}
+
+float4 lerFonte(float2 uv) {
+    return (0 == 0) ? image.eval((uv) * screen.zw + screen.xy) : hblur.eval((uv) * screen.zw + screen.xy);
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+    // O raio é o do pixel que está sendo escrito — o mesmo nos dois passes,
+    // senão o borrado horizontal e o vertical discordariam na mesma região.
+    // Em pixels da COMPOSIÇÃO, levado ao buffer (prévia reduzida < 1).
+    //
+    // O mapa é lido onde este pixel CAI NA TELA (`acTela`), e não na coordenada
+    // da camada: o mapa chega desenhado na tela, e uma camada movida, escalada
+    // ou espelhada — um reflexo com escala Y negativa, o caso do relato — lia o
+    // chão de cabeça para baixo e fora do lugar. Camada parada: dá no mesmo.
+    float raio = maxBlur * (acLayerSize.x / max(screen.zw.x, 1.0)) * valorDoMapa(clamp(acTela(AcScreenNorm(coord)), 0.0, 1.0));
+
+    float4 fonte = lerFonte(AcScreenNorm(coord));
+
+    // Meio pixel não muda nada: sai fora cedo.
+    if (raio < 0.5) {
+        return fonte;
+        return half4(0.0);
+    }
+
+    float2 direcao = (1 == 0) ? float2(1.0, 0.0) : float2(0.0, 1.0);
+
+    // Leituras de -raio a +raio, no máximo MAX_LEITURAS, e nunca mais de ~1,5 px
+    // de distância entre duas (com filtro linear, o que fica entre elas entra
+    // pela interpolação).
+    int n = int(clamp(ceil(raio / 1.5) * 2.0 + 1.0, 3.0, float(MAX_LEITURAS)));
+    int meio = n / 2;
+    float passo = raio / float(meio);
+    float sigma = max(raio * 0.5, 0.5);
+
+    // A soma é feita com a cor PRÉ-MULTIPLICADA pelo alfa e desfeita no fim.
+    // O motor guarda cor reta, e somar cor reta através de uma borda faria a
+    // cor do lado transparente — que pode ser qualquer uma, ninguém a vê —
+    // entrar na média e sujar a borda com um halo. Multiplicando pelo alfa,
+    // quem é invisível contribui com zero, que é o certo.
+    //
+    // Pesos incrementais: um único exp() por passe em vez de um por amostra.
+    // w(i) = exp(-i²·passo²/(2σ²)); r = exp(-passo²/(2σ²)), w(i) = r^(i²).
+    float passo2 = (passo * passo) / (2.0 * sigma * sigma);
+    float r  = exp(-passo2);
+    float r2 = r * r;
+    float rk = r;   // r^(2i-1) para i=1
+    float w  = 1.0;
+    float4 central = lerFonte(AcScreenNorm(coord));
+    half4 soma  = float4(central.rgb * central.a, central.a);
+    float pesos = 1.0;
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i < MAX_LEITURAS)) break; 
+        if (i > meio) break;
+        w  *= rk;
+        rk *= r2;
+        float d = float(i) * passo;
+        float4 pos = lerFonte(AcScreenNorm(coord) + direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) *  d);
+        float4 neg = lerFonte(AcScreenNorm(coord) - direcao * (float2(1.0) / max(acLayerSize, float2(1.0))) *  d);
+        soma  += (float4(pos.rgb * pos.a, pos.a) + float4(neg.rgb * neg.a, neg.a)) * w;
+        pesos += 2.0 * w;
+    }
+    soma /= max(pesos, 1e-5);
+
+    return soma.a > 1e-4
+        ? float4(soma.rgb / soma.a, soma.a)
+        : float4(fonte.rgb, 0.0);
+
+}

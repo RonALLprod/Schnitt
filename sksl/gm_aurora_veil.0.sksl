@@ -1,0 +1,46 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bands;
+uniform float frequency;
+uniform float height;
+uniform float softness;
+uniform float speed;
+uniform float intensity;
+uniform float4 colorA;
+uniform float4 colorB;
+uniform float mixAmount;
+float h(float x){return fract(sin(x*127.1)*43758.5453);}half4 main(float2 coord){
+float4 amColor = float4(0.0);float2 uv=AcScreenNorm(coord);float t=amTime*speed;half3 light=float3(0);float alpha=0.0,count=clamp(floor(bands+.5),1.0,10.0);for(int i=0;i<10;i++){if(float(i)>=count)break;float fi=float(i),seed=h(fi+2.0);float base=.25+height*(fi+.5)/count;float ribbon=base+sin(uv.x*frequency*6.2831853+t*(.7+seed))*0.07+sin(uv.x*frequency*2.7-t+seed*6.0)*0.035;float d=abs(uv.y-ribbon);float a=exp(-d/max(softness,.001))*(1.0-smoothstep(0.15,1.0,uv.y))/(1.0+fi*.3);float3 c=mix(colorA.rgb,colorB.rgb,fract(fi*.37+uv.x*.2));light+=c*a;alpha+=a;}light*=intensity/count;alpha=clamp(alpha*intensity/count,0.0,1.0);float4 src=image.eval((uv) * screen.zw + screen.xy);half3 outRgb=1.0-(1.0-src.rgb)*(1.0-clamp(light,0.0,1.0));return float4(mix(src.rgb,outRgb,mixAmount),src.a+alpha*mixAmount*(1.0-src.a));
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

@@ -1,0 +1,122 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float dist;
+uniform float aspectRatio;
+uniform float scale;
+
+
+        float4x4 rotationAxisAngle( half3 v, float angle )
+        {
+            float s = sin( angle );
+            float c = cos( angle );
+            float ic = 1.0 - c;
+
+            return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                         v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                         v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                         0.0,                0.0,                0.0,                1.0 );
+        }
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+
+
+        float hfovDegrees = 120.0;
+        float vfovDegrees = 60.0;
+
+        half4 main(float2 coord) {
+
+            float2 st = (float2(1.0-AcLayerNorm(coord).x, AcLayerNorm(coord).y)-0.5) / scale + 0.5;
+
+            float2 uv = st.xy * 2.0 - 1.0;
+
+            //to spherical
+            float3 camDir = normalize(float3(uv.xy * float2(tan(0.5 * hfovDegrees * 0.01745329251994329576923690768489), tan(0.5 * vfovDegrees * 0.01745329251994329576923690768489)), 1.0 / dist));
+
+            half3 r = rotate * 0.0174533;
+            float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+            float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+            float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+
+            half3 rd = (float4(camDir,0.) * orient * rz * rx * ry).xyz;
+
+            float2 cutting = float2(0.0, 0.0);
+            
+            float inWidth = acLayerSize.x;
+            float inHeight = acLayerSize.x;
+            float width;
+            float height;
+            if( aspectRatio==0 ) {
+                width = 16.0;
+                height = 9.0;
+            } else if( aspectRatio==1 ) {
+                width = 4.0;
+                height = 3.0;
+            } else if( aspectRatio==2 ) {
+                width = 1.0;
+                height = 1.0;
+            } else if( aspectRatio==3 ) {
+                width = 3.0;
+                height = 4.0;
+            } else if( aspectRatio==4 ) {
+                width = 4.0;
+                height = 5.0;
+            } else if( aspectRatio==5 ) {
+                width = 9.0;
+                height = 16.0;
+            } else {
+                width = 9.0;
+                height = 16.0;
+            }
+            float fitHeight = height * inWidth / width;
+            float fitWidth = width * inHeight / height;
+            float2 clipDimens;
+            if( fitHeight >= inHeight ) {
+                clipDimens = float2(fitWidth,inHeight);
+            } else {
+                clipDimens = float2(inWidth,fitHeight);
+            }
+            clipDimens /= acLayerSize;
+
+            //radial azmuth polar
+            float2 conv_uv = float2(atan(rd.z, rd.x) + 3.14159265358979323846, acos(-rd.y)) / float2(2.0 * 3.14159265358979323846, 3.14159265358979323846);
+            conv_uv.x = clamp(conv_uv.x, 1.0 / acLayerSize.x, 1.0 - 1.0 / acLayerSize.x );
+            conv_uv.y = clamp(conv_uv.y, 1.0 / acLayerSize.y, 1.0 - 1.0 / acLayerSize.y );
+            float inside = step(-clipDimens.x,uv.x) * step(uv.x,clipDimens.x) * step(-clipDimens.y,uv.y) * step(uv.y,clipDimens.y);
+            return image.eval((l2s(conv_uv)) * screen.zw + screen.xy) * inside;
+        }
+
+    

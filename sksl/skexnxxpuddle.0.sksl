@@ -1,0 +1,113 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float autop;
+uniform float lowh;
+uniform float EVO;
+uniform float scale;
+uniform float2 position;
+uniform float angle;
+uniform float NUM_DRIPS;
+uniform float alpha;
+float4 newLayer( half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float Seed;
+void srand (float t)
+{
+Seed = 0.5 + (sin (t*59.0) + sin (t*73.0) + sin (t*97.0))/6.0;
+}
+float rand()
+{
+Seed = 0.25 + 0.5*Seed + 0.25*sin (12345.0 * Seed);
+return Seed;
+}
+float2 dripPos (float fTime, out float fAge)
+{
+float t = floor (fTime*0.1);
+srand (t);
+fAge = fTime*0.1 - t;
+return float2 (rand(), rand());
+}
+half4 main(float2 coord)
+{
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 image_size = acLayerSize;
+float2 iRes = float2(acScreenSize.x, acScreenSize.y);
+float2 syamjaidtz;
+syamjaidtz = AcScreenNorm(coord);
+float2 vRel = syamjaidtz;
+float t = (autop > 0.5) ? EVO+(amTime*0.5) : EVO;
+float fStep = 123.456;
+float fHeight = 0.0;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(NUM_DRIPS))) break; 
+float fAge;
+float2 vRnd = dripPos (t, fAge);
+vRnd /= scale;
+vRnd *= rot2m((0.0+angle)*0.0174533);
+vRnd += float2((0.0-position.x), (0.0-position.y))*float2(-1.,1.)/500.;
+float2 vD = float2 (vRel - vRnd);
+float fD = sqrt (dot (vD, vD));
+float fDa = 10.0 * (fD - fAge + 0.6);
+fHeight += (1.0 - fAge)
+* max (0.0, 1.0 - (fDa*fDa))
+* sin (fD*150.0 - fAge*80.0);
+t += fStep;
+}
+vRel.y -= sign (fHeight) * fHeight*fHeight;
+float4 vTex = image.eval((vRel) * screen.zw + screen.xy);
+if (lowh > 0.5)
+{
+float p = -fHeight*0.8;
+float q = 1.0 - p;
+vTex.b = p + q*vTex.b;
+p = -fHeight*0.3;
+q = 1.0 - p;
+vTex.g = p + q*vTex.g;
+}
+return vTex;
+half4 factor = mix(texColorX,amColor,1.0);
+half4 resultfinal;
+resultfinal = (factor * 1.0) * texColor.a;
+return mix(texColor, resultfinal, alpha);
+
+return amColor;
+}

@@ -1,0 +1,76 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float zoomStrength;
+uniform float opacityStrength;
+uniform float speed;
+uniform float ghostType;
+float2 getResolution(){ float2 s=acLayerSize; if(s.x<=0.0||s.y<=0.0) s=float2(1920.0,1080.0); return s; }
+const float PI=3.14159265358979323846;
+float luma(half3 c){ return dot(c, float3(0.299,0.587,0.114)); }
+float4 sampleLayer(float2 uv01){ return image.eval((uv01) * screen.zw + screen.xy); }
+float clamp01(float x){ return clamp(x,0.0,1.0); }
+float3 applyType(float2 uv, half3 src){
+if(ghostType==0){ return src; }
+if(ghostType==1){ float g=1.0 - luma(src); return float3(g); }
+if(ghostType==2){ return float3(1.0) - src; }
+float2 texel=1.0/getResolution();
+float tl=luma(sampleLayer(uv+texel*float2(-1.0,-1.0)).rgb);
+float tc=luma(sampleLayer(uv+texel*float2( 0.0,-1.0)).rgb);
+float tr=luma(sampleLayer(uv+texel*float2( 1.0,-1.0)).rgb);
+float ml=luma(sampleLayer(uv+texel*float2(-1.0, 0.0)).rgb);
+float mc=luma(sampleLayer(uv).rgb);
+float mr=luma(sampleLayer(uv+texel*float2( 1.0, 0.0)).rgb);
+float bl=luma(sampleLayer(uv+texel*float2(-1.0, 1.0)).rgb);
+float bc=luma(sampleLayer(uv+texel*float2( 0.0, 1.0)).rgb);
+float br=luma(sampleLayer(uv+texel*float2( 1.0, 1.0)).rgb);
+float gx = -tl - 2.0*ml - bl + tr + 2.0*mr + br;
+float gy = -tl - 2.0*tc - tr + bl + 2.0*bc + br;
+float edge = clamp01(sqrt(gx*gx + gy*gy));
+return mix(src, float3(1.0), edge);
+}
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord);
+float4 base=sampleLayer(uv);
+float progress = clamp01(speed * amTime);
+float s = smoothstep(0.0, 1.0, progress);
+float op = clamp01(opacityStrength * (1.0 - s));
+float z = clamp01(zoomStrength * s);
+float2 ctr=float2(0.5);
+float2 delta=uv-ctr;
+float2 zuv=ctr + delta * (1.0 - z);
+float4 zcol=sampleLayer(zuv);
+float mask = step(0.0,zuv.x)*step(zuv.x,1.0)*step(0.0,zuv.y)*step(zuv.y,1.0);
+float3 proc = applyType(zuv, zcol.rgb);
+half4 ghost = float4(proc, base.a);
+half4 outColor = mix(base, ghost, op*mask);
+return outColor;
+}

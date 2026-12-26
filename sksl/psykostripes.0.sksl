@@ -1,0 +1,112 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float stripeDirDeg;
+uniform float stripeMag;
+uniform float phaseStart;
+uniform float phaseSpeed;
+uniform float offset;
+uniform float freqColors;
+uniform float freqRed;
+uniform float freqGreen;
+uniform float freqBlue;
+uniform float phaseRed;
+uniform float phaseGreen;
+uniform float phaseBlue;
+uniform float brightness;
+uniform float4 tintColor;
+uniform float saturation;
+uniform float edgeAmt;
+uniform float edgeWarp;
+uniform float edgeWidth;
+uniform float edgeInvert;
+uniform float mixWithSource;
+float2 getResolution(){
+float2 s = acLayerSize;
+if (s.x <= 0.0 || s.y <= 0.0) s = float2(1920.0, 1080.0);
+return s;
+}
+float gray(half4 c){ return dot(c.rgb, float3(0.299,0.587,0.114)); }
+float2x2 rot2(float a){ float c=cos(a), s=sin(a); return float2x2(c,-s,s,c); }
+float getLuma(float2 uv) {
+return gray(image.eval((uv) * screen.zw + screen.xy));
+}
+float sobel(float2 uv, float2 pixel, float w) {
+float2 p = pixel * w;
+float t00 = getLuma(uv + p * float2(-1, -1));
+float t10 = getLuma(uv + p * float2( 0, -1));
+float t20 = getLuma(uv + p * float2( 1, -1));
+float t01 = getLuma(uv + p * float2(-1,  0));
+float t21 = getLuma(uv + p * float2( 1,  0));
+float t02 = getLuma(uv + p * float2(-1,  1));
+float t12 = getLuma(uv + p * float2( 0,  1));
+float t22 = getLuma(uv + p * float2( 1,  1));
+float gx = t00 + 2.0 * t01 + t02 - (t20 + 2.0 * t21 + t22);
+float gy = t00 + 2.0 * t10 + t20 - (t02 + 2.0 * t12 + t22);
+return length(float2(gx, gy));
+}
+half4 main(float2 coord){
+float2 res = getResolution();
+float2 uv = AcScreenNorm(coord);
+float2 pixel = 1.0 / res;
+float ang = radians(stripeDirDeg);
+float2 dir = rot2(ang) * float2(1.0, 0.0);
+float edge = sobel(uv, pixel, edgeWidth) * edgeAmt;
+float maskEdge = clamp(edge, 0.0, 1.0);
+if (edgeInvert > 0.5) maskEdge = 1.0 - maskEdge;
+float4 s0 = image.eval((uv) * screen.zw + screen.xy);
+float amp = gray(s0);
+float basePhase = phaseStart + amTime * phaseSpeed + offset;
+float mag = stripeMag;
+float wave = dot(uv - 0.5, dir) * mag + basePhase;
+wave += edge * edgeWarp;
+wave += amp * edgeWarp * 0.5;
+float fBase = freqColors;
+float rC = 0.5 + 0.5 * sin(wave * fBase * freqRed + phaseRed);
+float gC = 0.5 + 0.5 * sin(wave * fBase * freqGreen + phaseGreen);
+float bC = 0.5 + 0.5 * sin(wave * fBase * freqBlue + phaseBlue);
+half3 colS = float3(rC, gC, bC);
+half3 tint = tintColor.rgb;
+half3 colT = colS * tint;
+if (edgeInvert <= 0.5) {
+colT *= (1.0 - maskEdge * 0.8);
+} else {
+colT += maskEdge * 0.5;
+}
+float g = dot(colT, float3(0.299,0.587,0.114));
+half3 colSat = mix(float3(g), colT, clamp(saturation, 0.0, 2.0));
+colSat *= brightness;
+half3 srcCol = s0.rgb;
+float aIn = s0.a;
+half3 stripeBlend = mix(colSat, srcCol, mixWithSource);
+half3 outCol = mix(srcCol, stripeBlend, aIn);
+return float4(outCol, aIn);
+}

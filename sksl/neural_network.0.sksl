@@ -1,0 +1,100 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float speed;
+uniform float complexity;
+uniform float4 lineColor;
+uniform float intensity;
+uniform float softness;
+uniform float followLayer;
+uniform float blend;
+float dfLine(float2 start, float2 end, float2 uv) {
+float2 line = end - start;
+float frac = dot(uv - start, line) / dot(line, line);
+return distance(start + line * clamp(frac, 0.0, 1.0), uv);
+}
+float hash(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float map(float2 uv, float2 mouse, float t, float time, float iterCount) {
+float col = 0.0;
+float2 end = float2(0.3, 0.3);
+float2 p = mouse;
+float2 p1 = end;
+float2 oldP = p;
+float2 oldP1 = p1;
+for(int i = 0; i < 64; i++) {
+if(float(i) >= iterCount) break;
+float fi = float(i);
+float p1Angle = atan(p.y - p1.y, p.x - p1.x);
+float pAngle = atan(p1.y - p.y, p1.x - p.x);
+p1Angle += (hash(p1 + fi + time * t) - 0.5) * 2.0;
+pAngle += (hash(p + fi + time * t) - 0.5) * 2.0;
+p += float2(cos(pAngle), sin(pAngle)) / max(hash(p * p1 * time * fi + t) * 100.0, 60.0);
+p1 += float2(cos(p1Angle), sin(p1Angle)) / max(hash(p * p1 * time * fi * 43.324 * t) * 100.0, 60.0);
+col += (1.0 - smoothstep(dfLine(p, oldP, uv), -softness * 0.5, softness)) * max(hash(p * fi * time + t * t) * 2.0, 0.3) / t;
+col += (1.0 - smoothstep(dfLine(p1, oldP1, uv), -softness * 0.5, softness)) * max(hash(p1 * fi * time / t) * 2.0, 0.3) / t;
+if (distance(p, p1) < 0.05) {
+col += 1.0 - smoothstep(dfLine(p, p1, uv), -softness * 0.5, softness);
+break;
+}
+oldP = p;
+oldP1 = p1;
+}
+return col;
+}
+float4 tanh_approx(half4 x) {
+half4 e = exp(2.0 * x);
+return (e - 1.0) / (e + 1.0);
+}
+half4 main(float2 coord) {
+float2 luv = AcLayerNorm(coord).xy;
+float2 suv = AcScreenNorm(coord).xy;
+float2 uv;
+float2 aspect;
+if (followLayer > 0.5) {
+uv = luv;
+aspect = float2(acLayerSize.x / acLayerSize.y, 1.0);
+} else {
+uv = suv;
+aspect = float2(acScreenSize.x / acScreenSize.y, 1.0);
+}
+uv = (uv * 2.0 - 1.0) * aspect;
+float2 mouse = (center * 2.0 - 1.0) * aspect;
+float time = amTime * speed;
+float v = map(uv, mouse, 1.0, time, complexity) + map(uv, mouse, 3.0, time, complexity);
+half4 effectCol = tanh_approx(float4(v * intensity) * lineColor);
+effectCol.a = clamp(v * intensity, 0.0, 1.0);
+float4 base = image.eval((suv) * screen.zw + screen.xy);
+effectCol.a *= base.a;
+return mix(base, effectCol, blend * effectCol.a);
+}

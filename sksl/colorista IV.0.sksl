@@ -1,0 +1,336 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float exposure;
+uniform float contrast;
+uniform float pivot;
+uniform float saturation;
+uniform float vibrance;
+uniform float temperature;
+uniform float tint;
+uniform float3 lift;
+uniform float liftRange;
+uniform float3 gamma;
+uniform float gammaRange;
+uniform float3 gain;
+uniform float gainRange;
+uniform float3 offset;
+uniform float curveBlacks;
+uniform float curveShadows;
+uniform float curveLowMids;
+uniform float curveMidtones;
+uniform float curveHighMids;
+uniform float curveHighlights;
+uniform float curveWhites;
+uniform float4 splitShadow;
+uniform float splitShadowStr;
+uniform float4 splitMidtone;
+uniform float splitMidtoneStr;
+uniform float4 splitHighlight;
+uniform float splitHighlightStr;
+uniform float splitBalance;
+uniform float printerR;
+uniform float printerG;
+uniform float printerB;
+uniform float hdrHlRolloff;
+uniform float hdrShRolloff;
+uniform float hdrWhitePoint;
+uniform float hdrBlackPoint;
+uniform float filmDensity;
+uniform float filmFade;
+uniform float filmBleach;
+uniform float filmCrossProcess;
+uniform float hlRecovery;
+uniform float shRecovery;
+uniform float secActive;
+uniform float4 secTarget;
+uniform float secRange;
+uniform float secSoftness;
+uniform float secHueShift;
+uniform float secSaturation;
+uniform float secLuminance;
+uniform float skinProtect;
+uniform float skinHue;
+uniform float skinRange;
+uniform float4 matchTarget;
+uniform float matchStr;
+uniform float preserveLum;
+uniform float globalMix;
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 rgb2hsl(half3 c) {
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+float l = (mx + mn) * 0.5;
+float d = mx - mn;
+float s = 0.0;
+float h = 0.0;
+if (d > 0.00001) {
+s = (l > 0.5) ? d / max(2.0 - mx - mn, 0.00001) : d / max(mx + mn, 0.00001);
+if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+else { h = (c.r - c.g) / d + 4.0; }
+h /= 6.0;
+}
+return float3(h, s, l);
+}
+float hueToRgb(float p, float q, float t) {
+if (t < 0.0) t += 1.0;
+if (t > 1.0) t -= 1.0;
+if (t < 1.0/6.0) return p + (q - p) * 6.0 * t;
+if (t < 0.5) return q;
+if (t < 2.0/3.0) return p + (q - p) * (2.0/3.0 - t) * 6.0;
+return p;
+}
+float3 hsl2rgb(half3 c) {
+if (c.y < 0.00001) return float3(c.z);
+float q = (c.z < 0.5) ? c.z * (1.0 + c.y) : c.z + c.y - c.z * c.y;
+float p = 2.0 * c.z - q;
+return float3(hueToRgb(p,q,c.x+1.0/3.0), hueToRgb(p,q,c.x), hueToRgb(p,q,c.x-1.0/3.0));
+}
+float getSkinMask(half3 rgb) {
+if (skinProtect < 0.00001) return 0.0;
+half3 hsl = rgb2hsl(rgb);
+float hueDist = abs(hsl.x - skinHue);
+hueDist = min(hueDist, 1.0 - hueDist);
+float mask = smoothstep(skinRange, skinRange * 0.3, hueDist);
+mask *= smoothstep(0.15, 0.35, hsl.y);
+mask *= smoothstep(0.1, 0.3, hsl.z) * (1.0 - smoothstep(0.8, 0.95, hsl.z));
+return mask * skinProtect;
+}
+half4 main(float2 coord) {
+ float3x3 rgb2yuv = float3x3(
+0.299,     0.587,    0.114,
+-0.14713,  -0.28886,  0.436,
+0.615,    -0.51499, -0.10001
+);
+ float3x3 yuv2rgb = float3x3(
+1.0,  0.0,      1.13983,
+1.0, -0.39465, -0.58060,
+1.0,  2.03211,  0.0
+);
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+ half3 rgb = texColor.rgb;
+ half3 baseRGB = rgb;
+ float a = texColor.a;
+float origLum = lum(rgb);
+float skinMask = getSkinMask(rgb);
+half3 preSkin = rgb;
+if (abs(temperature) > 0.5) {
+float t = temperature / 100.0 * 0.08;
+rgb.r += t; rgb.b -= t; rgb.g += t * 0.15;
+}
+if (abs(tint) > 0.5) {
+float t = tint / 100.0 * 0.08;
+rgb.g += t; rgb.r -= t * 0.3; rgb.b -= t * 0.3;
+}
+if (abs(exposure) > 0.00001) {
+rgb *= pow(2.0, exposure);
+}
+if (abs(contrast) > 0.5) {
+float c = contrast / 100.0;
+rgb = (rgb - pivot) * (1.0 + c) + pivot;
+if (c > 0.0) {
+rgb = rgb + c * 0.3 * (rgb - 0.5) * (1.0 - abs(rgb - 0.5) * 2.0);
+}
+}
+ float3 yuv = rgb * rgb2yuv;
+float origY = yuv.x;
+float y = yuv.x;
+float shadowWeight = pow(max(1.0 - y / max(liftRange, 0.001), 0.0), 2.0);
+float highlightWeight = pow(max((y - (1.0 - gainRange)) / max(gainRange, 0.001), 0.0), 2.0);
+float gammaWeight = pow(abs((y - 0.5) * 2.0), 2.0) * gammaRange;
+ float3 liftYUV = (hsv2rgb(float3(lift.x / 360.0, 1.0, 0.5)) * rgb2yuv) * lift.y;
+ float3 gammaYUV = (hsv2rgb(float3(gamma.x / 360.0, 1.0, 0.5)) * rgb2yuv) * gamma.y;
+ float3 gainYUV = (hsv2rgb(float3(gain.x / 360.0, 1.0, 0.5)) * rgb2yuv) * gain.y;
+ float3 offsetYUV = (hsv2rgb(float3(offset.x / 360.0, 1.0, 0.5)) * rgb2yuv) * offset.y;
+yuv.yz += liftYUV.yz * shadowWeight * a;
+yuv.yz += gammaYUV.yz * gammaWeight * a;
+yuv.yz += gainYUV.yz * highlightWeight * a;
+yuv.yz += offsetYUV.yz * a;
+yuv.x += lift.z * shadowWeight * a;
+yuv.x += gamma.z * gammaWeight * a;
+yuv.x += gain.z * highlightWeight * a;
+yuv.x += offset.z * a;
+rgb = yuv * yuv2rgb;
+float l = lum(rgb);
+float oL = max(l, 0.00001);
+float adj = 0.0;
+adj += curveBlacks / 100.0 * 0.3 * smoothstep(0.1, 0.0, l);
+adj += curveShadows / 100.0 * 0.3 * smoothstep(0.0, 0.1, l) * smoothstep(0.3, 0.15, l);
+adj += curveLowMids / 100.0 * 0.3 * smoothstep(0.1, 0.25, l) * smoothstep(0.5, 0.35, l);
+adj += curveMidtones / 100.0 * 0.3 * smoothstep(0.25, 0.4, l) * smoothstep(0.75, 0.6, l);
+adj += curveHighMids / 100.0 * 0.3 * smoothstep(0.5, 0.65, l) * smoothstep(0.85, 0.75, l);
+adj += curveHighlights / 100.0 * 0.3 * smoothstep(0.7, 0.85, l) * smoothstep(1.0, 0.9, l);
+adj += curveWhites / 100.0 * 0.3 * smoothstep(0.88, 1.0, l);
+rgb *= max(l + adj, 0.0) / oL;
+float splitL = lum(rgb);
+float balOff = splitBalance / 100.0 * 0.3;
+if (splitShadowStr > 0.5) {
+float shMask = 1.0 - smoothstep(0.0, 0.33 + balOff, splitL);
+half3 shTint = (splitShadow.rgb - 0.5) * 2.0;
+float tL = lum(rgb);
+rgb += shTint * splitShadowStr / 100.0 * shMask * 0.2;
+float nL = lum(rgb);
+if (nL > 0.00001) rgb *= mix(1.0, tL / nL, 0.7);
+}
+if (splitMidtoneStr > 0.5) {
+float midMask = smoothstep(0.0, 0.33, splitL) * smoothstep(1.0, 0.67, splitL);
+half3 midTint = (splitMidtone.rgb - 0.5) * 2.0;
+float tL = lum(rgb);
+rgb += midTint * splitMidtoneStr / 100.0 * midMask * 0.2;
+float nL = lum(rgb);
+if (nL > 0.00001) rgb *= mix(1.0, tL / nL, 0.7);
+}
+if (splitHighlightStr > 0.5) {
+float hlMask = smoothstep(0.67 - balOff, 1.0, splitL);
+half3 hlTint = (splitHighlight.rgb - 0.5) * 2.0;
+float tL = lum(rgb);
+rgb += hlTint * splitHighlightStr / 100.0 * hlMask * 0.2;
+float nL = lum(rgb);
+if (nL > 0.00001) rgb *= mix(1.0, tL / nL, 0.7);
+}
+float pBase = 25.0;
+if (abs(printerR - pBase) > 0.5 || abs(printerG - pBase) > 0.5 || abs(printerB - pBase) > 0.5) {
+rgb.r *= pow(2.0, (printerR - pBase) / 25.0 * 0.5);
+rgb.g *= pow(2.0, (printerG - pBase) / 25.0 * 0.5);
+rgb.b *= pow(2.0, (printerB - pBase) / 25.0 * 0.5);
+}
+if (hdrHlRolloff > 0.5) {
+float hr = hdrHlRolloff / 100.0;
+half3 shouldered = 1.0 - pow(max(1.0 - rgb, 0.0), float3(1.0 + hr * 3.0));
+rgb = mix(rgb, shouldered, hr);
+}
+if (hdrShRolloff > 0.5) {
+float sr = hdrShRolloff / 100.0;
+rgb = pow(max(rgb, 0.0), float3(1.0 + sr * 0.5));
+}
+if (abs(hdrWhitePoint - 1.0) > 0.00001) {
+rgb = min(rgb, hdrWhitePoint);
+}
+if (hdrBlackPoint > 0.00001) {
+rgb = max(rgb - hdrBlackPoint, 0.0) / max(1.0 - hdrBlackPoint, 0.00001);
+}
+if (hlRecovery > 0.5) {
+float hr = hlRecovery / 100.0;
+float maxC = max(rgb.r, max(rgb.g, rgb.b));
+if (maxC > 1.0) rgb = mix(rgb, rgb / max(maxC, 0.00001), hr);
+}
+if (shRecovery > 0.5) {
+float sr = shRecovery / 100.0;
+float sM = 1.0 - smoothstep(0.0, 0.2, lum(rgb));
+rgb += sr * 0.15 * sM;
+}
+if (abs(filmDensity) > 0.5) {
+rgb = pow(max(rgb, 0.0), float3(1.0 + filmDensity / 100.0));
+}
+if (filmBleach > 0.5) {
+float ba = filmBleach / 100.0;
+float bl = lum(rgb);
+half3 ds = float3(bl);
+half3 r;
+r.r = (bl < 0.5) ? 2.0*rgb.r*ds.r : 1.0-2.0*(1.0-rgb.r)*(1.0-ds.r);
+r.g = (bl < 0.5) ? 2.0*rgb.g*ds.g : 1.0-2.0*(1.0-rgb.g)*(1.0-ds.g);
+r.b = (bl < 0.5) ? 2.0*rgb.b*ds.b : 1.0-2.0*(1.0-rgb.b)*(1.0-ds.b);
+rgb = mix(rgb, r, ba);
+}
+if (filmCrossProcess > 0.5) {
+float ca = filmCrossProcess / 100.0;
+half3 cp;
+cp.r = pow(max(rgb.r, 0.0), 0.8 + ca * 0.3);
+cp.g = pow(max(rgb.g, 0.0), 1.0 - ca * 0.15);
+cp.b = pow(max(rgb.b, 0.0), 1.2 - ca * 0.1);
+cp.r += ca * 0.04; cp.b -= ca * 0.02;
+rgb = mix(rgb, cp, ca);
+}
+if (filmFade > 0.5) {
+float f = filmFade / 100.0;
+rgb = rgb * (1.0 - f * 0.15) + f * 0.1;
+float fl = lum(rgb);
+rgb = mix(rgb, float3(fl), f * 0.2);
+}
+if (secActive > 0.5) {
+half3 tgtHSL = rgb2hsl(secTarget.rgb);
+half3 curHSL = rgb2hsl(max(rgb, 0.0));
+float hueDist = abs(curHSL.x - tgtHSL.x);
+hueDist = min(hueDist, 1.0 - hueDist);
+float hueRange = secRange / 360.0;
+float hueSoft = secSoftness / 360.0;
+float secMask = 1.0 - smoothstep(hueRange - hueSoft, hueRange + hueSoft, hueDist);
+if (secMask > 0.00001) {
+half3 secHSL = curHSL;
+secHSL.x = fract(secHSL.x + secHueShift / 360.0);
+secHSL.y = clamp(secHSL.y + secSaturation / 100.0, 0.0, 1.0);
+secHSL.z = clamp(secHSL.z + secLuminance / 100.0 * 0.3, 0.0, 1.0);
+rgb = mix(rgb, hsl2rgb(secHSL), secMask);
+}
+}
+if (matchStr > 0.00001) {
+float avgLum = lum(rgb);
+half3 matched = rgb * (matchTarget.rgb / max(float3(0.5), 0.00001));
+float mLum = lum(matched);
+if (mLum > 0.00001) matched *= avgLum / mLum;
+rgb = mix(rgb, matched, matchStr);
+}
+if (abs(saturation - 1.0) > 0.001) {
+float ll = lum(rgb);
+rgb = mix(float3(ll), rgb, saturation);
+}
+if (abs(vibrance) > 0.001) {
+float ll = lum(rgb);
+float sat = length(rgb - float3(ll));
+float w = 1.0 - clamp(sat * 3.0, 0.0, 1.0);
+rgb = mix(float3(ll), rgb, 1.0 + vibrance * w);
+}
+if (preserveLum > 0.5) {
+float newLum = lum(rgb);
+if (newLum > 0.00001) rgb *= origLum / newLum;
+}
+if (skinMask > 0.00001) {
+half3 skinG = preSkin;
+if (abs(exposure) > 0.00001) skinG *= pow(2.0, exposure);
+if (abs(temperature) > 0.5) {
+float t = temperature / 100.0 * 0.08;
+skinG.r += t; skinG.b -= t;
+}
+rgb = mix(rgb, skinG, skinMask);
+}
+rgb = mix(baseRGB, rgb, globalMix);
+rgb = clamp(rgb, 0.0, 1.0);
+return float4(rgb, a);
+}

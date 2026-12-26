@@ -1,0 +1,91 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glyphSize;
+uniform float rainSpeed;
+uniform float contrast;
+uniform float4 glyphColor;
+uniform float4 leadColor;
+uniform float bgDarkness;
+uniform float scanlines;
+uniform float glitchFlicker;
+uniform float alpha;
+uniform float blendMode;
+float getLuma(half3 c) {
+return dot(c, float3(0.299, 0.587, 0.114));
+}
+float hash21(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float drawGlyph(float2 p, float seed, float luma) {
+if (luma < 0.08) return 0.0;
+float2 grid = floor(p * float2(3.0, 5.0));
+float microSeed = hash21(grid + seed * 17.13);
+float charMask = step(1.0 - luma, microSeed);
+float strokeH = smoothstep(0.12, 0.0, abs(p.y - 0.5)) * step(0.2, p.x) * step(p.x, 0.8);
+float strokeV = smoothstep(0.12, 0.0, abs(p.x - 0.5)) * step(0.1, p.y) * step(p.y, 0.9);
+float isStroke = step(0.5, hash21(float2(seed, 4.3)));
+return mix(charMask, max(strokeH, strokeV), isStroke * 0.4);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+float2 numCells = floor(acScreenSize / max(glyphSize, 4.0));
+float2 cellId = floor(uv * numCells);
+float2 cellUv = fract(uv * numCells);
+float2 sampleUv = (cellId + 0.5) / numCells;
+float4 cellSample = image.eval((sampleUv) * screen.zw + screen.xy);
+float luma = clamp(pow(getLuma(cellSample.rgb), contrast), 0.0, 1.0);
+float colRand = hash21(float2(cellId.x, 13.7));
+float rainT = amTime * rainSpeed * (0.8 + colRand * 0.4) + colRand * 20.0;
+float rowPos = fract((cellId.y / numCells.y) + rainT * 0.2);
+float rainTrail = pow(1.0 - rowPos, 3.0);
+float rainHead = smoothstep(0.02, 0.0, rowPos);
+float charTime = floor(amTime * 6.0 + colRand * 10.0);
+float charSeed = hash21(cellId + charTime);
+float glyph = drawGlyph(cellUv, charSeed, luma);
+float flicker = (hash21(cellId + floor(amTime * 15.0)) > (1.0 - glitchFlicker * 0.3)) ? 1.4 : 1.0;
+float scan = 1.0 - sin(uv.y * acScreenSize.y * 1.5) * scanlines * 0.5;
+half3 charRgb = mix(glyphColor.rgb, leadColor.rgb, rainHead * 0.8) * (glyph * luma * 1.8 + rainTrail * 0.3);
+charRgb *= flicker * scan;
+half3 bgMix = mix(original.rgb, float3(0.0), bgDarkness);
+half3 finalRgb = bgMix + charRgb;
+half4 result;
+if (blendMode == 0) {
+result = float4(finalRgb, original.a);
+} else if (blendMode == 2) {
+result = float4(1.0 - (1.0 - original.rgb) * (1.0 - charRgb), original.a);
+} else {
+result = float4(original.rgb + charRgb, original.a);
+}
+result = clamp(result, 0.0, 1.0);
+return mix(original, result, alpha);
+}

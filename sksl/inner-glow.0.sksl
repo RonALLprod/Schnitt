@@ -1,0 +1,94 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 glowColor;
+uniform float size;
+uniform float intensity;
+uniform float inset;
+uniform float blend;
+
+
+const int AMOSTRAS = 12;
+const float DOURADO = 2.39996323; // o ângulo áureo, em radianos
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Fora do desenho não há dentro: pixel transparente sai como está, e é isso
+    // que mantém o efeito colado na silhueta em vez de virar um borrão
+    // retangular.
+    if (color.a <= 0.002) {
+        return color;
+        return half4(0.0);
+    }
+
+    float raio = max(size, 0.001);
+    float somaAlfa = 0.0;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < AMOSTRAS)) break; 
+        float t = (float(i) + 0.5) / float(AMOSTRAS);
+        float angulo = float(i) * DOURADO;
+        // `sqrt(t)` espalha as amostras por ÁREA e não por raio: sem ele, a
+        // espiral fica densa no centro e rala na borda, e o degradê sai com
+        // anéis visíveis.
+        float r = raio * sqrt(t);
+
+        float2 passo = float2(cos(angulo), sin(angulo)) * r;
+        passo.x /= max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 0.0001); // o raio é em unidades de altura
+
+        somaAlfa += image.eval((AcScreenNorm(coord) + passo) * screen.zw + screen.xy).a;
+    }
+
+    float vizinhanca = somaAlfa / float(AMOSTRAS);
+
+    // 1 no miolo do desenho, 0 encostando na borda → invertido vira "quanto
+    // perto da borda estou".
+    float perto = 1.0 - vizinhanca;
+    perto = clamp((perto - inset * 0.5) / max(1.0 - inset * 0.5, 0.001), 0.0, 1.0);
+
+    // A curva ao quadrado concentra a luz junto da borda. Linear dá uma
+    // iluminação chapada que parece erro de opacidade.
+    float luz = perto * perto * intensity * glowColor.a;
+    luz *= color.a; // e ela nunca escapa da silhueta
+
+    half3 rgb = color.rgb;
+    if (blend == 0) {
+        rgb += glowColor.rgb * luz;
+    } else if (blend == 1) {
+        rgb = mix(rgb, glowColor.rgb, clamp(luz, 0.0, 1.0));
+    } else {
+        rgb *= mix(float3(1.0), glowColor.rgb, clamp(luz, 0.0, 1.0));
+    }
+
+    return float4(clamp(rgb, 0.0, 1.0), color.a);
+}
+
+    

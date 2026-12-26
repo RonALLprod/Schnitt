@@ -1,0 +1,122 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float operation;
+uniform float radius;
+uniform float channel;
+uniform float direction;
+uniform float keepEdge;
+uniform shader hblur;
+float2 amCoord;
+
+float4 applyMinimax_inputImg(float2 coord, float2 step, int operation, int channel) {
+float2 texelSize = 1.0 / acLayerSize;
+int r = int(radius);
+float4 result = image.eval((coord) * screen.zw + screen.xy);
+for (int i = -50; i <= 50; i++) {
+if (i < -r || i > r) continue;
+float2 offset = step * float(i) * texelSize;
+float4 s = image.eval((coord + offset) * screen.zw + screen.xy);
+if (channel == 4) {
+if (operation == 1) {
+result = max(result, s);
+} else {
+result = min(result, s);
+}
+} else {
+float rv = (channel == 0) ? result.r :
+(channel == 1) ? result.g :
+(channel == 2) ? result.b : result.a;
+float sv = (channel == 0) ? s.r :
+(channel == 1) ? s.g :
+(channel == 2) ? s.b : s.a;
+if (operation == 1) {
+if (sv > rv) result = s;
+} else {
+if (sv < rv) result = s;
+}
+}
+}
+return result;
+}
+
+float4 applyMinimax_hblur(float2 coord, float2 step, int operation, int channel) {
+float2 texelSize = 1.0 / acLayerSize;
+int r = int(radius);
+float4 result = hblur.eval((coord) * screen.zw + screen.xy);
+for (int i = -50; i <= 50; i++) {
+if (i < -r || i > r) continue;
+float2 offset = step * float(i) * texelSize;
+float4 s = hblur.eval((coord + offset) * screen.zw + screen.xy);
+if (channel == 4) {
+if (operation == 1) {
+result = max(result, s);
+} else {
+result = min(result, s);
+}
+} else {
+float rv = (channel == 0) ? result.r :
+(channel == 1) ? result.g :
+(channel == 2) ? result.b : result.a;
+float sv = (channel == 0) ? s.r :
+(channel == 1) ? s.g :
+(channel == 2) ? s.b : s.a;
+if (operation == 1) {
+if (sv > rv) result = s;
+} else {
+if (sv < rv) result = s;
+}
+}
+}
+return result;
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 coord = AcScreenNorm(coord).st;
+float4 original = image.eval((coord) * screen.zw + screen.xy);
+
+if (direction == 1) {
+return hblur.eval((coord) * screen.zw + screen.xy);
+} else {
+float4 result = applyMinimax_hblur( coord, float2(0.0, 1.0), int(operation), int(channel));
+if (keepEdge == true) {
+float2 texelSize = 1.0 / acLayerSize;
+float edgeFactor = clamp(radius * texelSize.x * 10.0, 0.0, 1.0);
+result = mix(original, result, edgeFactor);
+}
+return result;
+}
+
+
+}

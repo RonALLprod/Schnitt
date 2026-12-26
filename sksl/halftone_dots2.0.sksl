@@ -1,0 +1,87 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float dotsMode;
+uniform float dotsFrequency;
+uniform float dotsAngle;
+uniform float dotsRelWidth;
+uniform float dotsSharpness;
+uniform float dotsLighten;
+uniform float smoothSource;
+uniform float4 color1;
+uniform float4 color0;
+uniform float shiftX;
+uniform float shiftY;
+uniform float alpha;
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+float greyScale(half3 c){ return dot(c, LUMA); }
+float2x2 rot(float a){ float s=sin(a), c=cos(a); return float2x2(c,-s,s,c); }
+float smoothLum(float2 uv){
+if(smoothSource <= 0.0) return greyScale(image.eval((uv) * screen.zw + screen.xy).rgb);
+float2 texel = 1.0 / acLayerSize;
+float r = clamp(smoothSource, 0.0, 2.0);
+float2 o = texel * r;
+float acc = 0.0; float w = 0.0;
+for(int j=-1;j<=1;j++){
+for(int i=-1;i<=1;i++){
+float ww = (i==0 && j==0) ? 2.0 : 1.0;
+acc += greyScale(image.eval((uv + float2(i,j)*o) * screen.zw + screen.xy).rgb) * ww;
+w += ww;
+}
+}
+return acc / max(w, 1.0);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float lum = smoothLum(uv);
+float ang = radians(dotsAngle);
+float2 shiftPx = float2(shiftX, -shiftY);
+float2 uvShift = uv + shiftPx / acScreenSize;
+float2 p = (uvShift - 0.5) * acScreenSize;
+float2 s = rot(ang) * p;
+float2 st = s / max(acScreenSize.y, 1.0);
+float freq = max(dotsFrequency, 0.0001);
+float2 grid = st * freq;
+float2 f = fract(grid) - 0.5;
+f.x *= dotsRelWidth;
+float dist = length(f);
+float rLuma = clamp(1.0 - lum + dotsLighten, 0.0, 1.0);
+float radius = 0.5 * rLuma;
+float edge = 0.01 / max(dotsSharpness, 0.0001);
+float dotMask = 1.0 - smoothstep(radius - edge, radius + edge, dist);
+if(dotsMode == 1) dotMask = 1.0 - dotMask;
+half3 c0 = color0.rgb;
+half3 c1 = color1.rgb;
+half3 halftone = mix(c1, c0, dotMask);
+float a = src.a * alpha;
+return float4(halftone, 1.0) * a;
+}

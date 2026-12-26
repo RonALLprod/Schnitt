@@ -1,0 +1,227 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float sourceMode;
+uniform float threshold;
+uniform float softKnee;
+uniform float radiusPx;
+uniform float spread;
+uniform float innerGain;
+uniform float outerGain;
+uniform float intensity;
+uniform float4 glowColor;
+uniform float colorMix;
+uniform float blendMode;
+uniform float mixAmount;
+uniform shader extractBuf;
+uniform shader narrowH;
+float2 amCoord;
+const half3 GM_LUMA = float3(0.2126, 0.7152, 0.0722);
+float3 srgbToLinear(half3 value) {
+half3 low = value / 12.92;
+half3 high = pow((value + 0.055) / 1.055, float3(2.4));
+return mix(low, high, step(float3(0.04045), value));
+}
+float3 linearToSrgb(half3 value) {
+value = max(value, 0.0);
+half3 low = value * 12.92;
+half3 high = 1.055 * pow(value, float3(1.0 / 2.4)) - 0.055;
+return mix(low, high, step(float3(0.0031308), value));
+}
+
+float4 safeSample_inputImg(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 safeSample_extractBuf(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return extractBuf.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 safeSample_narrowH(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return narrowH.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 safeSample_narrowV(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+float4 safeSample_midH(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+float4 safeSample_midV(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+float4 safeSample_wideH(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+float4 safeSample_wideV(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+
+float4 gaussianBlur_extractBuf(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_extractBuf( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_extractBuf( uv + texel * offsetPx) +
+safeSample_extractBuf( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianBlur_narrowH(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_narrowH( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_narrowH( uv + texel * offsetPx) +
+safeSample_narrowH( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianBlur_narrowV(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_narrowV( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_narrowV( uv + texel * offsetPx) +
+safeSample_narrowV( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianBlur_midH(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_midH( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_midH( uv + texel * offsetPx) +
+safeSample_midH( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianBlur_midV(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_midV( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_midV( uv + texel * offsetPx) +
+safeSample_midV( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianBlur_wideH(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 32.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_wideH( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 32.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_wideH( uv + texel * offsetPx) +
+safeSample_wideH( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float sourceSignal(half4 sampleValue, half3 linearColor) {
+float luminance = dot(linearColor, GM_LUMA);
+if (sourceMode == 0) return luminance;
+if (sourceMode == 1) return sampleValue.a;
+return max(luminance, sampleValue.a);
+}
+float thresholdMask(float signal) {
+float lower = threshold - softKnee;
+float upper = threshold + softKnee;
+return smoothstep(lower, max(upper, lower + 0.0001), signal);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float2 inputSize = max(acLayerSize, float2(1.0));
+
+float2 sourceSize = max(screen.zw, float2(1.0));
+float radius = radiusPx * 0.65 * sourceSize.y / inputSize.y;
+return gaussianBlur_narrowH( uv,
+float2(0.0, 1.0 / sourceSize.y), radius);
+return half4(0.0);
+
+}

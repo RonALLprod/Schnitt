@@ -1,0 +1,128 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float cellScale;
+uniform float randomness;
+uniform float scatter;
+uniform float rotAmount;
+uniform float gravity;
+uniform float edgeWidth;
+uniform float edgeFeather;
+uniform float4 edgeColor;
+uniform float edgeGlow;
+uniform float quality;
+uniform float glowOnly;
+uniform shader shatterPass;
+float2 amCoord;
+const float PI = 3.14159265358979323846;
+float hash11(float n){ return fract(sin(n)*43758.5453123); }
+float hash21(float2 p){ return fract(1e4*sin(17.0*p.x + 0.1*p.y)*(0.1+abs(sin(13.0*p.y+7.0*p.x)))); }
+float2x2 r2(float a){ float s=sin(a), c=cos(a); return float2x2(c,-s,s,c); }
+float4 voronoi(float2 uv, float cellScale, float randAmt){
+float2 g = uv * cellScale;
+float2 i = floor(g);
+float2 f = fract(g);
+float d1 = 1e9; float2 id1 = float2(0.0);
+float d2 = 1e9;
+for(int y=-1;y<=1;y++){
+for(int x=-1;x<=1;x++){
+float2 o = float2(x,y);
+float2 h = i + o;
+float s = hash21(h);
+float2 p = fract(float2(s, hash11(s*91.7)) + randAmt*0.6);
+float2 diff = (o + p) - f;
+float d = dot(diff,diff);
+if(d < d1){ d2 = d1; d1 = d; id1 = h + p; }
+else if(d < d2){ d2 = d; }
+}
+}
+return float4(d1, d2, id1);
+}
+
+float4 blurInternal_edgeMask(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+const float PIc = 3.14159265;
+ half3 incG;
+incG.x = 1.0 / (sqrt(2.0 * PIc) * max(adjSigma,1e-4));
+incG.y = exp(-0.5 / (max(adjSigma,1e-4) * max(adjSigma,1e-4)));
+incG.z = incG.y * incG.y;
+half4 avg = half4(0.0) * incG.x; float sum = incG.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 128.0)) break; 
+float o0=i, o1=i+1.0;
+incG.xy *= incG.yz; float w0 = incG.x;
+incG.xy *= incG.yz; float w1 = incG.x;
+float w = w0 + w1;
+float off = (o0*w0 + o1*w1) / max(w,1e-6);
+float2 o = texOffset * off;
+avg += half4(0.0) * w;
+avg += half4(0.0) * w;
+sum += 2.0*w;
+if(i>numBlurPixelsPerSide) break;
+}
+return avg / max(sum,1e-6);
+}
+
+float4 blurInternal_hblur(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+const float PIc = 3.14159265;
+ half3 incG;
+incG.x = 1.0 / (sqrt(2.0 * PIc) * max(adjSigma,1e-4));
+incG.y = exp(-0.5 / (max(adjSigma,1e-4) * max(adjSigma,1e-4)));
+incG.z = incG.y * incG.y;
+half4 avg = half4(0.0) * incG.x; float sum = incG.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 128.0)) break; 
+float o0=i, o1=i+1.0;
+incG.xy *= incG.yz; float w0 = incG.x;
+incG.xy *= incG.yz; float w1 = incG.x;
+float w = w0 + w1;
+float off = (o0*w0 + o1*w1) / max(w,1e-6);
+float2 o = texOffset * off;
+avg += half4(0.0) * w;
+avg += half4(0.0) * w;
+sum += 2.0*w;
+if(i>numBlurPixelsPerSide) break;
+}
+return avg / max(sum,1e-6);
+}
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+int Q = int(quality);
+float taps = (Q==1)? 6.0 : (Q==2? 10.0 : 14.0);
+
+float4 s = shatterPass.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+return float4(s.a);
+return half4(0.0);
+
+}

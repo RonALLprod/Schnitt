@@ -1,0 +1,91 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float gridOnly;
+uniform float2 origin;
+uniform float cells;
+uniform float thickness;
+uniform float subdivisions;
+uniform float subOpacity;
+uniform float4 lineColor;
+
+
+/**
+ * A cobertura de uma linha de grade com `divisions` divisões.
+ *
+ * `fwidth` mede quanto a coordenada muda de um pixel para o vizinho. Dividir a
+ * espessura por ele é o que faz a linha ter a MESMA grossura na tela em qualquer
+ * densidade e em qualquer zoom — sem isso, uma grade fina desaparece num
+ * aparelho de tela densa.
+ */
+float gridLines(float2 uv, float divisions, float width) {
+    float2 scaled = uv * divisions;
+    float2 distanceToLine = abs(fract(scaled) - 0.5) / max(fwidth(scaled), 0.0001);
+    float nearest = min(distanceToLine.x, distanceToLine.y);
+    return 1.0 - smoothstep(0.0, width, nearest);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 uv = (AcScreenNorm(coord) - origin) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float divisions = max(cells, 1.0);
+
+    float major = gridLines(uv, divisions, thickness);
+
+    float minor = 0.0;
+    int subs = amClampI(int(subdivisions + 0.5), 0, 8);
+    if (subs > 0) {
+        minor = gridLines(uv, divisions * float(subs + 1), thickness * 0.6) * subOpacity;
+    }
+
+    float coverage = max(major, minor) * lineColor.a;
+    half4 drawn = float4(lineColor.rgb, coverage);
+
+    // O que está POR BAIXO da grade: a camada, ou nada. Com `gridOnly` a camada
+    // é descartada e as linhas saem sobre transparência.
+    half4 under = (gridOnly > 0.5) ? float4(0.0) : original;
+
+    // Composto sobre o que está por baixo, não misturado com ele: a grade é uma
+    // coisa desenhada POR CIMA, e onde não há linha o que estava tem que continuar.
+    float outAlpha = drawn.a + under.a * (1.0 - drawn.a);
+    half3 outColor = outAlpha > 0.0
+        ? (drawn.rgb * drawn.a + under.rgb * under.a * (1.0 - drawn.a)) / outAlpha
+        : float3(0.0);
+
+    return float4(outColor, outAlpha);
+}
+
+    

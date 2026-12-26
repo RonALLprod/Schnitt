@@ -1,0 +1,436 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float density;
+uniform float speed;
+uniform float mode;
+uniform float starSize;
+uniform float twinkle;
+uniform float colorVariety;
+uniform float depthLayers;
+uniform float4 starColor;
+uniform float heroDensity;
+uniform float heroSize;
+uniform float heroGlow;
+uniform float heroSpikes;
+uniform float nebula;
+uniform float nebulaScale;
+uniform float4 nebulaWarm;
+uniform float4 nebulaCool;
+uniform float clusters;
+uniform float4 skyColor;
+uniform float angle;
+uniform float starCount3D;
+half4 pass0(float2 uv);
+half4 pass1(float2 uv);
+half4 pass2(float2 uv);
+half4 pass0(float2 uv) {
+    float4 original = image.eval((uv) * screen.zw + screen.xy);
+
+    half3 cor;
+    float alfa;
+
+    if (mode == 2) {
+        /*
+         * ATRAVESSAR 3D: as partículas já foram desenhadas, DE VERDADE, num
+         * passe à parte (instanciado, com posição própria por vértice) — ver
+         * <passes> acima. Aqui só se lê o resultado (já vem com o alfa
+         * pré-multiplicado, mesclagem aditiva) e soma sobre o céu, exatamente
+         * como o resto deste efeito já compõe camadas de cor.
+         */
+        float4 estrelas = pass1((uv));
+        float3 neb = nebulosa((uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0));
+        cor = skyColor.rgb + neb + estrelas.rgb;
+        alfa = clamp(skyColor.a + estrelas.a + dot(neb, float3(6.0)), 0.0, 1.0);
+    } else if (mode == 0) {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        float a = angle * PI / 180.0;
+        // A velocidade é a da camada de perto, em alturas por segundo.
+        float2 deriva = float2(cos(a), sin(a)) * amTime * speed * 0.9;
+        float px = 1.0 / max(acPreviewSize.y, 1.0);
+        half3 neb = nebulosa(centrado + deriva * 0.18);
+        half3 estrelas = ceuProfundo(centrado, deriva, px) * starColor.rgb * starColor.a;
+        cor = skyColor.rgb + neb + estrelas;
+        alfa = clamp(skyColor.a + dot(neb, float3(6.0)) + max(estrelas.r, max(estrelas.g, estrelas.b)), 0.0, 1.0);
+    } else {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        int camadas = amClampI(int(depthLayers + 0.5), 2, 5);
+
+        float total = 0.0;
+        half3 corAcc = float3(0.0);
+        float escala = 8.0;
+        float peso = 1.0;
+
+        for (int i = 0; i < 5; i++) {
+            if (i >= camadas) break;
+
+            // A camada mais distante anda mais devagar: é disso que a profundidade
+            // é feita.
+            float distancia = 1.0 / (1.0 + float(i) * 0.9);
+            float2 p;
+            float perspectiva = 1.0;
+            float esticar = 1.0;
+
+            if (mode == 1) {
+                // Atravessar: a posição é radial, e o tempo EMPURRA para fora com
+                // velocidade proporcional à distância do centro.
+                float raio = length(centrado) + 1e-4;
+                float ang = atan(centrado.y, centrado.x);
+                float avanco = amTime * speed * distancia;
+                p = float2(ang * 1.2, log(raio) * 1.5 - avanco);
+
+                /*
+                 * ================================================================
+                 *  "3D DE VERDADE" — A ILUSÃO 2D QUE VEIO ANTES DO "Atravessar 3D"
+                 * ================================================================
+                 *
+                 * No esquema log-polar acima, afastar do centro da tela JÁ
+                 * significa "mais perto da câmera, quase saindo do quadro" — é
+                 * a mesma matemática que faz o avanço acelerar. Só que o
+                 * TAMANHO e o BRILHO de cada estrela nunca liam essa distância:
+                 * toda estrela nascia e morria do mesmo jeito, e a viagem
+                 * parecia um zoom de imagem parada, não um vôo pelo espaço.
+                 *
+                 * `perspectiva` cresce a estrela conforme ela se afasta do
+                 * centro — perto do centro (recém-nascida, longe) ela é
+                 * pequena; perto da borda (prestes a cruzar a tela) ela é
+                 * grande, como estrela de verdade passando perto da câmera.
+                 *
+                 * `esticar` alonga a MESMA estrela no eixo radial conforme ela
+                 * anda mais rápido (raio grande × velocidade alta) — o risco de
+                 * "velocidade de dobra" de qualquer viagem espacial, sem
+                 * simular rastro nenhum: é só a MESMA estrela, esticada num
+                 * eixo só, no mesmo quadro.
+                 */
+                perspectiva = clamp(0.35 + raio * 1.4, 0.35, 3.0);
+                esticar = clamp(1.0 + speed * distancia * raio * 2.2, 1.0, 7.0);
+            } else {
+                float a = angle * PI / 180.0;
+                p = centrado + float2(cos(a), sin(a)) * amTime * speed * distancia * 0.35;
+            }
+
+            total += camadaDeEstrelas(p, escala, 0.35, amTime, peso, corAcc, perspectiva, esticar);
+
+            // As brilhantes só na camada mais próxima: elas já nascem grandes,
+            // e repetir nas outras escalas dobraria/triplicaria o brilho no
+            // mesmo ponto da tela.
+            if (i == 0) {
+                total += estrelasBrilhantes(p, escala * 0.35, amTime, corAcc, perspectiva, esticar);
+            }
+
+            escala *= 1.9;
+            peso *= 0.75;
+        }
+
+        // A cor de cada estrela já foi somada em `corAcc`, ponderada pelo
+        // próprio brilho — dividir pelo total dá a média certa nas bordas onde
+        // duas estrelas se tocam. `colorVariety` mistura com o tom antigo
+        // (brilho vira quente/frio) para quem já usava o efeito poder manter o
+        // visual de antes em 0, ou pedir a paleta rica em 1.
+        half3 quente = float3(1.0, 0.78, 0.62);
+        half3 fria = float3(0.72, 0.84, 1.0);
+        half3 tomAntigo = mix(quente, fria, clamp(total * 0.8, 0.0, 1.0));
+        half3 tomRico = corAcc / max(total, 1e-4);
+        half3 tom = mix(tomAntigo, tomRico, colorVariety);
+        half3 corEstrela = starColor.rgb * mix(float3(1.0), tom, 0.35 + 0.5 * colorVariety);
+
+        float brilho = clamp(total, 0.0, 1.0) * starColor.a;
+        half3 neb = nebulosa(centrado);
+        cor = mix(skyColor.rgb + neb, corEstrela, brilho);
+        alfa = max(brilho, clamp(skyColor.a + dot(neb, float3(6.0)), 0.0, 1.0));
+    }
+
+    half4 desenhado = float4(cor, alfa);
+    float saidaAlfa = desenhado.a + original.a * (1.0 - desenhado.a);
+    half3 saidaCor = saidaAlfa > 0.0
+        ? (desenhado.rgb * desenhado.a + original.rgb * original.a * (1.0 - desenhado.a)) / saidaAlfa
+        : float3(0.0);
+
+    return float4(saidaCor, saidaAlfa);
+
+}
+half4 pass1(float2 uv) {
+    float4 original = image.eval((uv) * screen.zw + screen.xy);
+
+    half3 cor;
+    float alfa;
+
+    if (mode == 2) {
+        /*
+         * ATRAVESSAR 3D: as partículas já foram desenhadas, DE VERDADE, num
+         * passe à parte (instanciado, com posição própria por vértice) — ver
+         * <passes> acima. Aqui só se lê o resultado (já vem com o alfa
+         * pré-multiplicado, mesclagem aditiva) e soma sobre o céu, exatamente
+         * como o resto deste efeito já compõe camadas de cor.
+         */
+        float4 estrelas = pass1((uv));
+        float3 neb = nebulosa((uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0));
+        cor = skyColor.rgb + neb + estrelas.rgb;
+        alfa = clamp(skyColor.a + estrelas.a + dot(neb, float3(6.0)), 0.0, 1.0);
+    } else if (mode == 0) {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        float a = angle * PI / 180.0;
+        // A velocidade é a da camada de perto, em alturas por segundo.
+        float2 deriva = float2(cos(a), sin(a)) * amTime * speed * 0.9;
+        float px = 1.0 / max(acPreviewSize.y, 1.0);
+        half3 neb = nebulosa(centrado + deriva * 0.18);
+        half3 estrelas = ceuProfundo(centrado, deriva, px) * starColor.rgb * starColor.a;
+        cor = skyColor.rgb + neb + estrelas;
+        alfa = clamp(skyColor.a + dot(neb, float3(6.0)) + max(estrelas.r, max(estrelas.g, estrelas.b)), 0.0, 1.0);
+    } else {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        int camadas = amClampI(int(depthLayers + 0.5), 2, 5);
+
+        float total = 0.0;
+        half3 corAcc = float3(0.0);
+        float escala = 8.0;
+        float peso = 1.0;
+
+        for (int i = 0; i < 5; i++) {
+            if (i >= camadas) break;
+
+            // A camada mais distante anda mais devagar: é disso que a profundidade
+            // é feita.
+            float distancia = 1.0 / (1.0 + float(i) * 0.9);
+            float2 p;
+            float perspectiva = 1.0;
+            float esticar = 1.0;
+
+            if (mode == 1) {
+                // Atravessar: a posição é radial, e o tempo EMPURRA para fora com
+                // velocidade proporcional à distância do centro.
+                float raio = length(centrado) + 1e-4;
+                float ang = atan(centrado.y, centrado.x);
+                float avanco = amTime * speed * distancia;
+                p = float2(ang * 1.2, log(raio) * 1.5 - avanco);
+
+                /*
+                 * ================================================================
+                 *  "3D DE VERDADE" — A ILUSÃO 2D QUE VEIO ANTES DO "Atravessar 3D"
+                 * ================================================================
+                 *
+                 * No esquema log-polar acima, afastar do centro da tela JÁ
+                 * significa "mais perto da câmera, quase saindo do quadro" — é
+                 * a mesma matemática que faz o avanço acelerar. Só que o
+                 * TAMANHO e o BRILHO de cada estrela nunca liam essa distância:
+                 * toda estrela nascia e morria do mesmo jeito, e a viagem
+                 * parecia um zoom de imagem parada, não um vôo pelo espaço.
+                 *
+                 * `perspectiva` cresce a estrela conforme ela se afasta do
+                 * centro — perto do centro (recém-nascida, longe) ela é
+                 * pequena; perto da borda (prestes a cruzar a tela) ela é
+                 * grande, como estrela de verdade passando perto da câmera.
+                 *
+                 * `esticar` alonga a MESMA estrela no eixo radial conforme ela
+                 * anda mais rápido (raio grande × velocidade alta) — o risco de
+                 * "velocidade de dobra" de qualquer viagem espacial, sem
+                 * simular rastro nenhum: é só a MESMA estrela, esticada num
+                 * eixo só, no mesmo quadro.
+                 */
+                perspectiva = clamp(0.35 + raio * 1.4, 0.35, 3.0);
+                esticar = clamp(1.0 + speed * distancia * raio * 2.2, 1.0, 7.0);
+            } else {
+                float a = angle * PI / 180.0;
+                p = centrado + float2(cos(a), sin(a)) * amTime * speed * distancia * 0.35;
+            }
+
+            total += camadaDeEstrelas(p, escala, 0.35, amTime, peso, corAcc, perspectiva, esticar);
+
+            // As brilhantes só na camada mais próxima: elas já nascem grandes,
+            // e repetir nas outras escalas dobraria/triplicaria o brilho no
+            // mesmo ponto da tela.
+            if (i == 0) {
+                total += estrelasBrilhantes(p, escala * 0.35, amTime, corAcc, perspectiva, esticar);
+            }
+
+            escala *= 1.9;
+            peso *= 0.75;
+        }
+
+        // A cor de cada estrela já foi somada em `corAcc`, ponderada pelo
+        // próprio brilho — dividir pelo total dá a média certa nas bordas onde
+        // duas estrelas se tocam. `colorVariety` mistura com o tom antigo
+        // (brilho vira quente/frio) para quem já usava o efeito poder manter o
+        // visual de antes em 0, ou pedir a paleta rica em 1.
+        half3 quente = float3(1.0, 0.78, 0.62);
+        half3 fria = float3(0.72, 0.84, 1.0);
+        half3 tomAntigo = mix(quente, fria, clamp(total * 0.8, 0.0, 1.0));
+        half3 tomRico = corAcc / max(total, 1e-4);
+        half3 tom = mix(tomAntigo, tomRico, colorVariety);
+        half3 corEstrela = starColor.rgb * mix(float3(1.0), tom, 0.35 + 0.5 * colorVariety);
+
+        float brilho = clamp(total, 0.0, 1.0) * starColor.a;
+        half3 neb = nebulosa(centrado);
+        cor = mix(skyColor.rgb + neb, corEstrela, brilho);
+        alfa = max(brilho, clamp(skyColor.a + dot(neb, float3(6.0)), 0.0, 1.0));
+    }
+
+    half4 desenhado = float4(cor, alfa);
+    float saidaAlfa = desenhado.a + original.a * (1.0 - desenhado.a);
+    half3 saidaCor = saidaAlfa > 0.0
+        ? (desenhado.rgb * desenhado.a + original.rgb * original.a * (1.0 - desenhado.a)) / saidaAlfa
+        : float3(0.0);
+
+    return float4(saidaCor, saidaAlfa);
+
+}
+half4 pass2(float2 uv) {
+    float4 original = image.eval((uv) * screen.zw + screen.xy);
+
+    half3 cor;
+    float alfa;
+
+    if (mode == 2) {
+        /*
+         * ATRAVESSAR 3D: as partículas já foram desenhadas, DE VERDADE, num
+         * passe à parte (instanciado, com posição própria por vértice) — ver
+         * <passes> acima. Aqui só se lê o resultado (já vem com o alfa
+         * pré-multiplicado, mesclagem aditiva) e soma sobre o céu, exatamente
+         * como o resto deste efeito já compõe camadas de cor.
+         */
+        float4 estrelas = pass1((uv));
+        float3 neb = nebulosa((uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0));
+        cor = skyColor.rgb + neb + estrelas.rgb;
+        alfa = clamp(skyColor.a + estrelas.a + dot(neb, float3(6.0)), 0.0, 1.0);
+    } else if (mode == 0) {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        float a = angle * PI / 180.0;
+        // A velocidade é a da camada de perto, em alturas por segundo.
+        float2 deriva = float2(cos(a), sin(a)) * amTime * speed * 0.9;
+        float px = 1.0 / max(acPreviewSize.y, 1.0);
+        half3 neb = nebulosa(centrado + deriva * 0.18);
+        half3 estrelas = ceuProfundo(centrado, deriva, px) * starColor.rgb * starColor.a;
+        cor = skyColor.rgb + neb + estrelas;
+        alfa = clamp(skyColor.a + dot(neb, float3(6.0)) + max(estrelas.r, max(estrelas.g, estrelas.b)), 0.0, 1.0);
+    } else {
+        float2 centrado = (uv - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+        int camadas = amClampI(int(depthLayers + 0.5), 2, 5);
+
+        float total = 0.0;
+        half3 corAcc = float3(0.0);
+        float escala = 8.0;
+        float peso = 1.0;
+
+        for (int i = 0; i < 5; i++) {
+            if (i >= camadas) break;
+
+            // A camada mais distante anda mais devagar: é disso que a profundidade
+            // é feita.
+            float distancia = 1.0 / (1.0 + float(i) * 0.9);
+            float2 p;
+            float perspectiva = 1.0;
+            float esticar = 1.0;
+
+            if (mode == 1) {
+                // Atravessar: a posição é radial, e o tempo EMPURRA para fora com
+                // velocidade proporcional à distância do centro.
+                float raio = length(centrado) + 1e-4;
+                float ang = atan(centrado.y, centrado.x);
+                float avanco = amTime * speed * distancia;
+                p = float2(ang * 1.2, log(raio) * 1.5 - avanco);
+
+                /*
+                 * ================================================================
+                 *  "3D DE VERDADE" — A ILUSÃO 2D QUE VEIO ANTES DO "Atravessar 3D"
+                 * ================================================================
+                 *
+                 * No esquema log-polar acima, afastar do centro da tela JÁ
+                 * significa "mais perto da câmera, quase saindo do quadro" — é
+                 * a mesma matemática que faz o avanço acelerar. Só que o
+                 * TAMANHO e o BRILHO de cada estrela nunca liam essa distância:
+                 * toda estrela nascia e morria do mesmo jeito, e a viagem
+                 * parecia um zoom de imagem parada, não um vôo pelo espaço.
+                 *
+                 * `perspectiva` cresce a estrela conforme ela se afasta do
+                 * centro — perto do centro (recém-nascida, longe) ela é
+                 * pequena; perto da borda (prestes a cruzar a tela) ela é
+                 * grande, como estrela de verdade passando perto da câmera.
+                 *
+                 * `esticar` alonga a MESMA estrela no eixo radial conforme ela
+                 * anda mais rápido (raio grande × velocidade alta) — o risco de
+                 * "velocidade de dobra" de qualquer viagem espacial, sem
+                 * simular rastro nenhum: é só a MESMA estrela, esticada num
+                 * eixo só, no mesmo quadro.
+                 */
+                perspectiva = clamp(0.35 + raio * 1.4, 0.35, 3.0);
+                esticar = clamp(1.0 + speed * distancia * raio * 2.2, 1.0, 7.0);
+            } else {
+                float a = angle * PI / 180.0;
+                p = centrado + float2(cos(a), sin(a)) * amTime * speed * distancia * 0.35;
+            }
+
+            total += camadaDeEstrelas(p, escala, 0.35, amTime, peso, corAcc, perspectiva, esticar);
+
+            // As brilhantes só na camada mais próxima: elas já nascem grandes,
+            // e repetir nas outras escalas dobraria/triplicaria o brilho no
+            // mesmo ponto da tela.
+            if (i == 0) {
+                total += estrelasBrilhantes(p, escala * 0.35, amTime, corAcc, perspectiva, esticar);
+            }
+
+            escala *= 1.9;
+            peso *= 0.75;
+        }
+
+        // A cor de cada estrela já foi somada em `corAcc`, ponderada pelo
+        // próprio brilho — dividir pelo total dá a média certa nas bordas onde
+        // duas estrelas se tocam. `colorVariety` mistura com o tom antigo
+        // (brilho vira quente/frio) para quem já usava o efeito poder manter o
+        // visual de antes em 0, ou pedir a paleta rica em 1.
+        half3 quente = float3(1.0, 0.78, 0.62);
+        half3 fria = float3(0.72, 0.84, 1.0);
+        half3 tomAntigo = mix(quente, fria, clamp(total * 0.8, 0.0, 1.0));
+        half3 tomRico = corAcc / max(total, 1e-4);
+        half3 tom = mix(tomAntigo, tomRico, colorVariety);
+        half3 corEstrela = starColor.rgb * mix(float3(1.0), tom, 0.35 + 0.5 * colorVariety);
+
+        float brilho = clamp(total, 0.0, 1.0) * starColor.a;
+        half3 neb = nebulosa(centrado);
+        cor = mix(skyColor.rgb + neb, corEstrela, brilho);
+        alfa = max(brilho, clamp(skyColor.a + dot(neb, float3(6.0)), 0.0, 1.0));
+    }
+
+    half4 desenhado = float4(cor, alfa);
+    float saidaAlfa = desenhado.a + original.a * (1.0 - desenhado.a);
+    half3 saidaCor = saidaAlfa > 0.0
+        ? (desenhado.rgb * desenhado.a + original.rgb * original.a * (1.0 - desenhado.a)) / saidaAlfa
+        : float3(0.0);
+
+    return float4(saidaCor, saidaAlfa);
+
+}
+half4 main(float2 coord) {
+return pass2(AcScreenNorm(coord));
+}

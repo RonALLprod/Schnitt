@@ -1,0 +1,316 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float exposure;
+uniform float softClipKnee;
+uniform float spread;
+uniform float glowTail;
+uniform float glowOcclusion;
+uniform float threshold;
+uniform float thresholdSmooth;
+uniform float thresholdGamma;
+uniform float blendMode;
+uniform float4 tint;
+uniform float tintStrength;
+uniform float sshadow;
+uniform float alphaa;
+uniform float4 shadowColor;
+uniform float shadowAlpha;
+uniform float direction;
+uniform float distance_p;
+uniform float softness;
+uniform float shadowOnly;
+uniform float quality;
+uniform float glowOnly;
+uniform float ditherAmount;
+uniform float chromaShift;
+uniform float glowSat;
+uniform float glowTemp;
+uniform float pulseAmt;
+uniform float pulsePhase;
+uniform float streakAmt;
+uniform float streakAngle;
+uniform float vignetteAmt;
+uniform shader downImg;
+uniform shader h1;
+uniform shader v1;
+uniform shader h2;
+uniform shader v2;
+uniform shader h3;
+uniform shader v3;
+float2 amCoord;
+const float PI = 3.14159265358979323846;
+float3 srgbToLinear(half3 srgb){
+half3 cut = step(float3(0.04045), srgb);
+half3 low = srgb / 12.92;
+half3 high = pow((srgb + 0.055) / 1.055, float3(2.4));
+return mix(low, high, cut);
+}
+float3 linearToSrgb(half3 lin){
+half3 cut = step(float3(0.0031308), lin);
+half3 low = lin * 12.92;
+half3 high = 1.055 * pow(lin, float3(1.0/2.4)) - 0.055;
+return mix(low, high, cut);
+}
+
+float4 blurInternal_downImg(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return downImg.eval((st) * screen.zw + screen.xy);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = downImg.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += downImg.eval((stL) * screen.zw + screen.xy) * weightL;
+avgValue += downImg.eval((stR) * screen.zw + screen.xy) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float4 blurInternal_h1(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return h1.eval((st) * screen.zw + screen.xy);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = h1.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += h1.eval((stL) * screen.zw + screen.xy) * weightL;
+avgValue += h1.eval((stR) * screen.zw + screen.xy) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float4 blurInternal_h2(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return h2.eval((st) * screen.zw + screen.xy);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = h2.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += h2.eval((stL) * screen.zw + screen.xy) * weightL;
+avgValue += h2.eval((stR) * screen.zw + screen.xy) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float4 blurInternal_h3(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return h3.eval((st) * screen.zw + screen.xy);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = h3.eval((st) * screen.zw + screen.xy).rgba * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += h3.eval((stL) * screen.zw + screen.xy) * weightL;
+avgValue += h3.eval((stR) * screen.zw + screen.xy) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float tapsForQualityF(float q){
+return (q < 1.5) ? 8.0 : ((q < 2.5) ? 14.0 : 20.0);
+}
+float luminance(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float taps = tapsForQualityF(float(quality));
+float r1 = radius;
+float r2 = radius * (1.8 + spread);
+float r3 = radius * (3.5 + 2.0*spread);
+float2 uv = AcScreenNorm(coord);
+
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 b1;
+if (chromaShift > 0.001) {
+float cOff = chromaShift * 0.002;
+b1.r = v1.eval((clamp(uv + float2(cOff, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).r;
+b1.g = v1.eval((uv) * screen.zw + screen.xy).g;
+b1.b = v1.eval((clamp(uv - float2(cOff, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).b;
+} else {
+b1 = v1.eval((uv) * screen.zw + screen.xy).rgb;
+}
+float3 b2 = v2.eval((uv) * screen.zw + screen.xy).rgb;
+float4 b3s = v3.eval((uv) * screen.zw + screen.xy);
+half3 b3 = b3s.rgb;
+float w2 = 0.6 * glowTail;
+float w3 = 0.3 * glowTail;
+half3 glowLin = srgbToLinear(b1) + srgbToLinear(b2) * w2 + srgbToLinear(b3) * w3;
+float pulse = 1.0 + pulseAmt * sin(pulsePhase);
+glowLin *= max(pulse, 0.0);
+glowLin *= max(exposure, 0.0);
+glowLin = 1.0 - exp(-glowLin * softClipKnee);
+half3 glowBase = linearToSrgb(glowLin);
+half3 glow = mix(glowBase, glowBase * tint.rgb, clamp(tintStrength, 0.0, 1.0));
+half3 tempTint = float3(1.0 + glowTemp * 0.25, 1.0, 1.0 - glowTemp * 0.25);
+glow *= tempTint;
+float glowLuma = luminance(glow);
+glow = mix(float3(glowLuma), glow, glowSat);
+if (streakAmt > 0.001) {
+float sRad = streakAngle * 0.0174533;
+float2 sDir = float2(cos(sRad), sin(sRad));
+half3 streakCol = float3(0.0);
+for (int i = -4; i <= 4; i++) {
+float2 sUV = uv + sDir * float(i) * 0.01 * streakAmt;
+streakCol += v1.eval((clamp(sUV, 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+}
+streakCol /= 9.0;
+glow += streakCol * streakAmt * 0.5;
+}
+float glowGate = smoothstep(0.0, 0.015, luminance(glow));
+glow *= glowGate;
+float glowA = clamp(b3s.a * glowOcclusion, 0.0, 1.0);
+half4 base = src;
+if (sshadow > 0.5) {
+float2 imgSize = acLayerSize;
+float px = (1.0/imgSize.x);
+float py = (1.0/imgSize.y);
+float ang = radians(direction);
+float2 offs = float2(cos(ang), sin(ang)) * distance_p;
+float2 shadowUV = uv + offs * float2(px, py);
+float sscale = max(softness, 1.0);
+float2 sprd = float2(px, py) * sscale * 0.5;
+float a0 = v3.eval((shadowUV) * screen.zw + screen.xy).a;
+float a1 = v3.eval((shadowUV + float2(sprd.x, 0.0)) * screen.zw + screen.xy).a;
+float a2 = v3.eval((shadowUV - float2(sprd.x, 0.0)) * screen.zw + screen.xy).a;
+float a3 = v3.eval((shadowUV + float2(0.0, sprd.y)) * screen.zw + screen.xy).a;
+float a4 = v3.eval((shadowUV - float2(0.0, sprd.y)) * screen.zw + screen.xy).a;
+float a5 = v3.eval((shadowUV + float2(sprd.x, sprd.y)) * screen.zw + screen.xy).a;
+float a6 = v3.eval((shadowUV + float2(-sprd.x, sprd.y)) * screen.zw + screen.xy).a;
+float a7 = v3.eval((shadowUV + float2(sprd.x, -sprd.y)) * screen.zw + screen.xy).a;
+float a8 = v3.eval((shadowUV - float2(sprd.x, -sprd.y)) * screen.zw + screen.xy).a;
+float shadowA = (a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8) / 9.0;
+shadowA = clamp(shadowA * 1.8, 0.0, 1.0);
+shadowA = 1.0 - pow(max(0.0, 1.0 - shadowA), 0.45);
+float alphaEff = clamp(shadowAlpha * alphaa, 0.0, 1.0);
+half4 outColor = float4(shadowColor.rgb, clamp(shadowA * alphaEff, 0.0, 1.0));
+if (shadowOnly > 0.5) {
+return outColor;
+return half4(0.0);
+}
+float behindMask = 1.0 - step(0.001, base.a);
+base = base + outColor * behindMask;
+}
+half3 srcLin = srgbToLinear(base.rgb);
+half3 compLin;
+float bmf = float(blendMode);
+if (bmf < 1.5) {
+compLin = srcLin + srgbToLinear(glow);
+} else if (bmf < 2.5) {
+half3 compS = 1.0 - (1.0 - base.rgb) * (1.0 - clamp(glow, 0.0, 100.0));
+compLin = srgbToLinear(compS);
+} else {
+compLin = max(srcLin, srgbToLinear(glow));
+}
+half3 finalColor = linearToSrgb(compLin);
+float vig = 1.0 - vignetteAmt * smoothstep(0.3, 0.9, length(uv - 0.5));
+finalColor *= vig;
+float2 imgPx = acLayerSize * uv;
+float2 ip = floor(imgPx);
+float n1 = fract(sin(dot(ip, float2(12.9898,78.233))) * 43758.5453);
+float n2 = fract(sin(dot(ip, float2(24.1230,17.3210))) * 12345.6789);
+float n3 = fract(sin(dot(ip, float2(93.9890,67.3450))) * 98765.4321);
+half3 dn = float3(n1, n2, n3) - 0.5;
+float contentMask = smoothstep(0.0, 0.02, luminance(finalColor));
+finalColor = clamp(finalColor + dn * ditherAmount * contentMask, 0.0, 1.0);
+if (glowOnly > 0.5) {
+finalColor = glow;
+return float4(finalColor, glowA);
+return half4(0.0);
+}
+float finalAlpha = clamp(base.a + glowA, 0.0, 1.0);
+return float4(finalColor, finalAlpha);
+
+}

@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scanlines;
+uniform float scanDepth;
+uniform float curvature;
+uniform float bleed;
+uniform float flicker;
+uniform float vignette;
+
+
+half4 main(float2 coord) {
+    float2 uv = AcScreenNorm(coord);
+
+    // Curvatura de tubo: empurra as bordas para fora a partir do centro.
+    if (curvature > 0.0) {
+        float2 centered = uv * 2.0 - 1.0;
+        float2 offset = centered.yx * centered.yx * centered * curvature;
+        uv = (centered + offset) * 0.5 + 0.5;
+
+        // Fora do tubo não há imagem. Preto opaco, e não transparente: uma TV
+        // desligada tem moldura, não tem buraco.
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            return float4(0.0, 0.0, 0.0, 1.0);
+            return half4(0.0);
+        }
+    }
+
+    // Sangramento: os três canhões de cor do tubo nunca alinhavam direito.
+    float2 shift = float2(bleed * (acLayerSize.x / max(screen.zw.x, 1.0)), 0.0) * (float2(1.0) / max(acLayerSize, float2(1.0)));
+    float4 base = image.eval((uv) * screen.zw + screen.xy);
+    float r = image.eval((uv + shift) * screen.zw + screen.xy).r;
+    float b = image.eval((uv - shift) * screen.zw + screen.xy).b;
+    half3 rgb = float3(r, base.g, b);
+
+    // Linhas de varredura.
+    float line = sin(uv.y * scanlines * 3.14159265);
+    rgb *= 1.0 - scanDepth * (0.5 + 0.5 * line) * 0.5;
+
+    // Tremida do sincronismo vertical, ligada ao tempo.
+    rgb *= 1.0 - flicker * (0.5 + 0.5 * sin(amTime * 47.0));
+
+    // Vinheta do tubo.
+    float2 fromCenter = (uv - 0.5) * 2.0;
+    float dist = length(fromCenter * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0));
+    rgb *= 1.0 - vignette * smoothstep(0.6, 1.6, dist);
+
+    return float4(clamp(rgb, 0.0, 1.0), base.a);
+}
+
+    

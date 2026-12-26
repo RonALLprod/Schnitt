@@ -1,0 +1,110 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float direction;
+uniform float shape;
+uniform float width;
+uniform float sweepIntensity;
+uniform float edgeIntensity;
+uniform float edgeThickness;
+uniform float lightReception;
+uniform float4 lightColor;
+
+
+float sweepProfile(float normalizedDistance) {
+    float x = 1.0 - clamp(normalizedDistance, 0.0, 1.0);
+    if (shape == 0) return x;
+    if (shape == 1) return x * x * (3.0 - 2.0 * x);
+    // Perfil concentrado: núcleo nítido, mas ainda contínuo e anti-aliased.
+    return pow(x, 4.0);
+}
+
+half4 main(float2 coord) {
+    float4 source = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Trabalhar em espaço com aspecto corrigido impede a faixa de mudar de
+    // largura quando a camada não é quadrada. `normal` é perpendicular ao eixo
+    // da faixa; sua projeção dá a distância assinada do pixel ao sweep.
+    float radiansDirection = radians(direction);
+    float2 normal = float2(cos(radiansDirection), sin(radiansDirection));
+    float2 pixelFromCenter = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+    float signedDistance = dot(pixelFromCenter, normal);
+    float normalizedDistance = abs(signedDistance) / max(width, 0.00001);
+    float bandProfile = sweepProfile(normalizedDistance);
+
+    // A contribuição principal nunca acende o vazio de um PNG/texto. Alfa
+    // parcial continua parcial — nenhum threshold binário é introduzido aqui.
+    float mainLight = bandProfile * sweepIntensity * source.a;
+
+    // Gradiente central do alpha, em uma vizinhança controlada pela espessura.
+    // A distância das amostras alarga a região de influência sem transformar a
+    // borda num blur genérico. O x é corrigido pelo aspecto para compartilhar o
+    // mesmo espaço geométrico da direção da luz.
+    float2 edgeOffset = (float2(1.0) / max(acLayerSize, float2(1.0))) * max(edgeThickness * 0.5, 0.5) * (acLayerSize.x / max(screen.zw.x, 1.0));
+    float alphaLeft = image.eval((AcScreenNorm(coord) - float2(edgeOffset.x, 0.0)) * screen.zw + screen.xy).a;
+    float alphaRight = image.eval((AcScreenNorm(coord) + float2(edgeOffset.x, 0.0)) * screen.zw + screen.xy).a;
+    float alphaDown = image.eval((AcScreenNorm(coord) - float2(0.0, edgeOffset.y)) * screen.zw + screen.xy).a;
+    float alphaUp = image.eval((AcScreenNorm(coord) + float2(0.0, edgeOffset.y)) * screen.zw + screen.xy).a;
+    float2 alphaGradient = float2((alphaRight - alphaLeft) / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 0.0001),
+                              alphaUp - alphaDown);
+    float gradientLength = length(alphaGradient);
+    float2 edgeNormal = gradientLength > 0.00001
+        ? alphaGradient / gradientLength
+        : float2(0.0);
+
+    // O gradiente aponta para dentro da região opaca. A luz chega no sentido
+    // oposto à normal do sweep, portanto só a face que a encara recebe destaque.
+    float facing = max(dot(edgeNormal, -normal), 0.0);
+    float edgeMask = smoothstep(0.005, 0.25, gradientLength);
+    float edgeLight = bandProfile * edgeMask * facing * edgeIntensity * source.a;
+
+    float lightStrength = (mainLight + edgeLight) * lightColor.a;
+    half3 lightContribution = lightColor.rgb * lightStrength;
+
+    if (lightReception == 2) {
+        // Recorte mostra somente a luz produzida. O alpha carrega a cobertura
+        // iluminada, mantendo as áreas transparentes transparentes.
+        float cutoutAlpha = clamp(lightStrength, 0.0, 1.0);
+        return float4(lightColor.rgb, cutoutAlpha);
+    } else if (lightReception == 1) {
+        // Uma camada de luz normal composta sobre a fonte; o alpha original da
+        // camada é preservado para a composição posterior no renderer.
+        float compositeAmount = clamp(lightStrength, 0.0, 1.0);
+        return float4(mix(source.rgb, lightColor.rgb, compositeAmount), source.a);
+    } else {
+        // Adição é o modo de brilho clássico. Não limitar antes da saída deixa
+        // o pipeline usar o alcance que o framebuffer de destino suportar.
+        return float4(source.rgb + lightContribution, source.a);
+    }
+}
+
+    

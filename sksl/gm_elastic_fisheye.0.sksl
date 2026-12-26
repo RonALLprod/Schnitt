@@ -1,0 +1,39 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float distortion;
+uniform float elasticity;
+uniform float radius;
+uniform float squeeze;
+uniform float chromaticPx;
+uniform float mixAmount;
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float2 q=uv-center;q.x*=squeeze*acScreenSize.x/max(acScreenSize.y,1.0);float r=length(q)/max(radius,.001),mask=1.0-smoothstep(.85,1.15,r);float k=1.0+distortion*r*r+elasticity*r*r*r*r;float2 w=(q/k);w.x/=squeeze*acScreenSize.x/max(acScreenSize.y,1.0);w+=center;float2 dir=normalize(q+float2(.0001))*chromaticPx/sz*r;float4 src=image.eval((uv) * screen.zw + screen.xy),mid=image.eval((clamp(w,0.0,1.0)) * screen.zw + screen.xy);float3 rgb=float3(image.eval((clamp(w+dir,0.0,1.0)) * screen.zw + screen.xy).r,mid.g,image.eval((clamp(w-dir,0.0,1.0)) * screen.zw + screen.xy).b);return float4(mix(src.rgb,rgb,mixAmount*mask),mix(src.a,mid.a,mixAmount*mask));}

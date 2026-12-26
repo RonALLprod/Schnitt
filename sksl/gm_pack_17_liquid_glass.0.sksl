@@ -1,0 +1,123 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float glassWidth;
+uniform float glassHeight;
+uniform float glassCorner;
+uniform float glassRadius;
+uniform float glassOffset;
+uniform float glassExponent;
+uniform float glassBlur;
+uniform float glassCenterX;
+uniform float glassCenterY;
+uniform float gmMix;
+uniform float gmClip;
+
+float4 blur_inputImg(float2 uv, float2 texelStep) {
+half4 c = float4(0.0);
+float k0 = 0.0037;
+float k1 = 0.0147;
+float k2 = 0.0256;
+float k3 = 0.0580;
+float k4 = 0.0998;
+float k5 = 0.1727;
+c += image.eval((uv + float2(-2.0*texelStep.x, -2.0*texelStep.y)) * screen.zw + screen.xy) * k0;
+c += image.eval((uv + float2(-1.0*texelStep.x, -2.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2( 0.0*texelStep.x, -2.0*texelStep.y)) * screen.zw + screen.xy) * k2;
+c += image.eval((uv + float2( 1.0*texelStep.x, -2.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2( 2.0*texelStep.x, -2.0*texelStep.y)) * screen.zw + screen.xy) * k0;
+c += image.eval((uv + float2(-2.0*texelStep.x, -1.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2(-1.0*texelStep.x, -1.0*texelStep.y)) * screen.zw + screen.xy) * k3;
+c += image.eval((uv + float2( 0.0*texelStep.x, -1.0*texelStep.y)) * screen.zw + screen.xy) * k4;
+c += image.eval((uv + float2( 1.0*texelStep.x, -1.0*texelStep.y)) * screen.zw + screen.xy) * k3;
+c += image.eval((uv + float2( 2.0*texelStep.x, -1.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2(-2.0*texelStep.x,  0.0*texelStep.y)) * screen.zw + screen.xy) * k2;
+c += image.eval((uv + float2(-1.0*texelStep.x,  0.0*texelStep.y)) * screen.zw + screen.xy) * k4;
+c += image.eval((uv + float2( 0.0*texelStep.x,  0.0*texelStep.y)) * screen.zw + screen.xy) * k5;
+c += image.eval((uv + float2( 1.0*texelStep.x,  0.0*texelStep.y)) * screen.zw + screen.xy) * k4;
+c += image.eval((uv + float2( 2.0*texelStep.x,  0.0*texelStep.y)) * screen.zw + screen.xy) * k2;
+c += image.eval((uv + float2(-2.0*texelStep.x,  1.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2(-1.0*texelStep.x,  1.0*texelStep.y)) * screen.zw + screen.xy) * k3;
+c += image.eval((uv + float2( 0.0*texelStep.x,  1.0*texelStep.y)) * screen.zw + screen.xy) * k4;
+c += image.eval((uv + float2( 1.0*texelStep.x,  1.0*texelStep.y)) * screen.zw + screen.xy) * k3;
+c += image.eval((uv + float2( 2.0*texelStep.x,  1.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2(-2.0*texelStep.x,  2.0*texelStep.y)) * screen.zw + screen.xy) * k0;
+c += image.eval((uv + float2(-1.0*texelStep.x,  2.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2( 0.0*texelStep.x,  2.0*texelStep.y)) * screen.zw + screen.xy) * k2;
+c += image.eval((uv + float2( 1.0*texelStep.x,  2.0*texelStep.y)) * screen.zw + screen.xy) * k1;
+c += image.eval((uv + float2( 2.0*texelStep.x,  2.0*texelStep.y)) * screen.zw + screen.xy) * k0;
+return c;
+}
+
+float2 convertCoord(float2 uv01, float ratio)
+{
+float2 uv = uv01 * 2.0 - 1.0;
+uv.x *= ratio;
+return uv;
+}
+void gmGeneratedMainImage( out float4 fragColor, float2 fragCoord )
+{
+float2 originUV = fragCoord / float3(acLayerSize, 1.0).xy;
+float ratio = float3(acLayerSize, 1.0).x / float3(acLayerSize, 1.0).y;
+float2 uv = convertCoord(originUV, ratio);
+float2 center = convertCoord(float2(glassCenterX,glassCenterY), ratio);
+if(false)
+{
+center = float2(0.0,0.0);
+}
+half4 ret = float4(0.0);
+float2 panelDelta=uv-center; float2 panelHalf=max(float2(glassWidth,glassHeight)*0.5,float2(0.001)); float2 panelQ=abs(panelDelta)-panelHalf+glassCorner; float panelDistance=length(max(panelQ,0.0))+min(max(panelQ.x,panelQ.y),0.0)-glassCorner; float panelEdge=clamp(max(abs(panelDelta.x)/panelHalf.x,abs(panelDelta.y)/panelHalf.y)/max(glassRadius,0.01),0.0,1.0); float dis=length(panelDelta);
+if(panelDistance < 0.0)
+{
+float2 norm = panelDelta/max(length(panelDelta),0.00001);
+float offset = -glassOffset * pow(panelEdge, glassExponent);
+float2 sampleUV = originUV + norm * offset / ratio;
+float2 texelStep = float2(glassBlur) / float3(acLayerSize, 1.0).xy;
+ret = blur_inputImg( clamp(sampleUV, 0.0, 1.0), texelStep);
+ret.a = 1.0;
+}
+else
+{
+ret = image.eval((originUV) * screen.zw + screen.xy);
+}
+fragColor = ret;
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+half4 gmGenerated=float4(0.0);
+gmGeneratedMainImage(gmGenerated,AcLayerNorm(coord)*acLayerSize);
+float4 gmSource=image.eval((AcLayerNorm(coord)) * screen.zw + screen.xy);
+float gmAlpha=(gmClip > 0.5) ?gmSource.a:gmGenerated.a;
+half4 gmResult=float4(gmGenerated.rgb*gmAlpha,gmAlpha);
+return mix(gmSource,gmResult,gmMix);
+
+return amColor;
+}

@@ -1,0 +1,222 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float motionSource;
+uniform float angle;
+uniform float blurLen;
+uniform float samples;
+uniform float shutterShape;
+uniform float shutterBias;
+uniform float jitter;
+uniform float adaptive;
+uniform float vortex;
+uniform float radialPush;
+uniform float rolling;
+uniform float rollingAxis;
+uniform float chromaSplit;
+uniform float integrateMode;
+uniform float core;
+uniform float edgeFalloff;
+uniform float mixAmt;
+uniform float opacity;
+float gAsp = 1.0;
+
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. Every tap is fetched through the layer transform, so the
+// motion path is measured on the layer rather than on the frame.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+
+float2 rot2(float2 p, float a){ float c = cos(a); float s = sin(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+// The shutter weight for one sub-sample. t runs -0.5..0.5 across the span.
+float shutterW(float t){
+float a = abs(t) * 2.0;
+if (shutterShape <= 0) return 1.0;
+if (shutterShape <= 1) return max(1.0 - a, 0.0);
+if (shutterShape <= 2) return 0.5 + 0.5 * cos(t * 6.2831853);
+if (shutterShape <= 3) return exp(-t * t * 14.0);
+return max(1.0 - a, 0.0) * (1.0 + t * 1.2);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+gAsp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2 q = (lp - float2(0.5));
+q.x *= gAsp;
+
+// ---- motion direction ---------------------------------------------------
+float ra = radians(angle);
+float2  ax = float2(cos(ra), sin(ra));
+
+float vl = length(acVelocity.xy);
+float2  vdir = (vl > 1.0e-5) ? acVelocity.xy / vl : ax;
+
+float2 dir;
+if (motionSource <= 0){
+dir = ax;
+} else if (motionSource <= 1){
+dir = vdir;
+} else if (motionSource <= 2){
+dir = normalize(q + float2(1.0e-4));
+} else if (motionSource <= 3){
+dir = normalize(float2(-q.y, q.x) + float2(1.0e-4));
+} else if (motionSource <= 4){
+dir = normalize(float2(-q.y, q.x) + float2(1.0e-4));
+} else {
+dir = vdir;
+}
+
+float span = blurLen;
+if (motionSource >= 5){
+// Velocity Path: the span follows the measured speed, so the blur length is
+// automatically right for whatever the layer is doing.
+span *= 1.0 + vl * 6.0;
+}
+
+// ---- adaptive tap count -------------------------------------------------
+// If the pixel barely moved, the whole integration collapses to one tap. That
+// is what keeps a fast-moving layer sharp the frames where it pauses.
+float taps = max(samples, 2.0);
+if (adaptive > 0.001){
+float travelPx = span * max(acLayerSize.y, 1.0);
+float want = clamp(travelPx / 2.5, 1.0, taps);
+taps = mix(taps, want, clamp(adaptive, 0.0, 1.0));
+}
+taps = max(taps, 1.0);
+
+// ---- integrate ----------------------------------------------------------
+half3 acc   = float3(0.0);
+float wsum = 0.0;
+half3 bright = sc;  float bW = lum(sc);
+half3 dark   = sc;  float dW = lum(sc);
+
+for (int i = 0; i < 32; i++){
+if (float(i) >= taps) break;
+
+float u = (float(i) + 0.5) / taps;
+float t = u - 0.5 + shutterBias * 0.5;
+
+if (jitter > 0.001){
+t += (h21(float2(float(i), 3.1)) - 0.5) * jitter / taps;
+}
+
+float w = shutterW(t);
+w = max(w, 0.0);
+
+float2 off = dir * span * t;
+
+// Rolling shutter: rows (or columns) further from the read line are sampled at
+// an earlier point of the shutter, which skews the smear exactly like a CMOS
+// sensor does.
+if (rolling > 0.001){
+if (rollingAxis <= 0){
+off += float2(0.0, (lp.y - 0.5)) * rolling * 0.30 * t * 2.0;
+} else {
+off += float2((lp.x - 0.5), 0.0) * rolling * 0.30 * t * 2.0;
+}
+}
+
+if (vortex > 0.001){
+off = rot2(off, vortex * length(q) * 3.0);
+}
+
+if (abs(radialPush) > 0.001){
+off += normalize(q + float2(1.0e-4)) * radialPush * span * t;
+}
+
+half3 c = strL(lp + off);
+acc  += c * w;
+wsum += w;
+
+float l = lum(c);
+if (l > bW){ bW = l; bright = c; }
+if (l < dW){ dW = l; dark   = c; }
+}
+
+half3 blurred = acc / max(wsum, 1.0e-4);
+
+half3 c;
+if (integrateMode <= 0){
+c = blurred;
+} else if (integrateMode <= 1){
+c = bright;
+} else if (integrateMode <= 2){
+// Light Trail: the smear plus the brightest sample, so a bright element drags
+// a streak instead of simply being averaged away.
+c = max(blurred, bright * 0.92);
+} else {
+c = dark;
+}
+
+// ---- per-channel smear --------------------------------------------------
+if (chromaSplit > 0.001){
+half3 cr = strL(lp + dir * span * chromaSplit);
+half3 cb = strL(lp - dir * span * chromaSplit);
+c.r = mix(c.r, cr.r, 0.70);
+c.b = mix(c.b, cb.b, 0.70);
+}
+
+// ---- core sharpen -------------------------------------------------------
+if (core > 0.001){
+c += (sc - blurred) * core;
+}
+
+// ---- edge falloff -------------------------------------------------------
+// Taps near the layer boundary would otherwise pull whatever is outside it.
+if (edgeFalloff > 0.001){
+float2 e  = min(lp, float2(1.0) - lp);
+float ef = smoothstep(0.0, 0.10, min(e.x, e.y));
+c = mix(sc, c, mix(1.0, ef, clamp(edgeFalloff, 0.0, 1.0)));
+}
+
+c = sat3v(c);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

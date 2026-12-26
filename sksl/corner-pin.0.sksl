@@ -1,0 +1,83 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 topLeft;
+uniform float2 topRight;
+uniform float2 bottomRight;
+uniform float2 bottomLeft;
+uniform float showOutside;
+
+
+const int STEPS = 6;
+
+/** Onde o ponto (u,v) do quadrado unitário cai, depois de pregar os cantos. */
+float2 mapForward(float2 uv) {
+    float2 top = mix(topLeft, topRight, uv.x);
+    float2 bottom = mix(bottomLeft, bottomRight, uv.x);
+    return mix(top, bottom, uv.y);
+}
+
+half4 main(float2 coord) {
+    // Palpite inicial: o próprio ponto. Para quadriláteros próximos de um
+    // retângulo isso já está quase certo, e as iterações fecham a conta.
+    float2 guess = AcScreenNorm(coord);
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < STEPS)) break; 
+        float2 landed = mapForward(guess);
+        float2 error = landed - AcScreenNorm(coord);
+
+        // Jacobiano por diferença finita: como o ponto de chegada se move quando
+        // se mexe em u e em v. Duas colunas, medidas na hora.
+        float2 dU = mapForward(guess + float2(0.001, 0.0)) - landed;
+        float2 dV = mapForward(guess + float2(0.0, 0.001)) - landed;
+        dU /= 0.001;
+        dV /= 0.001;
+
+        float det = dU.x * dV.y - dU.y * dV.x;
+        if (abs(det) < 1e-7) break;
+
+        // Passo de Newton: corrige o palpite pelo inverso do Jacobiano.
+        guess -= float2(
+            (dV.y * error.x - dV.x * error.y) / det,
+            (-dU.y * error.x + dU.x * error.y) / det
+        );
+    }
+
+    bool outside = guess.x < 0.0 || guess.x > 1.0 || guess.y < 0.0 || guess.y > 1.0;
+    if (outside && (showOutside <= 0.5)) {
+        return float4(0.0);
+        return half4(0.0);
+    }
+
+    return image.eval((clamp(guess, 0.0, 1.0)) * screen.zw + screen.xy);
+}
+
+    

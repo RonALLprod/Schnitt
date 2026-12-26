@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 flareCenter;
+uniform float4 flareColor;
+uniform float intensity;
+uniform float sourceSize;
+uniform float ghostAmount;
+uniform float haloAmount;
+uniform float streakAmount;
+uniform float starPoints;
+uniform float rotation;
+uniform float threshold;
+uniform float mixAmount;
+const float GM_PI = 3.14159265359;
+float gmLuma(half3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+float gmDisc(float2 p, float r, float soft) { return 1.0 - smoothstep(r, r + soft, length(p)); }
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float2 size = max(acLayerSize, float2(1.0));
+float aspect = size.x / size.y;
+float2 p = (uv - flareCenter) * float2(aspect, 1.0);
+float2 axis = (float2(0.5) - flareCenter) * float2(aspect, 1.0);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float3 sourceSample = image.eval((clamp(flareCenter, 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float activation = smoothstep(threshold, min(threshold + 0.25, 1.0), gmLuma(sourceSample));
+activation = max(activation, 0.2) * intensity;
+float core = gmDisc(p, sourceSize, sourceSize * 1.8);
+float r = length(p);
+float halo = exp(-pow((r - sourceSize * 4.5) / max(sourceSize * 1.7, 0.001), 2.0));
+float angle = atan(p.y, p.x) + rotation;
+float blades = max(floor(starPoints + 0.5), 2.0);
+float star = pow(abs(cos(angle * blades * 0.5)), 28.0) * exp(-r / max(sourceSize * 7.0, 0.001));
+float streak = exp(-abs(p.y) / max(sourceSize * 0.28, 0.0005)) * exp(-abs(p.x) / max(sourceSize * 16.0, 0.001));
+half3 ghosts = float3(0.0);
+for (int i = 0; i < 7; i++) {
+float fi = float(i);
+float t = -0.35 + fi * 0.28;
+float2 gp = p - axis * t;
+float gr = sourceSize * (0.65 + 0.22 * fi);
+float ring = exp(-pow((length(gp) - gr) / max(gr * 0.18, 0.0005), 2.0));
+half3 spectral = 0.55 + 0.45 * cos(float3(0.0, 2.1, 4.2) + fi * 1.37);
+ghosts += spectral * ring * (1.0 - fi / 9.0);
+}
+half3 flare = flareColor.rgb * (core * 2.2 + halo * haloAmount + star * 1.25 + streak * streakAmount);
+flare += ghosts * ghostAmount;
+flare *= activation;
+float3 screened = 1.0 - (1.0 - src.rgb) * (1.0 - clamp(flare, 0.0, 1.0));
+screened += max(flare - 1.0, 0.0);
+return float4(mix(src.rgb, screened, mixAmount), src.a);
+}

@@ -1,0 +1,67 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float collapseAmt;
+uniform float colWidth;
+uniform float fallSpeed;
+uniform float fallGap;
+uniform float trailEcho;
+uniform float fallStagger;
+uniform float collapseSeed;
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float szX = acLayerSize.x;
+float cw = max(colWidth, 2.0);
+float colId = floor(uv.x * szX / cw);
+float h = gmHash2(float2(colId, collapseSeed));
+float start = h * fallGap * 0.6;
+float localT = clamp((collapseAmt * 0.01 * (1.0 + fallGap) - start) * fallSpeed * 2.0, 0.0, 1.0);
+float dist = localT * (0.55 + 0.45 * fallStagger * gmHash2(float2(colId * 1.3, collapseSeed + 7.0)));
+dist = pow(dist, 0.8);
+float shift = dist * dist * 1.6;
+float2 suv = float2(uv.x, uv.y - shift);
+half4 col;
+if (suv.y < 0.0) {
+float echoUv = fract(suv.y * 0.6);
+col = image.eval((clamp(float2(uv.x, echoUv * 0.2), 0.0, 1.0)) * screen.zw + screen.xy);
+col.rgb *= trailEcho * 0.35 * (1.0 - dist * 0.6);
+col.a *= trailEcho * dist * 0.5;
+} else {
+col = image.eval((clamp(suv, 0.0, 1.0)) * screen.zw + screen.xy);
+if (trailEcho > 0.01 && dist > 0.01) {
+float4 ghost = image.eval((clamp(float2(uv.x, uv.y - shift * 0.55), 0.0, 1.0)) * screen.zw + screen.xy);
+col.rgb = mix(col.rgb, ghost.rgb, trailEcho * 0.4 * smoothstep(0.0, 0.4, dist));
+}
+}
+return float4(col.rgb, col.a);
+}

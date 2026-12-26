@@ -1,0 +1,172 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float depth;
+uniform float mode;
+uniform float angle;
+uniform float2 vanish;
+uniform float sideMode;
+uniform float4 sideColor;
+uniform float4 sideColor2;
+uniform float darken;
+uniform float lightAmount;
+uniform float lightAngle;
+uniform float quality;
+uniform float hideFace;
+
+
+const int MAX_STEPS = 128;
+
+// Pixels de uma composição de 1080 de lado curto. Ver o cabeçalho.
+float escalaDePixel() {
+    return min(acPreviewSize.x, acPreviewSize.y) / 1080.0;
+}
+
+// Onde, na camada, está o pedaço que aparece em `uv` quando a cópia está a
+// profundidade `t` (0 = a frente, 1 = o fundo).
+//
+// Reta: a cópia do fundo está DESLOCADA para o lado da direção, então o pedaço
+// que cai em `uv` vem de mais para trás dessa direção.
+// Perspectiva: a cópia do fundo está ENCOLHIDA em direção ao ponto de fuga, e o
+// pedaço que cai em `uv` vem de mais longe dele. A divisão é a inversa do
+// encolhimento — e o piso de 0,05 impede o fundo de fugir para o infinito.
+float2 origemNoFundo(float2 uv, float t, float2 deslocamento, float afunilamento) {
+    if (mode == 0) return uv - deslocamento * t;
+    return vanish + (uv - vanish) / max(1.0 - afunilamento * t, 0.05);
+}
+
+float3 corDoLado(half3 daCamada, float t) {
+    if (sideMode == 1) return sideColor.rgb;
+    if (sideMode == 2) return mix(sideColor.rgb, sideColor2.rgb, t);
+    return daCamada;
+}
+
+// Para onde a borda aponta, em `uv`: o gradiente do alfa, virado do avesso.
+// O alfa CRESCE para dentro da peça, então o gradiente aponta para dentro e a
+// normal de fora é o oposto dele. Sem borda ali, não há normal.
+float2 normalDaBorda(float2 uv) {
+    float raio = max(1.5 * escalaDePixel(), 1.0);
+    float2 ex = float2(raio * (float2(1.0) / max(acLayerSize, float2(1.0))).x, 0.0);
+    float2 ey = float2(0.0, raio * (float2(1.0) / max(acLayerSize, float2(1.0))).y);
+    float2 gradiente = float2(
+        image.eval((uv + ex) * screen.zw + screen.xy).a - image.eval((uv - ex) * screen.zw + screen.xy).a,
+        image.eval((uv + ey) * screen.zw + screen.xy).a - image.eval((uv - ey) * screen.zw + screen.xy).a
+    );
+    float tamanho = length(gradiente);
+    return tamanho > 0.001 ? -gradiente / tamanho : float2(0.0);
+}
+
+half4 main(float2 coord) {
+    float2 uv = AcScreenNorm(coord);
+    float4 frente = image.eval((uv) * screen.zw + screen.xy);
+
+    float escala = escalaDePixel();
+    float profundidadePx = depth * escala;
+
+    // No tipo perspectiva a "profundidade" vira quanto o fundo encolhe:
+    // 100 px valem 10 %, e o teto de 90 % deixa sempre um fundo para ver.
+    float afunilamento = clamp(depth / 1000.0, 0.0, 0.9);
+
+    // Quanto a cópia mais funda anda, em pixels: é o que decide o número de
+    // passos. No perspectiva, o canto da tela é o que mais anda.
+    float alcancePx = (mode == 0)
+        ? profundidadePx
+        : afunilamento * 0.5 * max(acPreviewSize.x, acPreviewSize.y);
+
+    if (alcancePx < 0.5) {
+        return (hideFace > 0.5) ? float4(0.0) : frente;
+        return half4(0.0);
+    }
+
+    float rad = radians(angle);
+    float2 deslocamento = float2(cos(rad), sin(rad)) * profundidadePx * (float2(1.0) / max(acLayerSize, float2(1.0)));
+
+    // Um passo a cada ~1,25 px, entre 8 e o teto do usuário. Menos que isso
+    // deixa buraco em traço fino; mais que isso é leitura à toa.
+    int passos = amClampI(int(alcancePx * 0.8), 8, min(int(quality + 0.5), MAX_STEPS));
+
+    // Cor PRÉ-MULTIPLICADA, acumulada de frente para trás.
+    half4 lados = float4(0.0);
+    bool achou = false;
+    float2 pontoDaBorda = uv;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (1) + (1) * __n0; if (!(i <= MAX_STEPS)) break; 
+        if (i > passos) break;
+        float t = float(i) / float(passos);
+
+        float2 origem = origemNoFundo(uv, t, deslocamento, afunilamento);
+        if (origem.x < 0.0 || origem.x > 1.0 || origem.y < 0.0 || origem.y > 1.0) continue;
+
+        float4 leitura = image.eval((origem) * screen.zw + screen.xy);
+        if (leitura.a < 0.004) continue;
+
+        // A profundidade escurece a cópia inteira; a luz (abaixo) escurece por
+        // direção. São duas coisas diferentes e se multiplicam.
+        half3 cor = corDoLado(leitura.rgb, t) * mix(1.0, 1.0 - darken, t);
+        lados += (1.0 - lados.a) * float4(cor * leitura.a, leitura.a);
+
+        // O primeiro ponto realmente dentro da peça é o que toca a borda: é
+        // dali que sai a normal, uma vez só por pixel.
+        if (!achou && leitura.a > 0.3) {
+            achou = true;
+            pontoDaBorda = origem;
+        }
+
+        // Opaco: o resto está tapado. É aqui que o custo de um lado cai para
+        // uma leitura.
+        if (lados.a > 0.995) break;
+    }
+
+    if (achou && lightAmount > 0.0) {
+        float luzRad = radians(lightAngle);
+        float2 paraALuz = float2(cos(luzRad), sin(luzRad));
+        float aceso = 0.5 + 0.5 * dot(normalDaBorda(pontoDaBorda), paraALuz);
+        // Do lado apagado (1 − quantidade) ao aceso (1, a cor como ela é): a
+        // luz só ESCURECE. Clarear além da cor da própria camada estouraria o
+        // branco de um texto branco e apagaria o degradê dos lados.
+        lados.rgb *= mix(1.0 - lightAmount, 1.0, aceso);
+    }
+
+    // A frente por cima dos lados, em alfa reto.
+    float alfaDaFrente = (hideFace > 0.5) ? 0.0 : frente.a;
+    float alfa = alfaDaFrente + lados.a * (1.0 - alfaDaFrente);
+    half3 rgb = alfa > 0.0001
+        ? (frente.rgb * alfaDaFrente + lados.rgb * (1.0 - alfaDaFrente)) / alfa
+        : float3(0.0);
+
+    return float4(clamp(rgb, 0.0, 1.0), clamp(alfa, 0.0, 1.0));
+}
+
+    

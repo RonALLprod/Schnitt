@@ -1,0 +1,62 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float noiseStrength;
+uniform float sharpenStrength;
+uniform float viewMode;
+uniform float alpha;
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 texel = 1.0 / acLayerSize;
+float3 centerColor = image.eval((uv) * screen.zw + screen.xy).rgb;
+half3 accum = float3(0.0);
+float wsum = 0.0;
+for(int j=-2;j<=2;j++){
+for(int i=-2;i<=2;i++){
+float2 off = float2(float(i), float(j));
+float3 nc = image.eval((uv + off * texel) * screen.zw + screen.xy).rgb;
+float spatial = exp(-(off.x*off.x + off.y*off.y) / 8.0);
+float cd = length(centerColor - nc);
+float range = exp(-(cd*cd) / (2.0 * noiseStrength * noiseStrength + 1e-6));
+float w = spatial * range;
+accum += nc * w;
+wsum += w;
+}
+}
+half3 denoised = accum / max(wsum, 1e-6);
+half3 detail = centerColor - denoised;
+half3 finalSharpened = centerColor + detail * sharpenStrength;
+half3 outRGB = finalSharpened;
+if(int(viewMode)==0) outRGB = denoised;
+else if(int(viewMode)==1) outRGB = centerColor;
+float a = image.eval((uv) * screen.zw + screen.xy).a * alpha;
+return float4(clamp(outRGB, 0.0, 1.0), 1.0) * a;
+}

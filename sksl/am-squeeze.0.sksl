@@ -1,0 +1,103 @@
+#version 300
+bool amIsInf(float x) { return abs(x) > 3.0e38; }
+bool amIsNan(float x) { return !(x == x); }
+bool2 amIsInf(float2 x) { return greaterThan(abs(x), float2(3.0e38)); }
+bool2 amIsNan(float2 x) { return notEqual(x, x); }
+bool3 amIsInf(float3 x) { return greaterThan(abs(x), float3(3.0e38)); }
+bool3 amIsNan(float3 x) { return notEqual(x, x); }
+bool4 amIsInf(float4 x) { return greaterThan(abs(x), float4(3.0e38)); }
+bool4 amIsNan(float4 x) { return notEqual(x, x); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre a camada PRÉ-multiplicada (a textura do AM é assim): os 4 pixels em volta,
+// presos à borda como o CLAMP_TO_EDGE.
+float4 camadaNoPonto(float2 uv) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// A volta da `acLayerToScreen`: UV da tela → UV do buffer da camada.
+float2 naCamada(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+half4 main(float2 coord) {
+    // O pixel na tela (na tela, a identidade; no filho de grupo, o buffer dele levado à tela do grupo) e, de lá, a
+    // coordenada da camada do AM: o retângulo do conteúdo de 0 a 1, com o meio no meio do buffer (o buffer cobre a
+    // composição, `acScreenSize`).
+    float2 conteudo = max(acLayerSize, float2(1e-6));
+    float2 st = 0.5 + (naCamada(acTela(AcScreenNorm(coord))) - 0.5) * acScreenSize / conteudo;
+
+    // A conta do AM, linha por linha.
+    float str = strength / 2.0;
+    st -= 0.5;
+    st *= 2.0;
+    float xdiv = 1. + (1. - pow(abs(st.y), 2.0)) * -str;
+    float ydiv = 1. + (1. - pow(abs(st.x), 2.0)) * str;
+    xdiv = clamp(xdiv, 0., 2.);
+    ydiv = clamp(ydiv, 0., 2.);
+    st.x /= xdiv;
+    st.y /= ydiv;
+    st /= 2.0;
+    st += 0.5;
+
+    // De volta ao buffer da camada e à imagem de entrada: na tela (a entrada é a camada já na tela), pela
+    // `acLayerToScreen` sem a divisão da perspectiva quando ela é afim (como o `acLayerToScreen` do AM: o ponto
+    // infinito segue infinito, e não vira NaN na divisão); no filho de grupo, a própria UV do buffer.
+    float2 b = 0.5 + (st - 0.5) * conteudo / acScreenSize;
+    float2 uv = b;
+    if (acLayerToScreen == float3x3(1.0)) {
+        half3 c = acLayerToScreen * float3(b, 1.0);
+        bool afim = acLayerToScreen[0].z == 0.0 && acLayerToScreen[1].z == 0.0 && acLayerToScreen[2].z == 1.0;
+        uv = afim ? c.xy : c.xy / c.z;
+    }
+
+    // Ponto infinito ou NaN (longe da caixa, a divisão chegou a 0): a GPU decide, como no AM.
+    bool foraDaConta = any(amIsInf(uv)) || any(amIsNan(uv));
+    float4 c = foraDaConta ? preMultiplicada(image.eval((uv) * screen.zw + screen.xy)) : camadaNoPonto(uv);
+    return c.a > 0.0 ? float4(c.rgb / c.a, c.a) : float4(0.0);
+}
+    

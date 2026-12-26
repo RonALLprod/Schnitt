@@ -1,0 +1,144 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float rainAmount;
+uniform float rainAngle;
+uniform float rainSpeed;
+uniform float rainDepth;
+uniform float blur;
+uniform float2 panXY;
+uniform float randomSeed;
+uniform float4 color;
+uniform float size;
+uniform float opacity;
+uniform float brightnessVariance;
+uniform float dropShape;
+uniform float lifespan;
+uniform float tileWidth;
+uniform float speedVariance;
+uniform float directionVariance;
+uniform shader chuva;
+uniform shader bh;
+float2 amCoord;
+
+const int CAMADAS = 6;
+
+float h2(float2 p) {
+    half3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+/** A largura do quadro, em pixels do buffer: é a régua do plugin. */
+float largura() { return acPreviewSize.x; }
+/** A linha da gota tem ~1 px da COMPOSIÇÃO em qualquer resolução (σ 0,46: a energia medida de um risco). */
+float sigmaDaLinha() { return 0.46 * (acLayerSize.x / max(screen.zw.x, 1.0)); }
+/** O Blur cresce com a largura, mas devagar (medido em 640, 1280 e 1618: (L/640)^0,72). */
+float sigmaDoBlur() {
+    return blur * (0.7 + 0.42 * exp(-blur / 2.5)) * pow(largura() / (640.0 * (acLayerSize.x / max(screen.zw.x, 1.0))), 0.72) * (acLayerSize.x / max(screen.zw.x, 1.0));
+}
+
+/** Uma camada de riscos paralelos: (brilho × opacidade, opacidade) no pixel. */
+float2 camada(float2 px, float n) {
+    float L = largura();
+    float sem = randomSeed * 0.713 + n * 37.0;
+    // Direction Variance: ±valor/2,7 graus (desvio medido 3,2° / 8,6° / 16,5° com 15 / 45 / 90), uma fatia por camada.
+    float fatia = ((n + h2(float2(n, sem + 3.0))) / float(CAMADAS)) * 2.0 - 1.0;
+    float ang = radians(rainAngle + directionVariance / 2.7 * fatia);
+    float2 d = float2(sin(ang), cos(ang));                 // para onde a gota cai
+    float2 o = float2(d.y, -d.x);
+    float ao = dot(px, d), at = dot(px, o);
+
+    float fatorDeTamanho = size < 0.0 ? 1.0 + size / 100.0 : pow(1.0 + size / 100.0, 4.2);
+    float passo = rainSpeed * L / 3360.0;              // pixels por quadro de 1/30 s
+    // 6 × Amount gotas por quadro 16:9 (= 10,67 × Amount por L²) com a velocidade de fábrica. O que
+    // é fixo é quantas NASCEM por segundo: mais rápidas, menos gotas no quadro ao mesmo tempo.
+    float densidade = 10.67 * rainAmount * min(120.0 / max(tileWidth, 1.0), 1.15) * 300.0 / max(rainSpeed, 10.0) / (L * L);
+    // Chuva inclinada demora mais para cruzar o quadro: mais gotas à vista (medido em 45° e 75°).
+    densidade *= pow(max(cos(radians(rainAngle)), 0.05), -0.8) / pow(cos(radians(15.0)), -0.8);
+    float periodo = max(0.25 * L, 1.6 * passo * 1.6 * fatorDeTamanho);
+    float faixa = 0.02 * L;
+    float p = densidade * faixa * periodo / float(CAMADAS);
+    if (p > 1.0) { faixa = max(faixa / p, 2.0 * (acLayerSize.x / max(screen.zw.x, 1.0))); p = 1.0; }
+
+    float2 soma = float2(0.0);
+    float s0 = sigmaDaLinha();
+    for (int k = -1; k <= 1; k++) {
+        float f = floor(at / faixa) + float(k);
+        float u = h2(float2(f, sem));
+        // Profundidade: perto = mais rápido e comprido; Speed Variance: até 80% mais lento.
+        float escala = 1.0 / (1.0 + rainDepth / 200.0 * (-0.28 + 0.6 * pow(u, 0.75)));
+        float variacao = max(1.0 + speedVariance / 200.0 * (-0.9 + 1.1 * h2(float2(f, sem + 5.0))), 0.05);
+        escala *= variacao;
+        float vel = passo * escala * 30.0;             // px/s
+        float comp = max(passo * escala * fatorDeTamanho, 0.0) + 1.2 * (acLayerSize.x / max(screen.zw.x, 1.0));
+        float s = ao - vel * amTime + h2(float2(f, sem + 9.0)) * periodo;
+        float c = floor(s / periodo);
+        if (h2(float2(f * 1.31 + c * 7.77, sem + c)) >= p / sqrt(variacao)) continue;   // as lentas ficam mais tempo no quadro
+        float centro = (c + 0.5) * periodo + (h2(float2(c, f + sem)) - 0.5) * max(periodo - comp, 0.0);
+        float t = (s - centro) / (0.5 * comp);         // −1 = a ponta de cima, +1 = a de baixo
+        float bordaPx = (1.0 - abs(t)) * 0.5 * comp;
+        if (bordaPx <= -1.0) continue;
+        float aoLongo = dropShape == 0 ? clamp(bordaPx + 0.5, 0.0, 1.0) : clamp(1.0 - abs(t), 0.0, 1.0);
+        float x = at - (f + 0.5 + (h2(float2(f, c + sem + 2.0)) - 0.5) * 0.7) * faixa;
+        float perfil = exp(-0.5 * x * x / (s0 * s0)) * aoLongo;
+        float brilho = 1.0 - clamp(-brightnessVariance, 0.0, 100.0) / 100.0 * h2(float2(c + 0.5, f + sem));
+        soma = max(soma, perfil * float2(brilho, 1.0));
+    }
+    return soma;
+}
+
+float4 borrar(bool deChuva, float2 eixo) {
+    float sigma = sigmaDoBlur();
+    float2 uv = AcScreenNorm(amCoord);
+    if (sigma < 0.05) return deChuva ? chuva.eval((uv) * screen.zw + screen.xy) : bh.eval((uv) * screen.zw + screen.xy);
+    float passo = max(1.0, ceil(3.0 * sigma / 20.0));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int n = -20; n <= 20; n++) {
+        float dd = float(n) * passo;
+        if (abs(dd) > 3.0 * sigma + 0.5) continue;
+        float w = exp(-0.5 * dd * dd / (sigma * sigma));
+        float2 q = uv + eixo * dd * (float2(1.0) / max(acLayerSize, float2(1.0)));
+        soma += w * (deChuva ? chuva.eval((q) * screen.zw + screen.xy) : bh.eval((q) * screen.zw + screen.xy));
+        pesos += w;
+    }
+    return soma / max(pesos, 1e-6);
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+     return borrar(false, float2(0.0, 1.0)); return half4(0.0); 
+}

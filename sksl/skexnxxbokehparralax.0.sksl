@@ -1,0 +1,178 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progressa;
+uniform float progressb;
+uniform float bright_p;
+uniform float alpha;
+uniform float angle;
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float4 color4;
+uniform float blendMode;
+
+    
+    float2x2 rot2m(float a){
+        
+	float s = sin(a);
+	float c = cos(a);
+	
+	return float2x2(c, -s, s, c);
+    }
+    
+    float2 l2s( float2 v ) {
+        return (float3(v, 1.0) * acLayerToScreen).xy;
+    }
+    
+    
+   /////////////////////////
+   
+   const float MATH_PI	= float( 3.14159265359 );
+    
+    void Rotate( inout float2 p, float a ) 
+    {
+    	p = cos( a ) * p + sin( a ) * float2( p.y, -p.x );
+    }
+    
+    float Circle( float2 p, float r )
+    {
+        return ( length( p / r ) - 1.0 ) * r;
+    }
+    
+    float Rand( float2 c )
+    {
+    	return fract( sin( dot( c.xy, float2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    }
+    
+    float am_saturate( float x )
+    {
+    	return clamp( x, 0.0, 1.0 );
+    }
+    
+    void BokehLayer( inout half3 color, float2 p, half3 c )   
+    {
+        float wrap = 450.0;    
+        if ( mod( floor( p.y / wrap + 0.5 ), 2.0 ) == 0.0 )
+        {
+            p.x += wrap * 0.5;
+        }    
+        
+        float2 p2 = mod( p + 0.5 * wrap, wrap ) - 0.5 * wrap;
+        float2 cell = floor( p / wrap + 0.5 );
+        float cellR = Rand( cell );
+            
+        c *= fract( cellR * 3.33 + 3.33 );    
+        float radius = mix( 30.0, 70.0, fract( cellR * 7.77 + 7.77 ) );
+        p2.x *= mix( 0.9, 1.1, fract( cellR * 11.13 + 11.13 ) );
+        p2.y *= mix( 0.9, 1.1, fract( cellR * 17.17 + 17.17 ) );
+        
+        float sdf = Circle( p2, radius );
+        float circle = 1.0 - smoothstep( 0.0, 1.0, sdf * 0.04 );
+        float glow	 = exp( -sdf * 0.025 ) * 0.3 * ( 1.0 - circle );
+        color += c * ( circle + glow );
+    }
+   
+   /////////////////////////
+    half4 main(float2 coord)
+    {
+float4 amColor = float4(0.0);
+            
+        float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+        
+        float2 syamjaidtz;
+        // if (adaptive) { 
+        syamjaidtz = AcScreenNorm(coord);
+         // }
+        // else { 
+        // syamjaidtz = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+        // syamjaidtz.y*=acLayerSize.y/acLayerSize.x;
+        // }
+
+        // syamjaidtz /= scale;
+        syamjaidtz *= rot2m((0.0+angle)*0.0174533);
+        // syamjaidtz += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+
+        
+        /////////////////////////
+
+    	
+    	float2 uv = syamjaidtz;
+    	float2 p = ( 2.0 * float4(coord, 0.0, 1.0).xy - syamjaidtz ) / acScreenSize.x * (progressb * 100.0);
+        
+        // background
+    	float3 color = mix( float3( color3.rgb ), float3( color4.rgb ), dot( uv, float2( 0.2, 0.7 ) ) );
+    	// float3 color = mix( float3( 0.3, 0.1, 0.3 ), float3( 0.1, 0.4, 0.5 ), dot( uv, float2( 0.2, 0.7 ) ) );
+    
+        float time = progressa - 15.0;
+        
+        Rotate( p, 0.2 + time * 0.03 );
+        BokehLayer( color, p + float2( -50.0 * time +  0.0, 0.0  ), 3.0 * float3( color1.rgb ) );
+        // BokehLayer( color, p + float2( -50.0 * time +  0.0, 0.0  ), 3.0 * float3( 0.4, 0.1, 0.2 ) );
+    	Rotate( p, 0.3 - time * 0.05 );
+        BokehLayer( color, p + float2( -70.0 * time + 33.0, -33.0 ), 3.5 * float3( 0.6, 0.4, 0.2 ) );
+    	Rotate( p, 0.5 + time * 0.07 );
+        BokehLayer( color, p + float2( -60.0 * time + 55.0, 55.0 ), 3.0 * float3( 0.4, 0.3, 0.2 ) );
+        Rotate( p, 0.9 - time * 0.03 );
+        BokehLayer( color, p + float2( -25.0 * time + 77.0, 77.0 ), 3.0 * float3( 0.4, 0.2, 0.1 ) );    
+        Rotate( p, 0.0 + time * 0.05 );
+        BokehLayer( color, p + float2( -15.0 * time + 99.0, 99.0 ), 3.0 * float3( color2.rgb ) );     
+        // BokehLayer( color, p + float2( -15.0 * time + 99.0, 99.0 ), 3.0 * float3( 0.2, 0.0, 0.4 ) );     
+    
+    	return float4( color, 1.0 );
+        
+    	    // const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+            // half4 gradmap;
+            // float luminance = dot(amColor.rgb, luminanceWeighting);
+            // gradmap = mix(color1,color2,luminance)*amColor.a;
+    	    // half4 factor = mix(texColorX,gradmap,alpha);
+    	half4 factor = mix(texColorX,amColor,alpha);
+    	
+        half4 resultfinal;
+        if( blendMode==0 ) {                // normal
+            resultfinal = (factor * bright_p) * texColor.a;
+        } else if( blendMode==1 ) {         // multiply
+            factor *= bright_p;
+            half4 c = factor + float4(1.)*(1.-factor.a);
+            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+        } else if( blendMode==2 ) {         // screen
+            factor *= bright_p;
+            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+        }
+            
+    	return resultfinal;
+    
+return amColor;
+}
+
+
+    

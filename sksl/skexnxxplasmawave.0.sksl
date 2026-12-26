@@ -1,0 +1,141 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float AMOUNT;
+uniform float2 position;
+uniform float progressa;
+uniform float scalex;
+uniform float bright_p;
+uniform float alpha;
+uniform float angle;
+uniform float blendMode;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+const float overallSpeed = 0.2;
+const float gridSmoothWidth = 0.015;
+const float axisWidth = 0.05;
+const float majorLineWidth = 0.025;
+const float minorLineWidth = 0.0125;
+const float majorLineFrequency = 5.0;
+const float minorLineFrequency = 1.0;
+const half4 gridColor = float4(0.5);
+const float scale = 5.0;
+const float minLineWidth = 0.02;
+const float maxLineWidth = 0.5;
+const float lineSpeed = 1.0 * overallSpeed;
+const float lineAmplitude = 1.0;
+const float lineFrequency = 0.2;
+const float warpSpeed = 0.2 * overallSpeed;
+const float warpFrequency = 0.5;
+const float warpAmplitude = 1.0;
+const float offsetFrequency = 0.5;
+const float offsetSpeed = 1.33 * overallSpeed;
+const float minOffsetSpread = 0.6;
+const float maxOffsetSpread = 2.0;
+float drawGridLines(float axis)
+{
+return   smoothstep(axisWidth + gridSmoothWidth, axisWidth, abs(0.0 - (axis)))
++ smoothstep(majorLineWidth + gridSmoothWidth, majorLineWidth, abs(majorLineFrequency / 2.0 - (abs(mod(axis, majorLineFrequency) - (majorLineFrequency) / 2.0))))
++ smoothstep(minorLineWidth + gridSmoothWidth, minorLineWidth, abs(minorLineFrequency / 2.0 - (abs(mod(axis, minorLineFrequency) - (minorLineFrequency) / 2.0))));
+}
+float drawGrid(float2 space)
+{
+return min(1., drawGridLines(space.x)
++drawGridLines(space.y));
+}
+float random(float t)
+{
+return (cos(t) + cos(t * 1.3 + 1.3) + cos(t * 1.4 + 1.4)) / 3.0;
+}
+float getPlasmaY(float x, float horizontalFade, float offset)
+{
+return random(x * lineFrequency + progressa * lineSpeed) * horizontalFade * lineAmplitude + offset;
+}
+half4 main(float2 coord)
+{
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 syamjaidtz;
+syamjaidtz = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+syamjaidtz.y*=acLayerSize.y/acLayerSize.x;
+syamjaidtz /= scalex;
+syamjaidtz *= rot2m((-175.0+angle)*0.0174533);
+syamjaidtz += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+float2 uv = AcScreenNorm(coord);
+float2 space = syamjaidtz;
+float horizontalFade = 1.0 - (cos(uv.x * 6.28) * 0.5 + 0.5);
+float verticalFade = 1.0 - (cos(uv.y * 6.28) * 0.5 + 0.5);
+space.y += random(space.x * warpFrequency + progressa * warpSpeed) * warpAmplitude * (0.5 + horizontalFade);
+space.x += random(space.y * warpFrequency + progressa * warpSpeed + 2.0) * warpAmplitude * horizontalFade;
+half4 lines = float4(0);
+for (int __i0 = 0; __i0 < 512; __i0++) { float l = (0.0) + (1.0) * float(__i0); if (!(l < AMOUNT)) break; 
+float normalizedLineIndex = float(l) / float(AMOUNT);
+float offsetTime = progressa * offsetSpeed;
+float offsetPosition = float(l) + space.x * offsetFrequency;
+float rand = random(offsetPosition + offsetTime) * 0.5 + 0.5;
+float halfWidth = mix(minLineWidth, maxLineWidth, rand * horizontalFade) / 2.0;
+float offset = random(offsetPosition + offsetTime * (1.0 + normalizedLineIndex)) * mix(minOffsetSpread, maxOffsetSpread, horizontalFade);
+float linePosition = getPlasmaY(space.x, horizontalFade, offset);
+float line = smoothstep(halfWidth, 0.0, abs(linePosition - (space.y))) / 2.0 + smoothstep(halfWidth * 0.15 + gridSmoothWidth, halfWidth * 0.15, abs(linePosition - (space.y)));
+float circleX = mod(float(l) + progressa * lineSpeed, 25.0) - 12.0;
+float2 circlePosition = float2(circleX, getPlasmaY(circleX, horizontalFade, offset));
+float circle = smoothstep(0.01 + gridSmoothWidth, 0.01, length(space - (circlePosition))) * 4.0;
+line = line + circle;
+lines += line * float4(color1.rgb, 1.0) * rand;
+}
+return float4(0.,0.,0.,1.);
+amColor *= verticalFade;
+amColor.a = 1.0;
+amColor += lines;
+half4 factor = mix(texColorX,amColor,alpha);
+half4 resultfinal;
+if( blendMode==0 ) {
+resultfinal = (factor * bright_p) * texColor.a;
+} else if( blendMode==1 ) {
+factor *= bright_p;
+half4 c = factor + float4(1.)*(1.-factor.a);
+resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;
+} else if( blendMode==2 ) {
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+}
+return resultfinal;
+
+return amColor;
+}

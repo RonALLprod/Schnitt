@@ -1,0 +1,50 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float tiltX;
+uniform float tiltY;
+uniform float perspective;
+uniform float zoom;
+uniform float lighting;
+uniform float mixAmount;
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord),p=uv-0.5;
+float cx=cos(tiltX),sx=sin(tiltX),cy=cos(tiltY),sy=sin(tiltY);
+float den=max(0.18,1.0+(p.x*sy-p.y*sx)*perspective);
+float2 q=float2(p.x/max(abs(cy),0.08),p.y/max(abs(cx),0.08))/(den*max(zoom,0.05))+0.5;
+float valid=step(0.0,q.x)*step(q.x,1.0)*step(0.0,q.y)*step(q.y,1.0);
+float4 src=image.eval((uv) * screen.zw + screen.xy);
+float4 dst=image.eval((clamp(q,0.0,1.0)) * screen.zw + screen.xy);
+float face=clamp(abs(cx*cy),0.0,1.0);
+float directional=clamp(0.72+0.28*(p.x*sy-p.y*sx)+0.25*face,0.25,1.25);
+dst.rgb*=mix(1.0,directional,lighting);
+return mix(src,dst,mixAmount*valid);
+}

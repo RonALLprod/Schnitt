@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cellSize;
+uniform float borderWidth;
+uniform float tintStrength;
+uniform float hueSpread;
+uniform float seedShift;
+uniform float gloss;
+uniform float glossAngle;
+uniform float mixOriginal;
+float2 gmHash2v(float2 p){
+p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+return fract(sin(p) * 43758.5453123);
+}
+float3 gmRgb2hsv(half3 c){
+half4 K = float4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+float3 gmHsv2rgb(half3 c){
+half4 K = float4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float aspect = max(acLayerSize.x / max(acLayerSize.y, 1.0), 0.5);
+float2 p = uv * float2(cellSize, cellSize / aspect);
+float2 base = floor(p);
+float f1 = 8.0; float f2 = 8.0; float2 bestCell = base;
+for (int j = -1; j <= 1; j++) {
+for (int i = -1; i <= 1; i++) {
+float2 c = base + float2(float(i), float(j));
+float2 pt = c + gmHash2v(c + seedShift);
+float d = length(pt - p);
+if (d < f1) { f2 = f1; f1 = d; bestCell = c; }
+else if (d < f2) { f2 = d; }
+}
+}
+float4 srcCell = image.eval((clamp((bestCell + 0.5 + gmHash2v(bestCell + seedShift) - 0.5) / float2(cellSize, cellSize / aspect), 0.0, 1.0)) * screen.zw + screen.xy);
+half3 pane = srcCell.rgb;
+half3 paneOrig = pane;
+half3 hsv = gmRgb2hsv(pane);
+float rnd = gmHash2v(bestCell + seedShift * 1.7).x;
+hsv.x = fract(hsv.x + (rnd - 0.5) * hueSpread);
+hsv.y = clamp(hsv.y * (0.85 + 0.5 * rnd), 0.0, 1.0);
+hsv.z = clamp(hsv.z * (0.9 + 0.3 * gmHash2v(bestCell + 5.5).x), 0.0, 1.0);
+pane = mix(paneOrig, gmHsv2rgb(hsv), clamp(tintStrength, 0.0, 1.0));
+float edge = (f2 - f1);
+float leading = 1.0 - smoothstep(borderWidth * 0.08, borderWidth * 0.22, edge);
+pane = mix(pane, float3(0.045, 0.045, 0.055), leading);
+float ga = radians(glossAngle);
+float sheen = dot(normalize(float2(cos(ga), sin(ga))), fract(p) - 0.5);
+float gl = pow(max(1.0 - abs(sheen), 0.0), 3.0) * gloss * (1.0 - leading);
+pane += gl * 0.5;
+half3 col = mix(pane, src.rgb, mixOriginal * 0.01);
+return float4(col, src.a);
+}

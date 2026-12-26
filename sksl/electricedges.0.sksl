@@ -1,0 +1,273 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float distance_p;
+uniform float thickness;
+uniform float complexity;
+uniform float segments;
+uniform float distOffs;
+uniform float disort;
+uniform float4 color1;
+uniform float4 color2;
+uniform float alpha;
+uniform float glowAlpha;
+uniform float seed;
+uniform float evolution;
+uniform float fill;
+uniform float maskStrength;
+uniform float maskEvolution;
+uniform float maskScale;
+uniform float maskSeed;
+uniform float4 maskColor;
+uniform float renderContours;
+uniform float contourCount;
+uniform float contourOffset;
+uniform float contourAngle;
+uniform float blendMode;
+uniform shader blurBuf;
+float2 amCoord;
+
+
+        float2 random2( float2 p ) {
+            return fract(sin(float2(dot(p,float2(127.1,311.7)),dot(p,float2(269.5,183.3))))*43758.5453);
+        }
+        
+        // 2D multiplanar sharp noise, loosely based on Morgan McGuire @morgan3d
+        // https://www.shadertoy.com/view/4dS3Wd
+        float2 noise (float2 st) {
+            float2 i = floor(st);
+            float2 f = fract(st);
+
+            // Four corners 2D of a tile
+            float2 a = random2(i);
+            float2 b = random2(i + float2(1.0, 0.0));
+            float2 c = random2(i + float2(0.0, 1.0));
+            float2 d = random2(i + float2(1.0, 1.0));
+
+            // Smooth Interpolation
+            // Cubic Hermine Curve.  Same as SmoothStep()
+            //float2 u = f*f*(3.0-2.0*f);
+            // u = smoothstep(0.,1.,f);
+
+            // Sharp interpolation
+            float2 u = f;
+
+            // Mix 4 coorners percentages
+            return mix(a, b, u.x) +
+                    (c - a)* u.y * (1.0 - u.x) +
+                    (d - b) * u.x * u.y;
+        }
+
+        float3 mod289(half3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        float2 mod289(float2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        float4 mod289(half4 x) {
+          return x - floor(x * (1.0 / 289.0)) * 289.0;
+        }
+        float3 permute(half3 x) { return mod289(((x*34.0)+1.0)*x); }
+        float4 permute(half4 x) {
+             return mod289(((x*34.0)+1.0)*x);
+        }
+
+        float4 taylorInvSqrt(half4 r)
+        {
+          return 1.79284291400159 - 0.85373472095314 * r;
+        }
+
+        float snoise(half3 v)
+          {
+          const float2  C = float2(1.0/6.0, 1.0/3.0) ;
+          const half4  D = float4(0.0, 0.5, 1.0, 2.0);
+
+        // First corner
+          half3 i  = floor(v + dot(v, C.yyy) );
+          half3 x0 =   v - i + dot(i, C.xxx) ;
+
+        // Other corners
+          half3 g = step(x0.yzx, x0.xyz);
+          half3 l = 1.0 - g;
+          half3 i1 = min( g.xyz, l.zxy );
+          half3 i2 = max( g.xyz, l.zxy );
+
+          //   x0 = x0 - 0.0 + 0.0 * C.xxx;
+          //   x1 = x0 - i1  + 1.0 * C.xxx;
+          //   x2 = x0 - i2  + 2.0 * C.xxx;
+          //   x3 = x0 - 1.0 + 3.0 * C.xxx;
+          half3 x1 = x0 - i1 + C.xxx;
+          half3 x2 = x0 - i2 + C.yyy; // 2.0*C.x = 1/3 = C.y
+          half3 x3 = x0 - D.yyy;      // -1.0+3.0*C.x = -0.5 = -D.y
+
+        // Permutations
+          i = mod289(i);
+          half4 p = permute( permute( permute(
+                     i.z + float4(0.0, i1.z, i2.z, 1.0 ))
+                   + i.y + float4(0.0, i1.y, i2.y, 1.0 ))
+                   + i.x + float4(0.0, i1.x, i2.x, 1.0 ));
+
+        // Gradients: 7x7 points over a square, mapped onto an octahedron.
+        // The ring size 17*17 = 289 is close to a multiple of 49 (49*6 = 294)
+          float n_ = 0.142857142857; // 1.0/7.0
+          half3  ns = n_ * D.wyz - D.xzx;
+
+          half4 j = p - 49.0 * floor(p * ns.z * ns.z);  //  mod(p,7*7)
+
+          half4 x_ = floor(j * ns.z);
+          half4 y_ = floor(j - 7.0 * x_ );    // mod(j,N)
+
+          half4 x = x_ *ns.x + ns.yyyy;
+          half4 y = y_ *ns.x + ns.yyyy;
+          half4 h = 1.0 - abs(x) - abs(y);
+
+          half4 b0 = float4( x.xy, y.xy );
+          half4 b1 = float4( x.zw, y.zw );
+
+          //half4 s0 = float4(lessThan(b0,0.0))*2.0 - 1.0;
+          //half4 s1 = float4(lessThan(b1,0.0))*2.0 - 1.0;
+          half4 s0 = floor(b0)*2.0 + 1.0;
+          half4 s1 = floor(b1)*2.0 + 1.0;
+          half4 sh = -step(h, float4(0.0));
+
+          half4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+          half4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+
+          half3 p0 = float3(a0.xy,h.x);
+          half3 p1 = float3(a0.zw,h.y);
+          half3 p2 = float3(a1.xy,h.z);
+          half3 p3 = float3(a1.zw,h.w);
+
+        //Normalise gradients
+          half4 norm = taylorInvSqrt(float4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+          p0 *= norm.x;
+          p1 *= norm.y;
+          p2 *= norm.z;
+          p3 *= norm.w;
+
+        // Mix final noise value
+          half4 m = max(0.6 - float4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m * m;
+          return 42.0 * dot( m*m, float4( dot(p0,x0), dot(p1,x1),
+                                        dot(p2,x2), dot(p3,x3) ) );
+        }
+
+        float turbulence (float2 st, int OCTAVES, float2 parallax, float evolution) {
+            // Initial values
+            float value = 0.0;
+            float amplitude = .5;
+            float frequency = 0.;
+            //
+            // Loop of octaves
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < OCTAVES)) break; 
+                value += amplitude * abs(snoise(float3(st,evolution)));
+                st *= 2.;
+                st += parallax;
+                amplitude *= .5;
+            }
+            return value;
+        }
+
+        
+        float2x2 rot2d(float a) {
+            float s = sin(a);
+            float c = cos(a);
+            return float2x2(c,s,-s,c);
+        }
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+        
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            float2 evoseed = float2(3.)*evolution + float2(62.5587,137.1935)*seed;
+            float2 pixelSize = float2(1.) / acScreenSize;
+            float2 l1 = noise(evoseed + st * rot2d(0.1) * 2. * complexity);
+            float2 l2 = noise(evoseed + st * rot2d(0.3) * 4. * complexity);
+            float2 l3 = noise(evoseed + st * rot2d(1.42) * 8. * complexity);
+            float2 l4 = noise(evoseed + st * rot2d(2.534) * 16. * complexity);
+            float2 offs = abs(abs(l1 - l2) - abs(l3 - l4));
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float4 blurTexColorMid = blurBuf.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float4 blurTexColorUp = blurBuf.eval((AcScreenNorm(coord) + pixelSize*float2(0.,-4.)) * screen.zw + screen.xy);
+            float4 blurTexColorLeft = blurBuf.eval((AcScreenNorm(coord) + pixelSize*float2(-4.,0.)) * screen.zw + screen.xy);
+            float4 compColor = backdrop.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+            
+            float dx = blurTexColorMid.a - blurTexColorLeft.a;
+            float dy = blurTexColorMid.a - blurTexColorUp.a;
+            float2 norm = normalize(float2(dx,dy));
+            
+            float4 blurTexColor = blurBuf.eval((AcScreenNorm(coord) + norm*length(offs)*(disort*0.055)) * screen.zw + screen.xy);
+
+            float turbBase = turbulence((st-0.5)/maskScale+0.5, 3, float2(0.), maskEvolution + 91.935*maskSeed);
+            float TINT_RANGE = 0.02;
+            float turb = smoothstep( maskStrength - (TINT_RANGE+.2), maskStrength-(TINT_RANGE+.1), turbBase);
+            float suppress = smoothstep( maskStrength - (TINT_RANGE+.1), maskStrength-TINT_RANGE, turbBase);
+            float ttint = smoothstep( maskStrength - TINT_RANGE, maskStrength-0.001, turbBase);
+
+            float p = blurTexColor.a;
+            //float dist = distance_p + distOffs; //*rr;
+            //float pp = smoothstep(dist+th, dist, p) * smoothstep(dist-th, dist, p);
+            float dist = 1. - (distance_p * 0.4 + 0.5);
+            float pp = pow((1.-abs(p-dist)),(1.-(thickness*0.9*suppress))*30.);
+            pp *= smoothstep(0.01,0.12,p);
+            pp *= smoothstep(1.0,0.999,p);
+
+            float qq = pow((1.-abs(p-dist)),(1.-(thickness*0.9*suppress))*25.);
+            qq *= smoothstep(0.01,0.12,p);
+            qq *= smoothstep(1.0,0.999,p);
+            
+            if (renderContours > 0.5) {
+                float arad = contourAngle * 0.0174533;
+                float2 st2 = st;
+                st2.y += blurTexColorMid.a*0.1;
+                st2 *= rot2d(length(offs*disort*1.1)*0.2+arad);
+                st2.y += blurTexColorMid.a*0.1;
+                float lines = saturate(sin((st2.y+contourOffset+(offs.y*disort*0.015)) * contourCount)) * smoothstep(0.1,0.2,blurTexColorMid.a);
+                //float lines = saturate(sin((st2.y+contourOffset) * contourCount)) * smoothstep(0.1,0.2,blurTexColorMid.a);
+                pp += pow(lines,(1.-(thickness*0.9*suppress))*30.);
+                qq += pow(lines,(1.-(thickness*0.9*suppress))*25.);
+            }
+
+            half4 c0 = float4(pow( float3(pp), 1./color1.rgb),pp) * alpha;
+            half4 c1 = float4(pow( float3(qq), 1./color2.rgb),qq) * glowAlpha;
+            half4 c = saturate(c0 + c1);
+            
+            c *= (mix(maskColor,float4(1.),ttint)*turb);
+
+            return texColor * fill * (1.-c.a) + c;
+
+        
+}

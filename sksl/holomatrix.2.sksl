@@ -1,0 +1,507 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float moreDamage;
+uniform float moreOften;
+uniform float punchIt;
+uniform float effectScale;
+uniform float unmult;
+uniform float frameRate;
+uniform float randomSeed;
+uniform float blendOriginal;
+uniform float colorization;
+uniform float sourceBrightness;
+uniform float sourceContrast;
+uniform float4 colorHighlights;
+uniform float4 colorMidtones;
+uniform float4 colorShadows;
+uniform float colorizePct;
+uniform float glow;
+uniform float secondaryGlow;
+uniform float glowThreshold;
+uniform float glowRadius;
+uniform float glowIntensity;
+uniform float secondaryGlowRadius;
+uniform float scanLines;
+uniform float scanDistance;
+uniform float scanThickness;
+uniform float scanFeather;
+uniform float scanDirection;
+uniform float lines;
+uniform float lineDirection;
+uniform float luSpeed;
+uniform float luHeight;
+uniform float ldSpeed;
+uniform float ldHeight;
+uniform float luSeed;
+uniform float luOpacityMin;
+uniform float luOpacityMax;
+uniform float luStrobe;
+uniform float luFade;
+uniform float ldSeed;
+uniform float ldOpacityMin;
+uniform float ldOpacityMax;
+uniform float ldStrobe;
+uniform float ldFade;
+uniform float staticOn;
+uniform float staticSize;
+uniform float staticOpacity;
+uniform float colorNoise;
+uniform float noiseOpacity;
+uniform float noiseScale;
+uniform float ghost;
+uniform float ghostDistortion;
+uniform float ghostChance;
+uniform float ghostOpacity;
+uniform float ghostXChance;
+uniform float ghostXMin;
+uniform float ghostXMax;
+uniform float ghostYChance;
+uniform float ghostYMin;
+uniform float ghostYMax;
+uniform float ghostDistChance;
+uniform float ghostDistMin;
+uniform float ghostDistMax;
+uniform float colorSeparation;
+uniform float sepChance;
+uniform float sepAmount;
+uniform float sepDuration;
+uniform float sepVariation;
+uniform float lowRes;
+uniform float lowResPct;
+uniform float randomLowRes;
+uniform float rlrMin;
+uniform float rlrMax;
+uniform float rlrChance;
+uniform float rlrDuration;
+uniform float rlrVariation;
+uniform float tvRoll;
+uniform float tvDistortion;
+uniform float rollSpeed;
+uniform float rollChance;
+uniform float rollDuration;
+uniform float rollVariation;
+uniform float tvdChance;
+uniform float tvdAmount;
+uniform float tvdScale;
+uniform float flicker;
+uniform float flickerMin;
+uniform float flickerMax;
+uniform float flickerChance;
+uniform float flickerDuration;
+uniform float flickerVariation;
+uniform float glitch;
+uniform float glitchHoles;
+uniform float glitchChance;
+uniform float glitchAmount;
+uniform float glitchSize;
+uniform float glitchAspect;
+uniform float glitchComplexity;
+uniform float glitchDispH;
+uniform float glitchDispV;
+uniform float glitchSpeed;
+uniform float glitchDuration;
+uniform float glitchVariation;
+uniform float holesChance;
+uniform float holesAmount;
+uniform float holesSize;
+uniform float holesAspect;
+uniform float traveling;
+uniform float tdChance;
+uniform float tdDuration;
+uniform float tdVariation;
+uniform float tdLineSpeed;
+uniform float tdLineHeight;
+uniform float tdSpeed;
+uniform float tdStrengthX;
+uniform float tdStrengthY;
+uniform float tdScale;
+uniform float tdFalloff;
+uniform float blockDistortion;
+uniform float bdChance;
+uniform float bdDuration;
+uniform float bdVariation;
+uniform float bdBlockSpeed;
+uniform float bdAmount;
+uniform float bdSize;
+uniform float bdAspect;
+uniform float bdSpeed;
+uniform float bdStrengthX;
+uniform float bdStrengthY;
+uniform float bdScale;
+uniform float screenDistortion;
+uniform float sdChance;
+uniform float sdDuration;
+uniform float sdVariation;
+uniform float sdSpeed;
+uniform float sdStrengthX;
+uniform float sdStrengthY;
+uniform float sdScale;
+uniform shader base;
+float2 amCoord;
+
+// ------------------------------------------------------------------ sorteio
+float h2(float2 p) {
+    half3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+/** Ruído de valor entre −1 e 1 (bilinear suavizado). */
+float ruido(float2 p, float semente) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = h2(i + semente), b = h2(i + float2(1.0, 0.0) + semente);
+    float c = h2(i + float2(0.0, 1.0) + semente), d = h2(i + float2(1.0, 1.0) + semente);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 2.0 - 1.0;
+}
+
+// ------------------------------------------------------------------ medidas
+/** O tamanho do quadro CHEIO (os passes de glow rodam em meia resolução). */
+float2 quadro() { return float2(ivec2(acLayerSize)); }
+/** Pixels do buffer por unidade do plugin: as medidas dele são em pixels de um quadro de 486 linhas. */
+float unidade() { return effectScale / 100.0 * quadro().y / 486.0; }
+/** O tempo do efeito: ele só anda `Frame Rate` vezes por segundo. */
+float tempoDoEfeito() { return floor(amTime * frameRate + 1e-3) / frameRate; }
+float quadroDoEfeito() { return floor(amTime * frameRate + 1e-3); }
+float dano() { return 1.0 + float(moreDamage); }
+
+/*
+ * OS EVENTOS — medido em 1800 quadros: o tempo é uma fila de trechos de `dur` segundos (cada um
+ * esticado ou encolhido em até ±variação), e cada trecho sorteia se o defeito acontece nele
+ * (trechos seguidos emendam). Aqui: grade de `dur` com as divisas tremidas — a mesma estatística,
+ * sem memória entre quadros. `inicio` = quando o trecho começou; `k` = o número dele.
+ */
+bool evento(float dur, float variacao, float chance, float semente, out float inicio, out float k) {
+    inicio = 0.0; k = 0.0;
+    float s = semente + randomSeed * 0.731;
+    if (punchIt > 0.5) return true;
+    float t = amTime;
+    dur = max(dur, 0.01);
+    float v = clamp(variacao / 100.0, 0.0, 1.0);
+    float k0 = floor(t / dur);
+    float c = chance / 100.0 * (1.0 + 0.25 * float(moreOften));
+    for (int i = -1; i <= 1; i++) {
+        float kk = k0 + float(i);
+        float b0 = (kk + v * (h2(float2(kk, s)) - 0.5)) * dur;
+        float b1 = (kk + 1.0 + v * (h2(float2(kk + 1.0, s)) - 0.5)) * dur;
+        if (t >= b0 && t < b1) { inicio = b0; k = kk; return h2(float2(kk, s + 7.7)) < c; }
+    }
+    return false;
+}
+
+float4 pre(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// ------------------------------------------------------------------ passe 0: geometria + cor + linhas + estática
+float3 overlay(half3 a, float b) { return mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a)); }
+float3 overlay3(half3 a, half3 b) { return mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a)); }
+
+/** Tritone linear pela luma Rec. 709 (medido: 0,2127 / 0,7152 / 0,0720). */
+float3 colorir(half3 c) {
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    l = l + sourceBrightness / 255.0;
+    l = clamp(1.0 - (1.0 - l) * (1.0 + sourceContrast / 100.0), 0.0, 1.0);   // o contraste gira em volta do BRANCO
+    half3 t = l < 0.5 ? mix(colorShadows.rgb, colorMidtones.rgb, l * 2.0) : mix(colorMidtones.rgb, colorHighlights.rgb, l * 2.0 - 1.0);
+    return mix(c, t, colorizePct / 100.0);
+}
+
+/** Uma camada de faixas: o cinza sorteado da faixa e a opacidade (pisca a cada X quadros). */
+float3 faixas(half3 c, float y, float sentido, float vel, float altura, float semente, float opMin, float opMax, float strobe, bool fade) {
+    float h = max(altura * effectScale / 100.0 * quadro().y / 715.5, 1.0);
+    // A velocidade é em pixels da COMPOSIÇÃO por segundo, em qualquer resolução (medido em 90p, 360p e 720p).
+    float andou = vel * (acLayerSize.x / max(screen.zw.x, 1.0)) * tempoDoEfeito() * sentido;
+    float i = floor((y + andou) / h);
+    float b = h2(float2(i + semente, 17.0 + sentido * 3.0));
+    float q = floor(tempoDoEfeito() / ((1.0 / 30.0) > 0.0 ? (1.0 / 30.0) : 1.0 / 30.0) + 0.5);
+    float fase = q / max(strobe, 1.0);
+    float m = fade ? abs(mod(fase, 2.0) - 1.0) : 1.0 - mod(floor(fase), 2.0);    // 1 = opacidade máxima
+    float op = mix(opMin, opMax, m) / 100.0;
+    return mix(c, overlay(c, b), op);
+}
+
+/** A estática: um grão cinza por célula (N = 0,854·u^2,7), em overlay. */
+float graoDaEstatica(float2 px) {
+    float hc = quadro().y / (acLayerSize.x / max(screen.zw.x, 1.0));                               // altura em pixels da composição
+    float a = min((0.13 + 0.008 * staticSize) * pow(hc / 1080.0, 0.8) * effectScale / 100.0, 0.95);
+    float cel = max(hc / 244.0 / (1.0 - a) * (acLayerSize.x / max(screen.zw.x, 1.0)), 1.0);
+    float2 p = px / float2(cel, cel / 1.18);
+    float2 i = floor(p), f = clamp((fract(p) - 0.3) / 0.4, 0.0, 1.0);
+    float s = quadroDoEfeito() * 1.37 + randomSeed;
+    float u = mix(mix(h2(i + s), h2(i + float2(1.0, 0.0) + s), f.x), mix(h2(i + float2(0.0, 1.0) + s), h2(i + float2(1.0, 1.0) + s), f.x), f.y);
+    return 0.008 + 0.854 * pow(u, 2.7);
+}
+
+/** O deslocamento "de TV" das distorções: riscos largos e baixos que tremem. */
+float2 tremor(float2 px, float escala, float vel, float2 forca, float semente) {
+    float u = unidade();
+    float2 p = px / (max(escala, 1.0) * u * float2(1.2, 0.2));
+    float t = floor(amTime * max(vel, 1.0) / 23.0);
+    return forca * u * 2.0 * float2(ruido(p, semente + t * 3.7), ruido(p + 31.0, semente + t * 3.7 + 9.0));
+}
+
+/** De onde o pixel lê, depois dos defeitos de geometria. `furo` = o Glitch Holes apagou. */
+float2 geometria(float2 px, out bool furo) {
+    furo = false;
+    float2 res = quadro();
+    float u = unidade();
+    float ini, k;
+    // Low-Res: blocos de 100/% unidades.
+    float pct = 0.0;
+    if (lowRes > 0.5) pct = lowResPct;
+    if ((randomLowRes > 0.5) && evento(rlrDuration, rlrVariation, rlrChance, 31.0, ini, k)) pct = mix(rlrMin, rlrMax, h2(float2(k, 32.0)));
+    if (pct > 0.0 && pct < 100.0) { float b = max(u * 100.0 / pct, 1.0); px = floor(px / b) * b + 0.5; }
+    // TV Roll: o quadro rola 0,154 da altura por segundo por unidade de velocidade, de um ponto sorteado.
+    if ((tvRoll > 0.5) && evento(rollDuration, rollVariation, rollChance, 41.0, ini, k)) {
+        float volta = fract(h2(float2(k, 42.0)) + rollSpeed * 0.154 * (tempoDoEfeito() - ini));
+        px.y = mod(px.y + volta * res.y, res.y);
+        if ((tvDistortion > 0.5) && h2(float2(k, 43.0)) < tvdChance / 100.0) {
+            float comprimento = max(res.y * 0.12 * pow(tvdScale / 100.0, 8.0), 1.5);
+            px.x += tvdAmount * res.x * 0.17 * ruido(float2(px.y / comprimento, quadroDoEfeito() * 0.37), 44.0);
+        }
+    }
+    // Glitch: blocos deslocados (até 1/4 do quadro por unidade de Displacement).
+    if ((glitch > 0.5) && evento(glitchDuration, glitchVariation, glitchChance, 51.0, ini, k)) {
+        float g = floor(amTime * glitchSpeed);
+        float hb = max(res.y * pow(10.0, (glitchSize - 215.0) / 40.0), 2.0);
+        for (int n = 0; n < 5; n++) {
+            if (float(n) >= glitchComplexity) break;
+            float2 cel = float2(hb * glitchAspect, hb) / exp2(float(n));
+            float2 id = floor(px / cel) + float2(g * 13.0 + float(n) * 71.0, randomSeed);
+            if (h2(id) < glitchAmount / 100.0 / glitchComplexity * 1.6) {
+                px += (float2(h2(id + 3.3), h2(id + 8.8)) * 2.0 - 1.0) * float2(glitchDispH, glitchDispV) * res * 0.25 * dano();
+                break;
+            }
+        }
+        if ((glitchHoles > 0.5) && h2(float2(k, 55.0)) < holesChance / 100.0) {
+            float hh = max(res.y * pow(10.0, (holesSize - 215.0) / 40.0), 2.0);
+            float2 id = floor(px / (0.5 * float2(hh * holesAspect, hh))) + float2(g * 7.0, randomSeed + 5.0);
+            furo = h2(id) < 0.25 * holesAmount / 100.0;
+        }
+    }
+    // As três distorções: a tela toda, uma faixa que viaja e blocos.
+    if ((screenDistortion > 0.5) && evento(sdDuration, sdVariation, sdChance, 61.0, ini, k))
+        px += tremor(px, sdScale, sdSpeed, float2(sdStrengthX, sdStrengthY) * dano(), 62.0);
+    if ((traveling > 0.5) && evento(tdDuration, tdVariation, tdChance, 71.0, ini, k)) {
+        float meia = tdLineHeight / 100.0 * res.y;
+        float yc = mod(tdLineSpeed * res.y / 336.0 * (amTime - ini), res.y + 2.0 * meia) - meia;
+        float w = clamp(1.0 - abs(px.y - yc) / meia, 0.0, 1.0);
+        w = tdFalloff > 0.0 ? pow(w, tdFalloff * 0.5) : step(0.001, w);
+        px += w * tremor(px, tdScale / 15.0, tdSpeed, float2(tdStrengthX, tdStrengthY) * dano(), 72.0);
+    }
+    if ((blockDistortion > 0.5) && evento(bdDuration, bdVariation, bdChance, 81.0, ini, k)) {
+        float hb = max(bdSize * u * 0.31, 2.0);
+        float2 p = px / float2(hb * bdAspect, hb);
+        float2 id = floor(p) + float2(floor(amTime * bdBlockSpeed) * 5.0, randomSeed + 9.0);
+        if (h2(id) < bdAmount / 100.0) {
+            float2 d = abs(fract(p) - 0.5) * 2.0;
+            px += (1.0 - d.y * d.y) * tremor(px, bdScale, bdSpeed, float2(bdStrengthX, bdStrengthY) * dano(), 82.0);
+        }
+    }
+    return px;
+}
+
+float4 passeBase(float2 uv) {
+    float2 res = quadro();
+    bool furo;
+    float2 px = geometria(uv * res, furo);
+    float2 q = px / res;
+    if (furo) return float4(0.0);
+    float4 s = image.eval((fract(q)) * screen.zw + screen.xy);                           // o que sai de um lado entra pelo outro
+    half3 c = s.rgb;
+    if (colorization > 0.5) c = colorir(c);
+    if (lines > 0.5) {
+        float y = uv.y * res.y;
+        if (lineDirection != 1) c = faixas(c, y, 1.0, luSpeed, luHeight, luSeed, luOpacityMin, luOpacityMax, luStrobe, (luFade > 0.5));
+        if (lineDirection != 0) c = faixas(c, y, -1.0, ldSpeed, ldHeight, ldSeed, ldOpacityMin, ldOpacityMax, ldStrobe, (ldFade > 0.5));
+    }
+    if (staticOn > 0.5) c = mix(c, overlay(c, graoDaEstatica(uv * res)), staticOpacity / 100.0);
+    if (colorNoise > 0.5) {
+        // Manchas de cor suaves (~5 px em 360 linhas com Scale 100; desvio 0,02 com opacidade 100), um sorteio por canal, em overlay.
+        float2 p = uv * res / (5.5 * res.y / 360.0 * noiseScale / 100.0);
+        float sm = quadroDoEfeito() * 2.3 + randomSeed;
+        half3 n = float3(ruido(p, sm), ruido(p + 19.0, sm + 5.0), ruido(p + 47.0, sm + 11.0));
+        c = overlay3(c, 0.5 + 0.05 * noiseOpacity / 100.0 * n);
+    }
+    return pre(float4(clamp(c, 0.0, 1.0), s.a));
+}
+
+// ------------------------------------------------------------------ passe 1: fantasma + separação + scan lines
+float4 lerBase(float2 px) {
+    float2 q = px / quadro();
+    if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return float4(0.0);
+    return base.eval((q) * screen.zw + screen.xy);
+}
+
+/** O fantasma num ponto: uma cópia da base deslocada (às vezes com a lente torta), já na opacidade dele. */
+float4 fantasma(float2 px) {
+    if (ghost <= 0.5) return float4(0.0);
+    float q = quadroDoEfeito();
+    float s = randomSeed * 0.917;
+    // Um sorteio por quadro do efeito, sem duração (medido: trechos de 1 quadro).
+    if ((punchIt <= 0.5) && h2(float2(q, 91.0 + s)) >= ghostChance / 100.0 * (1.0 + float(moreOften))) return float4(0.0);
+    float u = unidade() * dano();
+    float2 des = float2(0.0);
+    // O deslocamento sorteado é triangular em volta do meio da faixa (medido: metade da meia-faixa).
+    if (h2(float2(q, 92.0 + s)) < ghostXChance / 100.0)
+        des.x = 0.5 * (ghostXMin + ghostXMax) + 0.25 * (ghostXMax - ghostXMin) * (h2(float2(q, 93.0 + s)) + h2(float2(q, 94.0 + s)) - 1.0);
+    if (h2(float2(q, 95.0 + s)) < ghostYChance / 100.0)
+        des.y = 0.5 * (ghostYMin + ghostYMax) + 0.25 * (ghostYMax - ghostYMin) * (h2(float2(q, 96.0 + s)) + h2(float2(q, 97.0 + s)) - 1.0);
+    float2 p = px - des * u;
+    if ((ghostDistortion > 0.5) && h2(float2(q, 98.0 + s)) < ghostDistChance / 100.0) {
+        // Lente: desvio −0,0047·valor·r·(1 − r²/R²), R = meia diagonal (medido com ±30).
+        float2 res = quadro();
+        float2 centro = res * (0.5 + 0.15 * (float2(h2(float2(q, 99.0 + s)), h2(float2(q, 100.0 + s))) - 0.5));
+        float2 d = p - centro;
+        float r2 = dot(d, d) / (0.25 * dot(res, res));
+        p += -0.0047 * mix(ghostDistMin, ghostDistMax, h2(float2(q, 101.0 + s))) * d * (1.0 - r2);
+    }
+    return ghostOpacity / 100.0 * lerBase(p);
+}
+
+const float PERFIL_A[21] = float[21](0.0, 0.0201, 0.0714, 0.1568, 0.2618, 0.3801, 0.5007, 0.6176, 0.7196, 0.8028, 0.8729,
+                                     0.9246, 0.9585, 0.9796, 0.9918, 0.9965, 0.9989, 0.9995, 0.9997, 0.9999, 1.0);
+const float PERFIL_D[21] = float[21](0.0, 0.0066, 0.0233, 0.0502, 0.0833, 0.1229, 0.1691, 0.2256, 0.2924, 0.3651, 0.4520,
+                                     0.5452, 0.6326, 0.7163, 0.7967, 0.8529, 0.9061, 0.9462, 0.9758, 0.9905, 1.0);
+
+/**
+ * A scan line num eixo: x = quanto o pixel está DENTRO da linha mais próxima (0 = na borda,
+ * 1 = feather inteiro para dentro). Devolve (cor, alfa): o plugin escurece a cor mais devagar do
+ * que devolve o alfa — as duas curvas foram tiradas dos renders (tools/holomatrix/benchmark).
+ */
+float2 scanNoEixo(float coordPx) {
+    float d = scanDistance, t = scanThickness;
+    if (d <= 0.0) return float2(1.0);
+    float yu = coordPx / unidade();
+    float meio = 0.5 * min(t, d);                                 // medido: o centro fica em min(t, d)/2
+    float i = floor((yu - meio) / d + 0.5);
+    float e = 0.5 * t - abs(yu - (i * d + meio));
+    // O feather vai da borda PARA DENTRO, e tem ~1 pixel a mais do que o valor (medido com 3, 8, 24 e 48).
+    float x = clamp(e / (scanFeather + 1.07 * (acLayerSize.x / max(screen.zw.x, 1.0)) / unidade()), 0.0, 1.0) * 20.0;
+    int n = int(min(floor(x), 19.0));
+    float f = x - float(n);
+    return float2(mix(PERFIL_D[n], PERFIL_D[n + 1], f), mix(PERFIL_A[n], PERFIL_A[n + 1], f));
+}
+
+/** Quanto do quadro as scan lines deixam passar no alfa (a média de um período). */
+float coberturaDaScan() {
+    float soma = 0.0;
+    float periodo = max(scanDistance, 1e-3) * unidade();
+    for (int n = 0; n < 16; n++) soma += scanNoEixo((float(n) + 0.5) / 16.0 * periodo).y;
+    return soma / 16.0;
+}
+
+/**
+ * A base com o glow secundário, o fantasma e as scan lines num ponto. Medido: o fantasma é SOMADO
+ * sem o glow secundário, e as scan lines valem para os dois; a separação de cor vem depois.
+ */
+float4 comScan(float2 px) {
+    half4 c = lerBase(px);
+    half4 f = fantasma(px);
+    if (scanLines <= 0.5) {
+        // Glow secundário sem scan lines (medido): c·(1 + 2·borrão(c)), canal por canal.
+        if (secondaryGlow > 0.5) c.rgb = min(c.rgb * (1.0 + 2.0 * half4(0.0).rgb), c.a);
+        return min(c + f, 1.0);
+    }
+    float2 m = scanDirection == 0 ? scanNoEixo(px.y) : scanDirection == 1 ? scanNoEixo(px.x) : min(scanNoEixo(px.y), scanNoEixo(px.x));
+    if (secondaryGlow > 0.5) {
+        // Com o glow secundário as linhas não chegam ao preto: sobra ~30% da imagem no vão e a
+        // linha fica 1,3–1,6× mais clara. Medido linha a linha em dois desenhos: o padrão (cobre
+        // 75% do quadro: 1,6·m + 0,31) e linhas separadas (37%: 1,3·m + 0,3 + 0,76·m·cor).
+        float t = clamp((coberturaDaScan() - 0.37) / 0.38, 0.0, 1.0);
+        c = float4(c.rgb * ((1.3 + 0.3 * t) * m.x + 0.3 + 0.76 * (1.0 - t) * m.x * c.rgb), c.a * (0.68 * m.y + 0.28));
+    } else {
+        c = float4(c.rgb * m.x, c.a * m.y);
+    }
+    // O fantasma soma na cor; no alfa ele só completa o que faltava (a camada opaca continua opaca).
+    float semLinhas = max(lerBase(px).a, 1e-4);
+    // (A cor pode passar do alfa aqui: o limiar do glow olha para ela antes do corte da saída.)
+    return float4(min(c.rgb + f.rgb * m.x, 1.0), c.a * min(semLinhas + f.a, 1.0) / semLinhas);
+}
+
+float4 passeMistura(float2 uv) {
+    float2 res = quadro();
+    float2 px = uv * res;
+    half4 c;
+    float ini, k;
+    if ((colorSeparation > 0.5) && evento(sepDuration, sepVariation, sepChance, 21.0, ini, k)) {
+        // Vermelho lê à direita, azul à esquerda; o alfa é a UNIÃO dos três (1 − Π(1 − a), medido).
+        float2 d = float2(sepAmount * unidade() * dano(), 0.0);
+        half4 r = comScan(px + d), g = comScan(px), b = comScan(px - d);
+        c = float4(r.r, g.g, b.b, 1.0 - (1.0 - r.a) * (1.0 - g.a) * (1.0 - b.a));
+    } else {
+        c = comScan(px);
+    }
+    return c;
+}
+
+// ------------------------------------------------------------------ glow
+/** σ do glow em pixels do quadro cheio (medido em 360 linhas: 1,1 + 0,28·raio, nunca menos de 2,06). */
+float sigmaDoGlow() { return quadro().y / 360.0 * max(2.06, 1.1 + 0.28 * glowRadius * effectScale / 100.0); }
+float sigmaDoSegundo() { return quadro().y / 360.0 * max(0.8, 0.41 * secondaryGlowRadius * effectScale / 100.0); }
+/** Com raio pequeno o glow é quase a própria imagem: só 0,236·raio dela vai para o borrão (medido com 1, 2 e 5). */
+float parteBorrada() { return min(0.236 * glowRadius * effectScale / 100.0, 1.0); }
+
+/** Só o que passa do limiar, canal por canal. O alfa vai inteiro: o borrão dele enche o vão das scan lines. */
+float4 limiar(half4 c) { return float4(c.rgb * step(glowThreshold / 100.0, c.rgb - 1e-4), c.a); }
+
+/** Gaussiano de um eixo neste buffer (meia resolução). `fonte`: 0 = base, 1 = sh, 2 = lim, 3 = gh. */
+float4 borrar(int fonte, float2 eixo, float sigmaCheio) {
+    float2 uv = AcScreenNorm(amCoord);
+    float sigma = max(sigmaCheio * acPreviewSize.y / quadro().y, 0.5);
+    float passo = max(1.0, ceil(3.0 * sigma / 20.0));
+    half4 soma = float4(0.0);
+    float pesos = 0.0;
+    for (int n = -20; n <= 20; n++) {
+        float d = float(n) * passo;
+        if (abs(d) > 3.0 * sigma + 0.5) continue;
+        float w = exp(-0.5 * d * d / (sigma * sigma));
+        float2 q = uv + eixo * d * (float2(1.0) / max(acLayerSize, float2(1.0)));
+        half4 v = float4(0.0);
+        if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
+            if (fonte == 0) v = base.eval((q) * screen.zw + screen.xy);
+            else if (fonte == 1) v = half4(0.0);
+            else if (fonte == 2) v = half4(0.0);
+            else v = half4(0.0);
+        }
+        soma += w * v;
+        pesos += w;
+    }
+    return soma / max(pesos, 1e-6);
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+     return (secondaryGlow > 0.5) ? borrar(0, float2(1.0, 0.0), sigmaDoSegundo()) : float4(0.0); return half4(0.0); 
+}

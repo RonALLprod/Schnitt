@@ -1,0 +1,340 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+uniform shader bumpmap_a;
+uniform float2 bumpmap_aSize;
+uniform shader bumpmap_b;
+uniform float2 bumpmap_bSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float imgNo;
+uniform float texNo;
+uniform float4 texColor;
+uniform float mirror;
+uniform float texScale;
+uniform float texStretch;
+uniform float texAngle;
+uniform float texCrop;
+uniform float texTwirl;
+uniform float2 texOffset;
+uniform float shadingType;
+uniform float lightIntensity;
+uniform float shine;
+uniform float spec;
+uniform float ambient;
+uniform float4 lightColor;
+uniform float4 shineColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float height;
+uniform float smoothing;
+uniform float mask;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        float lighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, lightDepth*2.0) / 1000.0;
+            half3 l = normalize(lightPos-p);
+            return dot(n,l);
+        }
+
+        float directionalLighting(half3 p, half3 n) {
+            half3 lightPos = float3(lightDir.x/2.0, -lightDir.y/2.0, lightDepth*2.0) / 1000.0;
+            half3 l = normalize(lightPos);
+            return dot(n,l);
+        }
+
+        float4 applyShading(half4 texColor, half3 p, half3 n, float d ) {
+            half4 result = float4(0.);
+            float a = smoothstep(30.0,9.,d);
+            a *= smoothstep(0.3,0.2,n.z);
+            if( shadingType == 0 ) {                // Flat
+                result = texColor * a;
+            } else if( shadingType == 1 ) {         // Point Light
+                float l = lighting(p,n);
+                half3 tc = texColor.rgb;
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = abs(pow(l,spec));
+                surface = mix(surface*(1.-shine*0.1),shineColor.rgb,shine*s);
+                result = float4(surface, texColor.a);// * a;
+            } else if( shadingType == 2 ) {         // Directonal Light
+                float l = directionalLighting(p,n);
+                half3 tc = texColor.rgb;
+                half3 surface = tc * ambient + tc * lightColor.rgb * l * (1.-ambient);
+                surface *= lightIntensity;
+                float s = abs(pow(l,spec));
+                surface = mix(surface*(1.-shine*0.1),shineColor.rgb,shine*s);
+                result = float4(surface, texColor.a);// * a;
+            } else if( shadingType == 3 ) {         // Depth Map
+                result = float4( (n/2.)+0.5, 1. ) * a;
+            } else if( shadingType == 4 ) {         // Normal Map
+                result = float4( (n/2.)+0.5, 1. ) * a;
+            } else if( shadingType == 5 ) {         // Normal * Depth
+                result = float4( (n/2.)+0.5, 1. ) * a;
+            }
+
+            return result;
+        }
+
+        float2 mapTexture( float2 texCoord, float rate ) {
+            float texRad = texAngle * 0.0174533;
+            float texCos = cos(texRad);
+            float texSin = sin(texRad);
+            float2x2 texRot = float2x2( texCos, -texSin, texSin, texCos );
+
+            float texTwirl = 0.0;
+            //float texCrop = 1.0;
+
+            float texTwirlRad = texTwirl * 0.0174533;
+            float texTwirlCos = cos(texTwirlRad);
+            float texTwirlSin = sin(texTwirlRad);
+            float2x2 texTwirlRot = float2x2( texTwirlCos, -texTwirlSin, texTwirlSin, texTwirlCos );
+
+            float2 texScaleVec = float2(texScale,texScale);
+
+            if( texStretch > 0.0 ) {
+                texScaleVec.x *= 1.0 + texStretch;
+            } else if( texStretch < 0.0 ) {
+                texScaleVec.y *= 1.0 - texStretch;
+            }
+
+            texCoord -= texOffset * float2(1.0,-1.0) / 1000.0;
+            texCoord -= 0.5;
+            texCoord.x *= rate;
+            texCoord *= texRot;
+            texCoord.x /= rate;
+            texCoord /= texScaleVec;
+            texCoord += 0.5;
+            //if (mirror > 0.5) {
+            //    texCoord = 1.0 - texCoord;
+            //}
+
+            texCoord -= 0.5;
+            texCoord = texCoord * (1.-5./acScreenSize);
+            //texCoord *= texCrop;
+            texCoord *= texTwirlRot;
+            texCoord += 0.5;
+            return texCoord;
+        }
+
+        half4 main(float2 coord) {
+
+            float2 st = AcScreenNorm(coord);
+            float2 fragSize;
+            float curHeight = 0.0;
+            float left = 0.0;
+            float right = 0.0;
+            float top = 0.0;
+            float bottom = 0.0;
+            float2 gradient = float2(0,0);
+
+            if(imgNo == 0) {
+                //st calc----------------------------------------------------
+                st = mapTexture(st, acScreenSize.x / acScreenSize.y);
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                st = mod(st, 1.);
+                st = (float3(st.xy, 1.0) * acLayerToScreen).xy;
+                st -= acLayerCenterNorm;
+                st *= texCrop;
+                st += acLayerCenterNorm;
+                //----------------------------------------------------st calc
+                fragSize = float2(1.)/acLayerSize * smoothing;
+                curHeight = length(image.eval((st) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                left = length(image.eval((float2(st.x - fragSize.x, st.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                right = length(image.eval((float2(st.x + fragSize.x, st.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                top = length(image.eval((float2(st.x, st.y + fragSize.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                bottom = length(image.eval((float2(st.x, st.y - fragSize.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+            } else if(imgNo == 1) {
+                //st calc----------------------------------------------------
+                st = mapTexture(st, acScreenSize.x / acScreenSize.y);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                st = mod(st, 1.);
+                st -= acLayerCenterNorm;
+                st *= texCrop;
+                st += acLayerCenterNorm;
+                //----------------------------------------------------st calc
+                fragSize = float2(1.)/screen.zw * smoothing;
+                curHeight = length(backdrop.eval((st) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                left = length(backdrop.eval((float2(st.x - fragSize.x, st.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                right = length(backdrop.eval((float2(st.x + fragSize.x, st.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                top = length(backdrop.eval((float2(st.x, st.y + fragSize.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+                bottom = length(backdrop.eval((float2(st.x, st.y - fragSize.y)) * screen.zw + screen.xy).xyz*luminanceWeighting);
+            } else if(imgNo == 2) {//canvas - bumpmap_b.g
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_bSize.x);
+                st.y *= (acLayerSize.y / bumpmap_bSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_bSize * smoothing;
+                curHeight = bumpmap_b.eval((st) * bumpmap_bSize).g;
+                left = bumpmap_b.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_bSize).g;
+                right = bumpmap_b.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_bSize).g;
+                top = bumpmap_b.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_bSize).g;
+                bottom = bumpmap_b.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_bSize).g;
+            } else if(imgNo == 3) {//bumpmap_b - bumpmap_b.r
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_bSize.x);
+                st.y *= (acLayerSize.y / bumpmap_bSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_bSize * smoothing;
+                curHeight = bumpmap_b.eval((st) * bumpmap_bSize).r;
+                left = bumpmap_b.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_bSize).r;
+                right = bumpmap_b.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_bSize).r;
+                top = bumpmap_b.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_bSize).r;
+                bottom = bumpmap_b.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_bSize).r;
+            } else if(imgNo == 4) {//mud - bumpmap_a.b
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_aSize.x);
+                st.y *= (acLayerSize.y / bumpmap_aSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_aSize * smoothing;
+                curHeight = bumpmap_a.eval((st) * bumpmap_aSize).b;
+                left = bumpmap_a.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_aSize).b;
+                right = bumpmap_a.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_aSize).b;
+                top = bumpmap_a.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_aSize).b;
+                bottom = bumpmap_a.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_aSize).b;
+            } else if(imgNo == 5) { //parchment - bumpmap_a.g
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_aSize.x);
+                st.y *= (acLayerSize.y / bumpmap_aSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_aSize * smoothing;
+                curHeight = bumpmap_a.eval((st) * bumpmap_aSize).g;
+                left = bumpmap_a.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_aSize).g;
+                right = bumpmap_a.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_aSize).g;
+                top = bumpmap_a.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_aSize).g;
+                bottom = bumpmap_a.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_aSize).g;
+            } else if(imgNo == 6) {//wood - bumpmap_a.r
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_aSize.x);
+                st.y *= (acLayerSize.y / bumpmap_aSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_aSize * smoothing;
+                curHeight = bumpmap_a.eval((st) * bumpmap_aSize).r;
+                left = bumpmap_a.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_aSize).r;
+                right = bumpmap_a.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_aSize).r;
+                top = bumpmap_a.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_aSize).r;
+                bottom = bumpmap_a.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_aSize).r;
+            }
+            else if(imgNo == 7) { // weave - bumpmap_b.b
+                st = (float3(st.xy, 1.0) * acScreenToLayer).xy;
+                st.x *= (acLayerSize.x / bumpmap_bSize.x);
+                st.y *= (acLayerSize.y / bumpmap_bSize.y);
+                st = mapTexture(st, 1.0);
+                if (mirror > 0.5) {
+                    st = abs(mod(st,2.0)-1.0);
+                } else {
+                    st = mod(st, 1.);
+                }
+                fragSize = float2(1.)/bumpmap_bSize * smoothing;
+                curHeight = bumpmap_b.eval((st) * bumpmap_bSize).b;
+                left = bumpmap_b.eval((float2(st.x - fragSize.x, st.y)) * bumpmap_bSize).b;
+                right = bumpmap_b.eval((float2(st.x + fragSize.x, st.y)) * bumpmap_bSize).b;
+                top = bumpmap_b.eval((float2(st.x, st.y + fragSize.y)) * bumpmap_bSize).b;
+                bottom = bumpmap_b.eval((float2(st.x, st.y - fragSize.y)) * bumpmap_bSize).b;
+            }
+            gradient = normalize(float2((right - left) / (2.*fragSize.x), (top - bottom) / (2.*fragSize.y)));
+
+            float adjHeight = height / 10.0;
+            curHeight *= adjHeight;
+            left *= adjHeight;
+            right *= adjHeight;
+            top *= adjHeight;
+            bottom *= adjHeight;
+
+            float3 va = normalize(float3(fragSize.x*2.0,0.0,right-left));
+            float3 vb = normalize(float3(0.0,fragSize.y*2.0,top-bottom));
+            half3 n = normalize(cross(va,vb));
+
+            half4 baseColor;
+            if(texNo == 0) {
+                baseColor = backdrop.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            } else if(texNo == 1) {
+                baseColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            } else {
+                baseColor = texColor;
+            }
+
+            baseColor = applyShading(baseColor,float3(AcScreenNorm(coord).x - 0.5, AcScreenNorm(coord).y - 0.5, curHeight), n, 1.0);
+            float alpha = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+            half4 result = baseColor*alpha;
+            if (acShowGuides > 0.5)
+            {
+                float2 ld = AcScreenNorm(coord) - (acLayerCenterNorm+float2(lightDir.x/2.0, -lightDir.y/2.0)/1000.0);
+                ld.x *= acScreenSize.x / acScreenSize.y;
+                half4 lightColor= float4(0.,0.,0.,1.);
+                float lightSize = 0.02;
+                float lightIntensity = 0.5;
+                result = mix(result,lightColor,lightIntensity * smoothstep(0., .05, max(0.,lightSize-length(ld))*(1.0/lightSize)));
+                lightColor= float4(1.,1.,1.,1.);
+                lightSize = 0.01;
+                lightIntensity = 1.0;
+                result = mix(result,lightColor,lightIntensity * smoothstep(0., .05, max(0.,lightSize-length(ld))*(1.0/lightSize)));
+            }
+            return result;
+
+        }
+
+    

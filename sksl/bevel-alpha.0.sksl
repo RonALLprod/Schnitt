@@ -1,0 +1,93 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float edgeThickness;
+uniform float lightAngle;
+uniform float4 lightColor;
+uniform float lightIntensity;
+
+
+const float PI = 3.14159265;
+
+// Converte da fase (x·aspect, y) de volta para UV (x, y).
+float2 paraUv(float2 v) { return float2(v.x / max((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1e-4), v.y); }
+
+/**
+ * Coroa de 8 amostras ao redor de `ph` no raio `raio` (em unidades de fase,
+ * onde 1 = altura da imagem). Devolve (rampa, normal.x, normal.y):
+ *   rampa  — 1 no interior plano, ~0 exatamente na borda, 0 fora
+ *   normal — direção "para fora" da superfície do chanfro (normalizada)
+ */
+float3 bordaEm(float2 ph, float raio) {
+    float media = image.eval((paraUv(ph)) * screen.zw + screen.xy).a * 0.2;
+    float2 soma = float2(0.0);
+    for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.78539816; // PI/4
+        float2 dir = float2(cos(ang), sin(ang));
+        float a = image.eval((paraUv(ph + dir * raio)) * screen.zw + screen.xy).a;
+        media += a * 0.1;
+        soma -= dir * a;
+    }
+    float comp = length(soma);
+    return float3(media, comp > 1e-5 ? soma / comp : float2(0.0));
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    if (original.a <= 0.0) { return original; return half4(0.0); }
+
+    float2 ph = float2(AcScreenNorm(coord).x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), AcScreenNorm(coord).y);
+
+    // edgeThickness em pixels → raio em unidades de fase (1 = altura)
+    float raio = max(edgeThickness, 0.5) * (float2(1.0) / max(acLayerSize, float2(1.0))).y;
+
+    half3 borda = bordaEm(ph, raio);
+    float rampa  = clamp(borda.x, 0.0, 1.0);
+    float2  normal = borda.yz;
+
+    // Inclinação triangular: 0 no platô e na borda dura, máximo na meia-borda.
+    float inclinacao = (1.0 - abs(rampa * 2.0 - 1.0)) * lightIntensity;
+
+    float ang = lightAngle * PI / 180.0;
+    float2 luz = float2(cos(ang), -sin(ang));
+    float voltado = dot(normal, luz);
+
+    float claro  = clamp(max( voltado, 0.0) * inclinacao, 0.0, 1.0);
+    float escuro = clamp(max(-voltado, 0.0) * inclinacao, 0.0, 1.0);
+
+    half3 cor = original.rgb;
+    cor = mix(cor, lightColor.rgb, claro);
+    cor = mix(cor, float3(0.0),      escuro);
+
+    return float4(cor, original.a);
+}
+
+    

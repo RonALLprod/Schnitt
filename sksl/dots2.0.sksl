@@ -1,0 +1,187 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scale;
+uniform float phase;
+uniform float radius;
+uniform float feather;
+uniform float4 color;
+uniform float4 color2;
+uniform float density;
+uniform float2 position;
+uniform float fill;
+uniform float alpha;
+uniform float blendMode;
+uniform float seed;
+uniform float slack;
+
+
+        //float rand(float2 co)
+        //{
+        //    float a = 719.310;
+        //    float b = 178.233;
+        //    float c = 33758.5453;
+        //    float dt= dot(co.xy ,float2(a,b));
+        //    float sn= mod(dt,3.14);
+        //    return fract(sin(sn) * c);
+        //}
+        //
+        //float rand_alt(float2 co)
+        //{
+        //    float a = 317.541;
+        //    float b = 142.123;
+        //    float c = 31758.5362;
+        //    float dt= dot(co.xy ,float2(a,b));
+        //    float sn= mod(dt,3.14);
+        //    return fract(sin(sn) * c);
+        //}
+        //
+        //float2 rand2v(float2 co) {
+        //    return float2(rand(co),rand_alt(co));
+        //}
+
+
+        float random (float2 st) {
+            return fract(sin(dot(st.xy,
+                                 float2(12.9898,78.233)))*
+                43758.5453123);
+        }
+
+        // Based on Morgan McGuire @morgan3d
+        // https://www.shadertoy.com/view/4dS3Wd
+        float noise (float2 st) {
+            float2 i = floor(st);
+            float2 f = fract(st);
+
+            // Four corners 2D of a tile
+            float a = random(i);
+            float b = random(i + float2(1.0, 0.0));
+            float c = random(i + float2(0.0, 1.0));
+            float d = random(i + float2(1.0, 1.0));
+
+            float2 u = f * f * (3.0 - 2.0 * f);
+
+            return mix(a, b, u.x) +
+                    (c - a)* u.y * (1.0 - u.x) +
+                    (d - b) * u.x * u.y;
+        }
+
+        float fbm (float2 st, float2 parallax, int octaveCount, float intens) {
+            // Initial values
+            float value = 0.;
+            float amplitude = 0.5;
+            float frequency = 0.;
+            //
+            // Loop of octaves
+            for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < octaveCount)) break; 
+                value += amplitude * noise(st);
+                st *= 2.0;
+                st += parallax;
+                amplitude *= intens;
+            }
+            return value;
+        }
+
+
+        float2 rand2v(float2 co) {
+            return float2(noise(co),noise(co+float2(613.312,736.019)));
+        }
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+            float2 st = AcLayerNorm(coord).st;
+            st.x *= acLayerSize.x/acLayerSize.y;
+            st -= float2(0.5,0.5);
+            st -= (position*float2(1.0,-1.0)/1000.0);
+            st /= (scale*0.07);
+
+            float2 tile = floor(st);
+            float2 tpart = fract(st);
+
+            float maxDist = 100.0;
+            float2 nearestTile = float2(0.0,0.0);
+            float nearest_k = 0.;
+
+            int densitySteps = int(max(1.0,density-10.0));
+            float threshold = min(1.0,density/11.0);
+
+            float actualPhase = phase * 6.28318;
+
+            for( int i=-1; i<=1; i++ ) {
+                for( int j=-1; j<=1; j++ ) {
+                    float2 checkTileOffs = float2(float(i),float(j));
+                    for (int __n1 = 0; __n1 < 256; __n1++) { int k = (0) + (1) * __n1; if (!(k < densitySteps)) break; 
+                        float2 p = rand2v(tile + float2(523.135,621.265)*float(k) + checkTileOffs + float2(123.215,272.055)*seed);
+                        p = 0.5 + (0.5*sin(actualPhase + 6.2831*p)*max(0.00001,slack));
+                        float dist = length(checkTileOffs + p - tpart);
+                        float2 tileId = checkTileOffs + tile;
+                        float flk = float(k);
+                        float ck = random(tileId + float2(flk,-flk) + float2(541.117,163.713)*(seed+0.1));
+                        if( dist < maxDist && ck<=threshold ) {
+                            maxDist = dist;
+                            nearest_k = float(k);
+                            nearestTile = tileId;
+                        }
+                    }
+                }
+            }
+
+            float colorPct =  random(nearestTile + float2(nearest_k,-nearest_k) + float2(721.117,433.215)*seed);
+
+            float intensity = smoothstep(1.0-radius,1.0-(radius*(1.0-feather)),1.-maxDist);
+
+            //intensity *= random(nearestTile + float2(nearest_k,-nearest_k) + float2(541.117,163.713)*seed) > threshold ? 0.0 : 1.0;
+
+            half4 over = texColor * fill;
+            half4 rcolor = mix(color,color2,colorPct)*intensity*texColor.a;
+
+            half4 result;
+            if( blendMode==1 ) {
+                result = float4((texColor.rgb/texColor.a)*(rcolor.rgb/rcolor.a),1.0) * rcolor.a * texColor.a;
+                result = clamp(result,0.0,1.0);
+                result = result+(over*(1.0-result.a));
+                result = clamp(result,0.0,1.0);
+            } else if( blendMode==2 ) {
+                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-(rcolor.rgb/rcolor.a))),1.0) * rcolor.a * texColor.a;
+                result = clamp(result,0.0,1.0);
+                result = result+(over*(1.0-result.a));
+                result = clamp(result,0.0,1.0);
+            } else {
+                result = rcolor+(over*(1.0-rcolor.a));
+            }
+            return mix(over,result,alpha);
+
+
+            //return result+(over*(1.0-result.a));
+        }
+
+    

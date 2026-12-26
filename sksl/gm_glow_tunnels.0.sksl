@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float speed;
+uniform float twist;
+uniform float depth;
+uniform float rings;
+uniform float thickness;
+uniform float4 color1;
+uniform float4 color2;
+uniform float glowIntensity;
+uniform float scale;
+uniform float2 position;
+uniform float alpha;
+uniform float blendMode;
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 texColor = image.eval((uv) * screen.zw + screen.xy);
+float baseAlpha = texColor.a;
+float2 st = (uv - 0.5) - float2(position.x, -position.y) * 0.5;
+st.x *= acScreenSize.x / max(acScreenSize.y, 1.0);
+st /= max(scale, 0.001);
+float rad = length(st);
+float angle = atan(st.y, st.x);
+float r = max(rad, 0.001);
+float u = depth / r + amTime * speed;
+float v = angle / 3.14159265359 + r * twist;
+float ringDist = abs(fract(u * rings) - 0.5);
+float line = smoothstep(thickness, thickness * 0.5, ringDist);
+float wave = sin(v * 3.14159265359 * 4.0 + amTime) * 0.1;
+float distortedRingDist = abs(fract(u * rings + wave) - 0.5);
+float glow = exp(-distortedRingDist * 10.0) * glowIntensity;
+float colorMix = sin(u * 2.0) * 0.5 + 0.5;
+half3 ringColor = mix(color1.rgb, color2.rgb, colorMix);
+half3 finalColor = ringColor * (line + glow);
+float centerFade = smoothstep(0.0, 0.2, r);
+finalColor *= centerFade;
+half4 result;
+half3 tcSafe = texColor.rgb / max(texColor.a, 0.001);
+if (blendMode == 0) {
+result = float4(finalColor, 1.0);
+} else if (blendMode == 2) {
+result = float4(1.0 - (1.0 - tcSafe) * (1.0 - finalColor), 1.0);
+} else {
+result = float4(tcSafe + finalColor, 1.0);
+}
+result = clamp(result, 0.0, 1.0);
+result *= baseAlpha;
+half4 outputColor = mix(texColor, result, alpha);
+return outputColor;
+}

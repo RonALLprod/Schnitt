@@ -1,0 +1,118 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float offset;
+uniform float radius;
+uniform float origin;
+uniform float curlFrom;
+uniform float curlDirection;
+uniform float stretch;
+uniform float circleAlpha;
+uniform float4 circleColor;
+
+
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+        half4 main(float2 coord) {
+            //float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord);
+            //st.x *= acLayerSize.x/acLayerSize.y;
+
+            float2 adjCenter;// = center/1000.;
+            if( curlDirection==0 ) {
+                adjCenter = float2(offset,-radius);
+            } else {
+                adjCenter = float2(offset,1.+radius);
+            }
+            adjCenter.y = 1.-adjCenter.y;
+
+            float2 dd = st-adjCenter;
+            dd.x *= acLayerSize.x/acLayerSize.y;
+
+            float circ = 2. * 3.1415926536 * radius / (acLayerSize.x/acLayerSize.y) * stretch;
+            float a = 0.5 - (atan(dd.x,dd.y) / (2. * 3.1415926536));
+            float r = length(dd);
+
+            //bool top = (origin==0 || origin==1);
+            //bool right = (origin==1 || origin==3);
+            bool top = (curlDirection==1); // (center.y>=500.);
+            bool right = (curlFrom==0);
+
+            float cline = smoothstep(1.0-(2./acLayerSize.y),1.0,1.-abs(radius-length(dd)));
+
+            if( top ) {
+                float topY = adjCenter.y + radius;
+                a = mod(a - 0.500,1.);
+                float arcDist = a*circ;
+                if( right ) {
+                    float2 v = float2(adjCenter.x-(arcDist),topY+(r-radius));
+
+                    if( st.x < adjCenter.x || st.y < topY ) {
+                        st = v;
+                    }
+                } else {
+                    float2 v = float2((circ-arcDist+adjCenter.x),topY+(r-radius));
+
+                    if( st.x > adjCenter.x || st.y < topY ) {
+                        st = v;
+                    }
+                }
+            } else {
+                float bottomY = adjCenter.y - radius;
+                float arcDist = a*circ;
+                if( right ) {
+                    float2 v = float2(adjCenter.x-(circ-arcDist),bottomY-(r-radius));
+
+                    if( st.x < adjCenter.x || st.y > bottomY ) {
+                        st = v;
+                    }
+                } else {
+                    float2 v = float2(arcDist+adjCenter.x,bottomY-(r-radius));
+
+                    if( st.x > adjCenter.x || st.y > bottomY ) {
+                        st = v;
+                    }
+                }
+            }
+
+            float inside = step(0.,st.x) * step(st.x,1.) * step(0.,st.y) * step(st.y,1.) * step(radius,r);
+
+            float4 result = image.eval((l2s(st)) * screen.zw + screen.xy)*inside;
+            half4 circleColor = float4(0.2,0.6,0.9,1.0);
+            float circleAlpha = acShowGuides?0.5:0.0;
+            return mix(result,circleColor,cline*circleAlpha);
+        }
+
+    

@@ -1,0 +1,115 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float size;
+uniform float octaves;
+uniform float roughness;
+uniform float evolution;
+uniform float speed;
+uniform float contrast;
+uniform float brightness;
+uniform float invertNoise;
+uniform float ridged;
+uniform float4 lowColor;
+uniform float4 highColor;
+
+
+const int MAX_OCTAVES = 8;
+
+// Hash sem textura: barato e igual em qualquer GPU. Uma tabela de permutação
+// daria ruído de qualidade melhor, mas custaria uma textura extra por efeito.
+float hash21(float2 p) {
+    p = fract(p * float2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float valueNoise(float2 p) {
+    float2 cell = floor(p);
+    float2 f = fract(p);
+    // Suavização com curva S: sem ela as células do ruído aparecem como
+    // losangos, porque a interpolação linear tem quina na fronteira.
+    float2 w = f * f * (3.0 - 2.0 * f);
+
+    float a = hash21(cell);
+    float b = hash21(cell + float2(1.0, 0.0));
+    float c = hash21(cell + float2(0.0, 1.0));
+    float d = hash21(cell + float2(1.0, 1.0));
+
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+float fbm(float2 p, int levels, float gain) {
+    float sum = 0.0;
+    float amplitude = 1.0;
+    float norm = 0.0;
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_OCTAVES)) break; 
+        if (i >= levels) break;
+        float n = valueNoise(p);
+        if (ridged > 0.5) {
+            // Dobrar o ruído em torno do meio cria cristas afiadas em vez de
+            // manchas macias. É o que dá cara de fumaça e de fogo.
+            n = 1.0 - abs(n * 2.0 - 1.0);
+        }
+        sum += n * amplitude;
+        norm += amplitude;
+        p *= 2.0;
+        amplitude *= gain;
+    }
+
+    return sum / max(norm, 0.0001);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 p = AcScreenNorm(coord) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0) / max(size, 0.01) * 4.0;
+    p += float2(evolution + amTime * speed, evolution * 0.7);
+
+    float n = fbm(p, amClampI(int(octaves + 0.5), 1, MAX_OCTAVES), roughness);
+
+    if (invertNoise > 0.5) n = 1.0 - n;
+    n = clamp((n - 0.5) * contrast + 0.5 + brightness, 0.0, 1.0);
+
+    half3 tinted = mix(lowColor.rgb, highColor.rgb, n);
+    float alpha = mix(lowColor.a, highColor.a, n);
+
+    // O gerador respeita o alfa da camada: aplicado num sólido ele preenche
+    // tudo, aplicado num texto ele preenche só as letras.
+    return float4(tinted, alpha * original.a);
+}
+
+    

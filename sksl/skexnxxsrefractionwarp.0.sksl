@@ -1,0 +1,111 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float autop;
+uniform float PROGRESS;
+uniform float SPEEED;
+uniform float scale;
+uniform float2 position;
+uniform float intensity;
+uniform float frequency;
+uniform float emboss;
+uniform float steps;
+uniform float angle;
+uniform float delta;
+uniform float gain;
+uniform float reflectionCutOff;
+uniform float reflectionIntensity;
+uniform float speed;
+uniform float speed_x;
+uniform float speed_y;
+uniform float alpha;
+uniform shader xcipher;
+float2 amCoord;
+float4 newLayer( half4 a, half4 b) { return a * (1. - b.a) + b;  }
+float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }
+float2 l2s( float2 v ) { return (float3(v, 1.0) * acLayerToScreen).xy; }
+const float PI = 3.1415926535897932;
+float col(float2 coord,float time)
+{
+float delta_theta = 2.0 * PI / angle;
+float col = 0.0;
+float theta = 0.0;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < int(steps))) break; 
+float2 adjc = coord;
+theta = delta_theta*float(i);
+adjc.x += cos(theta)*time*speed + time * speed_x;
+adjc.y -= sin(theta)*time*speed - time * speed_y;
+col = col + cos( (adjc.x*cos(theta) - adjc.y*sin(theta))*frequency)*intensity;
+}
+return cos(col);
+}
+
+half4 main(float2 coord) {
+float4 amColor = float4(0.0);
+amCoord = coord;
+
+
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 image_size = acLayerSize;
+float2 iResolution = float2(acScreenSize.x, acScreenSize.y);
+float2 iMouse = float2(0.5, 0.5);
+float time = (autop > 0.5) ? PROGRESS + (amTime*SPEEED) : PROGRESS;
+float2 syamjaidtz;
+syamjaidtz = AcScreenNorm(coord).st;
+syamjaidtz /= scale;
+syamjaidtz *= rot2m((-180.0)*0.0174533);
+syamjaidtz += float2((0.0+position.x), (0.0-position.y))*float2(-1.,1.)/500.;
+float2 p = float2(-syamjaidtz.x,syamjaidtz.y);
+float2 c1 = p;
+float2 c2 = p;
+float cc1 = col(c1,time);
+c2.x += iResolution.x/delta;
+float dx = emboss*(cc1-col(c2,time))/delta;
+c2.x = p.x;
+c2.y += iResolution.y/delta;
+float dy = emboss*(cc1-col(c2,time))/delta;
+c1.x += dx*2.;
+c1.y = -(c1.y+dy*2.);
+float alphaa = 1.+dot(dx,dy)*gain;
+float ddx = dx - reflectionCutOff;
+float ddy = dy - reflectionCutOff;
+if (ddx > 0. && ddy > 0.)
+alphaa = pow(alpha, ddx*ddy*(reflectionIntensity*1000.0));
+float4 col = image.eval((c1) * screen.zw + screen.xy)*(alphaa);
+return col;
+half4 factor = mix(texColorX,amColor,1.0);
+return mix(texColor, factor, alpha);
+
+
+
+return amColor;
+}

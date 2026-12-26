@@ -1,0 +1,59 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float angle;
+uniform float bokehBoost;
+uniform float aberration;
+uniform float mix_p;
+uniform shader down;
+float2 amCoord;
+float2 getDir(float deg) {
+float rad = deg * (3.14159265359 / 180.0);
+return float2(cos(rad), sin(rad));
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 aspect = float2(1.0, acScreenSize.x / acScreenSize.y);
+float baseRad = strength * 0.035;
+
+float2 dir = getDir(angle) * aspect * baseRad;
+half4 acc = float4(0.0);
+for (int i = -7; i <= 7; i++) {
+float t = float(i) / 7.0;
+acc += down.eval((AcScreenNorm(coord) + dir * t) * screen.zw + screen.xy);
+}
+return acc / 15.0;
+
+
+}
