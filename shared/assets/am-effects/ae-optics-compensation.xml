@@ -34,7 +34,7 @@
 
     <params>
         <texture id="inputImg" src="content" />
-        <slider id="fov" label="Field Of View (FOV)" default="0.0" min="0.0" max="179.0" step="0.1" snap="0.0" />
+        <slider id="fov" label="Field Of View (FOV)" default="90.0" min="0.0" max="179.0" step="0.1" snap="0.0" />
         <switch id="reverse" label="Reverse Lens Distortion" default="false" />
         <selector id="fovOrientation" label="FOV Orientation" default="0" options="Horizontal|Vertical|Diagonal" />
         <point id="viewCenter" label="View Center" defaultX="0.5" defaultY="0.5" />
