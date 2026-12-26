@@ -3,6 +3,21 @@ package app.absentmotion.editor
 import app.absentmotion.model.*
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+private fun Double.toVideoActionLong(fallback: Long = 0L): Long = when {
+    isNaN() -> fallback
+    this >= Long.MAX_VALUE.toDouble() -> Long.MAX_VALUE
+    this <= Long.MIN_VALUE.toDouble() -> Long.MIN_VALUE
+    else -> roundToLong()
+}
+
+private fun Int.plusVideoAction(delta: Long): Int =
+    (toLong() + delta).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
+private fun Int.minusVideoAction(delta: Long): Int =
+    (toLong() - delta).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
 
 fun EditorState.addVideo(media: MediaDeclaration) {
     val layer = scene.videoLayer(media, frame) ?: return
@@ -35,31 +50,47 @@ fun EditorState.retimeVideo(start: Boolean) {
     val layer = selected ?: return
     var newStart = if (start) timeMs else layer.startTime
     var newEnd = if (start) layer.endTime else scene.frameEnd(frame)
+    if (newEnd.toLong() <= newStart.toLong()) return
     if (layer.node.child("speedMap")?.isKeyframed != true) {
+        val sourceLength = (layer.endTime.toLong() - layer.startTime.toLong()).coerceAtLeast(0L)
         val timing = VideoTiming(layer)
-        val span = timing.mediaMs((layer.endTime - layer.startTime).toDouble()) - timing.mediaMs(0.0)
-        val longest = (span / SLOWEST_SPEED).toInt()
-        val shortest = ceil(span / FASTEST_SPEED).toInt()
-        if (newEnd - newStart > longest) { if (start) newStart = newEnd - longest else newEnd = newStart + longest }
-        if (newEnd - newStart < shortest) { if (start) newStart = newEnd - shortest else newEnd = newStart + shortest }
+        val span = timing.mediaMs(sourceLength.toDouble()) - timing.mediaMs(0.0)
+        if (!span.isFinite() || span <= 0.0) return
+        val longest = (span / SLOWEST_SPEED).toVideoActionLong(Long.MAX_VALUE).coerceAtLeast(1L)
+        val shortest = ceil(span / FASTEST_SPEED).toVideoActionLong(1L).coerceAtLeast(1L)
+        val duration = newEnd.toLong() - newStart.toLong()
+        if (duration > longest) {
+            if (start) newStart = newEnd.minusVideoAction(longest) else newEnd = newStart.plusVideoAction(longest)
+        }
+        if (newEnd.toLong() - newStart.toLong() < shortest) {
+            if (start) newStart = newEnd.minusVideoAction(shortest) else newEnd = newStart.plusVideoAction(shortest)
+        }
     }
-    val duration = newEnd - newStart
-    if (duration < 1 || !scene.showsAnyFrame(newStart, newEnd)) return
+    if (newEnd.toLong() <= newStart.toLong() || !scene.showsAnyFrame(newStart, newEnd)) return
     edit { it.update(layer.id) { current -> current.retimedVideo(newStart, newEnd) } }
 }
 
 fun EditorState.stretchEndToPlayhead() {
     val layer = selected ?: return
-    if (layer.endTime <= layer.startTime) return
+    val oldLength = layer.endTime.toLong() - layer.startTime.toLong()
+    if (oldLength <= 0L) return
     var end = scene.frameEnd(frame)
     if (if (sampleMs < layer.endTime) end >= layer.endTime else end <= layer.endTime) return
     if (!layer.remapped && layer.node.child("speedMap")?.isKeyframed != true) {
         val timing = VideoTiming(layer)
-        val span = timing.mediaMs((layer.endTime - layer.startTime).toDouble()) - timing.mediaMs(0.0)
-        end = layer.startTime + (end - layer.startTime).coerceIn(kotlin.math.ceil(span / FASTEST_SPEED).toInt(), (span / SLOWEST_SPEED).toInt())
+        val span = timing.mediaMs(oldLength.toDouble()) - timing.mediaMs(0.0)
+        if (!span.isFinite() || span <= 0.0) return
+        val shortest = ceil(span / FASTEST_SPEED).toVideoActionLong(1L).coerceAtLeast(1L)
+        val longest = (span / SLOWEST_SPEED).toVideoActionLong(Long.MAX_VALUE).coerceAtLeast(shortest)
+        val available = (Int.MAX_VALUE.toLong() - layer.startTime.toLong()).coerceAtLeast(1L)
+        val maxDuration = minOf(longest, available)
+        if (maxDuration < shortest) return
+        val requested = end.toLong() - layer.startTime.toLong()
+        val duration = requested.coerceIn(shortest, maxDuration)
+        end = layer.startTime.plusVideoAction(duration)
         if (end == layer.endTime) return
     }
-    if (!scene.showsAnyFrame(layer.startTime, end)) return
+    if (end.toLong() <= layer.startTime.toLong() || !scene.showsAnyFrame(layer.startTime, end)) return
     edit { it.update(layer.id) { current -> current.timeStretchedTo(end) } }
 }
 
@@ -76,14 +107,18 @@ fun EditorState.setVideoSpeed(value: Float, original: Layer) {
 
 fun EditorState.applySpeedCurve(points: List<CurvePoint>?) {
     val layer = selected ?: return
-    val media = VideoTiming(layer).mediaMs((sampleMs - layer.startTime).toDouble())
+    val localMs = (sampleMs.toLong() - layer.startTime.toLong()).toDouble()
+    val media = VideoTiming(layer).mediaMs(localMs)
     val inside = sampleMs in layer.startTime..layer.endTime
     val changed = layer.withSpeedCurve(points)
     if (!scene.showsAnyFrame(changed.startTime, changed.endTime)) return
     edit { it.update(layer.id) { current -> current.withSpeedCurve(points) } }
     val after = selected ?: return
-    if (inside) frame = scene.frameAt(after.startTime + VideoTiming(after).localMs(media).roundToInt())
-        .coerceIn(scene.frameAt(after.startTime), scene.frameAt(after.endTime))
+    if (inside) {
+        val projectMs = after.startTime.toDouble() + VideoTiming(after).localMs(media)
+        val safeProjectMs = if (projectMs.isFinite()) projectMs.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).toInt() else after.startTime
+        frame = scene.frameAt(safeProjectMs).coerceIn(scene.frameAt(after.startTime), scene.frameAt(after.endTime))
+    }
 }
 
 val EditorState.keyLayer: Layer? get() = selected?.let {
@@ -106,7 +141,7 @@ fun EditorState.freezeFrame(seconds: Float) {
 
 fun EditorState.turnOnRemap() = editSelected { layer ->
     val timing = VideoTiming(layer)
-    val keys = listOf(0.0, (layer.endTime - layer.startTime).toDouble()).mapIndexed { i, local ->
+    val keys = listOf(0.0, (layer.endTime.toLong() - layer.startTime.toLong()).coerceAtLeast(0L).toDouble()).mapIndexed { i, local ->
         XmlNode("kf", mapOf("t" to "$i", "v" to formatNumber((timing.mediaMs(local) / 1000).toFloat())))
     }
     layer.withElement(RemapRef, XmlNode("timeRemap", children = keys))

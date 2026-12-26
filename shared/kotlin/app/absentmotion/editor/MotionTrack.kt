@@ -359,7 +359,7 @@ internal const val SCALE_TOLERANCE = 0.001f
 
 internal fun Scene.withTrack(apply: TrackApply, motion: Map<Int, Sim>): Scene {
     val target = layer(apply.targetId) ?: return this
-    val length = (target.endTime - target.startTime).coerceAtLeast(1)
+    val lengthMs = (target.endTime.toLong() - target.startTime.toLong()).coerceAtLeast(1L)
     val tracked = motion.keys.sorted().filter { frameStart(it) in target.startTime..target.endTime }
     if (tracked.isEmpty()) return this
     val parent = chain(target).getOrNull(1)
@@ -375,7 +375,10 @@ internal fun Scene.withTrack(apply: TrackApply, motion: Map<Int, Sim>): Scene {
     if (placed.isEmpty()) return this
     val frames = placed.map { it.first }
     val local = placed.map { it.second }
-    val times = FloatArray(frames.size) { (frameStart(frames[it]) - target.startTime).toFloat() / length }
+    val times = FloatArray(frames.size) {
+        ((frameStart(frames[it]).toLong() - target.startTime.toLong()).toDouble() / lengthMs.toDouble())
+            .toFloat().coerceIn(0f, 1f)
+    }
     val parts = buildList {
         add(Triple("location", LOCATION_TOLERANCE, local.map { it.part("location") }))
         if (apply.rotateScale) {
@@ -383,7 +386,7 @@ internal fun Scene.withTrack(apply: TrackApply, motion: Map<Int, Sim>): Scene {
             add(Triple("scale", SCALE_TOLERANCE, local.map { it.part("scale") }))
         }
     }
-    val snap = 250f / fps / length
+    val snap = (250.0 / fps.coerceAtLeast(1).toDouble() / lengthMs.toDouble()).toFloat()
     return update(target.id) { layer ->
         parts.fold(layer) { acc, (name, tolerance, values) ->
             val kept = simplifyKeys(times, values, tolerance)

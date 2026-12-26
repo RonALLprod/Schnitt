@@ -282,6 +282,20 @@ class MotionTrackTest {
         assertEquals(gone, gone.withTrack(apply, motion))
     }
 
+    @Test fun trackingOverAFullIntRangeUsesLongNormalizedTimes() {
+        val target = XmlNode("nullobj", linkedMapOf(
+            "id" to "98",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        ), listOf(XmlNode("transform", children = listOf(XmlNode("location", mapOf("value" to "0,0,0"))))))
+        val start = scene(video(), target)
+        val motion = mapOf(0 to Sim(tx = 1.0), 1 to Sim(tx = 2.0))
+        val out = start.withTrack(TrackApply(98, Place(0f, 0f, 0f, 0f, 1f, 1f, 0f), rotateScale = false), motion)
+        val keys = out.layer(98)!!.node.child("transform")!!.child("location")!!.keyframes
+        assertTrue(keys.isNotEmpty())
+        assertTrue(keys.all { it.t.isFinite() && it.t in 0f..1f })
+    }
+
     @Test fun keysOutsideTheTrackedRangeAreKept() {
         val target = Layer(XmlNode("nullobj", linkedMapOf("id" to "3", "startTime" to "0", "endTime" to "2000"))).node
             .withChild("transform", XmlNode("transform", children = listOf(XmlNode("location", children = listOf(

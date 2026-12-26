@@ -181,9 +181,13 @@ fun Scene.bakeMotionSculpt(session: SculptSession): Scene {
     val base = session.baseLocation ?: return this
     val points = session.computePoints()
     if (points.isEmpty()) return this
-    val spanMs = (layer.endTime - layer.startTime).coerceAtLeast(1)
-    val startMs = frameStart(session.startFrame)
-    fun frac(tSec: Float) = (((startMs - layer.startTime) + tSec * 1000f) / spanMs).coerceIn(0f, 1f)
+    val spanMs = (layer.endTime.toLong() - layer.startTime.toLong()).coerceAtLeast(1L).toDouble()
+    val startOffsetMs = frameStart(session.startFrame).toLong() - layer.startTime.toLong()
+    fun frac(tSec: Float): Float {
+        val seconds = if (tSec.isFinite()) tSec.toDouble() else 0.0
+        val ratio = (startOffsetMs.toDouble() + seconds * 1000.0) / spanMs
+        return (if (ratio.isFinite()) ratio else 0.0).coerceIn(0.0, 1.0).toFloat()
+    }
 
     val locElement = layer.element(PropRef.Location) ?: return this
     val fromF = frac(session.partFrom); val toF = frac(session.partTo)
