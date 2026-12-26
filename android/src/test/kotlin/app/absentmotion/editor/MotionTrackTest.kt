@@ -282,6 +282,26 @@ class MotionTrackTest {
         assertEquals(gone, gone.withTrack(apply, motion))
     }
 
+    @Test fun cameraTrackNormalizesFramesAcrossTheFullIntRange() {
+        val camera = Layer(XmlNode("camera", mapOf(
+            "id" to "97",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        val scene = Scene.create("camera", 1080, 1920, 30, 0).let {
+            Scene(it.node.copy(children = it.node.children + camera.node))
+        }
+        val poses = mapOf(
+            0 to CameraPose(0f, 0f, 0f, 0f, 0f, 0f, 50f),
+            1 to CameraPose(1f, 1f, 1f, 1f, 1f, 1f, 50f),
+        )
+        val tracked = scene.withCameraTrack(camera.id, poses)
+        val keys = tracked.layer(camera.id)!!.element(app.absentmotion.model.PropRef.Location)!!.keyframes
+        assertTrue(keys.isNotEmpty())
+        assertTrue(keys.all { it.t.isFinite() && it.t in 0f..1f })
+        assertTrue(keys.any { it.t in 0.49f..0.51f })
+    }
+
     @Test fun trackingOverAFullIntRangeUsesLongNormalizedTimes() {
         val target = XmlNode("nullobj", linkedMapOf(
             "id" to "98",

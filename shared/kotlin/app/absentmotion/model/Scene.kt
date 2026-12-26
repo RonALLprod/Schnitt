@@ -316,6 +316,13 @@ private fun Double.toIntSaturated(fallback: Int): Int =
 
 internal fun frameOfMs(timeMs: Long, fps: Int): Long = ((timeMs + 1L) * fps.coerceAtLeast(1).toLong() + 999L) / 1000L - 1L
 
+/** Normalized project-time position within an inclusive clip; safe across the full Int domain. */
+internal fun clipProgress(startTime: Int, endTime: Int, timeMs: Int): Float {
+    val span = (endTime.toLong() - startTime.toLong()).coerceAtLeast(1L).toDouble()
+    val offset = timeMs.toLong() - startTime.toLong()
+    return (offset.toDouble() / span).coerceIn(0.0, 1.0).toFloat()
+}
+
 internal fun List<Layer>.isMask(index: Int): Boolean = index > 0 && this[index].node["clippingMask"] == "true"
 
 internal fun XmlNode.followsBelow(text: Boolean): Boolean = this["hidden"] != "true" && (this["id"] in FOLLOWS_BELOW ||

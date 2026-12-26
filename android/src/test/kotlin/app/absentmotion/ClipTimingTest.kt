@@ -95,6 +95,12 @@ class ClipTimingTest {
         assertEquals(listOf(s.frameEnd(60) - 5000), s.endShifts(listOf(1), 60, s.frameTime(60)))
     }
 
+    @Test fun normalizedClipProgressUsesLongArithmeticAtBothTimelineLimits() {
+        assertEquals(0f, app.absentmotion.model.clipProgress(Int.MIN_VALUE, Int.MAX_VALUE, Int.MIN_VALUE), 0f)
+        assertEquals(0.5f, app.absentmotion.model.clipProgress(Int.MIN_VALUE, Int.MAX_VALUE, 0), 0.000001f)
+        assertEquals(1f, app.absentmotion.model.clipProgress(Int.MIN_VALUE, Int.MAX_VALUE, Int.MAX_VALUE), 0f)
+    }
+
     @Test fun emptyVideoFrameStampListReturnsAStableFramePair() {
         val layer = Layer(XmlNode("shape", mapOf(
             "id" to "89",

@@ -5,6 +5,7 @@ import app.absentmotion.model.MotionSlot
 import app.absentmotion.model.cutBetween
 import app.absentmotion.model.motion
 import app.absentmotion.model.Scene
+import app.absentmotion.model.clipProgress
 
 /** Marks the clips of the magnetic main track; every other layer is a free overlay. */
 private const val MAIN = "mainTrack"
@@ -20,20 +21,25 @@ internal fun Scene.mainCuts(): List<Pair<Long, Long>> {
     val near = 2000 / fps.coerceAtLeast(1)
     return clips.zipWithNext().filter { (a, b) ->
         val joined = b.motion(MotionSlot.In)?.let { it.transition && it.partner == a.id } == true
-        (joined || kotlin.math.abs(b.startTime - a.endTime - 1) <= near) && cutBetween(a.id, b.id) != null
+        (joined || kotlin.math.abs(b.startTime.toLong() - a.endTime.toLong() - 1L) <= near.toLong()) &&
+            cutBetween(a.id, b.id) != null
     }.map { (a, b) -> a.id to b.id }
 }
 
 /** New start times for clips given as (start, length): in order, back to back from zero. */
-fun magneticStarts(clips: List<Pair<Int, Int>>, overlaps: List<Int> = emptyList()): List<Int> {
-    val starts = IntArray(clips.size)
-    var at = 0
+private fun magneticStartsLong(clips: List<Pair<Int, Long>>, overlaps: List<Long> = emptyList()): List<Long> {
+    val starts = LongArray(clips.size)
+    var at = 0L
     for (i in clips.indices.sortedBy { clips[it].first }) {
-        starts[i] = (at - (overlaps.getOrNull(i) ?: 0)).coerceAtLeast(0)
-        at = starts[i] + clips[i].second
+        starts[i] = (at - (overlaps.getOrNull(i) ?: 0L)).coerceAtLeast(0L)
+        at = starts[i] + clips[i].second.coerceAtLeast(0L)
     }
     return starts.toList()
 }
+
+fun magneticStarts(clips: List<Pair<Int, Int>>, overlaps: List<Int> = emptyList()): List<Int> =
+    magneticStartsLong(clips.map { it.first to it.second.toLong() }, overlaps.map(Int::toLong))
+        .map { it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
 
 /** The scene with no gaps on the main track, or the same scene when there are none. */
 internal fun Scene.packedMainTrack(): Scene {
@@ -42,12 +48,23 @@ internal fun Scene.packedMainTrack(): Scene {
     val order = main.sortedBy { it.startTime }
     val lap = order.zipWithNext().associate { (a, b) ->
         val joined = b.motion(MotionSlot.In)?.let { it.transition && it.partner == a.id } == true
-        b.id to if (joined) (a.endTime - b.startTime + 1).coerceAtLeast(0) else 0
+        b.id to if (joined) (a.endTime.toLong() - b.startTime.toLong() + 1L).coerceAtLeast(0L) else 0L
     }
-    val starts = magneticStarts(main.map { it.startTime to it.endTime - it.startTime + 1 }, main.map { lap[it.id] ?: 0 })
-    return main.zip(starts).fold(this) { out, (layer, start) ->
-        if (start == layer.startTime) out
-        else out.update(layer.id) { it.withTimes(start, start + layer.endTime - layer.startTime) }
+    val lengths = main.map { layer ->
+        layer.startTime to (layer.endTime.toLong() - layer.startTime.toLong() + 1L).coerceAtLeast(0L)
+    }
+    val starts = magneticStartsLong(lengths, main.map { lap[it.id] ?: 0L })
+    return main.zip(starts).fold(this) { out, (layer, startLong) ->
+        // Do not wrap or collapse a clip if the packed track no longer fits in the Int timeline.
+        val length = (layer.endTime.toLong() - layer.startTime.toLong()).coerceAtLeast(0L)
+        val endLong = startLong + length
+        if (startLong !in 0L..Int.MAX_VALUE.toLong() || endLong !in 0L..Int.MAX_VALUE.toLong()) out
+        else {
+            val start = startLong.toInt()
+            val end = endLong.toInt()
+            if (start == layer.startTime && end == layer.endTime) out
+            else out.update(layer.id) { it.withTimes(start, end) }
+        }
     }
 }
 
@@ -67,9 +84,9 @@ internal fun Scene.joinedMainTrack(known: Set<Long>): Scene {
  *  picture layers remain free overlays, while non-overlapping clips share one row. */
 internal fun Scene.enableMainTrack(): Scene {
     if (hasMainTrack) return this
-    var end = -1
+    var end = Long.MIN_VALUE
     val chosen = layers.filter { it.canBeMain }.sortedBy { it.startTime }.filter { layer ->
-        (layer.startTime > end).also { free -> if (free) end = layer.endTime }
+        (layer.startTime.toLong() > end).also { free -> if (free) end = layer.endTime.toLong() }
     }
     return chosen.fold(this) { out, layer ->
         out.update(layer.id) { it.copy(node = it.node.with(MAIN, "true")) }
@@ -85,9 +102,9 @@ internal fun EditorState.toggleMainTrack() {
         edit { s -> s.layers.filter { it.onMainTrack }.fold(s) { out, l -> out.update(l.id) { it.copy(node = it.node.with(MAIN, null)) } } }
         return
     }
-    var end = -1
+    var end = Long.MIN_VALUE
     val chosen = scene.layers.filter { it.canBeMain }.sortedBy { it.startTime }.filter { l ->
-        (l.startTime > end).also { free -> if (free) end = l.endTime }
+        (l.startTime.toLong() > end).also { free -> if (free) end = l.endTime.toLong() }
     }
     if (chosen.isEmpty()) return
     edit { s -> chosen.fold(s) { out, l -> out.update(l.id) { it.copy(node = it.node.with(MAIN, "true")) } }.packedMainTrack() }

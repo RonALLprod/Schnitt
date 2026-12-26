@@ -14,6 +14,7 @@ import app.absentmotion.media.FaceSpot
 import app.absentmotion.media.FrameReader
 import app.absentmotion.model.Layer
 import app.absentmotion.model.Scene
+import app.absentmotion.model.clipProgress
 import app.absentmotion.model.VideoTiming
 import app.absentmotion.model.XmlNode
 import app.absentmotion.model.effectProperty
@@ -157,10 +158,9 @@ internal fun Scene.faceKey(layer: Layer, effect: XmlNode): String = listOf(
 internal fun Scene.facePath(layer: Layer, effect: XmlNode, source: FaceSource): String {
     val frames = layer.faceFrames(this).toList()
     if (frames.isEmpty() || source.samples.isEmpty()) return ""
-    val span = (layer.endTime - layer.startTime).coerceAtLeast(1).toFloat()
     val timing = VideoTiming(layer)
     val smoothing = effect.effectProperty("smoothing")
-    val times = FloatArray(frames.size) { (frameTime(frames[it]) - layer.startTime) / span }
+    val times = FloatArray(frames.size) { clipProgress(layer.startTime, layer.endTime, frameTime(frames[it])) }
     val raw = frames.map { source.at(layer.videoTimeUs(frameStart(it), this, timing)) }
     val sigmas = FloatArray(frames.size) { (smoothing?.valueAt(times[it])?.finiteFloat() ?: DEFAULT_SMOOTHING).coerceIn(0f, 1f) * fps * SMOOTH_SECONDS }
     val smooth = smoothFace(raw, sigmas)

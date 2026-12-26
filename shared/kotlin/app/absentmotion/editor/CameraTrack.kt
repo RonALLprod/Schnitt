@@ -5,6 +5,7 @@ import app.absentmotion.model.Layer
 import app.absentmotion.model.PropRef
 import app.absentmotion.model.Pt
 import app.absentmotion.model.Scene
+import app.absentmotion.model.clipProgress
 import app.absentmotion.model.XmlNode
 import app.absentmotion.model.cameraFov
 import app.absentmotion.model.finiteFloat
@@ -208,9 +209,8 @@ private fun medianResidual(h: Homography, from: List<Pt>, to: List<Pt>): Double 
 internal fun Scene.withCameraTrack(cameraId: Long, poses: Map<Int, CameraPose>): Scene {
     val camera = layer(cameraId) ?: return this
     if (poses.isEmpty()) return this
-    val length = (camera.endTime - camera.startTime).coerceAtLeast(1).toFloat()
     val frames = poses.keys.sorted()
-    val t = FloatArray(frames.size) { ((frameStart(frames[it]) - camera.startTime) / length).coerceIn(0f, 1f) }
+    val t = FloatArray(frames.size) { clipProgress(camera.startTime, camera.endTime, frameStart(frames[it])) }
     fun writeOn(source: Scene, ref: PropRef, values: List<FloatArray>): Scene {
         val keys = values.mapIndexed { i, v -> Keyframe(t[i], formatFloats(v)) }
         return source.update(cameraId) { current ->

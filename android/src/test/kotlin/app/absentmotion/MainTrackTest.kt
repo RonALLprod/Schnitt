@@ -42,4 +42,23 @@ class MainTrackTest {
 
     @Test fun closesGapsKeepingTheOrderOnScreen() =
         assertEquals(listOf(100, 0), magneticStarts(listOf(900 to 50, 200 to 100)))
+
+    @Test fun magneticStartsDoesNotWrapWhenThePackedLengthExceedsIntMax() {
+        assertEquals(
+            listOf(0, Int.MAX_VALUE),
+            magneticStarts(
+                listOf(Int.MIN_VALUE to Int.MAX_VALUE, Int.MAX_VALUE to 100),
+            ),
+        )
+    }
+
+    @Test fun packingKeepsAnUnplaceableLongClipInsteadOfCollapsingItsDuration() {
+        val first = video(10, 0, Int.MAX_VALUE).copy(node = video(10, 0, Int.MAX_VALUE).node.with("mainTrack", "true"))
+        val second = video(11, Int.MAX_VALUE - 999, Int.MAX_VALUE).copy(node = video(11, Int.MAX_VALUE - 999, Int.MAX_VALUE).node.with("mainTrack", "true"))
+        val packed = scene(first, second).packedMainTrack()
+        assertEquals(0, packed.layer(10)!!.startTime)
+        assertEquals(Int.MAX_VALUE, packed.layer(10)!!.endTime)
+        assertEquals(Int.MAX_VALUE - 999, packed.layer(11)!!.startTime)
+        assertEquals(Int.MAX_VALUE, packed.layer(11)!!.endTime)
+    }
 }
