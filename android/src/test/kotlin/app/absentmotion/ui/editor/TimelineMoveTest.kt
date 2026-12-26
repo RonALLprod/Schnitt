@@ -376,7 +376,10 @@ class TimelineMoveTest {
         assertEquals(Int.MAX_VALUE, oneFps.endTimeFor(Int.MAX_VALUE, 1))
         assertTrue(oneFps.firstShownFrame(Int.MAX_VALUE) >= 0)
         assertTrue(oneFps.lastShownFrame(Int.MAX_VALUE) >= 0)
-        assertEquals(4_294_966, oneFps.drawnFrames(Int.MIN_VALUE, Int.MAX_VALUE))
+        val firstVisible = oneFps.firstShownFrame(Int.MIN_VALUE)
+        val lastVisible = oneFps.lastShownFrame(Int.MAX_VALUE)
+        assertEquals(4_294_967, oneFps.drawnFrames(Int.MIN_VALUE, Int.MAX_VALUE))
+        assertEquals(lastVisible.toLong() - firstVisible.toLong() + 1L, oneFps.drawnFrames(Int.MIN_VALUE, Int.MAX_VALUE).toLong())
 
         val fullSpan = Layer(XmlNode("shape", mapOf(
             "id" to "800",
