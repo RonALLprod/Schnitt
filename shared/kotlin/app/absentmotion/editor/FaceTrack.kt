@@ -48,15 +48,23 @@ internal class FaceSource(
     val from: Long, val to: Long, val samples: List<Pair<Long, FaceSpot>>,
 ) {
     fun at(pts: Long): FloatArray {
+        if (samples.isEmpty()) return norm(pick.spot)
         val i = samples.binarySearch { it.first.compareTo(pts) }
         if (i >= 0) return norm(samples[i].second)
         val next = -i - 1
         if (next == 0) return norm(samples.first().second)
-        if (next == samples.size) return norm(samples.last().second)
+        if (next >= samples.size) return norm(samples.last().second)
         val (pa, a) = samples[next - 1]
         val (pb, b) = samples[next]
-        val u = (pts - pa).toFloat() / (pb - pa)
-        return floatArrayOf((a.x + (b.x - a.x) * u) / width, (a.y + (b.y - a.y) * u) / height, (a.size + (b.size - a.size) * u) / height)
+        val span = pb.toDouble() - pa.toDouble()
+        val offset = pts.toDouble() - pa.toDouble()
+        val u = if (span.isFinite() && span > 0.0 && offset.isFinite())
+            (offset / span).coerceIn(0.0, 1.0).toFloat() else 0f
+        return floatArrayOf(
+            (a.x + (b.x - a.x) * u) / width,
+            (a.y + (b.y - a.y) * u) / height,
+            (a.size + (b.size - a.size) * u) / height,
+        )
     }
 
     private fun norm(s: FaceSpot) = floatArrayOf(s.x / width, s.y / height, s.size / height)

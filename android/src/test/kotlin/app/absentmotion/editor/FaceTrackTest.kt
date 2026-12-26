@@ -44,6 +44,24 @@ class FaceTrackTest {
 
     private val Scene.face: XmlNode get() = layer(1)!!.effects[0]
 
+    @Test fun faceInterpolationHandlesFullLongRangeAndEmptySources() {
+        val left = FaceSpot(0f, 100f, 20f)
+        val right = FaceSpot(1920f, 300f, 80f)
+        val source = FaceSource(
+            "v.mp4", 1920, 1080, FacePick(0L, left),
+            Long.MIN_VALUE, Long.MAX_VALUE,
+            listOf(Long.MIN_VALUE to left, Long.MAX_VALUE to right),
+        )
+        val middle = source.at(0L)
+        assertEquals(0.5f, middle[0], 0.00001f)
+        assertEquals(200f / 1080f, middle[1], 0.00001f)
+        assertEquals(50f / 1080f, middle[2], 0.00001f)
+
+        val empty = FaceSource("v.mp4", 1920, 1080, FacePick(0L, left), 0L, 0L, emptyList())
+        assertEquals(left.x / 1920f, empty.at(0L)[0], 0f)
+        assertTrue(empty.at(0L).all { it.isFinite() })
+    }
+
     @Test fun matchingKeepsTheNearestFaceOfASimilarSize() {
         val last = FaceSpot(100f, 100f, 50f)
         assertEquals(120f, matchFace(last, 1, listOf(FaceSpot(300f, 100f, 50f), FaceSpot(120f, 100f, 52f)))!!.x)
