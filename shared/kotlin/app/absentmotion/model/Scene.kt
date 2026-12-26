@@ -314,7 +314,29 @@ private fun Long.toIntSaturated(): Int = coerceIn(Int.MIN_VALUE.toLong(), Int.MA
 private fun Double.toIntSaturated(fallback: Int): Int =
     if (isNaN()) fallback else coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).roundToInt()
 
-internal fun frameOfMs(timeMs: Long, fps: Int): Long = ((timeMs + 1L) * fps.coerceAtLeast(1).toLong() + 999L) / 1000L - 1L
+internal fun frameOfMs(timeMs: Long, fps: Int): Long {
+    if (timeMs == Long.MAX_VALUE) return Long.MAX_VALUE
+    val shifted = timeMs + 1L
+    val rate = fps.coerceAtLeast(1).toLong()
+    val wholeMs = shifted / 1000L
+    val remainderMs = shifted % 1000L
+
+    if (wholeMs > Long.MAX_VALUE / rate) return Long.MAX_VALUE
+    if (wholeMs < Long.MIN_VALUE / rate) return Long.MIN_VALUE
+
+    val wholeFrames = wholeMs * rate
+    val remainderProduct = remainderMs * rate
+    val remainderFrames = if (remainderProduct >= 0L) {
+        (remainderProduct + 999L) / 1000L
+    } else {
+        remainderProduct / 1000L
+    }
+    if (remainderFrames > 0L && wholeFrames > Long.MAX_VALUE - remainderFrames) return Long.MAX_VALUE
+    if (remainderFrames < 0L && wholeFrames < Long.MIN_VALUE - remainderFrames) return Long.MIN_VALUE
+
+    val roundedUp = wholeFrames + remainderFrames
+    return if (roundedUp == Long.MIN_VALUE) Long.MIN_VALUE else roundedUp - 1L
+}
 
 /** Normalized project-time position within an inclusive clip; safe across the full Int domain. */
 internal fun clipProgress(startTime: Int, endTime: Int, timeMs: Int): Float {

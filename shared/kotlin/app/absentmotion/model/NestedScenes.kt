@@ -50,7 +50,7 @@ private class NestedClock(private val layer: Layer, private val hostFps: Int) {
     }
 
     fun at(at: Double, quantize: Boolean): SceneTime {
-        val safeAt = if (at.isFinite()) at.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()) else layer.startTime.toDouble()
+        val safeAt = if (at.isFinite()) at else layer.startTime.toDouble()
         if (picks) layer.pickedFrame(safeAt, hostFps)?.let { return SceneTime(floor((2 * it + 1) * 500.0 / scene.fps), 0.0) }
         val stepped = if (quantize) layer.steppedMs(safeAt) else safeAt
         val local = (if (stepped.isFinite()) stepped else layer.startTime.toDouble()) - origin

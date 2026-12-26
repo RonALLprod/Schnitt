@@ -8,6 +8,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ClipTimingTest {
+    @Test fun frameConversionIsExactForNegativeTimesAndSaturatesLongOverflow() {
+        assertEquals(64_424_509L, frameOfMs(Int.MAX_VALUE.toLong(), 30))
+        assertEquals(-1L, frameOfMs(-1L, 30))
+        assertEquals(-3L, frameOfMs(-100L, 30))
+        assertEquals(-9_223_372_036_854_776L, frameOfMs(Long.MIN_VALUE, 1))
+        assertEquals(Long.MAX_VALUE, frameOfMs(Long.MAX_VALUE, Int.MAX_VALUE))
+        assertEquals(Long.MIN_VALUE, frameOfMs(Long.MIN_VALUE, Int.MAX_VALUE))
+    }
     private val video = """<shape id="5" startTime="0" endTime="3999" fillType="media" fillVideo="clip"/>"""
 
     private fun group(start: Int, end: Int, children: String = "", inner: String = "", retime: String = "off", out: Int = 0) =

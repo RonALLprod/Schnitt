@@ -773,8 +773,8 @@ internal object TimelineMath {
 
     /** Exclusive end frame for a project; saturates instead of wrapping at Int.MAX_VALUE. */
     fun exclusiveFrameLimit(lastFrame: Int): Int {
-        val nonNegativeLastFrame = lastFrame.coerceAtLeast(0)
-        return if (nonNegativeLastFrame == Int.MAX_VALUE) Int.MAX_VALUE else nonNegativeLastFrame + 1
+        if (lastFrame < 0) return 0
+        return if (lastFrame == Int.MAX_VALUE) Int.MAX_VALUE else lastFrame + 1
     }
 
     /** Stripe width and gap in pixels: mode 1 uses fixed dp width and gap, mode 0 mirrors the zoomed frame pairing. */
