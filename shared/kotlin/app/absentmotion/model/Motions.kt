@@ -344,7 +344,11 @@ private val NotVisual = setOf("audio", "camera", "nullobj", "light")
 
 val Layer.canAnimate: Boolean get() = kind !in NotVisual
 
-private val Layer.length: Int get() = endTime - startTime
+private val Layer.length: Int get() = (endTime.toLong() - startTime.toLong()).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+private val Layer.motionLengthMs: Long get() = (endTime.toLong() - startTime.toLong()).coerceAtLeast(0L)
+private fun Long.toMotionInt(): Int = coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+private fun Int.plusMotion(delta: Long): Int = (toLong() + delta).toMotionInt()
+private fun Int.minusMotion(delta: Long): Int = (toLong() - delta).toMotionInt()
 
 fun Scene.mediaLengthMs(layer: Layer): Int =
     (layer.mediaFill?.uri ?: layer.node["src"])?.let { media(it)?.duration }?.takeIf { it > 0 }?.let { (it / 1000).toInt() } ?: Int.MAX_VALUE
@@ -362,9 +366,9 @@ private fun Fx.node(slot: MotionSlot, t0: Float, t1: Float, ease: String?, inSid
 private fun List<XmlNode>.insertedAt(at: Int, more: List<XmlNode>) = if (at in 0..size) take(at) + more + drop(at) else this + more
 
 private fun Layer.withSide(m: Motion, slot: MotionSlot, inSide: Boolean, from: Int, to: Int, w: Float, h: Float, at: Int = -1): Layer {
-    val span = length.coerceAtLeast(1).toFloat()
-    val t0 = ((from - startTime) / span).coerceIn(0f, 1f)
-    val t1 = ((to - startTime) / span).coerceIn(t0, 1f)
+    val span = motionLengthMs.coerceAtLeast(1L).toDouble()
+    val t0 = ((from.toLong() - startTime.toLong()).toDouble() / span).toFloat().coerceIn(0f, 1f)
+    val t1 = ((to.toLong() - startTime.toLong()).toDouble() / span).toFloat().coerceIn(t0, 1f)
     val ease = m.curve(inSide).takeUnless { it.isLinear }?.toString()
     val sign = if (inSide) -1f else 1f
     var n = node
@@ -403,10 +407,14 @@ fun Layer.withoutMotion(slot: MotionSlot, restore: Boolean = true): Layer {
     val record = motion(slot)
     var l = withoutMotionMarks(slot)
     if (record?.transition != true || !restore) return l
-    if (slot == MotionSlot.Out && record.extend in 1 until l.length) l = l.trimmedTo(l.startTime, l.endTime - record.extend)
+    if (slot == MotionSlot.Out && record.extend.toLong() in 1L until l.motionLengthMs) {
+        l = l.trimmedTo(l.startTime, l.endTime.minusMotion(record.extend.toLong()))
+    }
     if (slot == MotionSlot.In) {
-        if (record.shift > 0) l = l.movedTo(l.startTime + record.shift)
-        if (record.extend in 1 until l.length) l = l.trimmedTo(l.startTime + record.extend, l.endTime)
+        if (record.shift > 0) l = l.movedTo(l.startTime.plusMotion(record.shift.toLong()))
+        if (record.extend.toLong() in 1L until l.motionLengthMs) {
+            l = l.trimmedTo(l.startTime.plusMotion(record.extend.toLong()), l.endTime)
+        }
     }
     return l
 }
@@ -418,9 +426,10 @@ fun Scene.withoutMotion(id: Long, slot: MotionSlot): Scene {
         ?: return update(id) { it.withoutMotion(slot) }
     val (a, b) = if (slot == MotionSlot.Out) layer(id)!! to partner else partner to layer(id)!!
     val into = b.motion(MotionSlot.In)!!
-    val made = a.motion(MotionSlot.Out)!!.extend + into.extend + into.shift
-    val near = (2000 / fps.coerceAtLeast(1)).coerceAtLeast(1)
-    val restore = made == 0 || a.endTime - b.startTime - made in -near until into.ms
+    val made = a.motion(MotionSlot.Out)!!.extend.toLong() + into.extend.toLong() + into.shift.toLong()
+    val near = (2000 / fps.coerceAtLeast(1)).coerceAtLeast(1).toLong()
+    val remaining = a.endTime.toLong() - b.startTime.toLong() - made
+    val restore = made == 0L || remaining >= -near && remaining < into.ms.toLong()
     return update(id) { it.withoutMotion(slot, restore) }.update(partner.id) { it.withoutMotion(other, restore) }
 }
 
@@ -437,8 +446,11 @@ fun Scene.withAnimation(id: Long, slot: MotionSlot, motionId: String?, ms: Int):
     }
     val motion = Animations.find(motionId) ?: return s
     val d = ms.coerceIn(MOTION_MIN_MS, MOTION_MAX_MS)
-    val span = min(d, layer.length)
-    val (from, to) = if (slot == MotionSlot.In) layer.startTime to layer.startTime + span else layer.endTime - span to layer.endTime
+    val duration = layer.motionLengthMs
+    if (duration <= 0L) return s
+    val span = minOf(d.toLong(), duration)
+    val (from, to) = if (slot == MotionSlot.In) layer.startTime to layer.startTime.plusMotion(span)
+        else layer.endTime.minusMotion(span) to layer.endTime
     return s.update(id) {
         val done = it.withSide(motion, slot, slot == MotionSlot.In, from, to, width.toFloat(), height.toFloat(), at)
         done.copy(node = done.node.with(slot.attr, MotionRecord(false, motionId, d).toString()))
@@ -464,19 +476,23 @@ fun Scene.cutBetween(first: Long, second: Long): Pair<Layer, Layer>? {
 }
 
 fun Scene.cutAt(timeMs: Int): Pair<Layer, Layer>? {
-    val near = 2000 / fps
+    val near = (2000L / fps.coerceAtLeast(1).toLong()).coerceAtLeast(1L)
     val shown = layers.filter { it.canAnimate && !it.hidden }
-    val starts = IntArray(shown.size) { shown[it].startTime }
-    val ends = IntArray(shown.size) { shown[it].endTime }
+    val starts = LongArray(shown.size) { shown[it].startTime.toLong() }
+    val ends = LongArray(shown.size) { shown[it].endTime.toLong() }
+    val playhead = timeMs.toLong()
     var best: Pair<Layer, Layer>? = null
-    var bestGap = Int.MAX_VALUE
+    var bestGap = Long.MAX_VALUE
     for (j in shown.indices) for (i in shown.indices) {
         val start = starts[j]
         val end = ends[i]
         if (start <= starts[i] || ends[j] <= end || start > end + near) continue
-        if (timeMs < min(start, end) - near || timeMs > max(start, end) + near) continue
-        val gap = abs(2 * timeMs - start - end)
-        if (gap <= bestGap) { best = shown[i] to shown[j]; bestGap = gap }
+        if (playhead < minOf(start, end) - near || playhead > maxOf(start, end) + near) continue
+        val gap = kotlin.math.abs(2L * playhead - start - end)
+        if (gap <= bestGap) {
+            best = shown[i] to shown[j]
+            bestGap = gap
+        }
     }
     return best
 }
@@ -502,42 +518,52 @@ fun Scene.withTransition(aId: Long, bId: Long, kind: TransitionKind?, ms: Int): 
     val d: Int
     val aWindow: Pair<Int, Int>
     val bWindow: Pair<Int, Int>
+    val lengthA = a.motionLengthMs
+    val lengthB = b.motionLengthMs
+    if (lengthA <= 0L || lengthB <= 0L) return TransitionResult(s)
     if (kind.overlap) {
-        d = minOf(wanted, a.length, b.length)
-        val overlap = a.endTime - b.startTime
-        val near = (2000 / fps.coerceAtLeast(1)).coerceAtLeast(1)
-        if (overlap >= d) {
-            val from = if (bOnTop) b.startTime else a.endTime - d
-            aWindow = from to from + d
+        d = minOf(wanted.toLong(), lengthA, lengthB).toInt()
+        if (d <= 0) return TransitionResult(s)
+        val overlap = a.endTime.toLong() - b.startTime.toLong()
+        val near = (2000L / fps.coerceAtLeast(1).toLong()).coerceAtLeast(1L)
+        if (overlap >= d.toLong()) {
+            val from = if (bOnTop) b.startTime else a.endTime.minusMotion(d.toLong())
+            aWindow = from to from.plusMotion(d.toLong())
             bWindow = aWindow
-        } else if (overlap >= -near && -overlap < d) {
-            val extra = min(d, d - overlap)
+        } else if (overlap >= -near && -overlap < d.toLong()) {
+            val extra = minOf(d.toLong(), d.toLong() - overlap).coerceAtLeast(0L).toInt()
             val mediaA = s.mediaLengthMs(a)
             val mediaB = s.mediaLengthMs(b)
-            val roomA = a.trimmedTo(a.startTime, a.endTime + extra, mediaA).endTime - a.endTime
-            val roomB = b.startTime - b.trimmedTo(max(0, b.startTime - extra), b.endTime, mediaB).startTime
-            var growA = min(roomA, extra / 2)
-            val growB = min(roomB, extra - growA)
-            growA = min(roomA, extra - growB)
-            if (growA > 0) a = a.trimmedTo(a.startTime, a.endTime + growA, mediaA)
-            if (growB > 0) b = b.trimmedTo(b.startTime - growB, b.endTime, mediaB)
-            extA = a.endTime - start.first.endTime
-            extB = start.second.startTime - b.startTime
-            shift = max(0, extra - extA - extB)
-            if (shift > 0) b = b.movedTo(b.startTime - shift)
+            val extendedA = a.trimmedTo(a.startTime, a.endTime.plusMotion(extra.toLong()), mediaA)
+            val earliestB = maxOf(0L, b.startTime.toLong() - extra.toLong()).toMotionInt()
+            val extendedB = b.trimmedTo(earliestB, b.endTime, mediaB)
+            val roomA = (extendedA.endTime.toLong() - a.endTime.toLong()).coerceIn(0L, extra.toLong()).toInt()
+            val roomB = (b.startTime.toLong() - extendedB.startTime.toLong()).coerceIn(0L, extra.toLong()).toInt()
+            var growA = minOf(roomA, extra / 2)
+            val growB = minOf(roomB, extra - growA)
+            growA = minOf(roomA, extra - growB)
+            if (growA > 0) a = a.trimmedTo(a.startTime, a.endTime.plusMotion(growA.toLong()), mediaA)
+            if (growB > 0) b = b.trimmedTo(b.startTime.minusMotion(growB.toLong()), b.endTime, mediaB)
+            extA = (a.endTime.toLong() - start.first.endTime.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+            extB = (start.second.startTime.toLong() - b.startTime.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+            shift = maxOf(0L, extra.toLong() - extA.toLong() - extB.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            if (shift > 0) b = b.movedTo(b.startTime.minusMotion(shift.toLong()))
             aWindow = b.startTime to a.endTime
             bWindow = aWindow
         } else {
             val half = d / 2
-            aWindow = max(a.startTime, a.endTime - half) to a.endTime
-            bWindow = b.startTime to min(b.endTime, b.startTime + half)
+            aWindow = maxOf(a.startTime, a.endTime.minusMotion(half.toLong())) to a.endTime
+            bWindow = b.startTime to minOf(b.endTime, b.startTime.plusMotion(half.toLong()))
         }
     } else {
-        d = minOf(wanted, 2 * a.length, 2 * b.length)
+        d = minOf(wanted.toLong(), lengthA * 2L, lengthB * 2L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        if (d <= 0) return TransitionResult(s)
         val half = d / 2
         val cut = if (b.startTime >= a.endTime) null else if (bOnTop) b.startTime else a.endTime
-        aWindow = max(a.startTime, (cut ?: a.endTime) - half) to (cut ?: a.endTime)
-        bWindow = (cut ?: b.startTime) to min(b.endTime, (cut ?: b.startTime) + half)
+        val aEnd = cut ?: a.endTime
+        val bStart = cut ?: b.startTime
+        aWindow = maxOf(a.startTime, aEnd.minusMotion(half.toLong())) to aEnd
+        bWindow = bStart to minOf(b.endTime, bStart.plusMotion(half.toLong()))
     }
     val (outSide, inSide) = kind.sides(bOnTop, (if (bOnTop) b else a).mediaFill == null || a.endTime < b.startTime)
     val w = width.toFloat()

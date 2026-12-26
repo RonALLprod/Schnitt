@@ -264,6 +264,34 @@ class MotionsTest {
         assertNotEquals(start.layer(2)!!.node, done.layer(2)!!.node)
     }
 
+    @Test fun cutDetectionDoesNotOverflowNearEitherIntBoundary() {
+        val low = scene(
+            image(11, Int.MIN_VALUE, Int.MIN_VALUE + 4_000),
+            image(12, Int.MIN_VALUE + 3_900, Int.MIN_VALUE + 8_000),
+        )
+        assertEquals(11L to 12L, low.cutAt(Int.MIN_VALUE + 3_950)?.let { it.first.id to it.second.id })
+
+        val high = scene(
+            image(13, Int.MAX_VALUE - 8_000, Int.MAX_VALUE - 4_000),
+            image(14, Int.MAX_VALUE - 4_100, Int.MAX_VALUE),
+        )
+        assertEquals(13L to 14L, high.cutAt(Int.MAX_VALUE - 4_050)?.let { it.first.id to it.second.id })
+    }
+
+    @Test fun aTransitionNearTheIntLimitKeepsItsKeyframeWindowOrdered() {
+        val start = scene(
+            image(15, Int.MAX_VALUE - 5_000, Int.MAX_VALUE - 1_000),
+            image(16, Int.MAX_VALUE - 1_500, Int.MAX_VALUE),
+        )
+        val done = start.withTransition(15, 16, TransitionKind.CrossDissolve, 1_000).scene
+        for (id in listOf(15L, 16L)) {
+            val layer = done.layer(id)!!
+            assertTrue(layer.startTime <= layer.endTime)
+            val keys = listOf("location", "scale", "rotation", "opacity").flatMap { layer.keys(it) }
+            assertTrue(keys.all { it.t.isFinite() && it.t in 0f..1f })
+        }
+    }
+
     @Test fun theCutIsFoundNearThePlayheadAndBetweenTwoChosenClips() {
         val s = scene(image(1, 0, 2000), image(2, 2000, 4000), XmlNode("audio", linkedMapOf("id" to "3", "startTime" to "1000", "endTime" to "3000")))
         assertEquals(1L to 2L, s.cutAt(2000)?.let { it.first.id to it.second.id })
