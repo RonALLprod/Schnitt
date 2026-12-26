@@ -534,7 +534,8 @@ fun Layer.atVideoTime(timeMs: Int, fps: Int): Layer {
         val value = timing.mediaMs(ms - startTime.toDouble()) * 1_000_000.0
         return (if (value.isFinite()) value else 0.0).coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
     }
-    fun frameEdge(at: Long) = at.toDouble() * 1000.0 / rate - 0.5
+    // Whole milliseconds, like frameStart: a key written at a frame's start must fall inside it.
+    fun frameEdge(at: Long) = Math.floorDiv(at * 1000L, rate.toLong()) - 0.5
     return copy(t = ns(timeMs.toDouble()), snap = ns(frameEdge(frame))..ns(frameEdge(frame + 1L)))
 }
 
