@@ -40,6 +40,8 @@ internal const val FACE_EFFECT = "absent.facetrack"
 private const val SMOOTH_SECONDS = 1f
 private const val DEFAULT_SMOOTHING = 0.3f
 private const val PATH_TOLERANCE = 0.0005f
+private const val MAX_FACE_SMOOTH_RADIUS = 256
+private const val MAX_FACE_SMOOTH_KERNELS = 64
 
 internal class FacePick(val pts: Long, val spot: FaceSpot)
 
@@ -89,11 +91,51 @@ internal fun XmlNode.faceSource(): FaceSource? {
         return FaceSpot((x.finiteFloat() ?: return null) * w, (y.finiteFloat() ?: return null) * h, size * h)
     }
     val pick = n["pick"]?.split(',')?.takeIf { it.size == 4 }?.let { p -> spot(p[1], p[2], p[3])?.let { FacePick(p[0].toLongOrNull() ?: return null, it) } } ?: return null
-    val samples = n["src"].orEmpty().split(' ').mapNotNull { e ->
-        val p = e.split(',').takeIf { it.size == 4 } ?: return@mapNotNull null
+    val samples = boundedFaceSamples(n["src"].orEmpty()) { entry ->
+        val p = entry.split(',').takeIf { it.size == 4 } ?: return@boundedFaceSamples null
         spot(p[1], p[2], p[3])?.let { s -> p[0].toLongOrNull()?.let { it to s } }
-    }.sortedBy { it.first }
+    }
     return FaceSource(uri, w, h, pick, n["from"]?.toLongOrNull() ?: pick.pts, n["to"]?.toLongOrNull() ?: pick.pts, samples)
+}
+
+/** Parse legacy face paths without materializing an unbounded split list. */
+private fun boundedFaceSamples(
+    source: String,
+    parse: (String) -> Pair<Long, FaceSpot>?,
+): List<Pair<Long, FaceSpot>> {
+    if (source.isBlank()) return emptyList()
+
+    var tokenCount = 0
+    var cursor = 0
+    while (cursor < source.length) {
+        while (cursor < source.length && source[cursor].isWhitespace()) cursor++
+        if (cursor == source.length) break
+        tokenCount++
+        while (cursor < source.length && !source[cursor].isWhitespace()) cursor++
+    }
+    if (tokenCount == 0) return emptyList()
+
+    val keptCount = minOf(tokenCount, MAX_FACE_TRACK_SAMPLES)
+    val result = ArrayList<Pair<Long, FaceSpot>>(keptCount)
+    var tokenIndex = 0
+    var selectedIndex = 0
+    var nextSelected = 0
+    cursor = 0
+    while (cursor < source.length) {
+        while (cursor < source.length && source[cursor].isWhitespace()) cursor++
+        if (cursor == source.length) break
+        val start = cursor
+        while (cursor < source.length && !source[cursor].isWhitespace()) cursor++
+        if (tokenIndex == nextSelected) {
+            parse(source.substring(start, cursor))?.let(result::add)
+            selectedIndex++
+            if (selectedIndex < keptCount) {
+                nextSelected = (selectedIndex.toLong() * (tokenCount - 1L) / (keptCount - 1L)).toInt()
+            }
+        }
+        tokenIndex++
+    }
+    return result.sortedBy { it.first }
 }
 
 internal fun matchFace(last: FaceSpot, gap: Int, found: List<FaceSpot>): FaceSpot? {
@@ -140,12 +182,23 @@ internal fun smoothFace(values: List<FloatArray>, sigmas: FloatArray): List<Floa
 
 private fun smoothAt(values: List<FloatArray>, i: Int, sigma: Float, kernels: HashMap<Float, FloatArray>): FloatArray {
     if (!(sigma >= 0.5f)) return values[i]
-    val reach = ceil(3 * sigma).toInt()
-    val kernel = kernels.getOrPut(sigma) { FloatArray(reach + 1) { d -> exp(-(d * d) / (2 * sigma * sigma)) } }
+
+    // Work beyond the available samples has no effect; cap the radius so malformed FPS
+    // values cannot overflow the array size or turn smoothing into quadratic unbounded work.
+    val reach = ceil(3.0 * sigma.toDouble()).toInt()
+        .coerceIn(0, minOf(values.lastIndex, MAX_FACE_SMOOTH_RADIUS))
+    val variance = 2.0 * sigma.toDouble() * sigma.toDouble()
+    val kernel = kernels[sigma] ?: if (kernels.size < MAX_FACE_SMOOTH_KERNELS) {
+        FloatArray(reach + 1) { d ->
+            exp(-(d.toDouble() * d.toDouble()) / variance).toFloat()
+        }.also { kernels[sigma] = it }
+    } else null
+
     val out = FloatArray(values[i].size)
     var weight = 0f
     for (j in maxOf(0, i - reach)..minOf(values.lastIndex, i + reach)) {
-        val w = kernel[kotlin.math.abs(j - i)]
+        val distance = kotlin.math.abs(j - i)
+        val w = kernel?.get(distance) ?: exp(-(distance.toDouble() * distance.toDouble()) / variance).toFloat()
         weight += w
         for (c in out.indices) out[c] += values[j][c] * w
     }
@@ -191,7 +244,13 @@ internal fun Scene.facePath(layer: Layer, effect: XmlNode, source: FaceSource): 
     val smoothing = effect.effectProperty("smoothing")
     val times = FloatArray(frames.size) { clipProgress(layer.startTime, layer.endTime, frameTime(frames[it])) }
     val raw = frames.map { source.at(layer.videoTimeUs(frameStart(it), this, timing)) }
-    val sigmas = FloatArray(frames.size) { (smoothing?.valueAt(times[it])?.finiteFloat() ?: DEFAULT_SMOOTHING).coerceIn(0f, 1f) * fps * SMOOTH_SECONDS }
+    val sampleSpacing = if (frames.size > 1)
+        (frames.last().toLong() - frames.first().toLong()).toDouble() / (frames.size - 1).toDouble()
+    else 1.0
+    val sigmas = FloatArray(frames.size) {
+        ((smoothing?.valueAt(times[it])?.finiteFloat() ?: DEFAULT_SMOOTHING)
+            .coerceIn(0f, 1f) * fps.toDouble() * SMOOTH_SECONDS.toDouble() / sampleSpacing).toFloat()
+    }
     val smooth = smoothFace(raw, sigmas)
     return simplifyKeys(times, smooth, PATH_TOLERANCE).joinToString(" ") { i ->
         String.format(Locale.US, "%.6f,%.5f,%.5f,%.5f", times[i], smooth[i][0], smooth[i][1], smooth[i][2])

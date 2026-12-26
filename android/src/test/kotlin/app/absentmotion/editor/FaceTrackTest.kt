@@ -54,6 +54,25 @@ class FaceTrackTest {
         assertTrue(sampleFaceFrames(3..1).isEmpty())
     }
 
+    @Test fun loadingLegacyFacePathsKeepsEndpointsWithinTheSampleLimit() {
+        val count = MAX_FACE_TRACK_SAMPLES + 17
+        val path = XmlNode("facepath", mapOf(
+            "uri" to "v.mp4",
+            "w" to "1000",
+            "h" to "1000",
+            "pick" to "0,0.5,0.5,0.1",
+            "from" to "0",
+            "to" to (count - 1).toString(),
+            "src" to (0 until count).joinToString(" ") { "$it,0.5,0.5,0.1" },
+        ))
+        val source = XmlNode("effect", children = listOf(path)).faceSource()!!
+
+        assertEquals(MAX_FACE_TRACK_SAMPLES, source.samples.size)
+        assertEquals(0L, source.samples.first().first)
+        assertEquals((count - 1).toLong(), source.samples.last().first)
+        assertTrue(source.samples.zipWithNext().all { (a, b) -> a.first < b.first })
+    }
+
     @Test fun faceInterpolationHandlesFullLongRangeAndEmptySources() {
         val left = FaceSpot(0f, 100f, 20f)
         val right = FaceSpot(1920f, 300f, 80f)
@@ -104,6 +123,19 @@ class FaceTrackTest {
         val smooth = smoothFace(noisy, FloatArray(60) { 4f })
         assertTrue(smooth.subList(10, 50).all { abs(it[0] - 0.5f) < 0.01f })
         assertSame(noisy[3], smoothFace(noisy, FloatArray(60))[3])
+    }
+
+    @Test fun smoothingBoundsItsRadiusAndCacheForExtremeDistinctSigmas() {
+        val values = List(MAX_FACE_TRACK_SAMPLES) {
+            floatArrayOf(if (it % 2 == 0) 0.4f else 0.6f)
+        }
+        val sigmas = FloatArray(values.size) { if (it == 0) Float.MAX_VALUE else it + 0.5f }
+        val result = smoothFace(values, sigmas)
+        assertEquals(MAX_FACE_TRACK_SAMPLES, result.size)
+        assertTrue(result.all { it.size == 1 && it[0].isFinite() && it[0] in 0.3f..0.7f })
+
+        val tiny = List(3) { floatArrayOf(it.toFloat()) }
+        assertTrue(smoothFace(tiny, FloatArray(3) { Float.POSITIVE_INFINITY }).all { it.all { value -> value.isFinite() } })
     }
 
     @Test fun aTrackIsStoredWithItsSourceAndAPathTheEngineReads() {
