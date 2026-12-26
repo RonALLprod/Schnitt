@@ -162,7 +162,7 @@ fun Layer.withNormalSpeed(speed: Float): Layer {
     val factor = if (top > 0f) minOf(requested, FASTEST_SPEED / top) else requested
     if (!factor.isFinite() || factor <= 0f) return this
     return withVideoSpeedMap(map.withKeyframes(keys.map { key ->
-        key.v.finiteFloat()?.let { key.copy(v = speedText((it * factor).coerceIn(MIN_SPEED.toFloat(), FASTEST_SPEED))) } ?: key
+        key.v.finiteFloat()?.let { key.copy(v = speedText((it * factor).coerceIn(SLOWEST_SPEED, FASTEST_SPEED))) } ?: key
     }))
 }
 
