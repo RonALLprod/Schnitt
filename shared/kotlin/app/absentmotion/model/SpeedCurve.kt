@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 data class CurvePoint(val u: Float, val speed: Float, val ease: String? = RAMP_EASE)
 
@@ -15,6 +16,24 @@ const val CURVE_MOST_POINTS = 10
 
 private const val EDGE = 0.01
 private const val MATCH = 0.01f
+
+private fun Double.toSpeedInt(fallback: Int): Int = when {
+    isNaN() -> fallback
+    this >= Int.MAX_VALUE.toDouble() -> Int.MAX_VALUE
+    this <= Int.MIN_VALUE.toDouble() -> Int.MIN_VALUE
+    else -> roundToInt()
+}
+
+private fun Double.toSpeedLong(fallback: Long = 0L): Long = when {
+    isNaN() -> fallback
+    this >= Long.MAX_VALUE.toDouble() -> Long.MAX_VALUE
+    this <= Long.MIN_VALUE.toDouble() -> Long.MIN_VALUE
+    else -> roundToLong()
+}
+
+private fun Int.plusSpeedLength(length: Long): Int =
+    (toLong() + length).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
 
 val SpeedTicks: List<Float> = listOf(200 to 5, 500 to 10, 1000 to 20, 2000 to 50, 5000 to 100, 10000 to 200)
     .fold(mutableListOf<Int>()) { ticks, (end, step) ->
@@ -90,8 +109,10 @@ fun List<CurvePoint>.withPointNear(u: Float): Pair<List<CurvePoint>, Int>? {
 
 fun List<CurvePoint>.without(index: Int): List<CurvePoint> = if (index in 1 until lastIndex) filterIndexed { i, _ -> i != index } else this
 
-fun Layer.curveSpan(timing: VideoTiming = VideoTiming(this)): ClosedFloatingPointRange<Double> =
-    timing.mediaMs(0.0)..timing.mediaMs((endTime - startTime).toDouble())
+fun Layer.curveSpan(timing: VideoTiming = VideoTiming(this)): ClosedFloatingPointRange<Double> {
+    val length = (endTime.toLong() - startTime.toLong()).coerceAtLeast(0L).toDouble()
+    return timing.mediaMs(0.0)..timing.mediaMs(length)
+}
 
 fun Layer.speedCurve(): List<CurvePoint>? {
     val keys = node.child("speedMap")?.keyframes.orEmpty().distinctBy { it.t }.filter { it.v.finiteFloat() != null }
@@ -117,22 +138,32 @@ fun Layer.withSpeedCurve(points: List<CurvePoint>?): Layer {
     return withVideoSpeedMap(XmlNode("speedMap").withKeyframes(keys))
 }
 
-fun Layer.lengthWithCurve(points: List<CurvePoint>?): Int = withSpeedCurve(points).let { it.endTime - it.startTime }
+fun Layer.lengthWithCurve(points: List<CurvePoint>?): Int = withSpeedCurve(points).let {
+    (it.endTime.toLong() - it.startTime.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+}
 
 fun Layer.normalSpeed(): Float {
     val timing = VideoTiming(this)
-    val length = endTime - startTime
-    if (node.child("speedMap")?.isKeyframed != true || length <= 0) return timing.speed(0.0)
-    return ((timing.mediaMs(length.toDouble()) - timing.mediaMs(0.0)) / length).toFloat()
+    val length = endTime.toLong() - startTime.toLong()
+    if (node.child("speedMap")?.isKeyframed != true || length <= 0L) return timing.speed(0.0)
+    val value = (timing.mediaMs(length.toDouble()) - timing.mediaMs(0.0)) / length.toDouble()
+    return value.takeIf(Double::isFinite)?.toFloat()?.takeIf(Float::isFinite) ?: timing.speed(0.0)
 }
 
 fun Layer.withNormalSpeed(speed: Float): Layer {
+    if (!speed.isFinite() || speed <= 0f) return this
     val map = node.child("speedMap")
     if (map?.isKeyframed != true) return withVideoSpeedMap(XmlNode("speedMap", mapOf("value" to speedText(speed))))
     val keys = map.keyframes
     val top = keys.maxOf { it.v.finiteFloat() ?: 0f }
-    val factor = (speed / normalSpeed()).let { if (top > 0f) minOf(it, FASTEST_SPEED / top) else it }
-    return withVideoSpeedMap(map.withKeyframes(keys.map { key -> key.v.finiteFloat()?.let { key.copy(v = speedText(it * factor)) } ?: key }))
+    val current = normalSpeed()
+    if (!current.isFinite() || current <= 0f) return this
+    val requested = speed / current
+    val factor = if (top > 0f) minOf(requested, FASTEST_SPEED / top) else requested
+    if (!factor.isFinite() || factor <= 0f) return this
+    return withVideoSpeedMap(map.withKeyframes(keys.map { key ->
+        key.v.finiteFloat()?.let { key.copy(v = speedText((it * factor).coerceIn(MIN_SPEED.toFloat(), FASTEST_SPEED))) } ?: key
+    }))
 }
 
 private fun speedText(speed: Float): String = speed.toBigDecimal().stripTrailingZeros().toPlainString()
@@ -146,9 +177,17 @@ fun Layer.layerSpeed(): Float =
     (node.child("speedMap")?.valueAt(0f) ?: node["speed"])?.finiteFloat()?.takeIf { it > 0f } ?: 1f
 
 fun Layer.withLayerSpeed(speed: Float): Layer {
-    val ratio = layerSpeed().toDouble() / speed
+    if (!speed.isFinite() || speed <= 0f) return this
+    val ratio = layerSpeed().toDouble() / speed.toDouble()
+    if (!ratio.isFinite() || ratio <= 0.0) return this
+    val oldLength = (endTime.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val available = (Int.MAX_VALUE.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val newLength = (oldLength.toDouble() * ratio).toSpeedLong(1L).coerceIn(1L, available)
+    val end = startTime.plusSpeedLength(newLength)
     var n = node.withChild("speedMap", null).with("speed", if (speed == 1f) null else speedText(speed))
-        .with("endTime", "${startTime + ((endTime - startTime) * ratio).roundToInt().coerceAtLeast(1)}")
-    if (nested != null) n["inTime"]?.toIntOrNull()?.let { n = n.with("inTime", "${(it * ratio).roundToInt()}") }
+        .with("endTime", "$end")
+    if (nested != null) n["inTime"]?.toIntOrNull()?.let {
+        n = n.with("inTime", (it.toDouble() * ratio).toSpeedInt(it).coerceAtLeast(0).toString())
+    }
     return copy(node = n)
 }

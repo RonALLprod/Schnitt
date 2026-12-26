@@ -609,17 +609,21 @@ fun Layer.withFreezeFrame(projectTime: Int, holdMs: Int, fps: Int): Layer? {
 }
 
 fun Layer.withKeyframesMoved(from: Int, to: Int, scene: Scene, scope: KeyScope? = null): Layer {
-    val length = endTime - startTime
+    val length = endTime.toLong() - startTime.toLong()
     val target = scene.frameTime(to).coerceIn(startTime, endTime)
-    if (length <= 0 || scene.frameAt(target) == from) return this
+    if (length <= 0L || scene.frameAt(target) == from) return this
     val timing = VideoTiming(this)
     val map = node.child("speedMap").takeIf { scope?.ref == SpeedRef }
     fun keyAt(frame: Int) = { t: Float -> scene.frameAt(timeOf(t)) == frame }
-    val speedMoves = { t: Float -> scene.frameAt(startTime + timing.localMs(t / 1e6).roundToInt()) == from }
+    val speedMoves = { t: Float ->
+        val projectMs = startTime.toDouble() + timing.localMs(t.toDouble() / 1e6)
+        scene.frameAt(projectMs.toBoundedInt(startTime)) == from
+    }
     if (map == null || map.keyframes.none { speedMoves(it.t) }) {
         if (scope?.ref == SpeedRef) return this
         return withScopedKeys(scope) {
-            val to = (target - startTime).toFloat() / length
+            val normalized = (target.toLong() - startTime.toLong()).toDouble() / length.toDouble()
+            val to = normalized.toFloat().takeIf(Float::isFinite) ?: return@withScopedKeys it
             val colliding = keyAt(scene.frameAt(target))
             if (scope?.nonEffect == true) it.allKeysMovedNonEffect(to, keyAt(from), colliding) else it.allKeysMoved(to, keyAt(from), colliding)
         }
@@ -627,13 +631,18 @@ fun Layer.withKeyframesMoved(from: Int, to: Int, scene: Scene, scope: KeyScope? 
     fun shifted(media: Double) = VideoTiming(copy(node = node.withChild("speedMap", map.keysMoved((media * 1e6).toFloat(), speedMoves) { false })))
     var lo = timing.mediaMs(0.0)
     var hi = timing.mediaMs(length.toDouble())
-    repeat(40) {
-        val mid = (lo + hi) / 2
-        if (shifted(mid).localMs(mid) < target - startTime) lo = mid else hi = mid
+    if (!lo.isFinite() || !hi.isFinite() || hi <= lo) return this
+    val targetLocal = target.toDouble() - startTime.toDouble()
+    repeat(48) {
+        val mid = (lo + hi) / 2.0
+        if (shifted(mid).localMs(mid) < targetLocal) lo = mid else hi = mid
     }
-    val media = (lo + hi) / 2
+    val media = (lo + hi) / 2.0
     val after = shifted(media)
-    fun landing(media: Double) = scene.frameAt(startTime + after.localMs(media).roundToInt())
+    fun landing(atMedia: Double): Int {
+        val projectMs = startTime.toDouble() + after.localMs(atMedia)
+        return scene.frameAt(projectMs.toBoundedInt(startTime))
+    }
     val landed = landing(media)
     return withVideoSpeedMap(map.keysMoved((media * 1e6).toFloat(), speedMoves) { landing(it / 1e6) == landed })
 }

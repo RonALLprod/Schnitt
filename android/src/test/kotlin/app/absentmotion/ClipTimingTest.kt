@@ -140,6 +140,20 @@ class ClipTimingTest {
         assertEquals(Int.MAX_VALUE, extended.nested!!.totalTime)
     }
 
+    @Test fun speedChangesKeepAFullRangeClipInsideTheIntDomain() {
+        val full = Layer(XmlNode("shape", mapOf(
+            "id" to "93",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+            "speed" to "1",
+        )))
+        val halfSpeedDuration = full.withLayerSpeed(2f)
+        assertEquals(Int.MIN_VALUE, halfSpeedDuration.startTime)
+        assertEquals(0, halfSpeedDuration.endTime)
+        assertSame(full, full.withLayerSpeed(0f))
+        assertSame(full, full.withLayerSpeed(Float.NaN))
+    }
+
     @Test fun speedMapRebuildKeepsAClipThatSpansTheFullIntDomain() {
         val full = Layer(XmlNode("shape", mapOf(
             "id" to "92",
