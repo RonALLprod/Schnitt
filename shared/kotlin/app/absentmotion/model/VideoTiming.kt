@@ -116,12 +116,16 @@ class VideoTiming(layer: Layer) {
         if (media <= first.media) return first.item + (media - first.media) / first.speed
         if (media >= last.media) return last.item + (media - last.media) / last.speed
         val next = points.indexOfFirst { it.media > media }
+        if (next <= 0) return first.item
         val a = points[next - 1]; val b = points[next]
-        val acceleration = (b.speed - a.speed) / (b.item - a.item)
+        val itemSpan = b.item - a.item
+        if (!itemSpan.isFinite() || itemSpan <= 1e-12) return a.item
+        val acceleration = (b.speed - a.speed) / itemSpan
         val distance = media - a.media
-        val time = if (abs(acceleration) < 1e-12) distance / a.speed
-            else 2 * distance / (sqrt(a.speed * a.speed + 2 * acceleration * distance) + a.speed)
-        return a.item + time
+        val radicand = (a.speed * a.speed + 2 * acceleration * distance).coerceAtLeast(0.0)
+        val denominator = sqrt(radicand) + a.speed
+        val time = if (abs(acceleration) < 1e-12 || denominator <= 1e-12) distance / a.speed else 2 * distance / denominator
+        return (a.item + time).takeIf(Double::isFinite) ?: a.item
     }
 
     private fun mediaAt(item: Double): Double {
@@ -129,9 +133,13 @@ class VideoTiming(layer: Layer) {
         if (item <= first.item) return first.media + (item - first.item) * first.speed
         if (item >= last.item) return last.media + (item - last.item) * last.speed
         val next = points.indexOfFirst { it.item > item }
+        if (next <= 0) return first.media
         val a = points[next - 1]; val b = points[next]
+        val itemSpan = b.item - a.item
+        if (!itemSpan.isFinite() || itemSpan <= 1e-12) return a.media
         val elapsed = item - a.item
-        return a.media + a.speed * elapsed + (b.speed - a.speed) * elapsed * elapsed / (2 * (b.item - a.item))
+        val mapped = a.media + a.speed * elapsed + (b.speed - a.speed) * elapsed * elapsed / (2 * itemSpan)
+        return mapped.takeIf(Double::isFinite) ?: a.media
     }
 
     fun mediaMs(localMs: Double): Double {
@@ -161,7 +169,9 @@ class VideoTiming(layer: Layer) {
         val next = points.indexOfFirst { it.item > item }
         if (next <= 0) return points.first().speed.toFloat()
         val a = points[next - 1]; val b = points[next]
-        val value = a.speed + (b.speed - a.speed) * (item - a.item) / (b.item - a.item)
+        val itemSpan = b.item - a.item
+        if (!itemSpan.isFinite() || itemSpan <= 1e-12) return b.speed.toFloat()
+        val value = a.speed + (b.speed - a.speed) * (item - a.item) / itemSpan
         return value.takeIf(Double::isFinite)?.coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())?.toFloat()
             ?: a.speed.toFloat()
     }
@@ -484,11 +494,12 @@ fun Layer.withVideoSpeedMap(map: XmlNode): Layer {
     var changed = copy(node = node.withChild("speedMap", map).with("speed", null))
     val timing = VideoTiming(changed)
     val oldLengthExclusive = (endTime.toLong() - startTime.toLong() + 1L).coerceAtLeast(1L)
-    val available = (Int.MAX_VALUE.toLong() - startTime.toLong()).coerceAtLeast(1L)
+    val availableExclusive = (Int.MAX_VALUE.toLong() - startTime.toLong() + 1L).coerceAtLeast(1L)
+    val availableDuration = (availableExclusive - 1L).coerceAtLeast(1L)
     val mappedDuration = timing.localMs(old.mediaMs(oldLengthExclusive.toDouble()))
     val duration = (if (mappedDuration.isFinite()) mappedDuration else oldLengthExclusive.toDouble())
-        .coerceIn(2.0, maxOf(2.0, available.toDouble()))
-        .roundToLong().coerceAtLeast(2L).minus(1L).coerceIn(1L, available)
+        .coerceIn(2.0, maxOf(2.0, availableExclusive.toDouble()))
+        .roundToLong().coerceAtLeast(2L).minus(1L).coerceIn(1L, availableDuration)
     val newEnd = startTime.plusBounded(duration)
 
     fun adjust(n: XmlNode): XmlNode {

@@ -95,6 +95,17 @@ class ClipTimingTest {
         assertEquals(listOf(s.frameEnd(60) - 5000), s.endShifts(listOf(1), 60, s.frameTime(60)))
     }
 
+    @Test fun emptyVideoFrameStampListReturnsAStableFramePair() {
+        val layer = Layer(XmlNode("shape", mapOf(
+            "id" to "89",
+            "startTime" to "0",
+            "endTime" to "999",
+            "fillType" to "media",
+            "fillVideo" to "v",
+        )))
+        assertEquals(FramePair(0L, 0L, 0f), layer.framePair(0.0, Scene.create("empty", 100, 100, 30, 0), longArrayOf()))
+    }
+
     @Test fun sourceWindowMathSaturatesAtBothIntLimits() {
         val upper = Layer(XmlNode("shape", mapOf(
             "id" to "90",
