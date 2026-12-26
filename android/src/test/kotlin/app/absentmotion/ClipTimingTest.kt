@@ -95,6 +95,37 @@ class ClipTimingTest {
         assertEquals(listOf(s.frameEnd(60) - 5000), s.endShifts(listOf(1), 60, s.frameTime(60)))
     }
 
+    @Test fun retimingKeyframesAcrossAnIntRangeUsesLongAndKeepsTimesFinite() {
+        val layer = Layer(XmlNode("shape", mapOf(
+            "id" to "88",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        ), listOf(XmlNode("transform", children = listOf(
+            XmlNode("location", children = listOf(
+                XmlNode("kf", mapOf("t" to "0.25", "v" to "1,2,3")),
+                XmlNode("kf", mapOf("t" to "0.5", "v" to "4,5,6")),
+                XmlNode("kf", mapOf("t" to "0.75", "v" to "7,8,9")),
+            )),
+        )))))
+        val moved = layer.withTimes(0, Int.MAX_VALUE)
+        val times = moved.element(PropRef.Location)!!.keyframes.map { it.t }
+        assertTrue(times.all { it.isFinite() })
+        assertEquals(-0.5f, times[0], 0.00001f)
+        assertEquals(0f, times[1], 0.00001f)
+        assertEquals(0.5f, times[2], 0.00001f)
+
+        val extreme = Layer(XmlNode("shape", mapOf(
+            "id" to "89",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        ), listOf(XmlNode("transform", children = listOf(
+            XmlNode("location", children = listOf(
+                XmlNode("kf", mapOf("t" to Float.MAX_VALUE.toString(), "v" to "0,0,0")),
+            )),
+        ))))).withTimes(Int.MIN_VALUE, Int.MIN_VALUE + 1)
+        assertTrue(extreme.element(PropRef.Location)!!.keyframes.all { it.t.isFinite() })
+    }
+
     @Test fun normalizedClipProgressUsesLongArithmeticAtBothTimelineLimits() {
         assertEquals(0f, app.absentmotion.model.clipProgress(Int.MIN_VALUE, Int.MAX_VALUE, Int.MIN_VALUE), 0f)
         assertEquals(0.5f, app.absentmotion.model.clipProgress(Int.MIN_VALUE, Int.MAX_VALUE, 0), 0.000001f)

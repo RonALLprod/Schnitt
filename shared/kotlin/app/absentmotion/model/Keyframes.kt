@@ -257,8 +257,13 @@ fun XmlNode.retimed(oldStart: Int, oldEnd: Int, newStart: Int, newEnd: Int): Xml
     if (name == "speedMap" || name == "scene") return this
     if (name == "kf") {
         val t = this["t"]?.finiteFloat() ?: return this
-        val ms = oldStart + t * (oldEnd - oldStart)
-        return with("t", String.format(Locale.US, "%.6f", (ms - newStart) / (newEnd - newStart).coerceAtLeast(1)))
+        val oldSpan = oldEnd.toLong() - oldStart.toLong()
+        val newSpan = (newEnd.toLong() - newStart.toLong()).coerceAtLeast(1L)
+        val oldPosition = oldStart.toDouble() + t.toDouble() * oldSpan.toDouble()
+        val raw = (oldPosition - newStart.toDouble()) / newSpan.toDouble()
+        val normalized = (if (raw.isFinite()) raw else t.toDouble())
+            .coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble())
+        return with("t", String.format(Locale.US, "%.6f", normalized))
     }
     return if (children.isEmpty()) this else copy(children = children.map { it.retimed(oldStart, oldEnd, newStart, newEnd) })
 }

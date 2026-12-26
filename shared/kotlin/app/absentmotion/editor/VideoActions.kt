@@ -97,7 +97,7 @@ fun EditorState.stretchEndToPlayhead() {
 private val SpeedStops = floatArrayOf(0.1f, 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.6f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 8f, 10f, 20f, 50f, 100f).toList()
 
 fun EditorState.setVideoSpeed(value: Float, original: Layer) {
-    if (selectedId != original.id || value.isNaN() || original.remapped) return
+    if (selectedId != original.id || !value.isFinite() || value <= 0f || original.remapped) return
     // Magnetic: the slider lands on the usual speeds only.
     val speed = SpeedStops.minBy { kotlin.math.abs(kotlin.math.ln(it / value.coerceAtLeast(0.01f))) }.coerceIn(SLOWEST_SPEED, FASTEST_SPEED)
     val changed = if (original.mediaTimed) original.withNormalSpeed(speed) else original.withLayerSpeed(speed)
@@ -135,7 +135,9 @@ internal fun EditorState.editKeyValue(key: Any? = null, change: (Layer) -> Layer
 
 fun EditorState.freezeFrame(seconds: Float) {
     val layer = selected ?: return
-    val frozen = layer.withFreezeFrame(sampleMs, (seconds * 1000).toInt().coerceIn(100, 30_000), scene.fps) ?: return
+    if (!seconds.isFinite() || seconds <= 0f) return
+    val holdMs = (seconds.toDouble() * 1000.0).coerceIn(100.0, 30_000.0).roundToInt()
+    val frozen = layer.withFreezeFrame(sampleMs, holdMs, scene.fps) ?: return
     edit { it.update(layer.id) { frozen } }
 }
 
