@@ -8626,5 +8626,8 @@
     <string name="caption_gemini_working">Gemini is listening…</string>
     <string name="caption_start">Start</string>
     <string name="caption_end">End</string>
+    <string name="caption_translate">Translate:</string>
+    <string name="caption_translating">Translating…</string>
+    <string name="caption_translate_changed">You edited the captions while waiting. Translate again.</string>
 </resources>
 

@@ -139,9 +139,15 @@ private fun ask(key: String, file: String, prompt: String, align: Boolean): Stri
         .put("required", JSONArray(listOf(if (align) "i" else "text", "start", "end")))
     val schema = type("object").put("properties", JSONObject().put("words", type("array").put("items", item)))
         .put("required", JSONArray(listOf("words")))
+    val input = JSONArray().put(type("text").put("text", prompt)).put(type("audio").put("uri", file).put("mime_type", "audio/wav"))
+    return interact(key, input, schema)
+}
+
+private fun interact(key: String, input: JSONArray, schema: JSONObject): String {
+    fun type(name: String) = JSONObject().put("type", name)
     val body = JSONObject()
         .put("model", GEMINI_MODEL)
-        .put("input", JSONArray().put(type("text").put("text", prompt)).put(type("audio").put("uri", file).put("mime_type", "audio/wav")))
+        .put("input", input)
         .put("response_format", type("text").put("mime_type", "application/json").put("schema", schema))
         .put("store", false)
     val answer = JSONObject(open("$GEMINI_HOST/v1beta/interactions", key, mapOf("Content-Type" to "application/json")).send(body.toString().toByteArray()))
@@ -158,4 +164,34 @@ private fun ask(key: String, file: String, prompt: String, align: Boolean): Stri
     }
     walk(answer.opt("steps") ?: answer.opt("outputs") ?: answer.opt("output"))
     return texts.toString()
+}
+
+/** Translates the kept captions into [language]. Times and skipped captions stay as they are. */
+internal suspend fun translateCaptions(context: Context, chunks: List<Chunk>, excluded: Set<Int>, language: String): List<Chunk> {
+    val key = GeminiKey.get(context).ifEmpty { error("Falta la API key de Gemini") }
+    val wanted = chunks.indices.filter { it !in excluded }
+    if (wanted.isEmpty()) return chunks
+    val lines = JSONArray()
+    for (i in wanted) lines.put(JSONObject().put("i", i).put("text", chunks[i].text))
+    fun type(name: String) = JSONObject().put("type", name)
+    val item = type("object").put("properties", JSONObject().put("i", type("integer")).put("text", type("string")))
+        .put("required", JSONArray(listOf("i", "text")))
+    val schema = type("object").put("properties", JSONObject().put("lines", type("array").put("items", item)))
+        .put("required", JSONArray(listOf("lines")))
+    val prompt = "Traduce estos subtítulos a $language. Son frases seguidas de un mismo audio. " +
+        "Devuelve cada línea con el mismo i, sin unir, dividir ni omitir ninguna.\n$lines"
+    val answer = withContext(Dispatchers.IO) { interact(key, JSONArray().put(type("text").put("text", prompt)), schema) }
+    return applyTranslation(chunks, wanted, answer)
+}
+
+/** All or nothing: a partial answer would leave two languages mixed. */
+internal fun applyTranslation(chunks: List<Chunk>, wanted: List<Int>, answer: String): List<Chunk> {
+    val from = answer.indexOf('{')
+    val to = answer.lastIndexOf('}')
+    check(from >= 0 && to > from) { "Gemini devolvió una respuesta que no se entiende" }
+    val items = JSONObject(answer.substring(from, to + 1)).optJSONArray("lines") ?: JSONArray()
+    val texts = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+        .associate { it.optInt("i", -1) to it.optString("text").trim() }
+    check(wanted.all { !texts[it].isNullOrEmpty() }) { "La traducción llegó incompleta; inténtalo otra vez" }
+    return chunks.mapIndexed { i, c -> if (i in wanted) c.copy(text = texts.getValue(i)) else c }
 }

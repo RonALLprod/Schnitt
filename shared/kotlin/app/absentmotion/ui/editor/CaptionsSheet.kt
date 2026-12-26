@@ -263,6 +263,31 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             excludedSegments = it.excluded
         }
     }
+    var translating by remember { mutableStateOf(false) }
+    var translateError by remember { mutableStateOf("") }
+    fun translate(language: String) {
+        if (translating) return
+        translating = true
+        translateError = ""
+        val before = transcriptChunks
+        val skipped = excludedSegments
+        scope.launch {
+            try {
+                val after = app.absentmotion.ai.translateCaptions(context, before, skipped, language)
+                // Edits made while waiting win over the translation.
+                if (transcriptChunks == before && excludedSegments == skipped) {
+                    transcriptChunks = after
+                    transcriptWords = emptyList()
+                } else translateError = context.getString(R.string.caption_translate_changed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                translateError = app.absentmotion.i18n.failureText(context.getString(R.string.caption_unable), e)
+            } finally {
+                translating = false
+            }
+        }
+    }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
         if (useGemini) {
@@ -330,6 +355,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onMerge = ::mergeTranscript,
                         onClean = ::cleanTranscript,
                         most = style.maxWords,
+                        translate = { TranslateRow(translating, translateError, ::translate) },
                         onMost = { n ->
                             update(style.copy(maxWords = n))
                             applyEdit(app.absentmotion.ai.regroupCaptions(transcriptChunks, excludedSegments, transcriptWords, n))
@@ -583,6 +609,7 @@ private fun ColumnScope.TranscriptScreen(
     onMerge: (Int) -> Unit,
     onClean: () -> Unit,
     most: Int,
+    translate: @Composable () -> Unit,
     onMost: (Int) -> Unit,
     onSplitAt: (Int, Int) -> Unit,
     onNudge: (Int, Boolean, Int) -> Unit,
@@ -604,6 +631,7 @@ private fun ColumnScope.TranscriptScreen(
         // An open text field would overwrite the cleaned text with its old draft when saved.
         if (editingIndex < 0) Line(stringResource(R.string.caption_words_per_caption)) { Steps(most, 1..10, 1, most.toString(), onChange = onMost) }
         Action(stringResource(R.string.caption_clean), Modifier.fillMaxWidth(), enabled = editingIndex < 0, onClick = onClean)
+        if (editingIndex < 0) translate()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chunks.forEachIndexed { index, chunk ->
                 val off = index in excluded

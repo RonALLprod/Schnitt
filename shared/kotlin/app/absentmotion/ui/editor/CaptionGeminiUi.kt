@@ -84,6 +84,23 @@ internal fun CaptionTools(text: String, onNudge: (start: Boolean, byMs: Int) -> 
     }
 }
 
+/** Shown once there is a Gemini key. */
+@Composable
+internal fun TranslateRow(busy: Boolean, error: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    if (GeminiKey.get(context).isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(stringResource(if (busy) R.string.caption_translating else R.string.caption_translate), color = Am.OnDarkDim, fontSize = 12.sp)
+            // Each language is named in itself; the value is what Gemini is asked for.
+            for ((name, language) in listOf("Español" to "español", "English" to "inglés", "Português" to "portugués", "Français" to "francés")) {
+                CaptionChip(name) { if (!busy) onPick(language) }
+            }
+        }
+        if (error.isNotEmpty()) Text(error, color = Am.Warning, fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun CaptionChip(label: String, onClick: () -> Unit) {
     Text(

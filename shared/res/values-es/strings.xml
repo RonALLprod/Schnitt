@@ -8452,5 +8452,8 @@
     <string name="caption_gemini_working">Gemini está escuchando…</string>
     <string name="caption_start">Inicio</string>
     <string name="caption_end">Fin</string>
+    <string name="caption_translate">Traducir:</string>
+    <string name="caption_translating">Traduciendo…</string>
+    <string name="caption_translate_changed">Editaste los subtítulos mientras tanto. Vuelve a traducir.</string>
 </resources>
 
