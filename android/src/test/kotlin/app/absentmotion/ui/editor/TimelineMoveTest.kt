@@ -363,4 +363,22 @@ class TimelineMoveTest {
         )
     }
 
+    @Test fun exclusiveClipEdgesAndDurationsUseLongArithmetic() {
+        val maxEnd = Layer(XmlNode("shape", mapOf(
+            "id" to "70",
+            "startTime" to "0",
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        assertEquals(Int.MAX_VALUE.toLong() + 1L, TimelineMath.edgeMs(maxEnd, start = false))
+        assertEquals(Int.MAX_VALUE.toLong() + 1L, TimelineMath.layerSpanMs(maxEnd))
+
+        val fullIntRange = Layer(XmlNode("shape", mapOf(
+            "id" to "71",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        assertEquals(4_294_967_296L, TimelineMath.layerSpanMs(fullIntRange))
+        assertEquals(Int.MIN_VALUE.toLong(), TimelineMath.edgeMs(fullIntRange, start = true))
+    }
+
 }

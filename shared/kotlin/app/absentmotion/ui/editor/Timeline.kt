@@ -561,14 +561,14 @@ private fun TimingStrip(view: TimelineView) {
         val frames = TimelineMath.nearestFrame(abs(ms).toFloat(), fps)
         return (if (!sign) "" else if (ms < 0 && frames > 0) "-" else "+") + TimelineMath.timecode(frames, fps)
     }
-    val span = (layer.endTime + 1 - layer.startTime).toDouble()
+    val span = TimelineMath.layerSpanMs(layer).toDouble()
     val media = layer.mediaFill != null
     val inMs = if (media) layer.videoTiming.mediaMs(0.0) else 0.0
     val outMs = if (media) layer.videoTiming.mediaMs(span) else span
     val cells = listOf(
-        stringResource(R.string.timing_start) to code(layer.startTime.toDouble()), stringResource(R.string.timing_end) to code(layer.endTime + 1.0),
+        stringResource(R.string.timing_start) to code(layer.startTime.toDouble()), stringResource(R.string.timing_end) to code(TimelineMath.edgeMs(layer, start = false).toDouble()),
         stringResource(R.string.mediainfo_duration) to code(span), stringResource(R.string.timing_in) to code(inMs),
-        stringResource(R.string.timing_out) to code(outMs), stringResource(R.string.timing_change) to code(span - (base.endTime + 1 - base.startTime), sign = true),
+        stringResource(R.string.timing_out) to code(outMs), stringResource(R.string.timing_change) to code(span - TimelineMath.layerSpanMs(base).toDouble(), sign = true),
     )
     val label = TextStyle(color = Am.OnDarkDim, fontSize = 12.sp)
     val value = TextStyle(color = Am.OnDark, fontSize = 12.sp, fontFeatureSettings = "tnum")
@@ -900,7 +900,11 @@ internal object TimelineMath {
         }
     }
 
-    fun edgeMs(layer: Layer, start: Boolean): Float = (if (start) layer.startTime else layer.endTime + 1).toFloat()
+    /** Layer edge in milliseconds; the end edge is exclusive and may be Int.MAX_VALUE + 1. */
+    fun edgeMs(layer: Layer, start: Boolean): Long =
+        if (start) layer.startTime.toLong() else layer.endTime.toLong() + 1L
+
+    fun layerSpanMs(layer: Layer): Long = edgeMs(layer, start = false) - edgeMs(layer, start = true)
 
     /**
      * Finds the clip at the opposite side of a rolling cut on the magnetic main track.
@@ -973,7 +977,7 @@ internal object TimelineMath {
 
     fun trimmedEdges(from: Scene, grabbed: Layer, others: List<Layer>, start: Boolean, wantedMs: Float): List<EdgeTrim> {
         val anchor = edgeMs(grabbed, start)
-        return (listOf(grabbed) + others).map { trimmedEdge(from, it, start, wantedMs + (edgeMs(it, start) - anchor)) }
+        return (listOf(grabbed) + others).map { trimmedEdge(from, it, start, wantedMs + (edgeMs(it, start) - anchor).toFloat()) }
     }
 }
 
@@ -1193,7 +1197,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private val minZoom: Float get() = min(fitZoom / 2f, (size.width - headerWidth).coerceAtLeast(1f) / scale * 1000f / FAR_OUT_MS)
 
     private val endMs: Float
-        get() = max(TimelineMath.frameTimeMs(state.scene.lastFrame + 1, fps), (layers.maxOfOrNull { it.endTime + 1 } ?: 0).toFloat())
+        get() = max(TimelineMath.frameTimeMs(state.scene.lastFrame + 1, fps), (layers.maxOfOrNull { TimelineMath.edgeMs(it, start = false) } ?: 0L).toFloat())
 
     private val visibleMs: Float get() = (size.width - headerWidth).coerceAtLeast(0f) / timeScale().pxPerMs
 
@@ -1869,7 +1873,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
                     lockHint = R.string.layer_timing_locked_hint
                     return Drag.Spent
                 }
-                edgeMs = (if (hit.start) layer?.startTime else layer?.endTime?.plus(1))?.toFloat() ?: 0f
+                edgeMs = layer?.let { TimelineMath.edgeMs(it, hit.start).toFloat() } ?: 0f
                 timingBase = layer
                 timingId = layer?.id
                 slipEdge0 = edgeMs
@@ -2186,7 +2190,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
         val pxPerMs = timeScale().pxPerMs
         val wanted = original.startTime + moveDx / pxPerMs + panBias
         val spanFrames = scene.lastShownFrame(original.endTime) + 1 - scene.firstShownFrame(original.startTime)
-        val spanMs = (original.endTime + 1 - original.startTime).toFloat()
+        val spanMs = TimelineMath.layerSpanMs(original).toFloat()
         val found = TimelineMath.moveTarget(wanted, spanMs, spanFrames, if (deskLayout && snapDisabled) emptySet() else snapTargets, fps, SnapZone.px / pxPerMs)
         val target = TimelineMath.groupTarget(scene, original, moveGroup, found)
         val start = TimelineMath.movedStart(scene, original, target.frame)
