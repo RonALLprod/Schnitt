@@ -67,25 +67,40 @@ value class Scene(val node: XmlNode) {
 
     fun layerAt(id: Long, timeMs: Int): Layer? = layer(id)?.at(timeMs, fps)
 
-    fun frameStart(frame: Int): Int = (frame * 1000L / fps).toInt()
-    fun frameAt(timeMs: Int): Int = frameOfMs(timeMs.toLong(), fps).toInt()
-    fun frameTime(frame: Int): Int = ((2 * frame + 1) * 500L / fps).toInt()
-    fun frameEnd(frame: Int): Int = frameStart(frame + 1) - 1
-    fun endTimeFor(frame: Int, durationMs: Int): Int = frameEnd(frameAt(frameStart(frame) + durationMs.coerceAtLeast(1) - 1))
-    fun firstShownFrame(start: Int): Int = frameAt(start).let { if (frameTime(it) < start) it + 1 else it }
-    fun lastShownFrame(end: Int): Int = frameAt(end).let { if (frameTime(it) > end) it - 1 else it }
+    fun frameStart(frame: Int): Int = frameStart(frame.toLong())
+    private fun frameStart(frame: Long): Int = frameStartMs(frame, fps).toIntSaturated()
+    private fun frameTime(frame: Long): Long = frameTimeMs(frame, fps)
+    private fun frameEnd(frame: Long): Int = frameEndMs(frame, fps).toIntSaturated()
+    fun frameAt(timeMs: Int): Int = frameOfMs(timeMs.toLong(), fps).toIntSaturated()
+    fun frameTime(frame: Int): Int = frameTime(frame.toLong()).toIntSaturated()
+    fun frameEnd(frame: Int): Int = frameEnd(frame.toLong())
+    fun endTimeFor(frame: Int, durationMs: Int): Int {
+        val endMs = frameStart(frame).toLong() + durationMs.coerceAtLeast(1).toLong() - 1L
+        return frameEnd(frameOfMs(endMs, fps))
+    }
+    fun firstShownFrame(start: Int): Int {
+        val frame = frameOfMs(start.toLong(), fps)
+        return (if (frameTime(frame) < start.toLong()) frame + 1L else frame).toIntSaturated()
+    }
+    fun lastShownFrame(end: Int): Int {
+        val frame = frameOfMs(end.toLong(), fps)
+        return (if (frameTime(frame) > end.toLong()) frame - 1L else frame).toIntSaturated()
+    }
     fun showsAnyFrame(start: Int, end: Int): Boolean = firstShownFrame(start) <= lastShownFrame(end)
     val lastFrame: Int get() = frameAt(totalTime)
 
-    fun drawnFrames(start: Int, end: Int): Int = (frameAt(end) - frameAt(start - 1)).coerceAtLeast(0)
+    fun drawnFrames(start: Int, end: Int): Int {
+        val count = frameOfMs(end.toLong(), fps) - frameOfMs(start.toLong() - 1L, fps)
+        return count.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
 
     fun movedClip(layer: Layer, start: Int, keepEnd: Boolean = false): Layer {
         val moved = layer.movedTo(start)
         val count = drawnFrames(layer.startTime, layer.endTime)
         if (count == 0 || minOf(start, layer.startTime) < 0 || drawnFrames(moved.startTime, moved.endTime) == count) return moved
-        val from = if (keepEnd) frameStart(frameAt(moved.endTime) - count + 1) else start
-        val to = if (keepEnd) moved.endTime else frameStart(frameAt(start - 1) + 1 + count) - 1
-        return if (from < 0) moved else moved.copy(node = moved.node.with("startTime", "$from").with("endTime", "$to"))
+        val from = if (keepEnd) frameStart(frameAt(moved.endTime).toLong() - count.toLong() + 1L) else start
+        val to = if (keepEnd) moved.endTime else frameEnd(frameOfMs(start.toLong() - 1L, fps) + count.toLong())
+        return if (from < 0 || to < from) moved else moved.copy(node = moved.node.with("startTime", "$from").with("endTime", "$to"))
     }
 
     fun withTitle(title: String) = Scene(node.with("title", title))
@@ -290,7 +305,13 @@ enum class LabelColour(val id: String, val start: Int, val end: Int) {
 
 private val FOLLOWS_BELOW = setOf("absent.movealongpath", "absent.repeatalongpath")
 
-internal fun frameOfMs(timeMs: Long, fps: Int): Long = ((timeMs + 1) * fps + 999) / 1000 - 1
+private fun frameStartMs(frame: Long, fps: Int): Long = frame * 1000L / fps.coerceAtLeast(1)
+private fun frameTimeMs(frame: Long, fps: Int): Long = (2L * frame + 1L) * 500L / fps.coerceAtLeast(1)
+private fun frameEndMs(frame: Long, fps: Int): Long = (frame + 1L) * 1000L / fps.coerceAtLeast(1) - 1L
+
+private fun Long.toIntSaturated(): Int = coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
+internal fun frameOfMs(timeMs: Long, fps: Int): Long = ((timeMs + 1L) * fps.coerceAtLeast(1).toLong() + 999L) / 1000L - 1L
 
 internal fun List<Layer>.isMask(index: Int): Boolean = index > 0 && this[index].node["clippingMask"] == "true"
 
@@ -380,7 +401,10 @@ data class Layer(val node: XmlNode, val t: Float = 0f, val snap: ClosedFloatingP
         node = node.retimed(this.startTime, this.endTime, startTime, endTime).with("startTime", "$startTime").with("endTime", "$endTime"),
     )
 
-    fun movedTo(startTime: Int) = copy(node = node.with("startTime", "$startTime").with("endTime", "${startTime + endTime - this.startTime}"))
+    fun movedTo(startTime: Int) = copy(node = node.with("startTime", "$startTime").with(
+        "endTime",
+        "${(startTime.toLong() + endTime.toLong() - this.startTime.toLong()).toIntSaturated()}",
+    ))
 
     fun withFill(type: String, color: Int? = null): Layer =
         copy(node = node.with("fillType", type)).let { if (color == null) it else it.withValue(PropRef.FillColor, formatColor(color)) }

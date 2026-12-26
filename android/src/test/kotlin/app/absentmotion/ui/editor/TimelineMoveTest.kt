@@ -363,6 +363,39 @@ class TimelineMoveTest {
         )
     }
 
+    @Test fun sceneFrameConversionsAndLayerMovesSaturateInsteadOfWrapping() {
+        val oneFps = Scene.create("bounds", 1080, 1080, 1, 0)
+        assertEquals(Int.MAX_VALUE, oneFps.frameStart(Int.MAX_VALUE))
+        assertEquals(Int.MIN_VALUE, oneFps.frameStart(Int.MIN_VALUE))
+        assertEquals(Int.MAX_VALUE, oneFps.frameTime(Int.MAX_VALUE))
+        assertEquals(Int.MAX_VALUE, oneFps.frameEnd(Int.MAX_VALUE))
+        assertEquals(Int.MAX_VALUE, oneFps.endTimeFor(Int.MAX_VALUE, 1))
+        assertTrue(oneFps.firstShownFrame(Int.MAX_VALUE) >= 0)
+        assertTrue(oneFps.lastShownFrame(Int.MAX_VALUE) >= 0)
+        assertEquals(4_294_966, oneFps.drawnFrames(Int.MIN_VALUE, Int.MAX_VALUE))
+
+        val fullSpan = Layer(XmlNode("shape", mapOf(
+            "id" to "800",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        assertEquals(Int.MAX_VALUE, fullSpan.movedTo(Int.MAX_VALUE).endTime)
+
+        val extremeRate = Scene.create("high-rate", 1080, 1080, Int.MAX_VALUE, 0)
+        val extremeLayer = Layer(XmlNode("shape", mapOf(
+            "id" to "801",
+            "startTime" to "0",
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        val targets = TimelineMath.snapTargets(
+            Scene(extremeRate.node.copy(children = listOf(extremeLayer.node))),
+            skip = emptySet(),
+            playhead = 0,
+        )
+        assertTrue(Int.MAX_VALUE in targets)
+        assertTrue(Int.MIN_VALUE !in targets)
+    }
+
     @Test fun exclusiveFrameLimitDoesNotOverflowAtProjectBoundaries() {
         assertEquals(0, TimelineMath.exclusiveFrameLimit(Int.MIN_VALUE))
         assertEquals(0, TimelineMath.exclusiveFrameLimit(-1))

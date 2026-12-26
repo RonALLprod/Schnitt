@@ -882,7 +882,7 @@ internal object TimelineMath {
         scene.bookmarks.forEach { add(scene.firstShownFrame(it)) }
         for (layer in scene.layers) if (layer.id !in skip) {
             add(scene.firstShownFrame(layer.startTime))
-            add(scene.lastShownFrame(layer.endTime) + 1)
+            add(exclusiveFrameLimit(scene.lastShownFrame(layer.endTime)))
             layer.keyframeTimes().forEach { add(scene.frameAt(it)) }
         }
     }
