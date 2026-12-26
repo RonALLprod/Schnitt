@@ -232,6 +232,15 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             ) { BeatWaveformPreview(current, hits, error, height = 58.dp, playheadMs = playheadMs) }
         }
         Spacer(Modifier.height(8.dp))
+        // One tap sets which hits count, how many and how hard they move; everything stays adjustable.
+        BeatPills {
+            for (profile in RhythmProfiles) BeatTagPill(profile.name, selected = kinds == profile.kinds && sensitivity == profile.sensitivity && strength == profile.strength) {
+                kinds = profile.kinds
+                sensitivity = profile.sensitivity
+                strength = profile.strength
+            }
+        }
+        Spacer(Modifier.height(6.dp))
         BeatPills {
             listOf("808", "Snare", "Pulso").forEachIndexed { i, name ->
                 BeatTagPill(name, selected = kinds and (1 shl i) != 0) { kinds = kinds xor (1 shl i) }
@@ -322,6 +331,14 @@ private fun BeatToggle(label: String, on: Boolean, onToggle: () -> Unit) {
 }
 
 private const val EveryClip = -1L
+
+private class RhythmProfile(val name: String, val kinds: Int, val sensitivity: Float, val strength: Float)
+
+private val RhythmProfiles = listOf(
+    RhythmProfile("Suave", 1, 0.3f, 0.35f),
+    RhythmProfile("Equilibrado", 3, 0.5f, 0.6f),
+    RhythmProfile("Intenso", 7, 0.75f, 1.1f),
+)
 
 @Composable
 internal fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) {
