@@ -1,5 +1,12 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
+import app.absentmotion.model.batchTargets
+import app.absentmotion.model.withEffectsOnAll
+import app.absentmotion.model.withAnimationOnAll
+import app.absentmotion.model.MotionSlot
+import app.absentmotion.model.motion
+import app.absentmotion.model.effects
 import app.absentmotion.ui.editor.panels.buttonLabel
 import app.absentmotion.ui.adaptive.deskLayout
 import app.absentmotion.platform.Toast
@@ -398,6 +405,19 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
             onDismiss()
         }
         MenuRow(stringResource(R.string.menu_paste_style), enabled = (layer != null || state.chosenLayers.isNotEmpty()) && state.canPaste, icon = ChromeIcons.PasteStyle, trailing = ChromeIcons.ChevronRight) { styleOpen = true }
+        if (layer != null && state.scene.batchTargets(layer.id).isNotEmpty()) {
+            MenuRow(tr("Effects to all clips", "Efectos a todos los clips"), divider = true, enabled = layer.effects.any { it["gen"] == null }, icon = ChromeIcons.PasteStyle) {
+                state.edit { it.withEffectsOnAll(layer.id) }
+                onDismiss()
+            }
+            MenuRow(
+                tr("Animation to all clips", "Animación a todos los clips"), icon = ChromeIcons.PasteStyle,
+                enabled = listOf(MotionSlot.In, MotionSlot.Out).any { layer.motion(it)?.transition == false },
+            ) {
+                state.edit { it.withAnimationOnAll(layer.id) }
+                onDismiss()
+            }
+        }
         if (state.scene.isElement || state.inGroup) {
             MenuRow(stringResource(R.string.menu_set_intro_end), divider = true) { state.markIntroEnd(); onDismiss() }
             MenuRow(stringResource(R.string.menu_set_outro_start)) { state.markOutroStart(); onDismiss() }

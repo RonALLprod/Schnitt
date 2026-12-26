@@ -103,7 +103,7 @@ internal fun PathControllersDialog(state: EditorState, mode: PointMode, open: Bo
                     }
                 }
             }
-            Text("Nulls are ordinary layers: keyframe them like AE null controllers. Bake writes shape keys, so export and undo stay compatible.", color = Am.Caption, fontSize = 10.sp, lineHeight = 14.sp)
+            Text(tr("Nulls are ordinary layers: keyframe them like AE null controllers. Bake writes shape keys, so export and undo stay compatible.", "Los nulos son capas normales: anímalos como los controladores de AE. Hornear escribe claves de forma, compatibles con exportar y deshacer."), color = Am.Caption, fontSize = 10.sp, lineHeight = 14.sp)
         }
     }
 }

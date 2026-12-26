@@ -138,7 +138,7 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        Text("Safe by design", color = Am.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Safe by design", "Seguro por diseño"), color = Am.Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(
             "The reader enforces a manifest, a supported-file allowlist, size limits and path checks. " +
                 "Themes can only set palette colours. Icons only receive vector path data. Effects are shader JSON. " +

@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -117,13 +118,13 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
         BeatWaveformPreview(analysis, hits, error, height = 58.dp)
         if (sources.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Fuente de audio", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Audio source", "Fuente de audio"), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 sources.forEach { s -> BeatTagPill(s.shownName(), selected = s.id == song?.id) { songId = s.id } }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Cómo se corta", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("How to cut", "Cómo se corta"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BeatTagPill("Ritmo + planos", selected = byShots) { byShots = true }
@@ -135,7 +136,7 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
             color = Am.OnDarkDim, fontSize = 12.sp,
         )
         Spacer(Modifier.height(12.dp))
-        Text("Golpes", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Hits", "Golpes"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Bombo", "Caja", "Platos").forEachIndexed { i, name ->
@@ -143,14 +144,13 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        BeatSliderRow(label = "Sensibilidad", valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
+        BeatSliderRow(label = tr("Sensitivity", "Sensibilidad"), valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
         Spacer(Modifier.height(10.dp))
         BeatTagPill("Más opciones", selected = advanced) { advanced = !advanced }
         if (advanced) {
             Spacer(Modifier.height(8.dp))
-            Text("Cadencia y orden", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Pace and order", "Cadencia y orden"), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 2, 4).forEach { n -> BeatTagPill(if (n == 1) "Cada golpe" else "Cada $n golpes", selected = every == n) { every = n } }
                 listOf(120, 200, 350, 500).forEach { ms -> BeatTagPill("Mín. $ms ms", selected = minPiece == ms) { minPiece = ms } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -158,7 +158,7 @@ internal fun EditModeSheet(state: EditorState, onClose: () -> Unit) {
                 BeatTagPill("Orden aleatorio", selected = shuffle) { shuffle = !shuffle }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Herramientas", color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Tools", "Herramientas"), color = Am.OnDarkDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BeatTagPill("Dividir por planos", selected = false) {
                     if (busy.isEmpty()) scope.launch {

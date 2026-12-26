@@ -152,7 +152,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
                 }
                 if (communityShown.isEmpty()) {
                     item(key = "community-empty") {
-                        Text("Nothing here yet. Presets come from the AbsentMotion community and the Schnitt archive.", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Am.HomeDim, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(tr("Nothing here yet. Presets come from the AbsentMotion community and the Schnitt archive.", "Todavía no hay nada. Los ajustes predefinidos vienen de la comunidad y del archivo."), Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Am.HomeDim, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 } else {
                     items(communityShown.distinctBy { it.id }, key = { "community-" + it.id }) { item ->

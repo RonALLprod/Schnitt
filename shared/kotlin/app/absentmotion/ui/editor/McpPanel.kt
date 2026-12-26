@@ -125,7 +125,7 @@ internal fun McpPanel(state: EditorState) {
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(tr("AI AGENT", "AGENTE DE IA"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Direct AI agent · full project control", color = Am.OnDarkDim, fontSize = 10.sp)
+                        Text(tr("Direct AI agent · full project control", "Agente de IA directo · control total del proyecto"), color = Am.OnDarkDim, fontSize = 10.sp)
                     }
                     Box(Modifier.size(32.dp).clip(CircleShape).background(Am.Button).clickable { state.mcpOpen = false }, Alignment.Center) {
                         Icon(ChromeIcons.CloseThick, null, Modifier.size(16.dp), tint = Am.OnDark)
@@ -231,7 +231,7 @@ private fun SetupAgent(
             textStyle = TextStyle(color = Am.OnDark, fontSize = 11.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(Am.Accent),
             decorationBox = { inner -> Box { if (modelDraft.isEmpty()) Text(GeminiClient.DEFAULT_MODEL, color = Am.Caption, fontSize = 11.sp); inner() } },
         )
-        Text("Leave the default for a sensible pick on this provider, or type any model with function calling. Reference-video replication needs Gemini.", Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, lineHeight = 12.sp)
+        Text(tr("Leave the default for a sensible pick on this provider, or type any model with function calling. Reference-video replication needs Gemini.", "Deja el valor por defecto o escribe cualquier modelo con llamada de funciones. Replicar un video de referencia requiere Gemini."), Modifier.padding(top = 5.dp), color = Am.Caption, fontSize = 9.sp, lineHeight = 12.sp)
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Action("SAVE KEY", enabled = keyDraft.trim().isNotEmpty(), onClick = onSave)
             if (saved) Action("REMOVE", enabled = true, onClick = onRemove, quiet = true)
@@ -397,7 +397,7 @@ private fun ServerTab(
         }
         Label("Activity")
         if (McpServer.activity.isEmpty()) {
-            Text("No agent calls yet.", color = Am.OnDarkDim, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Text(tr("No agent calls yet.", "El agente todavía no ha hecho llamadas."), color = Am.OnDarkDim, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
         val timeFormat = remember { java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()) }
         for (entry in McpServer.activity.take(30)) {

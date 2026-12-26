@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
@@ -103,6 +104,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
 
     // Which hits count: 1 = 808, 2 = snare, 4 = the steady pulse of the song.
     var kinds by remember { mutableIntStateOf(3) }
+    var custom by remember { mutableStateOf(false) }
     var sensitivity by remember { mutableFloatStateOf(firstLink?.sensitivity ?: 0.5f) }
     var picked by remember(reference.id) { mutableStateOf<List<BeatHit>?>(null) }
     LaunchedEffect(analysis, kinds, sensitivity) {
@@ -197,9 +199,9 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     DisposableEffect(Unit) { onDispose { state.playing = false } }
 
     BeatSheetShell(onClose, content = {
-        BeatSheetHeader(title = "Ritmo", subtitle = reference.shownName(), status = status, onClose = onClose)
+        BeatSheetHeader(title = tr("Rhythm", "Ritmo"), subtitle = reference.shownName(), status = status, onClose = onClose)
         Spacer(Modifier.height(10.dp))
-        if (audioSources.size > 1) {
+        if (audioSources.isNotEmpty()) {
             BeatLabel(stringResource(R.string.beat_audio_reference))
             BeatPills { for (item in audioSources) BeatTagPill(item.shownName(), selected = item.id == reference.id) { sourceId = item.id } }
             Spacer(Modifier.height(8.dp))
@@ -241,18 +243,23 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
         }
         Spacer(Modifier.height(6.dp))
-        BeatPills {
-            listOf("808", "Snare", "Pulso").forEachIndexed { i, name ->
-                BeatTagPill(name, selected = kinds and (1 shl i) != 0) { kinds = kinds xor (1 shl i) }
+        // The detailed controls stay out of the way until asked for.
+        BeatPills { BeatTagPill(tr("Customize", "Personalizar"), selected = custom) { custom = !custom } }
+        if (custom) {
+            Spacer(Modifier.height(6.dp))
+            BeatPills {
+                listOf(tr("Kick", "Bombo"), tr("Snare", "Caja"), tr("Pulse", "Pulso")).forEachIndexed { i, name ->
+                    BeatTagPill(name, selected = kinds and (1 shl i) != 0) { kinds = kinds xor (1 shl i) }
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            BeatSliderRow(label = stringResource(R.string.beat_sensitivity), valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
         }
-        Spacer(Modifier.height(8.dp))
-        BeatSliderRow(label = stringResource(R.string.beat_sensitivity), valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
         Spacer(Modifier.height(10.dp))
 
-        BeatToggle("Marcar en la línea de tiempo", mark) { mark = !mark }
+        BeatToggle(tr("Mark on the timeline", "Marcar en la línea de tiempo"), mark) { mark = !mark }
         Spacer(Modifier.height(6.dp))
-        BeatToggle("Cortar clips al ritmo", cut) { cut = !cut }
+        BeatToggle(tr("Cut clips to the beat", "Cortar clips al ritmo"), cut) { cut = !cut }
         if (cut) {
             Spacer(Modifier.height(6.dp))
             if (visualSources.isEmpty()) BeatLabel(stringResource(R.string.beat_no_video_clips))
@@ -263,12 +270,12 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             }
             Spacer(Modifier.height(6.dp))
             BeatPills {
-                BeatTagPill("Empezar en cambios de plano", selected = atShots) { atShots = !atShots }
-                BeatTagPill("Repetir clips", selected = loop) { loop = !loop }
+                BeatTagPill(tr("Start at shot changes", "Empezar en cambios de plano"), selected = atShots) { atShots = !atShots }
+                BeatTagPill(tr("Repeat clips", "Repetir clips"), selected = loop) { loop = !loop }
             }
         }
         Spacer(Modifier.height(6.dp))
-        BeatToggle("Animar con cada golpe", animate) { animate = !animate }
+        BeatToggle(tr("Animate on every hit", "Animar con cada golpe"), animate) { animate = !animate }
         if (links.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             BeatLabel(stringResource(R.string.beat_linked))
@@ -285,7 +292,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         if (animate) {
             Spacer(Modifier.height(6.dp))
             BeatPills {
-                BeatTagPill("Todos los clips", selected = everyClip) { targetId = EveryClip }
+                BeatTagPill(tr("All clips", "Todos los clips"), selected = everyClip) { targetId = EveryClip }
                 for (layer in targets) BeatTagPill(layer.shownName(), selected = layer.id == target?.id) { targetId = layer.id }
             }
             Spacer(Modifier.height(6.dp))

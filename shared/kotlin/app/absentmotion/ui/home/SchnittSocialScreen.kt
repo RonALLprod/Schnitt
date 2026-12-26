@@ -2027,7 +2027,7 @@ private fun ProfileDialog(
                     }
                 }
                 if (canVerify && !mine) {
-                    Text("Verification badge", color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+                    Text(tr("Verification badge", "Insignia de verificación"), color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (badge in listOf("", "blue", "green", "gold")) {
                             SocialTabChip(badge.ifBlank { "None" }, current.verification == badge) {

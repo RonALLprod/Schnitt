@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.audio.soundUri
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import app.absentmotion.media.videoUris
@@ -224,7 +225,12 @@ private fun EditorBody(state: EditorState, onExit: () -> Unit) {
         }
         if (state.beatMarkersOpen) state.selected?.let { BeatMarkerSheet(state, it) { state.beatMarkersOpen = false } }
         if (state.beatLinkOpen) state.selected?.let { BeatLinkSheet(state, it) { state.beatLinkOpen = false } }
-        if (state.editModeOpen) EditModeSheet(state) { state.editModeOpen = false }
+        if (state.editModeOpen) {
+            // With audio on the timeline everything about rhythm lives in one sheet; splitting by shots stays for silent projects.
+            val song = state.scene.layers.firstOrNull { it.soundUri != null && !it.hidden }
+            if (song != null) BeatLinkSheet(state, song) { state.editModeOpen = false }
+            else EditModeSheet(state) { state.editModeOpen = false }
+        }
         val renderContext = LocalContext.current
         val renderScope = rememberCoroutineScope()
         val renderTools = remember(state) { app.absentmotion.ai.AiTools(renderContext.applicationContext, state, renderScope) }

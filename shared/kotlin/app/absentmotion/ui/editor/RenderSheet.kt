@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -74,13 +75,13 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
     }
     BeatSheetShell(onClose, content = {
         BeatSheetHeader(
-            title = "Render del clip",
+            title = tr("Render clip", "Render del clip"),
             subtitle = layer.shownName(),
             status = if (rendered) "Ya renderizado" else "",
             onClose = onClose,
         )
         Spacer(Modifier.height(10.dp))
-        Text("Cámara lenta", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Slow motion", "Cámara lenta"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SlowSpeeds.forEach { s ->
@@ -88,7 +89,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Calidad de los fotogramas nuevos", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Quality of new frames", "Calidad de los fotogramas nuevos"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BeatTagPill("Normal", selected = quality == 0) { quality = 0 }
@@ -106,7 +107,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             color = Am.OnDarkDim, fontSize = 12.sp,
         )
         Spacer(Modifier.height(10.dp))
-        Text("Desenfoque de movimiento (opcional)", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Motion blur (optional)", "Desenfoque de movimiento (opcional)"), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MotionBlur.entries.forEachIndexed { i, level -> BeatTagPill(stringResource(level.label), selected = blur == i) { blur = i } }
@@ -119,7 +120,7 @@ internal fun RenderSheet(state: EditorState, layer: Layer, ai: AiTools, onClose:
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Intensidad del rastro", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Trail strength", "Intensidad del rastro"), color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Text("${(blurStrength * 10).roundToInt() / 10f}×", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Slider(

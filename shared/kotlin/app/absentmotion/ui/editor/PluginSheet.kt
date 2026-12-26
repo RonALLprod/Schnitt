@@ -314,7 +314,7 @@ private fun PluginDetail(state: EditorState, plugin: Plugin, catalog: EffectCata
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(plugin.summary.ifBlank { kindLabel(plugin.kind) }, color = Am.OnDarkDim, fontSize = 13.sp, lineHeight = 18.sp)
-                if (plugin.kind == PluginKind.Native) Text("Native plug-in converted into an Android effect with its own generated shader.", Modifier.padding(top = 6.dp), color = Am.Accent, fontSize = 12.sp, lineHeight = 17.sp)
+                if (plugin.kind == PluginKind.Native) Text(tr("Native plug-in converted into an Android effect with its own generated shader.", "Plugin nativo convertido en un efecto de Android con su propio shader."), Modifier.padding(top = 6.dp), color = Am.Accent, fontSize = 12.sp, lineHeight = 17.sp)
                 if (plugin.kind == PluginKind.Aurea) Text("Optional ARM64 reader for After Effects FFX presets and ExtendScript. It is loaded only from this installed plugin.", Modifier.padding(top = 6.dp), color = Am.Accent, fontSize = 12.sp, lineHeight = 17.sp)
             }
             Box(
@@ -442,7 +442,7 @@ private fun ScriptPluginPanel(state: EditorState, plugin: Plugin, catalog: Effec
     Column(modifier.padding(horizontal = 16.dp)) {
         Text(plugin.summary.ifBlank { stringResource(R.string.plugins_script_note) }, color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
         if (source == null) {
-            Text("Compiled JSXBIN loaded. Use the Android controls below to change its values.", Modifier.padding(top = 10.dp), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(tr("Compiled JSXBIN loaded. Use the Android controls below to change its values.", "JSXBIN compilado cargado. Usa los controles de abajo para cambiar sus valores."), Modifier.padding(top = 10.dp), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 17.sp)
         } else {
             Text(source.take(1200), Modifier.weight(1f).padding(top = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 color = Am.OnDark, fontSize = 10.sp, lineHeight = 14.sp)

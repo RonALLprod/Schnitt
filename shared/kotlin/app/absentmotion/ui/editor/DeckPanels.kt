@@ -2782,7 +2782,7 @@ private fun CurvesPanel(state: EditorState, layer: Layer) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(IconResetArrow, null, Modifier.size(13.dp), tint = Am.Accent)
                     Spacer(Modifier.width(5.dp))
-                    Text("Identity", color = Am.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Identity", "Sin cambios"), color = Am.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

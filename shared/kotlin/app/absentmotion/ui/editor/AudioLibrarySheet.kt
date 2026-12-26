@@ -383,7 +383,7 @@ internal fun AudioLibrarySheet(state: EditorState, onClose: () -> Unit) {
             if (shelf == AudioShelf.YtDlp && !ytdlpReady) {
                 Column(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(12.dp)).background(Am.Card).padding(12.dp)) {
                     Text("yt-dlp add-on", color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Downloads the one-time Python + yt-dlp dependency into app storage. No account or external app is required.", Modifier.padding(top = 4.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(tr("Downloads the one-time Python + yt-dlp dependency into app storage. No account or external app is required.", "Descarga una sola vez Python y yt-dlp en la app. No hace falta cuenta ni otra app."), Modifier.padding(top = 4.dp), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
                     if (installing) {
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.fillMaxWidth().height(3.dp).background(Am.Well)) { Box(Modifier.fillMaxWidth(installProgress.coerceIn(0f, 1f)).height(3.dp).background(Am.Accent)) }

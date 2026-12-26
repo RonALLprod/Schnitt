@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.ui.tr
 import app.absentmotion.model.mediaLengthMs
 import app.absentmotion.model.withEdgeMotions
 import app.absentmotion.ui.adaptive.deskLayout
@@ -621,8 +622,8 @@ private fun DesktopTimelineMenu(view: TimelineView) {
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.home_duplicate), fontSize = 14.sp) }, onClick = { close { state.duplicateChosen() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.timeline_split), fontSize = 14.sp) }, onClick = { close { state.split() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.delete), fontSize = 14.sp) }, onClick = { close { state.deleteChosen() } })
-                DropdownMenuItem(colors = menuColors, text = { Text("Borrar y juntar clips", fontSize = 14.sp) }, onClick = { close { state.rippleDelete(id) } })
-                DropdownMenuItem(colors = menuColors, text = { Text("Cerrar huecos", fontSize = 14.sp) }, onClick = { close { state.closeGaps() } })
+                DropdownMenuItem(colors = menuColors, text = { Text(tr("Delete and close gap", "Borrar y juntar clips"), fontSize = 14.sp) }, onClick = { close { state.rippleDelete(id) } })
+                DropdownMenuItem(colors = menuColors, text = { Text(tr("Close gaps", "Cerrar huecos"), fontSize = 14.sp) }, onClick = { close { state.closeGaps() } })
                 if (MultiSelect.active && MultiSelect.ids.size > 1) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.structure_group), fontSize = 14.sp) }, onClick = { close { scope.launch { state.groupLayersCentred(MultiSelect.ids) } } })
                 if (MultiSelect.active && MultiSelect.ids.size > 1) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.multi_stretch_timing), fontSize = 14.sp) }, enabled = state.chosenLayers.any { it.endTime > it.startTime }, onClick = { close { state.playing = false; stretch = MultiSelect.ids } })
                 if (layer?.isPlainGroup == true && !MultiSelect.active) {
