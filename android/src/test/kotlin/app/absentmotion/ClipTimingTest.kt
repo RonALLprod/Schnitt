@@ -13,6 +13,8 @@ class ClipTimingTest {
         assertEquals(-1L, frameOfMs(-1L, 30))
         assertEquals(-3L, frameOfMs(-100L, 30))
         assertEquals(-9_223_372_036_854_776L, frameOfMs(Long.MIN_VALUE, 1))
+        assertEquals(9_223_372_036_854_775L, frameOfMs(Long.MAX_VALUE, 1))
+        assertEquals(276_701_161_105_643_274L, frameOfMs(Long.MAX_VALUE, 30))
         assertEquals(Long.MAX_VALUE, frameOfMs(Long.MAX_VALUE, Int.MAX_VALUE))
         assertEquals(Long.MIN_VALUE, frameOfMs(Long.MIN_VALUE, Int.MAX_VALUE))
     }

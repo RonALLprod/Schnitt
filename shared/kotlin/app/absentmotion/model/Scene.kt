@@ -315,16 +315,16 @@ private fun Double.toIntSaturated(fallback: Int): Int =
     if (isNaN()) fallback else coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).roundToInt()
 
 internal fun frameOfMs(timeMs: Long, fps: Int): Long {
-    if (timeMs == Long.MAX_VALUE) return Long.MAX_VALUE
-    val shifted = timeMs + 1L
     val rate = fps.coerceAtLeast(1).toLong()
-    val wholeMs = shifted / 1000L
-    val remainderMs = shifted % 1000L
+    val wholeMs = timeMs / 1000L
+    val shiftedRemainder = timeMs % 1000L + 1L
+    val remainderMs = if (shiftedRemainder == 1000L) 0L else shiftedRemainder
+    val shiftedWholeMs = if (shiftedRemainder == 1000L) wholeMs + 1L else wholeMs
 
-    if (wholeMs > Long.MAX_VALUE / rate) return Long.MAX_VALUE
-    if (wholeMs < Long.MIN_VALUE / rate) return Long.MIN_VALUE
+    if (shiftedWholeMs > Long.MAX_VALUE / rate) return Long.MAX_VALUE
+    if (shiftedWholeMs < Long.MIN_VALUE / rate) return Long.MIN_VALUE
 
-    val wholeFrames = wholeMs * rate
+    val wholeFrames = shiftedWholeMs * rate
     val remainderProduct = remainderMs * rate
     val remainderFrames = if (remainderProduct >= 0L) {
         (remainderProduct + 999L) / 1000L
