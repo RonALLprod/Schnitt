@@ -34,20 +34,26 @@ private class NestedClock(private val layer: Layer, private val hostFps: Int) {
     private val span = outro - intro
 
     fun hostTime(inner: Double): Double {
-        if (method == "off") return origin + inner / speed
-        if (picks || method == "blank" || inner < intro) return origin + inner
-        if (inner >= outro && outro < sceneEnd) return origin + outroStart + (inner - outro)
-        val into = inner - intro
-        return origin + intro + when {
-            method == "stretch" && room > 0 && span > 0 -> into * room / span
-            method == "loop-stretch" && span > 0 && room > 0 -> into * (room / nearest(room / span).coerceAtLeast(1.0)) / span
-            else -> into
+        val safeInner = if (inner.isFinite()) inner else 0.0
+        val mapped = if (method == "off") origin + safeInner / speed
+        else if (picks || method == "blank" || safeInner < intro) origin + safeInner
+        else if (safeInner >= outro && outro < sceneEnd) origin + outroStart + (safeInner - outro)
+        else {
+            val into = safeInner - intro
+            origin + intro + when {
+                method == "stretch" && room > 0 && span > 0 -> into * room / span
+                method == "loop-stretch" && span > 0 && room > 0 -> into * (room / nearest(room / span).coerceAtLeast(1.0)) / span
+                else -> into
+            }
         }
+        return mapped.takeIf(Double::isFinite) ?: origin
     }
 
     fun at(at: Double, quantize: Boolean): SceneTime {
-        if (picks) layer.pickedFrame(at, hostFps)?.let { return SceneTime(floor((2 * it + 1) * 500.0 / scene.fps), 0.0) }
-        val local = (if (quantize) layer.steppedMs(at) else at) - origin
+        val safeAt = if (at.isFinite()) at.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()) else layer.startTime.toDouble()
+        if (picks) layer.pickedFrame(safeAt, hostFps)?.let { return SceneTime(floor((2 * it + 1) * 500.0 / scene.fps), 0.0) }
+        val stepped = if (quantize) layer.steppedMs(safeAt) else safeAt
+        val local = (if (stepped.isFinite()) stepped else layer.startTime.toDouble()) - origin
         if (method == "off") return SceneTime(local * speed, speed)
         if (method == "blank") return if (local < sceneEnd) SceneTime(if (quantize) nearest(local) else local) else SceneTime(-1.0, 0.0)
         val mapped = when {
@@ -66,7 +72,9 @@ private class NestedClock(private val layer: Layer, private val hostFps: Int) {
                 }
             }
         }
-        return if (quantize) mapped.copy(ms = nearest(mapped.ms)) else mapped
+        val ms = mapped.ms.takeIf(Double::isFinite) ?: 0.0
+        val rate = mapped.rate.takeIf(Double::isFinite) ?: 0.0
+        return SceneTime(if (quantize) nearest(ms) else ms, rate)
     }
 }
 
@@ -85,11 +93,16 @@ internal fun Layer.pickedFrame(at: Double, hostFps: Int): Int? {
     val picks = node.child("frame") ?: return null
     val scene = nested ?: return null
     val fps = hostFps.coerceAtLeast(1)
-    val read = (4.0 * frameOfMs(floor(steppedMs(at)).toLong(), fps) + 3) * 250 / fps
+    val safeAt = if (at.isFinite()) at.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()) else startTime.toDouble()
+    val stepped = steppedMs(safeAt).takeIf(Double::isFinite) ?: startTime.toDouble()
+    val hostMs = floor(stepped).coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).toLong()
+    val read = (4.0 * frameOfMs(hostMs, fps) + 3.0) * 250.0 / fps
     val spanMs = endTime.toLong() - startTime.toLong()
     val t = if (spanMs > 0L) ((read - startTime.toDouble()) / spanMs.toDouble()).toFloat() else 0f
-    val frame = floor((picks.valueAt(t)?.substringBefore(',')?.finiteFloat() ?: 0f) + 1e-4).toInt()
-    return Math.floorMod(frame, scene.frameCount)
+    val safeT = if (t.isFinite()) t else 0f
+    val frameValue = picks.valueAt(safeT)?.substringBefore(',')?.finiteFloat() ?: 0f
+    val frame = floor(frameValue + 1e-4).toInt()
+    return Math.floorMod(frame, scene.frameCount.coerceAtLeast(1))
 }
 
 internal fun Layer.nestedTime(at: Double, hostFps: Int, quantize: Boolean = true): SceneTime =
@@ -119,12 +132,13 @@ internal class LayerTrack(val layer: Layer, val scene: Scene, val parents: List<
     }
 
     fun timeAt(rootMs: Double, activeOnly: Boolean, quantize: Boolean = true): SceneTime? {
-        var time = SceneTime(rootMs)
+        var time = SceneTime(rootMs.takeIf(Double::isFinite) ?: starts.firstOrNull() ?: 0.0)
         for (i in parents.indices) {
             if (activeOnly && (time.ms < starts[i] || time.ms >= ends[i])) return null
             val next = clocks[i].at(time.ms, quantize)
             if (activeOnly && next.ms < 0) return null
-            time = SceneTime(next.ms, time.rate * next.rate)
+            val rate = (time.rate * next.rate).takeIf(Double::isFinite) ?: 0.0
+            time = SceneTime(next.ms.takeIf(Double::isFinite) ?: 0.0, rate)
         }
         if (activeOnly && (time.ms < starts[parents.size] || time.ms >= ends[parents.size])) return null
         return time

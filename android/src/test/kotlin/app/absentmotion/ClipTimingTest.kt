@@ -140,6 +140,16 @@ class ClipTimingTest {
         assertEquals(Int.MAX_VALUE, extended.nested!!.totalTime)
     }
 
+    @Test fun nestedTimelineClocksDoNotPropagateNonFiniteTimestamps() {
+        val group = Scene.parse("""<scene width="100" height="100" fps="30"><embedScene id="94" startTime="1000" endTime="1999"><scene width="100" height="100" fps="30" totalTime="1000" retime="off"><shape id="95" startTime="0" endTime="999"/></scene></embedScene></scene>""")
+            .layer(94)!!
+        assertTrue(group.nestedTime(Double.NaN, 30, quantize = false).ms.isFinite())
+        assertTrue(group.nestedTime(Double.POSITIVE_INFINITY, 30, quantize = false).ms.isFinite())
+        assertTrue(group.nestedHostTime(Double.NaN, 30).isFinite())
+        assertTrue(group.nestedHostTime(Double.POSITIVE_INFINITY, 30).isFinite())
+        assertTrue(group.shownFrame(Double.NaN, 30) in 0 until group.nested!!.frameCount)
+    }
+
     @Test fun speedChangesKeepAFullRangeClipInsideTheIntDomain() {
         val full = Layer(XmlNode("shape", mapOf(
             "id" to "93",
