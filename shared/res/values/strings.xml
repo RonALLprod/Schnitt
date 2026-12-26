@@ -8616,5 +8616,6 @@
     <string name="timeline_touch_trim_start">Start</string>
     <string name="timeline_touch_move">Move</string>
     <string name="timeline_touch_trim_end">End</string>
+    <string name="caption_clean">Remove “um” and fix capitals</string>
 </resources>
 

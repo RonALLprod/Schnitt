@@ -8442,5 +8442,6 @@
     <string name="settings_proxy_10gb">10 GB</string>
     <string name="settings_proxy_20gb">20 GB</string>
     <string name="samples_thirty_second">1/32</string>
+    <string name="caption_clean">Quitar muletillas y ordenar mayúsculas</string>
 </resources>
 

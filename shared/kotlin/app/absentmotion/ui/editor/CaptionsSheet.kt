@@ -235,6 +235,12 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             excludedSegments = it.excluded
         }
     }
+    fun cleanTranscript() {
+        app.absentmotion.ai.cleanCaptionTranscript(transcriptChunks, excludedSegments).let {
+            transcriptChunks = it.chunks
+            excludedSegments = it.excluded
+        }
+    }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
         if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
@@ -295,6 +301,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onEditText = { i, text -> transcriptChunks = transcriptChunks.mapIndexed { index, chunk -> if (index == i) chunk.copy(text = text) else chunk } },
                         onSplit = ::splitTranscript,
                         onMerge = ::mergeTranscript,
+                        onClean = ::cleanTranscript,
                         onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); excludedSegments = emptySet() },
                         onConfirm = ::confirmTranscript,
                         minHeight = minOf(sheetMax, 420.dp),
@@ -536,6 +543,7 @@ private fun ColumnScope.TranscriptScreen(
     onEditText: (Int, String) -> Unit,
     onSplit: (Int) -> Unit,
     onMerge: (Int) -> Unit,
+    onClean: () -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     minHeight: Dp,
@@ -549,6 +557,8 @@ private fun ColumnScope.TranscriptScreen(
     ) {
         Text(stringResource(R.string.caption_transcript_title), color = Am.OnDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.caption_transcript_hint), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 16.sp)
+        // An open text field would overwrite the cleaned text with its old draft when saved.
+        Action(stringResource(R.string.caption_clean), Modifier.fillMaxWidth(), enabled = editingIndex < 0, onClick = onClean)
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chunks.forEachIndexed { index, chunk ->
                 val off = index in excluded
