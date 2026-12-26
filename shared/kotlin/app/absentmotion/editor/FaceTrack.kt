@@ -157,14 +157,35 @@ private val Layer.followsFaceOf: Boolean get() = node["matteFrame"] != null
 
 private fun Layer.faceFrames(scene: Scene): IntRange = scene.firstShownFrame(startTime)..scene.lastShownFrame(endTime)
 
+internal const val MAX_FACE_TRACK_SAMPLES = 20_000
+
+/** Bounded sampling for path generation and tracking; keeps both clip endpoints. */
+internal fun sampleFaceFrames(frames: IntRange): List<Int> {
+    if (frames.isEmpty()) return emptyList()
+    val first = frames.first.toLong()
+    val last = frames.last.toLong()
+    val count = last - first + 1L
+    if (count <= MAX_FACE_TRACK_SAMPLES.toLong()) return frames.toList()
+    val stride = ((count - 1L + MAX_FACE_TRACK_SAMPLES - 2L) / (MAX_FACE_TRACK_SAMPLES - 1L)).coerceAtLeast(1L)
+    val out = ArrayList<Int>(MAX_FACE_TRACK_SAMPLES)
+    var at = first
+    while (at <= last) {
+        out += at.toInt()
+        if (last - at <= stride) break
+        at += stride
+    }
+    if (out.lastOrNull() != last.toInt()) out += last.toInt()
+    return out
+}
+
 internal fun Scene.faceKey(layer: Layer, effect: XmlNode): String = listOf(
-    fps, layer.endTime - layer.startTime, layer.mediaFill?.uri, layer.node["inTime"], layer.node["outTime"], layer.node["speed"], layer.node["loop"],
+    fps, layer.endTime.toLong() - layer.startTime.toLong(), layer.mediaFill?.uri, layer.node["inTime"], layer.node["outTime"], layer.node["speed"], layer.node["loop"],
     layer.node["loopIn"], layer.node.child("speedMap"), layer.node.child("timeRemap"),
     layer.effects.firstOrNull { it["id"] == "absent.timequant" && it["hidden"] != "true" }, effect.effectProperty("smoothing"),
 ).hashCode().toUInt().toString(16)
 
 internal fun Scene.facePath(layer: Layer, effect: XmlNode, source: FaceSource): String {
-    val frames = layer.faceFrames(this).toList()
+    val frames = sampleFaceFrames(layer.faceFrames(this))
     if (frames.isEmpty() || source.samples.isEmpty()) return ""
     val timing = VideoTiming(layer)
     val smoothing = effect.effectProperty("smoothing")
@@ -183,10 +204,19 @@ internal fun Scene.faceState(layer: Layer, effect: XmlNode): FaceState {
     val fill = layer.mediaFill?.takeIf { it.video } ?: return FaceState.NotVideo
     val source = effect.faceSource()?.takeIf { it.uri == fill.uri || layer.followsFaceOf } ?: return FaceState.NoFace
     val timing = VideoTiming(layer)
-    val needed = layer.faceFrames(this).map { layer.videoTimeUs(frameStart(it), this, timing) }
-    if (needed.isEmpty()) return FaceState.Ready
-    val slack = 1_000_000L / fps
-    return if (needed.min() >= source.from - slack && needed.max() <= source.to + slack) FaceState.Ready else FaceState.Partial
+    val neededFrames = sampleFaceFrames(layer.faceFrames(this))
+    if (neededFrames.isEmpty()) return FaceState.Ready
+    val slack = 1_000_000L / fps.coerceAtLeast(1)
+    var earliest = Long.MAX_VALUE
+    var latest = Long.MIN_VALUE
+    for (frame in neededFrames) {
+        val pts = layer.videoTimeUs(frameStart(frame), this, timing)
+        earliest = minOf(earliest, pts)
+        latest = maxOf(latest, pts)
+    }
+    val lower = source.from.toDouble() - slack.toDouble()
+    val upper = source.to.toDouble() + slack.toDouble()
+    return if (earliest.toDouble() >= lower && latest.toDouble() <= upper) FaceState.Ready else FaceState.Partial
 }
 
 private fun Scene.followed(layer: Layer, effect: XmlNode): XmlNode {
@@ -286,7 +316,7 @@ internal fun EditorState.runFaceTracking(context: Context, mode: FaceMode, pick:
     val video = document.layer(mode.layerId) ?: return
     val uri = video.mediaFill?.takeIf { it.video }?.uri ?: return
     val media = document.media(uri)?.takeIf { it.width > 0 && it.height > 0 } ?: return
-    val frames = video.faceFrames(document).toList()
+    val frames = sampleFaceFrames(video.faceFrames(document))
     if (frames.isEmpty()) return
     mode.running = true
     mode.progress = 0f

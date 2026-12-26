@@ -44,6 +44,16 @@ class FaceTrackTest {
 
     private val Scene.face: XmlNode get() = layer(1)!!.effects[0]
 
+    @Test fun fullIntFrameRangeIsSampledWithBoundedMemoryAndKeepsEndpoints() {
+        val frames = sampleFaceFrames(Int.MIN_VALUE..Int.MAX_VALUE)
+        assertTrue(frames.size <= MAX_FACE_TRACK_SAMPLES)
+        assertEquals(Int.MIN_VALUE, frames.first())
+        assertEquals(Int.MAX_VALUE, frames.last())
+        assertTrue(frames.zipWithNext().all { (a, b) -> a < b })
+        assertEquals(listOf(1, 2, 3), sampleFaceFrames(1..3))
+        assertTrue(sampleFaceFrames(3..1).isEmpty())
+    }
+
     @Test fun faceInterpolationHandlesFullLongRangeAndEmptySources() {
         val left = FaceSpot(0f, 100f, 20f)
         val right = FaceSpot(1920f, 300f, 80f)
