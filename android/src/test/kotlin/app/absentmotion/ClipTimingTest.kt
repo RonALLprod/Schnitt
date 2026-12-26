@@ -8,6 +8,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ClipTimingTest {
+    @Test fun keyframeInterpolationUsesDoubleAcrossTheFullFloatTimeAndValueRange() {
+        val start = (-Float.MAX_VALUE).toString()
+        val end = Float.MAX_VALUE.toString()
+        val property = XmlNode("property", mapOf("loop" to "repeat"), listOf(
+            XmlNode("kf", mapOf("t" to start, "v" to start)),
+            XmlNode("kf", mapOf("t" to end, "v" to end)),
+        ))
+        assertEquals(0f, property.valueAt(0f)!!.toFloat(), 1f)
+
+        val speedMap = XmlNode("speedMap", children = listOf(
+            XmlNode("kf", mapOf("t" to start, "v" to "1")),
+            XmlNode("kf", mapOf("t" to end, "v" to "2")),
+        ))
+        val layer = Layer(XmlNode("shape", mapOf(
+            "id" to "900",
+            "startTime" to "0",
+            "endTime" to "1000",
+        ), listOf(speedMap)))
+        val timing = VideoTiming(layer)
+        assertTrue(timing.mediaMs(0.0).isFinite())
+        assertTrue(timing.mediaMs(500.0).isFinite())
+        assertTrue(timing.localMs(0.0).isFinite())
+        assertTrue(timing.speed(0.0).isFinite())
+        assertTrue(timing.speed(0.0) > 1f && timing.speed(0.0) < 2f)
+    }
+
     @Test fun frameConversionIsExactForNegativeTimesAndSaturatesLongOverflow() {
         assertEquals(64_424_509L, frameOfMs(Int.MAX_VALUE.toLong(), 30))
         assertEquals(-1L, frameOfMs(-1L, 30))

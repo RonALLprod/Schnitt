@@ -95,12 +95,15 @@ class VideoTiming(layer: Layer) {
             samples += keys.first().t.toDouble() / 1_000_000 to keys.first().v.toDouble().coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())
             for ((a, b) in keys.zipWithNext()) {
                 val easing = Easing.parse(b.e)
-                val count = if (easing.isLinear) 1 else ceil((b.t - a.t) / 50_000_000.0).toInt().coerceIn(1, 250)
+                val mediaStart = a.t.toDouble()
+                val mediaSpan = b.t.toDouble() - mediaStart
+                val count = if (easing.isLinear) 1 else ceil(mediaSpan / 50_000_000.0).toInt().coerceIn(1, 250)
                 val eased = if (easing.isLinear) null else NativeEngine.ease(easing.toString(), FloatArray(count) { (it + 1).toFloat() / count })
                 for (i in 1..count) {
                     val u = i.toFloat() / count
-                    val value = a.v.toDouble() + (b.v.toDouble() - a.v.toDouble()) * (eased?.get(i - 1) ?: u)
-                    samples += (a.t + (b.t - a.t) * u).toDouble() / 1_000_000 to value.coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())
+                    val factor = (eased?.get(i - 1) ?: u).toDouble()
+                    val value = a.v.toDouble() + (b.v.toDouble() - a.v.toDouble()) * factor
+                    samples += (mediaStart + mediaSpan * u.toDouble()) / 1_000_000.0 to value.coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())
                 }
             }
         }

@@ -124,16 +124,16 @@ fun XmlNode.withKeyframes(keys: List<Keyframe>): XmlNode = copy(
 fun XmlNode.valueAt(time: Float): String? {
     val keys = keyframes
     if (keys.isEmpty()) return this["value"]
-    val t = loopTime(time, keys.first().t, keys.last().t)
-    if (t <= keys.first().t) return keys.first().v
-    if (t >= keys.last().t) return keys.last().v
-    val next = keys.indexOfFirst { it.t > t }
+    val t = loopTime(time, keys.first().t, keys.last().t).toDouble()
+    if (t <= keys.first().t.toDouble()) return keys.first().v
+    if (t >= keys.last().t.toDouble()) return keys.last().v
+    val next = keys.indexOfFirst { it.t.toDouble() > t }
     if (next < 0) return keys.last().v
     val a = keys[next - 1]
     val b = keys[next]
-    val span = b.t - a.t
-    if (span <= 0f) return b.v
-    val u = (t - a.t) / span
+    val span = b.t.toDouble() - a.t.toDouble()
+    if (!span.isFinite() || span <= 0.0) return b.v
+    val u = ((t - a.t.toDouble()) / span).coerceIn(0.0, 1.0).toFloat()
     val easing = b.e
     val factor = if (easing.isNullOrEmpty()) u else {
         val parsed = Easing.parse(easing)
@@ -144,17 +144,24 @@ fun XmlNode.valueAt(time: Float): String? {
 
 private fun XmlNode.loopTime(t: Float, start: Float, end: Float): Float {
     val mode = when (this["loop"]) { "repeat" -> 1; "pingpong" -> 2; else -> return t }
-    val span = end - start
-    if (span <= 1e-6f || t < start) return t
-    val pause = (this["loopPause"]?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, 0.95f)
-    val cycle = if (mode == 2) 2 * span + pause else span + pause
-    val phase = (t - start) % cycle
-    return when {
-        phase < span -> start + phase
-        mode == 1 || phase < span + pause -> end
-        phase < 2 * span + pause -> start + (2 * span + pause - phase)
-        else -> start
+    val first = start.toDouble()
+    val last = end.toDouble()
+    val value = t.toDouble()
+    val span = last - first
+    if (!span.isFinite() || span <= 1e-6 || value < first) return t
+    if (!value.isFinite()) return if (value.isNaN() || value > 0.0) start else t
+
+    val pause = (this["loopPause"]?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f).toDouble().coerceIn(0.0, 0.95)
+    val cycle = if (mode == 2) 2.0 * span + pause else span + pause
+    if (!cycle.isFinite() || cycle <= 0.0) return start
+    val phase = (value - first) % cycle
+    val mapped = when {
+        phase < span -> first + phase
+        mode == 1 || phase < span + pause -> last
+        phase < 2.0 * span + pause -> first + (2.0 * span + pause - phase)
+        else -> first
     }
+    return mapped.coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
 }
 
 private fun bezierAt(a: Double, b: Double, s: Double): Double {
@@ -269,6 +276,12 @@ fun XmlNode.retimed(oldStart: Int, oldEnd: Int, newStart: Int, newEnd: Int): Xml
 }
 
 private fun blend(a: String, b: String, u: Float): String {
+    val factor = when {
+        u.isNaN() -> return a
+        u == Float.POSITIVE_INFINITY -> return b
+        u == Float.NEGATIVE_INFINITY -> return a
+        else -> u.toDouble()
+    }
     if (a.startsWith("#") && b.startsWith("#")) {
         val x = parseColor(a) ?: return a
         val y = parseColor(b) ?: return a
@@ -276,20 +289,31 @@ private fun blend(a: String, b: String, u: Float): String {
         for (shift in intArrayOf(24, 16, 8, 0)) {
             val from = (x ushr shift) and 0xff
             val to = (y ushr shift) and 0xff
-            out = out or ((from + (to - from) * u).roundToInt().coerceIn(0, 255) shl shift)
+            val mixed = from.toDouble() + (to.toDouble() - from.toDouble()) * factor
+            out = out or (mixed.roundToInt().coerceIn(0, 255) shl shift)
         }
         return formatColor(out)
     }
     val p = a.toBooleanStrictOrNull()
     val q = b.toBooleanStrictOrNull()
     if (p != null && q != null) {
-        val from = if (p) 1f else 0f
-        return (from + ((if (q) 1f else 0f) - from) * u >= 0.5f).toString()
+        val from = if (p) 1.0 else 0.0
+        val to = if (q) 1.0 else 0.0
+        return (from + (to - from) * factor >= 0.5).toString()
     }
     val x = a.split(',').map { it.trim().finiteFloat() }
     val y = b.split(',').map { it.trim().finiteFloat() }
-    if (x.size != y.size || x.any { it == null } || y.any { it == null }) return if (u < 1f) a else b
-    return formatFloats(FloatArray(x.size) { x[it]!! + (y[it]!! - x[it]!!) * u })
+    if (x.size != y.size || x.any { it == null } || y.any { it == null }) return if (factor < 1.0) a else b
+    fun interpolate(from: Float, to: Float): Float {
+        val value = from.toDouble() + (to.toDouble() - from.toDouble()) * factor
+        return when {
+            value.isNaN() -> from
+            value >= Float.MAX_VALUE.toDouble() -> Float.MAX_VALUE
+            value <= -Float.MAX_VALUE.toDouble() -> -Float.MAX_VALUE
+            else -> value.toFloat()
+        }
+    }
+    return formatFloats(FloatArray(x.size) { interpolate(x[it]!!, y[it]!!) })
 }
 
 data class EasingPreset(@StringRes val label: Int, val easing: Easing)
