@@ -114,7 +114,8 @@ jobs:
           $env:SKIA_DIR = "$PWD\third_party\skia"
           $env:FFAMP_DEPS = "$PWD\third_party\ffamp-deps"
           Set-Location pc
-          .\gradlew.bat :packageAmpack --console=plain
+          .\gradlew.bat :packageAmpack --console=plain *> pc.log
+          if ($LASTEXITCODE -ne 0) { $t = (Select-String -Path pc.log -Pattern '^e: |error|What went wrong|Exception' -Context 0,2 | Select-Object -First 12 | Out-String) -replace "`r?`n","%0A"; Write-Host "::error::$t"; throw "packageAmpack failed" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pc-build
