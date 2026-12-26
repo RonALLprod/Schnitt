@@ -8617,5 +8617,14 @@
     <string name="timeline_touch_move">Move</string>
     <string name="timeline_touch_trim_end">End</string>
     <string name="caption_clean">Remove “um” and fix capitals</string>
+    <string name="caption_engine_device">On this device</string>
+    <string name="caption_engine_gemini">Gemini</string>
+    <string name="caption_gemini_privacy">The chosen audio is sent to Google with your own API key. The key stays on this device.</string>
+    <string name="caption_gemini_key">Gemini API key</string>
+    <string name="caption_gemini_lyrics">Your lyrics (optional): they are synced without changing them</string>
+    <string name="caption_gemini_need_key">Enter your Gemini API key first</string>
+    <string name="caption_gemini_working">Gemini is listening…</string>
+    <string name="caption_start">Start</string>
+    <string name="caption_end">End</string>
 </resources>
 

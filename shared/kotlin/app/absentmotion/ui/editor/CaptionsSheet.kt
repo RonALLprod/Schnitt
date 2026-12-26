@@ -203,6 +203,27 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     }
     var transcriptChunks by remember { mutableStateOf<List<app.absentmotion.ai.Chunk>>(emptyList()) }
     var excludedSegments by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var useGemini by remember { mutableStateOf(app.absentmotion.ai.GeminiKey.get(context).isNotEmpty()) }
+    var lyrics by remember { mutableStateOf("") }
+    var transcriptWords by remember { mutableStateOf<List<app.absentmotion.ai.Word>>(emptyList()) }
+    suspend fun geminiCaptions() {
+        phase = Phase.Work
+        progress = 0f
+        phaseStart = System.nanoTime()
+        status = context.getString(R.string.caption_gemini_working)
+        val words = app.absentmotion.ai.geminiWords(context, snapshot, chosen, lyrics) { fraction ->
+            scope.launch { if (phase == Phase.Work && job?.isActive == true) progress = fraction }
+        }
+        coroutineContext.ensureActive()
+        transcriptWords = words
+        transcriptChunks = app.absentmotion.ai.chunkWords(words, style.maxWords)
+        excludedSegments = emptySet()
+        phase = Phase.Transcript
+    }
+    fun applyEdit(edit: app.absentmotion.ai.CaptionTranscriptEdit) {
+        transcriptChunks = edit.chunks
+        excludedSegments = edit.excluded
+    }
     suspend fun captions() {
         phase = Phase.Work
         progress = 0f
@@ -214,6 +235,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         coroutineContext.ensureActive()
         // Review the transcript before insertion. Excluded segments affect
         // captions only; the selected audio and the rest of the timeline stay intact.
+        transcriptWords = emptyList()
         transcriptChunks = chunks
         excludedSegments = emptySet()
         phase = Phase.Transcript
@@ -243,6 +265,11 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
+        if (useGemini) {
+            if (app.absentmotion.ai.GeminiKey.get(context).isEmpty()) message = context.getString(R.string.caption_gemini_need_key)
+            else start { geminiCaptions() }
+            return
+        }
         if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
     }
     val srt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -302,6 +329,14 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onSplit = ::splitTranscript,
                         onMerge = ::mergeTranscript,
                         onClean = ::cleanTranscript,
+                        most = style.maxWords,
+                        onMost = { n ->
+                            update(style.copy(maxWords = n))
+                            applyEdit(app.absentmotion.ai.regroupCaptions(transcriptChunks, excludedSegments, transcriptWords, n))
+                        },
+                        onSplitAt = { i, w -> app.absentmotion.ai.splitCaptionAt(transcriptChunks, excludedSegments, transcriptWords, i, w)?.let { applyEdit(it) } },
+                        onNudge = { i, first, by -> transcriptChunks = app.absentmotion.ai.nudgeCaption(transcriptChunks, i, first, by) },
+                        onSeek = { ms -> state.playing = false; state.frame = app.absentmotion.model.frameOfMs(ms.toLong(), state.scene.fps).toInt() },
                         onCancel = { phase = Phase.Choose; transcriptChunks = emptyList(); excludedSegments = emptySet() },
                         onConfirm = ::confirmTranscript,
                         minHeight = minOf(sheetMax, 420.dp),
@@ -330,6 +365,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onGenerate = ::generate,
                         onImport = { srt.launch(arrayOf("*/*")) },
                         onClose = ::dismiss,
+                        engine = { GeminiOptions(useGemini, { useGemini = it }, lyrics, { lyrics = it }) },
                     )
                 }
             }
@@ -361,6 +397,7 @@ private fun SetupScreen(
     onGenerate: () -> Unit,
     onImport: () -> Unit,
     onClose: () -> Unit,
+    engine: @Composable () -> Unit,
 ) {
     var transcriptionOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
@@ -449,6 +486,7 @@ private fun SetupScreen(
                 sourceContent()
                 optionsContent()
             }
+            engine()
             Spacer(Modifier.height(16.dp))
         }
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -544,6 +582,11 @@ private fun ColumnScope.TranscriptScreen(
     onSplit: (Int) -> Unit,
     onMerge: (Int) -> Unit,
     onClean: () -> Unit,
+    most: Int,
+    onMost: (Int) -> Unit,
+    onSplitAt: (Int, Int) -> Unit,
+    onNudge: (Int, Boolean, Int) -> Unit,
+    onSeek: (Int) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     minHeight: Dp,
@@ -551,6 +594,7 @@ private fun ColumnScope.TranscriptScreen(
     fun fmt(ms: Int): String = "%d:%02d".format(ms / 60_000, (ms / 1000) % 60)
     var editingIndex by remember { mutableIntStateOf(-1) }
     var draft by remember { mutableStateOf("") }
+    var openIndex by remember { mutableIntStateOf(-1) }
     Column(
         Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -558,6 +602,7 @@ private fun ColumnScope.TranscriptScreen(
         Text(stringResource(R.string.caption_transcript_title), color = Am.OnDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.caption_transcript_hint), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 16.sp)
         // An open text field would overwrite the cleaned text with its old draft when saved.
+        if (editingIndex < 0) Line(stringResource(R.string.caption_words_per_caption)) { Steps(most, 1..10, 1, most.toString(), onChange = onMost) }
         Action(stringResource(R.string.caption_clean), Modifier.fillMaxWidth(), enabled = editingIndex < 0, onClick = onClean)
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chunks.forEachIndexed { index, chunk ->
@@ -570,6 +615,7 @@ private fun ColumnScope.TranscriptScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${fmt(chunk.startMs)}–${fmt(chunk.endMs)}",
+                            modifier = Modifier.clickable { onSeek(chunk.startMs) }.padding(vertical = 6.dp),
                             color = if (off) Am.OnDarkDim else Am.Accent, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
                         )
                         Spacer(Modifier.weight(1f))
@@ -626,10 +672,11 @@ private fun ColumnScope.TranscriptScreen(
                         }
                     } else {
                         Text(
-                            chunk.text, Modifier.fillMaxWidth(),
+                            chunk.text, Modifier.fillMaxWidth().clickable { openIndex = if (openIndex == index) -1 else index; onSeek(chunk.startMs) }.padding(vertical = 4.dp),
                             color = if (off) Am.OnDarkDim else Am.OnDark, fontSize = 13.sp, lineHeight = 17.sp,
                             textDecoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         )
+                        if (!off && editingIndex < 0 && openIndex == index) CaptionTools(chunk.text, { first, by -> onNudge(index, first, by) }, { word -> onSplitAt(index, word) })
                     }
                 }
             }
