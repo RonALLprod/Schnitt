@@ -1,0 +1,51 @@
+package app.absentmotion.effects
+
+/** Values the original host computed for a few effects. Neutral ones let the effect compile and run. */
+private val HostValues = mapOf(
+    "acGiroPorQuadroDoAm" to "const float acGiroPorQuadroDoAm = 0.0;",
+    "acProporcaoDoNode" to "const float2 acProporcaoDoNode = float2(1.0);",
+    "acCamera3D" to "const int acCamera3D = 0;",
+    "acCamadaPropria" to "const int acCamadaPropria = 0;",
+    "acAmostras" to "const int acAmostras = 4;",
+)
+
+private val Function = Regex("""(?m)^[ \t]*(?:void|float|int|bool|uint|[iub]?vec[234]|float[234](?:x[234])?|half[234]?|int[234]|uint[234]|mat[234])[ \t]+(\w+)[ \t]*\(([^()]*)\)\s*\{""")
+private val WholeScreenSize = Regex("""\bgetTexSize\s*\(\s*screen\.zw\s*\)""")
+private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
+private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
+private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(32 - n\)|\(n - 32\)|n\b)""")
+
+/** Fixes what GLSL accepts and SkSL does not in a translated shader. */
+internal fun repairShader(source: String): String {
+    var s = source.replace(WholeScreenSize, "(screen.zw)").replace(AllBitsInt, "(-1)").replace(BareAllBits, "4294967295u")
+    s = s.replace(VectorShift) { "${it.groupValues[1]} ${it.groupValues[2]} uint(${it.groupValues[3]})" }
+    s = withoutRepeatedFunctions(s)
+    val missing = HostValues.filter { (name, _) ->
+        Regex("""\b$name\b""").containsMatchIn(s) && !Regex("""\b(?:uniform|const|float2?|int)\s+(?:float2?\s+|int\s+)?$name\b""").containsMatchIn(s)
+    }.values.joinToString("") { "$it\n" }
+    if (missing.isEmpty()) return s
+    if (!s.startsWith("#version")) return missing + s
+    return s.substringBefore('\n') + "\n" + missing + s.substringAfter('\n')
+}
+
+/** A helper emitted twice with the same parameter types is kept once. */
+private fun withoutRepeatedFunctions(source: String): String {
+    var s = source
+    val seen = HashSet<String>()
+    var from = 0
+    while (true) {
+        val match = Function.find(s, from) ?: return s
+        val types = match.groupValues[2].split(',').joinToString(",") { it.trim().substringBeforeLast(' ') }
+        var depth = 0
+        var end = -1
+        for (i in match.range.last until s.length) {
+            if (s[i] == '{') depth++ else if (s[i] == '}' && --depth == 0) { end = i; break }
+        }
+        if (end < 0) return s
+        if (seen.add("${match.groupValues[1]}($types)")) from = end + 1
+        else {
+            s = s.removeRange(match.range.first, end + 1)
+            from = match.range.first
+        }
+    }
+}

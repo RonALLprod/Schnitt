@@ -211,7 +211,7 @@ object AmEffectImporter {
     private val Comments = Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
 
     /** Alight shaders are written for GLES 3 (uint, array constructors); plain SkSL stops at GLES 2. */
-    private fun es3(sksl: String) = if (sksl.startsWith("#version")) sksl else "#version 300\n$sksl"
+    private fun es3(sksl: String) = repairShader(if (sksl.startsWith("#version")) sksl else "#version 300\n$sksl")
 
     internal fun parse(xml: String, shared: Map<String, String> = emptyMap()): EffectDefinition? {
         val effectTag = Regex("""<effect\s([^>]*)>""").find(xml)?.groupValues?.get(1) ?: return null
