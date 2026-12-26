@@ -13,12 +13,12 @@ overdraw="true" max-overdraw="0.2">
 <texture id="glowC" srcType="buffer" downsample="2"/>
 <texture id="glowD" srcType="buffer" downsample="2"/>
 <section text="GLOW"/>
-<spinner id="glowAmount" label="Glow Amount" default="0.5" min="0.0" max="3.0" step="0.01" type="float"/>
-<spinner id="glowRadius" label="Glow Radius" default="20.0" min="1.0" max="80.0" step="0.5" type="float"/>
+<spinner id="glowAmount" label="Glow Amount" default="1.0" min="0.0" max="3.0" step="0.01" type="float"/>
+<spinner id="glowRadius" label="Glow Radius" default="45.0" min="1.0" max="80.0" step="0.5" type="float"/>
 <spinner id="glowSoftness" label="Glow Softness" default="0.5" min="0.0" max="1.0" step="0.01" type="float"/>
 <spinner id="glowSpread" label="Glow Spread" default="2.5" min="1.5" max="6.0" step="0.1" type="float"/>
 <section text="THRESHOLD"/>
-<spinner id="threshold" label="Threshold" default="0.5" min="0.0" max="1.0" step="0.005" type="float"/>
+<spinner id="threshold" label="Threshold" default="0.35" min="0.0" max="1.0" step="0.005" type="float"/>
 <spinner id="softKnee" label="Soft Knee" default="0.3" min="0.0" max="1.0" step="0.01" type="float"/>
 <spinner id="threshGamma" label="Threshold Gamma" default="1.0" min="0.2" max="3.0" step="0.05" type="float"/>
 <section text="HIGHLIGHT GLOW"/>
