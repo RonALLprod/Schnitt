@@ -97,7 +97,9 @@ jobs:
           Push-Location $skia
           gn gen out/win-ft-x64
           Pop-Location
-          ninja -C "$skia\out\win-ft-x64" skia
+          ninja -C "$skia\out\win-ft-x64" skia skparagraph skshaper skunicode_core skunicode_icu
+          New-Item -ItemType Directory -Force "$skia\out\win-x64" | Out-Null
+          Copy-Item "$skia\out\win-ft-x64\icudtl.dat" "$skia\out\win-x64\icudtl.dat" -Force
       - name: Build FFamp dependencies
         shell: pwsh
         run: |
