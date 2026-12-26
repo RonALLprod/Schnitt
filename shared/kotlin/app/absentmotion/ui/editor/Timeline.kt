@@ -771,6 +771,12 @@ internal object TimelineMath {
 
     fun frameTimeMs(frame: Int, fps: Int): Float = frame * 1000f / fps
 
+    /** Exclusive end frame for a project; saturates instead of wrapping at Int.MAX_VALUE. */
+    fun exclusiveFrameLimit(lastFrame: Int): Int {
+        val nonNegativeLastFrame = lastFrame.coerceAtLeast(0)
+        return if (nonNegativeLastFrame == Int.MAX_VALUE) Int.MAX_VALUE else nonNegativeLastFrame + 1
+    }
+
     /** Stripe width and gap in pixels: mode 1 uses fixed dp width and gap, mode 0 mirrors the zoomed frame pairing. */
     fun stripeSpan(mode: Int, frameStripe: Float, widthDp: Int, gapDp: Int, density: Float): FloatArray =
         if (mode == 1) floatArrayOf(widthDp * density, gapDp * density) else floatArrayOf(frameStripe, frameStripe)
@@ -844,7 +850,7 @@ internal object TimelineMath {
     fun scrubSnapTargets(scene: Scene, desk: Boolean, enabled: Boolean): Set<Int> = if (desk || !enabled) emptySet() else bookmarkFrames(scene)
 
     fun scrubTarget(wantedMs: Float, bookmarks: Collection<Int>, fps: Int, zoneMs: Float, lastFrame: Int): MoveTarget {
-        val limit = lastFrame + 1
+        val limit = exclusiveFrameLimit(lastFrame)
         val clamped = wantedMs.coerceIn(0f, frameTimeMs(limit, fps))
         var best = -1
         var bestGap = Float.POSITIVE_INFINITY
@@ -1192,12 +1198,12 @@ private class TimelineView(val state: EditorState, density: Density, private val
     private val maxZoom: Float get() = fps * 40f
 
     private val fitZoom: Float
-        get() = ((size.width - headerWidth).coerceAtLeast(1f) / scale * 1000f / TimelineMath.frameTimeMs(state.scene.lastFrame + 1, fps).coerceAtLeast(1f)).coerceAtMost(maxZoom)
+        get() = ((size.width - headerWidth).coerceAtLeast(1f) / scale * 1000f / TimelineMath.frameTimeMs(TimelineMath.exclusiveFrameLimit(state.scene.lastFrame), fps).coerceAtLeast(1f)).coerceAtMost(maxZoom)
 
     private val minZoom: Float get() = min(fitZoom / 2f, (size.width - headerWidth).coerceAtLeast(1f) / scale * 1000f / FAR_OUT_MS)
 
     private val endMs: Float
-        get() = max(TimelineMath.frameTimeMs(state.scene.lastFrame + 1, fps), (layers.maxOfOrNull { TimelineMath.edgeMs(it, start = false) } ?: 0L).toFloat())
+        get() = max(TimelineMath.frameTimeMs(TimelineMath.exclusiveFrameLimit(state.scene.lastFrame), fps), (layers.maxOfOrNull { TimelineMath.edgeMs(it, start = false) } ?: 0L).toFloat())
 
     private val visibleMs: Float get() = (size.width - headerWidth).coerceAtLeast(0f) / timeScale().pxPerMs
 
@@ -1243,7 +1249,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     fun seek(x: Float) {
         state.playing = false
-        state.stepTo(TimelineMath.nearestFrame(timeScale().time(x.coerceIn(headerWidth, size.width.toFloat().coerceAtLeast(headerWidth))), fps).coerceIn(0, state.scene.lastFrame + 1))
+        state.stepTo(TimelineMath.nearestFrame(timeScale().time(x.coerceIn(headerWidth, size.width.toFloat().coerceAtLeast(headerWidth))), fps).coerceIn(0, TimelineMath.exclusiveFrameLimit(state.scene.lastFrame)))
         scrubMs = null
         scrubRawMs = null
     }
@@ -1987,7 +1993,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private fun scrubBy(dx: Float, snap: Boolean = !deskLayout): Boolean {
         val time = timeScale()
-        val maxMs = TimelineMath.frameTimeMs(state.scene.lastFrame + 1, fps)
+        val maxMs = TimelineMath.frameTimeMs(TimelineMath.exclusiveFrameLimit(state.scene.lastFrame), fps)
         val wanted = (if (snap) scrubRawMs ?: time.nowMs else time.nowMs) - dx / time.pxPerMs
         val to = wanted.coerceIn(0f, maxMs)
         if (snap) {

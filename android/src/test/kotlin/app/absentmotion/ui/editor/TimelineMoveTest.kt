@@ -363,6 +363,14 @@ class TimelineMoveTest {
         )
     }
 
+    @Test fun exclusiveFrameLimitDoesNotOverflowAtProjectBoundaries() {
+        assertEquals(0, TimelineMath.exclusiveFrameLimit(Int.MIN_VALUE))
+        assertEquals(0, TimelineMath.exclusiveFrameLimit(-1))
+        assertEquals(1, TimelineMath.exclusiveFrameLimit(0))
+        assertEquals(43, TimelineMath.exclusiveFrameLimit(42))
+        assertEquals(Int.MAX_VALUE, TimelineMath.exclusiveFrameLimit(Int.MAX_VALUE))
+    }
+
     @Test fun exclusiveClipEdgesAndDurationsUseLongArithmetic() {
         val maxEnd = Layer(XmlNode("shape", mapOf(
             "id" to "70",
