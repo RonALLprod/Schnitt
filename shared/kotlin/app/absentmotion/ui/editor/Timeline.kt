@@ -797,7 +797,8 @@ internal object TimelineMath {
         return active.firstOrNull { it.node["mainTrack"] == "true" }?.id ?: active.firstOrNull()?.id
     }
 
-    fun keyPercent(offsetMs: Int, spanMs: Int, locale: java.util.Locale): String = "(" + String.format(locale, "%.1f", offsetMs * 100.0 / spanMs) + "%)"
+    fun keyPercent(offsetMs: Long, spanMs: Long, locale: java.util.Locale): String =
+        "(" + String.format(locale, "%.1f", offsetMs.toDouble() * 100.0 / spanMs.coerceAtLeast(1L).toDouble()) + "%)"
 
     fun tickStep(fps: Int, dpPerSecond: Float): Int =
         (1..fps).firstOrNull { fps % it == 0 && it * dpPerSecond / fps >= MIN_TICK_GAP_DP } ?: fps
@@ -867,9 +868,11 @@ internal object TimelineMath {
 
     fun moveTarget(wantedMs: Float, spanMs: Float, spanFrames: Int, targets: Collection<Int>, fps: Int, zoneMs: Float): MoveTarget {
         val snapped = listOf(0f to 0, spanMs to spanFrames).flatMap { (offsetMs, offsetFrames) ->
-            targets.map { hit -> Triple(hit - offsetFrames, hit, abs(frameTimeMs(hit, fps) - wantedMs - offsetMs)) }
-        }.filter { it.first >= 0 && it.third <= zoneMs }.minByOrNull { it.third }
-        return snapped?.let { MoveTarget(it.first, it.second) } ?: MoveTarget(nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
+            targets.map { hit ->
+                Triple(hit.toLong() - offsetFrames.toLong(), hit, abs(frameTimeMs(hit, fps) - wantedMs - offsetMs))
+            }
+        }.filter { it.first in 0L..Int.MAX_VALUE.toLong() && it.third <= zoneMs }.minByOrNull { it.third }
+        return snapped?.let { MoveTarget(it.first.toInt(), it.second) } ?: MoveTarget(nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
     }
 
     fun movedStart(scene: Scene, layer: Layer, frame: Int): Int =
@@ -896,13 +899,17 @@ internal object TimelineMath {
         if (others.isEmpty()) return found
         val first = scene.firstShownFrame(grabbed.startTime)
         val lowest = minOf(first, others.minOf { scene.firstShownFrame(it.startTime) })
-        return if (found.frame - first >= -lowest) found else MoveTarget(first - lowest, null)
+        return if (found.frame.toLong() - first.toLong() >= -lowest.toLong()) found else
+            MoveTarget((first.toLong() - lowest.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), null)
     }
 
     fun movedClips(scene: Scene, grabbed: Layer, others: List<Layer>, frame: Int): Scene {
-        val shift = frame - scene.firstShownFrame(grabbed.startTime)
+        val shift = frame.toLong() - scene.firstShownFrame(grabbed.startTime).toLong()
         return (listOf(grabbed) + others).fold(scene) { acc, layer ->
-            acc.update(layer.id) { acc.movedClip(layer, movedStart(acc, layer, acc.firstShownFrame(layer.startTime) + shift)) }
+            acc.update(layer.id) {
+                val nextFrame = (acc.firstShownFrame(layer.startTime).toLong() + shift).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+                acc.movedClip(layer, movedStart(acc, layer, nextFrame))
+            }
         }
     }
 
@@ -1605,10 +1612,10 @@ private class TimelineView(val state: EditorState, density: Density, private val
     fun keyNote(locale: java.util.Locale): String? {
         if (state.atEnd) return null
         val layer = state.scene.layer(state.selectedId ?: return null) ?: return null
-        val span = layer.endTime - layer.startTime
-        if (span <= 0 || state.frame !in keyFrames(layer)) return null
+        val span = TimelineMath.layerSpanMs(layer)
+        if (span <= 0L || state.frame !in keyFrames(layer)) return null
         val ms = layer.keyframeTimes(scopeOf(layer)).firstOrNull { state.scene.frameAt(it) == state.frame } ?: return null
-        return TimelineMath.keyPercent(ms - layer.startTime, span, locale)
+        return TimelineMath.keyPercent(ms.toLong() - layer.startTime.toLong(), span, locale)
     }
 
     fun dismissZone(at: Offset): Boolean = state.addOpen && TimelineMath.aboveAddMenu(at.y, size.height.toFloat(), AddPopupHeight.px, rulerH)
@@ -2962,7 +2969,7 @@ private fun DrawScope.drawCacheBar(state: EditorState, time: TimeScale, fps: Int
     clipRect(left = left) {
         for (run in runs) {
             val start = time.x(TimelineMath.frameTimeMs(run.first, fps))
-            val end = time.x(TimelineMath.frameTimeMs(run.last + 1, fps))
+            val end = time.x(TimelineMath.frameTimeMs(TimelineMath.exclusiveFrameLimit(run.last), fps))
             if (end < left || start > size.width) continue
             drawRect(CacheBarColor, Offset(start, top), Size(end - start, height))
         }

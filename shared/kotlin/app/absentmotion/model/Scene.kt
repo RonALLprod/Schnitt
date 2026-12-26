@@ -311,6 +311,9 @@ private fun frameEndMs(frame: Long, fps: Int): Long = (frame + 1L) * 1000L / fps
 
 private fun Long.toIntSaturated(): Int = coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
+private fun Double.toIntSaturated(fallback: Int): Int =
+    if (isNaN()) fallback else coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).roundToInt()
+
 internal fun frameOfMs(timeMs: Long, fps: Int): Long = ((timeMs + 1L) * fps.coerceAtLeast(1).toLong() + 999L) / 1000L - 1L
 
 internal fun List<Layer>.isMask(index: Int): Boolean = index > 0 && this[index].node["clippingMask"] == "true"
@@ -380,13 +383,18 @@ data class Layer(val node: XmlNode, val t: Float = 0f, val snap: ClosedFloatingP
     fun activeAt(timeMs: Int): Boolean = !hidden && timeMs in startTime..endTime
 
     fun at(timeMs: Int, fps: Int): Layer {
-        val length = (endTime - startTime).coerceAtLeast(1).toFloat()
-        val frame = frameOfMs(timeMs.toLong(), fps)
-        fun edge(f: Long) = (f * 1000 / fps - startTime - 0.5f) / length
-        return copy(t = (timeMs - startTime) / length, snap = edge(frame)..edge(frame + 1))
+        val spanMs = (endTime.toLong() - startTime.toLong()).coerceAtLeast(1L)
+        val rate = fps.coerceAtLeast(1)
+        val frame = frameOfMs(timeMs.toLong(), rate)
+        fun edge(atFrame: Long): Float =
+            ((frameStartMs(atFrame, rate).toDouble() - startTime.toDouble() - 0.5) / spanMs.toDouble()).toFloat()
+        val elapsedMs = timeMs.toLong() - startTime.toLong()
+        return copy(t = (elapsedMs.toDouble() / spanMs.toDouble()).toFloat(), snap = edge(frame)..edge(frame + 1L))
     }
 
-    fun timeOf(time: Float): Int = (startTime + time * (endTime - startTime)).roundToInt()
+    fun timeOf(time: Float): Int =
+        (startTime.toDouble() + time.toDouble() * (endTime.toLong() - startTime.toLong()).toDouble())
+            .toIntSaturated(startTime)
 
     fun withLabel(label: String) = copy(node = node.with("label", label))
 

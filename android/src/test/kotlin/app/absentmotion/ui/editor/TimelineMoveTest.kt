@@ -396,6 +396,44 @@ class TimelineMoveTest {
         assertTrue(Int.MIN_VALUE !in targets)
     }
 
+    @Test fun layerSamplingUsesLongRangesAndHandlesNonFiniteTimeValues() {
+        val layer = Layer(XmlNode("shape", mapOf(
+            "id" to "802",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+
+        val atStart = layer.at(Int.MIN_VALUE, 30)
+        val atEnd = layer.at(Int.MAX_VALUE, 30)
+        assertEquals(0f, atStart.t, 0f)
+        assertEquals(1f, atEnd.t, 0.000001f)
+        assertTrue(atStart.snap.start.isFinite() && atStart.snap.endInclusive.isFinite())
+        assertTrue(atEnd.snap.start.isFinite() && atEnd.snap.endInclusive.isFinite())
+
+        assertEquals(Int.MIN_VALUE, layer.timeOf(0f))
+        assertEquals(Int.MAX_VALUE, layer.timeOf(1f))
+        assertEquals(Int.MAX_VALUE, layer.timeOf(Float.POSITIVE_INFINITY))
+        assertEquals(Int.MIN_VALUE, layer.timeOf(Float.NEGATIVE_INFINITY))
+        assertEquals(Int.MIN_VALUE, layer.timeOf(Float.NaN))
+
+        val highRate = layer.at(Int.MAX_VALUE, Int.MAX_VALUE)
+        assertTrue(highRate.snap.start.isFinite() && highRate.snap.endInclusive.isFinite())
+
+        assertEquals("(100.0%)", TimelineMath.keyPercent(4_294_967_295L, 4_294_967_295L, java.util.Locale.US))
+
+        val oneFrame = TimelineMath.frameTimeMs(1, 30)
+        val belowMinimum = TimelineMath.frameTimeMs(Int.MIN_VALUE, 30)
+        val move = TimelineMath.moveTarget(
+            wantedMs = belowMinimum - oneFrame,
+            spanMs = oneFrame,
+            spanFrames = 1,
+            targets = setOf(Int.MIN_VALUE),
+            fps = 30,
+            zoneMs = 100f,
+        )
+        assertEquals(MoveTarget(0, null), move)
+    }
+
     @Test fun exclusiveFrameLimitDoesNotOverflowAtProjectBoundaries() {
         assertEquals(0, TimelineMath.exclusiveFrameLimit(Int.MIN_VALUE))
         assertEquals(0, TimelineMath.exclusiveFrameLimit(-1))
