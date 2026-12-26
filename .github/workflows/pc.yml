@@ -1,0 +1,129 @@
+name: EXE Windows 4LL Motion
+on:
+  push:
+    branches: [build-pc]
+permissions:
+  contents: write
+jobs:
+  pc:
+    name: PC (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Tools (LLVM, ninja, nasm, gn)
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'C:\Program Files\LLVM\bin\clang-cl.exe')) { choco install llvm -y --no-progress }
+          choco install ninja nasm -y --no-progress
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          $gnOut = & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" tools/build_gn.sh" 2>&1 | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { throw "gn build failed: $gnOut" }
+          $gnWin = ($gnOut -split '/')[-1]
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\gn" | Out-Null
+          Copy-Item "third_party\gn-src\out\gn.exe" "$env:RUNNER_TEMP\gn\gn.exe" -ErrorAction SilentlyContinue
+          if (!(Test-Path "$env:RUNNER_TEMP\gn\gn.exe")) { Copy-Item "third_party\gn-src\out\gn" "$env:RUNNER_TEMP\gn\gn.exe" }
+          echo "$env:RUNNER_TEMP\gn" >> $env:GITHUB_PATH
+      - name: Build Skia (Windows x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $skia = 'third_party\skia'
+          $commit = '95ee33d7ec7791ab9c071675710a14fe6408ae4f'
+          if (!(Test-Path "$skia\.git") -or ((git -C $skia rev-parse HEAD) -ne $commit)) {
+            Remove-Item -Recurse -Force $skia -ErrorAction SilentlyContinue
+            git clone --depth 1 https://skia.googlesource.com/skia $skia
+            git -C $skia fetch -q --depth 1 origin $commit
+            git -C $skia checkout -q FETCH_HEAD
+          }
+          python3 tools/skia_sync.py $skia
+          Push-Location $skia
+          Get-ChildItem ..\..\tools\skia-patches\*.patch | ForEach-Object {
+            git apply --check $_.FullName 2>$null
+            if ($LASTEXITCODE -eq 0) { git apply $_.FullName }
+          }
+          python3 tools/git-sync-deps
+          Pop-Location
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $args = @(
+            'target_cpu = "x64"',
+            "win_vc = `"$vsPath/VC`"",
+            'is_official_build = true',
+            'is_debug = false',
+            'skia_use_vulkan = true',
+            'skia_use_direct3d = false',
+            'skia_use_gl = true',
+            'skia_use_dawn = false',
+            'skia_enable_ganesh = true',
+            'skia_enable_graphite = false',
+            'skia_enable_tools = false',
+            'skia_enable_pdf = false',
+            'skia_use_dng_sdk = false',
+            'skia_use_piex = false',
+            'skia_use_libavif = false',
+            'skia_use_libjxl_decode = false',
+            'skia_use_perfetto = false',
+            'skia_enable_skottie = false',
+            'skia_use_icu = true',
+            'skia_use_harfbuzz = true',
+            'skia_enable_skshaper = true',
+            'skia_enable_skparagraph = true',
+            'skia_use_system_expat = false',
+            'skia_use_system_harfbuzz = false',
+            'skia_use_system_icu = false',
+            'skia_use_system_libjpeg_turbo = false',
+            'skia_use_system_libpng = false',
+            'skia_use_system_libwebp = false',
+            'skia_use_system_zlib = false',
+            'skia_use_partition_alloc = false',
+            'skia_use_freetype = true',
+            'skia_use_system_freetype2 = false',
+            'skia_enable_fontmgr_custom_empty = true',
+            'extra_cflags = [ "/MD", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" ]'
+          )
+          if (Test-Path 'C:\Program Files\LLVM') { $args += 'clang_win = "C:/Program Files/LLVM"' }
+          New-Item -ItemType Directory -Force "$skia\out\win-ft-x64" | Out-Null
+          [IO.File]::WriteAllLines("$PWD\$skia\out\win-ft-x64\args.gn", $args)
+          Push-Location $skia
+          gn gen out/win-ft-x64
+          Pop-Location
+          ninja -C "$skia\out\win-ft-x64" skia
+      - name: Build FFamp dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" third_party/FFamp/third_party/build_windows.sh third_party/ffamp-deps" *> ffamp.log
+          if ($LASTEXITCODE -ne 0) { $t = (Get-Content ffamp.log -Tail 25) -join "%0A"; Write-Host "::error::$t"; throw "FFamp deps build failed" }
+      - name: Build the PC app (:packageAmpack)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SKIA_DIR = "$PWD\third_party\skia"
+          $env:FFAMP_DEPS = "$PWD\third_party\ffamp-deps"
+          Set-Location pc
+          .\gradlew.bat :packageAmpack --console=plain
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pc-build
+          path: |
+            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
+            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64.ampack
+          if-no-files-found: error
+      - name: Publicar el instalador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "pc-${{ github.run_number }}" pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "4LL Motion para Windows (prueba ${{ github.run_number }})" --notes "Instalador de Windows x64 compilado desde el fork. Sin probar." --prerelease --latest=false
