@@ -31,7 +31,8 @@ private fun magneticStartsLong(clips: List<Pair<Int, Long>>, overlaps: List<Long
     val starts = LongArray(clips.size)
     var at = 0L
     for (i in clips.indices.sortedBy { clips[it].first }) {
-        starts[i] = (at - (overlaps.getOrNull(i) ?: 0L)).coerceAtLeast(0L)
+        val lap = overlaps.getOrNull(i)?.coerceAtLeast(0L) ?: 0L
+        starts[i] = (at - lap).coerceAtLeast(0L)
         at = starts[i] + clips[i].second.coerceAtLeast(0L)
     }
     return starts.toList()

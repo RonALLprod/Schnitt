@@ -3,6 +3,7 @@ package app.absentmotion
 import app.absentmotion.editor.magneticStarts
 import app.absentmotion.editor.enableMainTrack
 import app.absentmotion.editor.joinedMainTrack
+import app.absentmotion.editor.packedMainTrack
 import app.absentmotion.model.Layer
 import app.absentmotion.model.Scene
 import app.absentmotion.model.XmlNode
