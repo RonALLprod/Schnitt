@@ -20,7 +20,8 @@ jobs:
       - name: Tools (LLVM, ninja, nasm, gn)
         shell: pwsh
         run: |
-          if (!(Test-Path 'C:\Program Files\LLVM\bin\clang-cl.exe')) { choco install llvm -y --no-progress }
+          choco upgrade llvm -y --no-progress
+          & 'C:\Program Files\LLVM\bin\clang-cl.exe' --version
           choco install ninja nasm -y --no-progress
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -latest -property installationPath
