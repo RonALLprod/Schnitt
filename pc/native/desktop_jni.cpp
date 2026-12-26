@@ -500,7 +500,7 @@ JNIEXPORT jboolean JNICALL JNI(interpolate)(JNIEnv* e, jobject, jlong h, jstring
     auto prior = before ? frameImage(e, w, height, before) : nullptr;
     auto next = after ? frameImage(e, w, height, after) : nullptr;
     auto image = mode == 0 ? a : mode == 3 ? frameImage(e, w, height, made) : am::SynthesizeFrame(context, a, b, mode == 2 ? field : nullptr, t, params.divisor, &ms, prior, next);
-    if (image && blur > 0) image = am::MotionBlur(context, image, field, t, blur, params.divisor);
+    if (image && blur > 0) image = am::MotionBlur(context, image, a, b, field, t, blur, params.divisor);
     if (!image) return false;
     d->layerPictures[{str(e, uri), layer}] = std::move(image);
     return true;
