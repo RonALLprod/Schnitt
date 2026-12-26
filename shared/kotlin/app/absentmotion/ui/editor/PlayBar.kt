@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import app.absentmotion.editor.hasMainTrack
-import app.absentmotion.editor.toggleMainTrack
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,9 +37,6 @@ fun PlayBar(state: EditorState, modifier: Modifier = Modifier, transportOnly: Bo
         if (!transportOnly) {
             BarButton(ChromeIcons.Undo, stringResource(R.string.play_undo), cell.tutorialTarget("undo"), enabled = state.canUndo) { state.undo() }
             BarButton(ChromeIcons.Redo, stringResource(R.string.play_redo), cell.tutorialTarget("redo"), enabled = state.canRedo) { state.redo() }
-        }
-        if (!transportOnly) Box(cell.clickable { state.toggleMainTrack() }, Alignment.Center) {
-            Text("Imán", color = if (state.scene.hasMainTrack) Am.Accent else Am.OnDark, fontSize = 12.sp, maxLines = 1)
         }
         BarButton(ChromeIcons.SkipBack, stringResource(R.string.play_skip_back), cell.tutorialTarget("skip_back")) { state.skipBack() }
         PlaybackControl(state, cell.tutorialTarget("play"))

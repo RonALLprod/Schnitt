@@ -98,6 +98,10 @@ internal fun Scene.enableMainTrack(): Scene {
  * Turns the magnet on or off. On: clips that follow one another become the main
  * track; a clip that overlaps an earlier main clip stays as an overlay.
  */
+/** Free editing: clips keep their times and stop packing together. */
+internal fun Scene.disableMainTrack(): Scene =
+    layers.filter { it.onMainTrack }.fold(this) { out, l -> out.update(l.id) { it.copy(node = it.node.with(MAIN, null)) } }
+
 internal fun EditorState.toggleMainTrack() {
     if (scene.hasMainTrack) {
         edit { s -> s.layers.filter { it.onMainTrack }.fold(s) { out, l -> out.update(l.id) { it.copy(node = it.node.with(MAIN, null)) } } }

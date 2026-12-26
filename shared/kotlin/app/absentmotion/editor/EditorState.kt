@@ -101,7 +101,7 @@ class EditorState(
     val saver: ProjectSaver,
     val lookOnly: Boolean = false,
 ) {
-    private var root by mutableStateOf(initial.withMattesFollowing().let { if (settings.magneticEdit) it.enableMainTrack() else it })
+    private var root by mutableStateOf(initial.withMattesFollowing().let { if (settings.magneticEdit) it.enableMainTrack() else it.disableMainTrack() })
 
     var groupPath by mutableStateOf<List<Long>>(emptyList())
         private set
