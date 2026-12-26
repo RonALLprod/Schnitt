@@ -6049,9 +6049,9 @@
 
     <string name="desk_shortcut_reset">Restablecer predeterminado</string>
 
-    <string name="desk_key_back_10">Retroceder 10 fotogramas</string>
+    <string name="desk_key_back_10">Retroceder 1 segundo</string>
 
-    <string name="desk_key_forward_10">Avanzar 10 fotogramas</string>
+    <string name="desk_key_forward_10">Avanzar 1 segundo</string>
 
     <string name="desk_key_previous_keyframe">Fotograma clave anterior</string>
 
@@ -8442,5 +8442,19 @@
     <string name="settings_proxy_10gb">10 GB</string>
     <string name="settings_proxy_20gb">20 GB</string>
     <string name="samples_thirty_second">1/32</string>
+    <string name="caption_clean">Quitar muletillas y ordenar mayúsculas</string>
+    <string name="caption_engine_device">En el teléfono</string>
+    <string name="caption_engine_gemini">Gemini</string>
+    <string name="caption_gemini_privacy">El audio elegido se envía a Google con tu propia API key. La clave se guarda en este dispositivo.</string>
+    <string name="caption_gemini_key">API key de Gemini</string>
+    <string name="caption_gemini_lyrics">Tu letra (opcional): se sincroniza sin cambiarla</string>
+    <string name="caption_gemini_need_key">Primero pega tu API key de Gemini</string>
+    <string name="caption_gemini_working">Gemini está escuchando…</string>
+    <string name="caption_start">Inicio</string>
+    <string name="caption_end">Fin</string>
+    <string name="caption_translate">Traducir:</string>
+    <string name="caption_translating">Traduciendo…</string>
+    <string name="caption_translate_changed">Editaste los subtítulos mientras tanto. Vuelve a traducir.</string>
+    <string name="desk_key_deselect">Quitar selección</string>
 </resources>
 

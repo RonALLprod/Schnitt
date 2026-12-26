@@ -1,5 +1,8 @@
 package app.absentmotion.desk
 
+import app.absentmotion.editor.StylePart
+import app.absentmotion.editor.clearSelection
+import app.absentmotion.editor.pasteStyleOn
 import androidx.compose.runtime.getValue
 import app.absentmotion.globalState
 import androidx.compose.runtime.mutableStateOf
@@ -68,18 +71,20 @@ enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>,
     NewProject(R.string.desk_menu_file, R.string.desk_menu_new_project, listOf(cmd(Key.N)), global = true),
     Settings(R.string.desk_menu_file, R.string.settings, listOf(cmd(Key.Comma)), global = true),
     Export(R.string.desk_menu_file, R.string.desk_export, listOf(cmd(Key.E))),
-    CloseProject(R.string.desk_menu_file, R.string.desk_menu_close_project, listOf(cmd(Key.W))),
+    CloseProject(R.string.desk_menu_file, R.string.desk_menu_close_project, listOf(cmd(Key.W), cmd(Key.O))),
     Quit(R.string.desk_menu_file, R.string.desk_export_quit, listOf(cmd(Key.Q)), global = true),
     Undo(R.string.history_edit, R.string.draw_undo, listOf(cmd(Key.Z)), repeats = true),
     Redo(R.string.history_edit, R.string.draw_redo, listOf(cmd(Key.Z, shift = true), cmd(Key.Y)), repeats = true),
     Cut(R.string.history_edit, R.string.desk_menu_cut_layer, listOf(cmd(Key.X))),
     Copy(R.string.history_edit, R.string.desk_menu_copy_layer, listOf(cmd(Key.C))),
     Paste(R.string.history_edit, R.string.desk_menu_paste_layer, listOf(cmd(Key.V))),
-    Duplicate(R.string.history_edit, R.string.home_duplicate, listOf(cmd(Key.D))),
-    Split(R.string.history_edit, R.string.timeline_split, listOf(cmd(Key.B))),
+    Duplicate(R.string.history_edit, R.string.home_duplicate, listOf(cmd(Key.D), plain(Key.D))),
+    Split(R.string.history_edit, R.string.timeline_split, listOf(cmd(Key.B), plain(Key.S))),
     TrimStart(R.string.history_edit, R.string.a11y_trim_start, listOf(plain(Key.Q))),
     TrimEnd(R.string.history_edit, R.string.a11y_trim_end, listOf(plain(Key.W))),
     Delete(R.string.history_edit, R.string.delete, listOf(plain(Key.Delete), plain(Key.Backspace), plain(Key.Delete, shift = true), plain(Key.Backspace, shift = true))),
+    PasteTransform(R.string.history_edit, R.string.structure_paste_transform, listOf(plain(Key.V, alt = true))),
+    Deselect(R.string.history_edit, R.string.desk_key_deselect, listOf(plain(Key.Escape))),
     SelectAll(R.string.history_edit, R.string.menu_select_all_layers, listOf(cmd(Key.A))),
     CopyKeyframes(R.string.history_edit, R.string.desk_key_copy_keyframes, listOf(cmd(Key.C, shift = true))),
     PasteKeyframes(R.string.history_edit, R.string.desk_key_paste_keyframes, listOf(cmd(Key.V, shift = true))),
@@ -178,8 +183,8 @@ object DeskShortcuts {
             Shortcut.PlayPause -> state.togglePlayback()
             Shortcut.PreviousFrame -> step(-1)
             Shortcut.NextFrame -> step(1)
-            Shortcut.Back10 -> step(-10)
-            Shortcut.Forward10 -> step(10)
+            Shortcut.Back10 -> step(-state.scene.fps.coerceAtLeast(1))
+            Shortcut.Forward10 -> step(state.scene.fps.coerceAtLeast(1))
             Shortcut.GoStart -> { state.playing = false; state.frame = 0 }
             Shortcut.GoEnd -> { state.playing = false; state.parkAtEnd() }
             Shortcut.SkipBack -> { state.playing = false; state.skipBack() }
@@ -193,6 +198,8 @@ object DeskShortcuts {
             Shortcut.NudgeEarlier10 -> nudge(-10)
             Shortcut.NudgeLater10 -> nudge(10)
             Shortcut.SelectAll -> state.selectAll()
+            Shortcut.Deselect -> if (picked) state.clearSelection() else return false
+            Shortcut.PasteTransform -> if (!picked || state.pasteStyleOn(state.chosenLayers.map { it.id }, setOf(StylePart.Transform)) == null) return false
             Shortcut.TimelineFit -> DeskTimelineControls.fit?.invoke() ?: return false
             Shortcut.TimelineZoomIn -> DeskTimelineControls.zoom?.invoke(1.25f) ?: return false
             Shortcut.TimelineZoomOut -> DeskTimelineControls.zoom?.invoke(0.8f) ?: return false

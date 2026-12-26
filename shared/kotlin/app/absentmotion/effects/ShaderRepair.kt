@@ -18,6 +18,9 @@ private val Function = Regex("""(?m)^[ \t]*(?:void|float|int|bool|uint|[iub]?vec
 private val WholeScreenSize = Regex("""\bgetTexSize\s*\(\s*screen\.zw\s*\)""")
 private val GuidesAsBool = Regex("""\bif\s*\(\s*acShowGuides\s*\)""")
 private val ScalarHelper = Regex("""(?m)^[ \t]*int (amClampI|amMaxI|amMinI)\(int [^\n]*$""")
+private val FloatIndex = Regex("""\[\s*clamp\(\s*(\w+)\s*,\s*0\s*,\s*(\d+)\s*\)\s*\]""")
+private val PairHelper = Regex("""(?m)^[ \t]*int2 amMaxI2\(int2 [^\n]*$""")
+private val LastFragColor = Regex("""\bgl_FragColor\s*=\s*([^;{}]+);(?=\s*\}\s*$)""")
 private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
 private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
 private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(\s*32 - [a-z]\s*\)|\(\s*[a-z] - 32\s*\)|[ns]\b)""")
@@ -40,6 +43,9 @@ internal fun repairShader(source: String): String {
     }
     // The GM packs hand this to a float4 out parameter.
     s = s.replace("half4 gmGenerated=", "float4 gmGenerated=")
+    s = s.replace(FloatIndex) { "[int(clamp(float(${it.groupValues[1]}), 0.0, ${it.groupValues[2]}.0))]" }
+    s = s.replace(PairHelper) { it.value + "\nint amMaxI2(int a, int b) { return a > b ? a : b; }" }
+    s = s.replace(LastFragColor) { "return half4(${it.groupValues[1]});" }
     s = withoutRepeatedFunctions(s)
     val missing = HostValues.filter { (name, _) ->
         Regex("""\b$name\b""").containsMatchIn(s) && !Regex("""\b(?:uniform|const|float2?|int)\s+(?:float2?\s+|int\s+)?$name\b""").containsMatchIn(s)

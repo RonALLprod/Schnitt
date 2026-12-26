@@ -1,0 +1,111 @@
+package app.absentmotion.ui.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.absentmotion.R
+import app.absentmotion.ai.GeminiKey
+import app.absentmotion.ui.theme.Am
+
+/** Engine choice for captions, with what Gemini needs: the key and, optionally, the person's lyrics. */
+@Composable
+internal fun GeminiOptions(on: Boolean, onToggle: (Boolean) -> Unit, lyrics: String, onLyrics: (String) -> Unit) {
+    val context = LocalContext.current
+    var key by remember { mutableStateOf(GeminiKey.get(context)) }
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action(stringResource(R.string.caption_engine_device), Modifier.weight(1f), primary = !on) { onToggle(false) }
+            Action(stringResource(R.string.caption_engine_gemini), Modifier.weight(1f), primary = on) { onToggle(true) }
+        }
+        if (on) {
+            Text(stringResource(R.string.caption_gemini_privacy), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
+            GeminiField(key, stringResource(R.string.caption_gemini_key), secret = true) { key = it; GeminiKey.set(context, it) }
+            GeminiField(lyrics, stringResource(R.string.caption_gemini_lyrics), secret = false, onChange = onLyrics)
+        }
+    }
+}
+
+@Composable
+private fun GeminiField(value: String, hint: String, secret: Boolean, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(hint, color = Am.OnDark, fontSize = 12.sp)
+        BasicTextField(
+            value, onChange,
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Am.PanelInset).padding(10.dp)
+                .heightIn(min = if (secret) 20.dp else 80.dp, max = 180.dp),
+            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp), singleLine = secret,
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+            cursorBrush = SolidColor(Am.Accent),
+        )
+    }
+}
+
+/** Fine timing for one caption, and its words: tap a word to start a new caption there. */
+@Composable
+internal fun CaptionTools(text: String, onNudge: (start: Boolean, byMs: Int) -> Unit, onSplitAt: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            text.trim().split(Regex("\\s+")).forEachIndexed { i, word -> CaptionChip(word) { if (i > 0) onSplitAt(i) } }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            val starts = stringResource(R.string.caption_start)
+            val ends = stringResource(R.string.caption_end)
+            CaptionChip("$starts −0,1") { onNudge(true, -100) }
+            CaptionChip("$starts +0,1") { onNudge(true, 100) }
+            CaptionChip("$ends −0,1") { onNudge(false, -100) }
+            CaptionChip("$ends +0,1") { onNudge(false, 100) }
+        }
+    }
+}
+
+/** Shown once there is a Gemini key. */
+@Composable
+internal fun TranslateRow(busy: Boolean, error: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    if (GeminiKey.get(context).isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(stringResource(if (busy) R.string.caption_translating else R.string.caption_translate), color = Am.OnDarkDim, fontSize = 12.sp)
+            // Each language is named in itself; the value is what Gemini is asked for.
+            for ((name, language) in listOf("Español" to "español", "English" to "inglés", "Português" to "portugués", "Français" to "francés")) {
+                CaptionChip(name) { if (!busy) onPick(language) }
+            }
+        }
+        if (error.isNotEmpty()) Text(error, color = Am.Warning, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun CaptionChip(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        Modifier.clip(RoundedCornerShape(6.dp)).background(Am.PanelInset).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 6.dp),
+        color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+    )
+}

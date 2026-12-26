@@ -5902,9 +5902,7 @@
 
     <string name="desk_shortcut_reset">恢复默认</string>
 
-    <string name="desk_key_back_10">后退10帧</string>
 
-    <string name="desk_key_forward_10">前进10帧</string>
 
     <string name="desk_key_previous_keyframe">上一个关键帧</string>
 
