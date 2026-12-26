@@ -332,7 +332,10 @@ fun Scene.pinnedPath(layer: Layer): Layer {
 }
 
 fun Layer.withPinnedClock(): Layer =
-    if (nested == null || node["retimeLength"] != null) this else copy(node = node.with("retimeLength", "${endTime - startTime + nestedCut}"))
+    if (nested == null || node["retimeLength"] != null) this else copy(node = node.with(
+        "retimeLength",
+        "${(endTime.toLong() - startTime.toLong() + nestedCut.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong())}",
+    ))
 
 data class Layer(val node: XmlNode, val t: Float = 0f, val snap: ClosedFloatingPointRange<Float> = t..t, val displayNumbers: Map<PropRef, FloatArray> = emptyMap()) {
     val mediaFill: MediaFill? get() {
@@ -525,7 +528,9 @@ data class Layer(val node: XmlNode, val t: Float = 0f, val snap: ClosedFloatingP
             if (n.name == "speedMap") {
                 if (scope?.ref != SpeedRef) return
                 val timing = VideoTiming(this)
-                n.keyframes.forEach { out.add(startTime + timing.localMs(it.t.toDouble() / 1_000_000).roundToInt()) }
+                n.keyframes.forEach {
+                    out.add((startTime.toDouble() + timing.localMs(it.t.toDouble() / 1_000_000)).toIntSaturated(startTime))
+                }
             } else if (n.name == "kf") n["t"]?.finiteFloat()?.let { out.add(timeOf(it)) }
             else if (n.name != "scene") n.children.forEach(::walk)
         }

@@ -16,10 +16,17 @@ private class NestedClock(private val layer: Layer, private val hostFps: Int) {
     private val picks = layer.node.child("frame") != null
     val linear: Boolean get() = method == "off" && !picks
     private val speed = (layer.node.child("speedMap")?.valueAt(0f)?.toDoubleOrNull() ?: layer.node["speed"]?.toDoubleOrNull() ?: 1.0).let { if (it > 0 && it.isFinite()) it else 1.0 }
-    private fun middle(length: Int, fps: Int) = floor((2 * floor(length.toDouble() * fps / 1000 + 1e-9) + 1) * 500 / fps)
-    private val origin = layer.startTime - layer.nestedCut
-    private val sceneEnd = middle(scene.totalTime.coerceAtLeast(0), scene.fps)
-    private val layerEnd = middle(layer.node["retimeLength"]?.toIntOrNull()?.takeIf { it >= 0 } ?: (layer.endTime - origin), hostFps)
+    private fun middle(length: Double, fps: Int): Double {
+        val rate = fps.coerceAtLeast(1).toDouble()
+        return floor((2 * floor(length.coerceAtLeast(0.0) * rate / 1000 + 1e-9) + 1) * 500 / rate)
+    }
+    private val origin = layer.startTime.toDouble() - layer.nestedCut.toDouble()
+    private val sceneEnd = middle(scene.totalTime.coerceAtLeast(0).toDouble(), scene.fps)
+    private val layerEnd = middle(
+        layer.node["retimeLength"]?.toIntOrNull()?.takeIf { it >= 0 }?.toDouble()
+            ?: (layer.endTime.toDouble() - origin),
+        hostFps,
+    )
     private val intro = scene.retimeIn.toDouble().coerceIn(0.0, sceneEnd)
     private val outro = if (scene.retimeOut > 0) scene.retimeOut.toDouble().coerceIn(intro, sceneEnd) else sceneEnd
     private val outroStart = layerEnd - (sceneEnd - outro)
@@ -79,7 +86,8 @@ internal fun Layer.pickedFrame(at: Double, hostFps: Int): Int? {
     val scene = nested ?: return null
     val fps = hostFps.coerceAtLeast(1)
     val read = (4.0 * frameOfMs(floor(steppedMs(at)).toLong(), fps) + 3) * 250 / fps
-    val t = if (endTime > startTime) ((read - startTime) / (endTime - startTime)).toFloat() else 0f
+    val spanMs = endTime.toLong() - startTime.toLong()
+    val t = if (spanMs > 0L) ((read - startTime.toDouble()) / spanMs.toDouble()).toFloat() else 0f
     val frame = floor((picks.valueAt(t)?.substringBefore(',')?.finiteFloat() ?: 0f) + 1e-4).toInt()
     return Math.floorMod(frame, scene.frameCount)
 }
@@ -96,7 +104,8 @@ internal class LayerTrack(val layer: Layer, val scene: Scene, val parents: List<
     private val starts = DoubleArray(levels.size) { levels[it].startTime.toDouble() }
     private val ends = DoubleArray(levels.size) { if (levels[it].hidden) Double.NEGATIVE_INFINITY else levels[it].endTime + 1.0 }
     val startMs: Int get() = parents.firstOrNull()?.first?.startTime ?: layer.startTime
-    val endMs: Int get() = (parents.firstOrNull()?.first?.endTime ?: layer.endTime) + 1
+    val endMs: Int get() = ((parents.firstOrNull()?.first?.endTime ?: layer.endTime).toLong() + 1L)
+        .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
     fun linearAudioWindow(): Pair<Double, Double>? {
         if (!clocks.all { it.linear }) return null

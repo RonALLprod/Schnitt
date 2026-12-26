@@ -10,6 +10,10 @@ import app.absentmotion.model.SpeedRamp
 import app.absentmotion.model.SpeedRef
 import app.absentmotion.model.VideoTiming
 import app.absentmotion.model.XmlNode
+import app.absentmotion.model.layerTracks
+import app.absentmotion.model.nestedHostTime
+import app.absentmotion.model.nestedTime
+import app.absentmotion.model.withPinnedClock
 import app.absentmotion.model.curve
 import app.absentmotion.model.withSpeedCurve
 import org.junit.Assert.assertEquals
@@ -394,6 +398,51 @@ class TimelineMoveTest {
         )
         assertTrue(Int.MAX_VALUE in targets)
         assertTrue(Int.MIN_VALUE !in targets)
+    }
+
+    @Test fun nestedAndVideoClocksKeepFullIntRangeDurations() {
+        val inner = XmlNode("scene", mapOf("fps" to "30", "totalTime" to "1000", "retime" to "off"))
+        val group = Layer(XmlNode("embedScene", mapOf(
+            "id" to "803",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+            "inTime" to "1000",
+        ), listOf(inner)))
+        val origin = Int.MIN_VALUE.toDouble() - 1000.0
+        assertEquals(0.0, group.nestedTime(origin, 30, quantize = false).ms, 0.0)
+        assertEquals(origin, group.nestedHostTime(0.0, 30), 0.0)
+        assertEquals(Int.MAX_VALUE.toString(), group.withPinnedClock().node["retimeLength"])
+
+        val remap = XmlNode("timeRemap", children = listOf(
+            XmlNode("kf", mapOf("t" to "0", "v" to "0")),
+            XmlNode("kf", mapOf("t" to "1", "v" to "1")),
+        ))
+        val timedLayer = Layer(XmlNode("shape", mapOf(
+            "id" to "804",
+            "startTime" to Int.MIN_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        ), listOf(remap)))
+        assertEquals(500.0, VideoTiming(timedLayer).mediaMs(2_147_483_647.5), 0.1)
+
+        val speedMap = XmlNode("speedMap", children = listOf(
+            XmlNode("kf", mapOf("t" to "4000000000000", "v" to "1")),
+        ))
+        val speedLayer = Layer(XmlNode("shape", mapOf(
+            "id" to "805",
+            "startTime" to Int.MAX_VALUE.toString(),
+            "endTime" to Int.MAX_VALUE.toString(),
+        ), listOf(speedMap)))
+        assertEquals(listOf(Int.MAX_VALUE), speedLayer.keyframeTimes(KeyScope(SpeedRef)))
+
+        val edgeLayer = Layer(XmlNode("shape", mapOf(
+            "id" to "806",
+            "startTime" to "0",
+            "endTime" to Int.MAX_VALUE.toString(),
+        )))
+        val edgeScene = Scene.create("edge", 1080, 1080, 30, 0).let {
+            Scene(it.node.copy(children = it.node.children + edgeLayer.node))
+        }
+        assertEquals(Int.MAX_VALUE, edgeScene.layerTracks().single().endMs)
     }
 
     @Test fun layerSamplingUsesLongRangesAndHandlesNonFiniteTimeValues() {

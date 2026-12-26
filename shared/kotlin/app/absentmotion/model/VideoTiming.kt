@@ -53,7 +53,7 @@ class VideoTiming(layer: Layer) {
     private val origin = layer.mediaFill?.inTime?.toDouble() ?: layer.node["inTime"]?.finiteDouble() ?: 0.0
     private val points: List<Point>
     private val remap = layer.node.child("timeRemap")
-    private val span = (layer.endTime - layer.startTime).toDouble().coerceAtLeast(1.0)
+    private val span = (layer.endTime.toLong() - layer.startTime.toLong()).toDouble().coerceAtLeast(1.0)
 
     private fun remapped(localMs: Double): Double? =
         remap?.let { (it.valueAt((localMs / span).toFloat())?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: 0.0) * 1000 }
