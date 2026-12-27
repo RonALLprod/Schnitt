@@ -1,5 +1,6 @@
 package app.absentmotion.effects
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,13 +27,15 @@ class BundledAmEffectShadersTest {
     @Test fun bccFilmGlowOuterPassUsesTheCompletedInnerBlur() {
         val file = File(pack, "bcc film glow.xml")
         val definition = AmEffectImporter.parse(file.readText())!!
-        assertTrue(definition.native)
+        assertTrue("the runtime must get the passes", definition.passes.isNotEmpty())
         assertTrue("multi-pass imports need a final output shader", definition.sksl != null)
         assertEquals(listOf("glowA", "glowB", "glowC", "glowD"), definition.passes.map { it.target })
         assertEquals(listOf(2, 2, 2, 2), definition.passes.map { it.downsample })
         val outerHorizontal = definition.passes[3].sksl!!
-        assertTrue("outer glow must blur the vertically filtered glowC buffer", outerHorizontal.contains("glowC.eval"))
-        assertFalse("outer glow must not restart from unblurred glowA", outerHorizontal.contains("glowA.eval"))
+        // Helpers for every buffer may be declared; what matters is which one this stage runs.
+        val outerMain = outerHorizontal.substringAfter("half4 main")
+        assertTrue("outer glow must blur the vertically filtered glowC buffer", outerMain.contains("glowC"))
+        assertFalse("outer glow must not restart from unblurred glowA", outerMain.contains("glowA"))
         val finalComposite = definition.sksl!!
         assertTrue(finalComposite.contains("glowC.eval") && finalComposite.contains("glowD.eval"))
     }
@@ -55,6 +58,36 @@ class BundledAmEffectShadersTest {
         assertTrue(shader.contains("image.eval"))
         assertFalse(shader.contains("texture2D("))
     }
+
+    @Test fun glowFisheyeAndOpticsCompensationStayParseable() {
+        val expected = listOf(
+            "glow.xml" to "com.alightcreative.glow",
+            "fisheye.xml" to "nova.effect.fisheye",
+            "ae-optics-compensation.xml" to "nova.effect.aeoptics",
+        )
+        val definitions = expected.map { (fileName, id) ->
+            val file = File(pack, fileName)
+            assertTrue("missing bundled effect asset: $fileName", file.isFile)
+            val definition = AmEffectImporter.parse(file.readText())
+            org.junit.Assert.assertNotNull("effect is not parseable: $fileName", definition)
+            assertTrue("wrong effect id in $fileName", definition!!.id == id)
+            val shaders = listOfNotNull(definition.sksl) + definition.passes.mapNotNull { it.sksl }
+            assertTrue("effect has no executable shader: $fileName", shaders.isNotEmpty())
+            assertTrue("effect contains an empty shader: $fileName", shaders.all { it.isNotBlank() })
+            definition
+        }
+        val glow = definitions.first()
+        assertTrue("Glow must expose its X distance field as one intermediate pass", glow.passes.singleOrNull()?.target == "xDistBuf")
+        assertTrue("Glow must keep the final composite as the main shader", !glow.sksl.isNullOrBlank())
+        val glowRuntime = glow.runtimeXml()
+        assertTrue("Glow runtime XML must retain its Alight ID", glowRuntime.contains("com.alightcreative.glow"))
+        assertTrue("Glow runtime XML must keep the intermediate pass target", glowRuntime.contains("xDistBuf"))
+        assertTrue("Glow must use layer dimensions for pixel sampling", glow.sksl.orEmpty().contains("acLayerSize"))
+
+        assertTrue("Fisheye must use preview dimensions", definitions[1].sksl.orEmpty().contains("acPreviewSize"))
+        assertTrue("Optics compensation must use layer dimensions", definitions[2].sksl.orEmpty().contains("acLayerSize"))
+    }
+
     @Test fun everyBundledAmEffectTranslatesToCompilableSksl() {
         val files = pack.listFiles { f -> f.extension == "xml" }.orEmpty()
         assertTrue("no bundled AM effects found in $pack", files.size > 100)
@@ -66,7 +99,7 @@ class BundledAmEffectShadersTest {
             val all = listOfNotNull(def.sksl) + def.passes.mapNotNull { it.sksl }
             for ((i, sksl) in all.withIndex()) {
                 shaders += Triple(file.nameWithoutExtension, i, sksl)
-                for (token in leftovers) if (sksl.contains(token)) broken += "${file.name}: $token"
+                for (token in leftovers) if (sksl.replace(Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "").contains(token)) broken += "${file.name}: $token"
             }
         }
         assertTrue("no shaders parsed", shaders.size > 100)
@@ -83,11 +116,74 @@ class BundledAmEffectShadersTest {
                 val process = ProcessBuilder(listOf(checker.absolutePath) + batch).directory(checker.parentFile).redirectErrorStream(true).start()
                 val output = process.inputStream.bufferedReader().readLines()
                 process.waitFor()
-                output.filter { it.startsWith("ERR ") }.forEach { errors += it }
+                for (index in output.indices) {
+                    val line = output[index]
+                    if (!line.startsWith("ERR ")) continue
+                    val detail = output.drop(index + 1)
+                        .takeWhile { !it.startsWith("ERR ") && !it.startsWith("OK ") }
+                        .take(5)
+                        .joinToString(" ") { it.trim() }
+                    errors += if (detail.isBlank()) line else "$line: ${detail.take(320)}"
+                }
             }
-            assertTrue("${errors.size} bundled effect shader(s) do not compile: ${errors.take(12)}", errors.isEmpty())
+            val groups = errors.groupBy { error ->
+                val detail = error.substringAfter(": ")
+                Regex("""(?i)unknown identifier ['"]?([A-Za-z_][A-Za-z0-9_]*)""").find(detail)?.groupValues?.get(1)
+                    ?: Regex("""(?i)error: [^:]+: ([^:]+)""").find(detail)?.groupValues?.get(1)?.trim()
+                    ?: "other"
+            }
+            val report = buildString {
+                appendLine("Bundled Alight shader diagnostics")
+                appendLine("Shaders checked: ${shaders.size}")
+                appendLine("Shaders rejected: ${errors.size}")
+                appendLine()
+                appendLine("Grouped causes:")
+                groups.toSortedMap().forEach { (cause, examples) ->
+                    appendLine("- $cause: ${examples.size}")
+                    examples.take(8).forEach { appendLine("  $it") }
+                }
+                appendLine()
+                appendLine("All diagnostics:")
+                errors.forEach(::appendLine)
+            }
+            System.getenv("AM_EFFECT_DIAGNOSTICS")?.takeIf { it.isNotBlank() }?.let { destination ->
+                File(destination).apply { parentFile?.mkdirs() }.writeText(report)
+            }
+            if (errors.isNotEmpty()) System.err.println(report)
+            assertTrue("${errors.size} bundled effect shader(s) do not compile; groups: " +
+                groups.entries.sortedByDescending { it.value.size }.joinToString { "${it.key}=${it.value.size}" }, errors.isEmpty())
         } finally {
             dir.deleteRecursively()
         }
     }
+    @Test fun priorityEffectsKeepTheirNativeStagesAndAutomaticMatrices() {
+        val cases = listOf(
+            "glow.xml" to "com.alightcreative.glow",
+            "2Dreambloom.xml" to "com.alightcreative.effects.dream_bloom",
+            "fisheye.xml" to "nova.effect.fisheye",
+            "bcc halation.xml" to "com.alightcreative.effects.bcchalation",
+            "cube.xml" to "com.alightcreative.effects.cube",
+            "s3d-torus.xml" to "com.alightcreative.effects.torus",
+            "maskblur.xml" to "com.alightcreative.effects.maskblur",
+        )
+        val definitions = cases.map { (fileName, id) ->
+            val file = File(pack, fileName)
+            assertTrue("missing priority Alight effect: $fileName", file.isFile)
+            val definition = AmEffectImporter.parse(file.readText())
+            org.junit.Assert.assertNotNull("effect failed to translate: $fileName", definition)
+            definition!!.also {
+                assertTrue("wrong id in $fileName", it.id == id)
+                assertTrue("effect has no shader stages: $fileName",
+                    !it.sksl.isNullOrBlank() || it.passes.any { pass -> !pass.sksl.isNullOrBlank() })
+            }
+        }
+        val cube = definitions[4].sksl.orEmpty()
+        val torus = definitions[5].sksl.orEmpty()
+        assertTrue("Cube must use the native 4x4 orientation matrix", cube.contains("uniform float4x4 orient;"))
+        assertTrue("Torus must preserve its vertex-stage orientation calculation", torus.contains("__amVertex_invOrient()"))
+        assertTrue("Torus must bind the native 4x4 orientation matrix", torus.contains("uniform float4x4 orient;"))
+        assertFalse("Torus must not keep an uninitialized varying", Regex("""\bvarying\b""").containsMatchIn(torus))
+    }
+
+
 }

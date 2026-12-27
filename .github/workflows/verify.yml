@@ -62,7 +62,11 @@ jobs:
           gh release upload $tag /tmp/Schnitt-prueba-arm64.apk -R "$GITHUB_REPOSITORY" --clobber
       - name: Robolectric
         run: if [ -f tools/fetch_robolectric.sh ]; then sh tools/fetch_robolectric.sh; fi
+      - name: Build host SkSL checker
+        run: sh tools/sksl_check/build.sh
       - name: Unit tests
+        env:
+          SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
         run: |
           ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || { grep -E '^e: |What went wrong' -A3 test.log | head -30 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'; echo; exit 1; }
       - name: Test report

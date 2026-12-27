@@ -11,12 +11,17 @@ class EffectPackTest {
     private val pack = File("../shared/assets/effects")
     private val catalog = EffectCatalog.parse { File(pack, it).inputStream() }
 
+    private val aliases = org.json.JSONObject(File(pack, "thumb-aliases.json").readText())
+
+    /** The picture the app loads: identical thumbnails are stored once and aliased. */
+    private fun picture(path: String) = File(pack, aliases.optString(path).ifEmpty { path })
+
     private fun reads(input: String) = catalog.definitions.filter { Regex("""uniform\s+shader\s+$input\s*;""").containsMatchIn(it.sksl ?: "") }.map { it.key }.toSet()
 
     @Test fun everyEffectFileIsListedAndLoads() {
         assertNull(catalog.message)
         val index = JSONArray(File(pack, "index.json").readText()).let { a -> List(a.length()) { a.getString(it) } }
-        val files = pack.listFiles()!!.filter { it.extension == "json" && it.name !in setOf("index.json", "foreign.json", "releases.json") }.map { it.nameWithoutExtension }
+        val files = pack.listFiles()!!.filter { it.extension == "json" && it.name !in setOf("index.json", "foreign.json", "releases.json", "thumb-aliases.json") }.map { it.nameWithoutExtension }
         assertEquals("index.json and the effect files", files.sorted(), index.sorted())
         assertEquals("ids are unique", index.size, index.toSet().size)
         assertEquals("every listed effect parses", index, catalog.definitions.map { it.key })
@@ -172,17 +177,17 @@ class EffectPackTest {
         fun moving(file: File) = String(file.readBytes().copyOf(64), Charsets.ISO_8859_1).contains("ANIM")
         val animated = thumbs.filter(::moving).map { it.nameWithoutExtension }.toSet()
         val slow = File("src/compat/slow-assets/effects/thumb")
-        assertEquals("every moving picture has a 12 fps copy for the Compatible builds", animated, slow.listFiles()!!.map { it.nameWithoutExtension }.toSet())
+        assertEquals("every moving picture has a 12 fps copy for the Compatible builds", animated, slow.listFiles()!!.map { it.nameWithoutExtension }.filterNot { aliases.has("thumb/$it.webp") }.toSet())
         for (copy in slow.listFiles()!!) assertTrue("${copy.name} is ${copy.length()} bytes", moving(copy) && copy.length() <= 150_000)
         val wanted = catalog.listed("move").map { it.key }.filterNot { it == "headbop" } + catalog.listed("3d").map { it.key } + catalog.listed("text").map { it.key } +
             catalog.definitions.map { it.key }.filter { it.startsWith("beat") } + listOf("vhs", "flicker", "blink", "glitch", "static", "particles", "echo", "parenthelper", "timequant", "pulseopacity", "shutterblur")
-        assertEquals("still pictures", emptyList<String>(), wanted.filter { it !in animated })
+        assertEquals("still pictures", emptyList<String>(), wanted.filter { picture("thumb/$it.webp").nameWithoutExtension !in animated })
         assertTrue("blur is a still picture", "blur" !in animated)
     }
 
     @Test fun everyEffectHasAThumbnail() {
         assertTrue("thumb folder", File(pack, "thumb").isDirectory)
-        for (effect in catalog.definitions) assertTrue(effect.thumbnail, File(pack, effect.thumbnail).isFile)
+        for (effect in catalog.definitions) assertTrue(effect.thumbnail, picture(effect.thumbnail).isFile)
     }
 
     @Test fun particlesShowTheBasicSettingsFirst() {

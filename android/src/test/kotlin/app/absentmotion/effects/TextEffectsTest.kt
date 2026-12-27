@@ -27,7 +27,9 @@ class TextEffectsTest {
         assertTrue(names.containsAll(listOf("Typewriter", "Fade In by Word", "Slide Up by Letter", "Pop In", "Scramble", "Wave")))
         for (effect in catalog.definitions) for (preset in effect.presets) {
             assertTrue("${effect.key}: ${preset.name}", (preset.values.keys + preset.keys.keys).all { id -> effect.params.any { it.id == id } })
-            assertTrue("${effect.key}: ${preset.name} has a thumbnail", File(pack, effect.thumbnail(preset)).isFile)
+            val aliases = org.json.JSONObject(File(pack, "thumb-aliases.json").readText())
+            val path = effect.thumbnail(preset)
+            assertTrue("${effect.key}: ${preset.name} has a thumbnail", File(pack, aliases.optString(path).ifEmpty { path }).isFile)
         }
     }
 

@@ -18,6 +18,8 @@ class SkImageFilter;
 
 namespace am {
 
+bool ShaderCompiles(const std::string& sksl);
+
 struct Palette;
 
 using Grab = std::function<bool(int, int, const std::function<void(SkCanvas*)>&, std::vector<uint8_t>*)>;

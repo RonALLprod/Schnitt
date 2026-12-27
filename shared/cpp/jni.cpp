@@ -158,6 +158,12 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeSetVideoFrame)(JNIEnv* env, jclass, jlon
     return engineOf(engine)->setVideoFrame(text, layerId, pts, vb, standard, range, {left, top, right, bottom});
 }
 
+JNIEXPORT jboolean JNICALL JNI_FN(nativeShaderCompiles)(JNIEnv* env, jclass, jbyteArray sksl) {
+    std::string text((size_t)env->GetArrayLength(sksl), '\0');
+    env->GetByteArrayRegion(sksl, 0, (jsize)text.size(), reinterpret_cast<jbyte*>(text.data()));
+    return am::ShaderCompiles(text) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL JNI_FN(nativeInterpolateVideo)(JNIEnv* env, jclass, jlong engine, jbyteArray uri, jlong layerId,
                                                           jlongArray frames, jfloat t, jint mode, jboolean soft, jfloat blur, jfloatArray params,
                                                           jobject made) {

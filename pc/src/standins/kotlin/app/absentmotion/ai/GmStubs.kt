@@ -15,6 +15,8 @@ import java.io.File
 class GmUpscale private constructor() : Closeable {
     fun upscale(source: IntArray, width: Int, height: Int): IntArray = source
 
+    fun frame(source: IntArray, width: Int, height: Int, working: Pair<Int, Int>, out: Pair<Int, Int>): IntArray = source
+
     override fun close() {}
 
     companion object {

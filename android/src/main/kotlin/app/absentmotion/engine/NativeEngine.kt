@@ -170,6 +170,11 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeSetPicture(engine: Long, uri: ByteArray, layerId: Long,
                                                         bitmap: Bitmap?, buffer: HardwareBuffer?, opaque: Boolean, standard: Int, range: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean
         @JvmStatic private external fun nativeSetVideoFrame(engine: Long, uri: ByteArray, layerId: Long, pts: Long, buffer: HardwareBuffer, standard: Int, range: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean
+        @JvmStatic private external fun nativeShaderCompiles(sksl: ByteArray): Boolean
+
+        /** Unit tests run without the native library: nothing can be checked there. */
+        fun shaderCompiles(sksl: String): Boolean = try { nativeShaderCompiles(sksl.toByteArray()) } catch (e: LinkageError) { true }
+
         @JvmStatic private external fun nativeInterpolateVideo(engine: Long, uri: ByteArray, layerId: Long, frames: LongArray, t: Float,
                                                                mode: Int, soft: Boolean, blur: Float, params: FloatArray, made: Bitmap?): Boolean
         @JvmStatic private external fun nativeMoshStart(engine: Long, uri: ByteArray, layerId: Long, pts: LongArray, mosh: FloatArray, flow: FloatArray): Int

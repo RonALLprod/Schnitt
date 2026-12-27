@@ -29,6 +29,7 @@
 #include "src/core/SkCanvasPriv.h"
 #include "src/core/SkDevice.h"
 #include "src/core/SkSpecialImage.h"
+#include "src/core/SkRuntimeEffectPriv.h"
 
 #include <regex>
 #include <algorithm>
@@ -1053,6 +1054,13 @@ std::array<float, 9> columns3(const SkM44& m) {
     return {m.rc(0, 0), m.rc(1, 0), m.rc(2, 0), m.rc(0, 1), m.rc(1, 1), m.rc(2, 1), m.rc(0, 2), m.rc(1, 2), m.rc(2, 2)};
 }
 
+std::array<float, 16> columns4(const SkM44& m) {
+    return {m.rc(0, 0), m.rc(1, 0), m.rc(2, 0), m.rc(3, 0),
+            m.rc(0, 1), m.rc(1, 1), m.rc(2, 1), m.rc(3, 1),
+            m.rc(0, 2), m.rc(1, 2), m.rc(2, 2), m.rc(3, 2),
+            m.rc(0, 3), m.rc(1, 3), m.rc(2, 3), m.rc(3, 3)};
+}
+
 sk_sp<SkImageFilter> BoxPass(sk_sp<SkImageFilter> input, float reach, SkV2 dir, SkV2 shift) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(R"(
 uniform shader image;
@@ -1539,6 +1547,21 @@ void Palette::build() const {
     });
 }
 
+static SkRuntimeEffect::Result MakeRuntimeShader(const char* source) {
+    const SkString code(source);
+    if (std::strncmp(source, "#version 300", 12) == 0) {
+        return SkRuntimeEffect::MakeForShader(code, SkRuntimeEffectPriv::ES3Options());
+    }
+    return SkRuntimeEffect::MakeForShader(code);
+}
+
+bool ShaderCompiles(const std::string& sksl) {
+    if (MakeRuntimeShader(sksl.c_str()).effect) return true;
+    if (sksl.find("sample") == std::string::npos) return false;
+    static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
+    return MakeRuntimeShader(std::regex_replace(sksl, oldSample, "$1.eval(").c_str()).effect != nullptr;
+}
+
 namespace {
 
 std::vector<uint32_t> ParseColors(const std::string& text) {
@@ -1967,11 +1990,11 @@ std::string EffectRuntime::load(const std::string& xml) {
         if (pieces3d::IsEffect(id)) NoteOrientedEffect(id);
     } else {
         const auto compile = [](const char* text, sk_sp<SkRuntimeEffect>* out) {
-            auto result = SkRuntimeEffect::MakeForShader(SkString(text));
+            auto result = MakeRuntimeShader(text);
             // Effects from older versions call sample(name, ...): the modern call is name.eval(...).
             if (!result.effect && std::strstr(text, "sample")) {
                 static const std::regex oldSample(R"(\bsample\s*\(\s*([A-Za-z_]\w*)\s*,)");
-                auto modern = SkRuntimeEffect::MakeForShader(SkString(std::regex_replace(std::string(text), oldSample, "$1.eval(").c_str()));
+                auto modern = MakeRuntimeShader(std::regex_replace(std::string(text), oldSample, "$1.eval(").c_str());
                 if (modern.effect) result = std::move(modern);
             }
             *out = result.effect;
@@ -2006,7 +2029,9 @@ std::string EffectRuntime::load(const std::string& xml) {
             if (!image) return "shader error: bad image " + std::string(name);
             d.images[name] = std::move(image);
         }
-        if (staged) {
+        const bool hasPasses = std::any_of(root->children.begin(), root->children.end(),
+            [](const auto& child) { return child->name == "pass"; });
+        if (staged || hasPasses) {
             for (const auto& c : root->children) {
                 if (c->name != "pass") continue;
                 Pass p;
@@ -2025,15 +2050,17 @@ std::string EffectRuntime::load(const std::string& xml) {
                 inputs.push_back(p.target);
                 d.passes.push_back(std::move(p));
             }
-            if (const char* repeat = root->attr("repeat")) d.repeat = repeat;
-            if (const char* when = root->attr("when")) d.when = when;
-            if (const char* above = root->attr("above")) d.above = std::strtof(above, nullptr);
+            if (added) {
+                if (const char* repeat = root->attr("repeat")) d.repeat = repeat;
+                if (const char* when = root->attr("when")) d.when = when;
+                if (const char* above = root->attr("above")) d.above = std::strtof(above, nullptr);
+            }
         }
         sk_sp<SkRuntimeEffect> shader;
         const std::string error = compile(sksl, &shader);
         if (!shader) return error;
         if (!shader->findChild("image")) return "shader error: no 'uniform shader image'";
-        if ((staged || !d.images.empty()) && !reads(*shader)) return "shader error: unknown shader input";
+        if ((staged || !d.images.empty() || !d.passes.empty()) && !reads(*shader)) return "shader error: unknown shader input";
         d.brightPass = shader->findChild("bright") != nullptr;
         d.plainBlur = shader->findChild("blurred") != nullptr;
         d.wide = shader->findChild("wide") != nullptr && shader->findChild("wider") != nullptr;
@@ -2565,6 +2592,26 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                     else if (automatic && name == "size") v = {shaderArea.width() * s, shaderArea.height() * s};
                     else if (automatic && name == "time") v = {e.owner ? (float)((layer.steppedMs(timeMs) - e.ownerStart) / 1000.0) : seconds};
                     else if (automatic && name == "layer") v = {std::max(tiled.width(), 1.0f), std::max(tiled.height(), 1.0f)};
+                    else if (automatic && name == "acLayerSize") v = {std::max(tiled.width(), 1.0f), std::max(tiled.height(), 1.0f)};
+                    else if (automatic && (name == "acScreenSize" || name == "acPreviewSize" || name == "acProjectSize" || name == "amSize"))
+                        v = {scene.width * s, scene.height * s};
+                    else if (automatic && name == "amTime")
+                        v = {e.owner ? (float)((layer.steppedMs(timeMs) - e.ownerStart) / 1000.0) : seconds};
+                    else if (automatic && name == "amDuration") v = {layerSeconds};
+                    else if (automatic && name == "acLayerToScreen") { const auto a = columns(toShader); v.assign(a.begin(), a.end()); }
+                    else if (automatic && name == "acScreenToLayer") {
+                        SkMatrix inverse;
+                        { const auto a = columns(toShader.invert(&inverse) ? inverse : SkMatrix::I()); v.assign(a.begin(), a.end()); }
+                    }
+                    else if (automatic && name == "acLayerCenter") v = {tiled.centerX(), tiled.centerY()};
+                    else if (automatic && name == "acLayerCenterNorm")
+                        v = {tiled.centerX() / std::max((float)scene.width, 1.0f), tiled.centerY() / std::max((float)scene.height, 1.0f)};
+                    else if (automatic && name == "acLayerPivot") v = {tiled.centerX(), tiled.centerY()};
+                    else if (automatic && name == "acVelocity") v = {0.0f, 0.0f};
+                    else if (automatic && (name == "acScaleVelocity" || name == "acAngularVelocity" || name == "acShowGuides"))
+                        v = {0.0f};
+                    else if (automatic && name == "acLayerSizeNorm")
+                        v = {std::max(tiled.width(), tiled.height()) / std::max({(float)scene.width, (float)scene.height, 1.0f})};
                     else if (automatic && name == "cropped") v = {!backdropTiles && layer.kind != "embedScene" && CroppedBefore(layer, t, at) ? 1.0f : 0.0f};
                     else if (automatic && name == "fromLayer") { const auto a = columns(toShader); v.assign(a.begin(), a.end()); }
                     else if (automatic && name == "toLayer") {
@@ -2578,7 +2625,10 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         for (int k = 0; k < 64; k++) sum += Value(e, defaults, "frequency", 0, (float)(seconds * (k + 0.5) / 64 * 1000.0 / span), 0);
                         v = {(float)(sum * seconds / 64)};
                     }
-                    else if (automatic && name == "orient") { const auto a = columns3(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                    else if (automatic && name == "orient") {
+                        if (n == 16) { const auto a = columns4(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                        else { const auto a = columns3(Orientation(layer, timeMs)); v.assign(a.begin(), a.end()); }
+                    }
                     else if (automatic && name == "paletteSize") v = {colors ? (float)colors->colors.size() : 0.0f};
                     else if (automatic && name == "paletteSpread") v = {colors ? colors->spread : 1.0f};
                     else if (automatic && name == "swatches" && colors) {
