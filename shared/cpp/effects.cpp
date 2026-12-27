@@ -815,8 +815,9 @@ sk_sp<SkImageFilter> EdgeGlowEdges(float dist, float threshold, bool invert, con
 // that puts the outside grade back over the untouched inside region.
 sk_sp<SkImageFilter> InvertAlphaFilter(sk_sp<SkImageFilter> input) {
     static const sk_sp<SkRuntimeEffect> fx = Compiled(
-        "uniform shader image; half4 main(float2 c) { half4 col = image.eval(c); float a = col.a; "
-        "if (a <= 0.0) return half4(0.0); return half4(col.rgb * (1.0 - a) / a, 1.0 - a); }");
+        "uniform shader image; half4 main(float2 c) { half4 col = image.eval(c); float a = clamp(col.a, 0.0, 1.0); "
+        "if (a <= 0.0) return half4(0.0, 0.0, 0.0, 1.0); "
+        "return half4(col.rgb * (1.0 - a) / a, 1.0 - a); }");
     if (!fx) return input;
     SkRuntimeShaderBuilder b(fx);
     return SkImageFilters::RuntimeShader(b, 0, "image", std::move(input));
@@ -2322,7 +2323,13 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
             }
             const auto buffer = buffers.find(name);
             names.push_back(child.name);
-            inputs.push_back(shrink(name == "image" ? input : buffer != buffers.end() ? buffer->second : nullptr));
+            // A missing optional/intermediate pass must not leave a runtime
+            // shader child unbound. Use the current image as the safe source;
+            // explicitly declared buffers that were skipped by a condition
+            // remain transparent (their entry is present in the map).
+            const sk_sp<SkImageFilter> source = name == "image" ? input
+                : buffer != buffers.end() ? buffer->second : input;
+            inputs.push_back(shrink(source));
         }
         sk_sp<SkImageFilter> out = inputs.empty() ? SkImageFilters::Shader(b.makeShader())
                                                   : SkImageFilters::RuntimeShader(b, radius * s, names.data(), inputs.data(), (int)inputs.size());
