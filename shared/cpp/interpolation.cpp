@@ -184,15 +184,46 @@ uniform float t;
 uniform float k;
 uniform float d;
 uniform float2 size;
+float2 blurFwd(float2 p) { return flow.eval(p / d).rg * d; }
+float2 blurBwd(float2 p) { return flow.eval(p / d).ba * d; }
+float blurInside(float2 p) {
+    return step(0.5, p.x) * step(0.5, p.y) *
+           step(p.x, size.x - 0.5) * step(p.y, size.y - 0.5);
+}
 half4 main(float2 p) {
-    float4 f = float4(flow.eval(p / d));
-    float2 v = mix(f.rg, -f.ba, t) * d * k;
-    float4 sum = float4(0);
-    for (int i = 0; i < 16; i++) {
-        float s = (float(i) + 0.5) / 16.0 - 0.5;
-        sum += float4(image.eval(clamp(p + v * s, float2(0.5), size - float2(0.5))));
+    // Invert both flow directions to the current shutter time before sampling.
+    float2 pa = p - t * blurFwd(p);
+    pa = p - t * blurFwd(pa);
+    pa = p - t * blurFwd(pa);
+    float2 pb = p - (1.0 - t) * blurBwd(p);
+    pb = p - (1.0 - t) * blurBwd(pb);
+    pb = p - (1.0 - t) * blurBwd(pb);
+    float2 fa = blurFwd(pa);
+    float2 gb = blurBwd(pb);
+    float2 ga = blurBwd(pa + fa);
+    float2 fb = blurFwd(pb + gb);
+    float2 ra = pa + t * fa - p;
+    float2 rb = pb + (1.0 - t) * gb - p;
+    float la = dot(fa + ga, fa + ga) * blurInside(pa + fa) + dot(ra, ra);
+    float lb = dot(gb + fb, gb + fb) * blurInside(pb + gb) + dot(rb, rb);
+    float ka = 0.01 * (dot(fa, fa) + dot(ga, ga)) + 0.5 * d * d;
+    float kb = 0.01 * (dot(gb, gb) + dot(fb, fb)) + 0.5 * d * d;
+    float ca = (1.0 - smoothstep(ka, 4.0 * ka, la)) * blurInside(pa);
+    float cb = (1.0 - smoothstep(kb, 4.0 * kb, lb)) * blurInside(pb);
+    float confidence = max(ca, cb);
+    float2 v = mix(fa, -gb, t) * k * confidence;
+    float maxTravel = max(size.x, size.y) * 0.25;
+    float travel = length(v);
+    if (travel > maxTravel) v *= maxTravel / max(travel, 1e-4);
+    // 24 evenly spaced shutter samples approximate a box exposure. The
+    // consistency mask above suppresses blur across unreliable flow boundaries.
+    float4 sum = float4(0.0);
+    for (int i = 0; i < 24; i++) {
+        float s = (float(i) + 0.5) / 24.0 - 0.5;
+        float2 samplePos = clamp(p + v * s, float2(0.5), size - float2(0.5));
+        sum += float4(image.eval(samplePos));
     }
-    return half4(sum / 16.0);
+    return half4(sum / 24.0);
 }
 )";
 

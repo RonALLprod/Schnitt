@@ -158,9 +158,9 @@ gl_FragColor = blurPass(glowB.texture, to, uv, ks);
 return;
 }
 if (acPass == 3) {
-vec2 to = vec2(1.0 / glowA.size.x, 0.0);
+vec2 to = vec2(1.0 / glowC.size.x, 0.0);
 float ks = r2 * (taps / 10.0);
-gl_FragColor = blurPass(glowA.texture, to, uv, ks);
+gl_FragColor = blurPass(glowC.texture, to, uv, ks);
 return;
 }
 vec4 src = texture2DCv(inputImg.texture, uv);
