@@ -69,7 +69,10 @@ internal fun Scene.applyPresetToLayers(ids: Set<Long>, preset: SavedPreset): Sce
 
 fun applyPreset(target: Layer, preset: Layer, presetId: String? = null, sourceWidth: Int = 0, sourceHeight: Int = 0, targetWidth: Int = 0, targetHeight: Int = 0): Layer {
     val retimed = target.withPresetSpeed(preset)
-    val p = if (sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0) preset.node.adaptPresetGeometry(sourceWidth, sourceHeight, targetWidth, targetHeight, preset.assetScaleFor(target).first, preset.assetScaleFor(target).second) else preset.node
+    val assetScale = preset.assetScaleFor(target)
+    val p = if (sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0)
+        preset.node.adaptPresetGeometry(sourceWidth, sourceHeight, targetWidth, targetHeight, assetScale.first, assetScale.second)
+    else preset.node
     var n = retimed.node
     if (retimed.kind in STYLED) {
         n = n.replaced(setOf("border", "shadow") + if (retimed.kind in STROKED && preset.kind in STROKED) setOf("path-stroke") else emptySet(), p)
