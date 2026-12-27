@@ -3513,6 +3513,10 @@
     <string name="effects_paste_effect">Pegar efecto</string>
 
     <string name="effects_paste_effects">Pegar efectos</string>
+    <plurals name="effects_paste_to_selected_layers">
+        <item quantity="one">Pegar efectos en %1$d capa seleccionada</item>
+        <item quantity="other">Pegar efectos en %1$d capas seleccionadas</item>
+    </plurals>
 
     <string name="effects_paste_all">Pegar todos los efectos</string>
 
