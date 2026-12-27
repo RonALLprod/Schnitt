@@ -886,10 +886,9 @@ object AmEffectImporter {
     private fun rewriteTextures(source: String, map: (String, String, String) -> String?): String {
         val out = StringBuilder(source.length + 64)
         var at = 0
-        // findAll keeps one ICU Matcher for the whole shader. Calling Regex.find
-        // in this loop creates a fresh native matcher for every texture call;
-        // ICU copies the entire input into native memory on each reset, which
-        // can exhaust Scudo on large imported effect shaders.
+        // Reuse one ICU matcher for the whole shader. Regex.find in this loop
+        // creates a new native matcher each time, and ICU copies the complete
+        // input on every reset; large effect shaders can exhaust Scudo.
         val matches = TextureCall.findAll(source).iterator()
         var skipUntil = 0
         while (matches.hasNext()) {
