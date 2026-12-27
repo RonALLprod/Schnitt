@@ -82,7 +82,8 @@ class TimelineMoveTest {
                 targets.map { hit ->
                     Triple(hit.toLong() - offsetFrames.toLong(), hit, kotlin.math.abs(TimelineMath.frameTimeMs(hit, fps) - wantedMs - offsetMs))
                 }
-            }.filter { it.first in 0L..Int.MAX_VALUE.toLong() && it.third <= zoneMs }.minByOrNull { it.third }
+            }.filter { it.first in 0L..Int.MAX_VALUE.toLong() && it.third <= zoneMs }
+                .minWithOrNull(compareBy<Triple<Long, Int, Float>> { it.third }.thenBy { it.second })
             return snapped?.let { MoveTarget(it.first.toInt(), it.second) }
                 ?: MoveTarget(TimelineMath.nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
         }
