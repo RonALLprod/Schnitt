@@ -9,6 +9,7 @@ import app.absentmotion.Tier
 import app.absentmotion.i18n.UiText
 import app.absentmotion.i18n.txt
 import app.absentmotion.model.Scene
+import app.absentmotion.model.videoTiming
 import app.absentmotion.model.mediaUris
 import java.util.Locale
 import kotlin.math.pow
@@ -210,10 +211,17 @@ fun defaultSettings(kind: ExportKind, scene: Scene): ExportSettings = when (kind
     ExportKind.Video -> ExportSettings(
         VideoResolutions.firstOrNull { it.shortSide <= minOf(scene.width, scene.height) }?.shortSide ?: VideoResolutions.last().shortSide,
         scene.fps,
+        // Slow motion without interpolation repeats frames and looks stuck.
+        interpolation = if (hasSlowVideo(scene)) FrameInterpolation.Flow else FrameInterpolation.Off,
     )
     ExportKind.Gif -> ExportSettings(360, 15)
     ExportKind.FrameAs -> ExportSettings(360, 30, image = ImageKind.Jpeg)
     else -> ExportSettings(360, 30)
+}
+
+private fun hasSlowVideo(scene: Scene): Boolean = scene.layers.any { layer ->
+    layer.mediaFill?.video == true &&
+        (0..8).any { layer.videoTiming.speed((layer.endTime - layer.startTime) * it / 8.0) < 0.99 }
 }
 
 fun resolutionLabel(shortSide: Int): String = VideoResolutions.firstOrNull { it.shortSide == shortSide }?.label ?: "${shortSide}p"

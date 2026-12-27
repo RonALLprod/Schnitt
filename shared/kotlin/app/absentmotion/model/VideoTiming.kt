@@ -277,8 +277,10 @@ internal fun Layer.pairAround(timeMs: Double, scene: Scene, stamps: LongArray): 
     val a = stamps[i]
     val b = stamps.getOrNull(i + 1)
     if (a > last) return held(stamps[stamps.atOrBefore(last)])
-    if (b == null || b > last) return held(a)
-    if (a < first) return held(b)
+    // A trimmed clip starts and ends between two source frames. The one just outside the cut is real
+    // footage, so it is blended with instead of freezing the picture. A loop must stay inside its window.
+    if (b == null || (loop && b > last)) return held(a)
+    if (loop && a < first) return held(b)
     val t = ((us - a) / (b - a)).coerceIn(0.0, 1.0)
     return when {
         t < PAIR_SNAP -> held(a)
