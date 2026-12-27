@@ -8619,11 +8619,11 @@
     <string name="caption_clean">Remove “um” and fix capitals</string>
     <string name="caption_engine_device">On this device</string>
     <string name="caption_engine_gemini">Gemini</string>
-    <string name="caption_gemini_privacy">The chosen audio is sent to Google with your own API key. The key stays on this device.</string>
-    <string name="caption_gemini_key">Gemini API key</string>
-    <string name="caption_gemini_lyrics">Your lyrics (optional): they are synced without changing them</string>
-    <string name="caption_gemini_need_key">Enter your Gemini API key first</string>
-    <string name="caption_gemini_working">Gemini is listening…</string>
+    <string name="caption_gemini_privacy" translatable="false">The chosen audio is sent to Google with your own API key. The key stays on this device.</string>
+    <string name="caption_gemini_key" translatable="false">Gemini API key</string>
+    <string name="caption_gemini_lyrics" translatable="false">Your lyrics (optional): they are synced without changing them</string>
+    <string name="caption_gemini_need_key" translatable="false">Enter your Gemini API key first</string>
+    <string name="caption_gemini_working" translatable="false">Gemini is listening…</string>
     <string name="caption_gemini_model" translatable="false">Gemini API model ID</string>
     <string name="caption_gemini_prompt" translatable="false">Transcription prompt</string>
     <string name="caption_gemini_align_prompt" translatable="false">Lyrics alignment prompt</string>
