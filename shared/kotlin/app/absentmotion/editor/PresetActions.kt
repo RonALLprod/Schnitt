@@ -135,9 +135,16 @@ private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int, asse
         result = result.copy(children = result.children.map { style ->
             if (style.name != tag) style else style.copy(children = style.children.map { part ->
                 if (part.name == "size" || part.name == "offset") {
-                    val attrs = part["value"]?.let { part.attrs + ("value" to (multiply(it, uniform) ?: it)) } ?: part.attrs
+                    val factor = if (part.name == "offset") null else uniform
+                    fun adapt(text: String?): String? {
+                        if (factor != null) return multiply(text, factor)
+                        val values = text?.split(',')?.map { it.trim().toFloatOrNull() } ?: return null
+                        if (values.size < 2 || values.any { it == null || !it.isFinite() }) return text
+                        return values.mapIndexed { i, value -> value!! * if (i == 0) sx else if (i == 1) sy else uniform }.joinToString(",")
+                    }
+                    val attrs = part["value"]?.let { part.attrs + ("value" to (adapt(it) ?: it)) } ?: part.attrs
                     part.copy(attrs = attrs, children = part.children.map { key ->
-                        if (key.name == "kf") key.with("v", multiply(key["v"], uniform) ?: key["v"]) else key
+                        if (key.name == "kf") key.with("v", adapt(key["v"]) ?: key["v"]) else key
                     })
                 } else part
             })
