@@ -61,8 +61,23 @@ internal fun aiVideoOutputScale(width: Int, height: Int, requestedScale: Int, fp
                     setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
                     setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate(outWidth, outHeight, fps))
                     setInteger(MediaFormat.KEY_FRAME_RATE, fps.roundToInt().coerceIn(1, 480))
+                    setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                    setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+                    setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
+                    setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
                 }
-                app.absentmotion.media.CodecList.regular.findEncoderForFormat(format) != null
+                val name = app.absentmotion.media.CodecList.regular.findEncoderForFormat(format) ?: return@runCatching false
+                val codec = MediaCodec.createByCodecName(name)
+                var started = false
+                try {
+                    codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    codec.start()
+                    started = true
+                    true
+                } finally {
+                    if (started) runCatching { codec.stop() }
+                    codec.release()
+                }
             }.getOrDefault(false)
         }
     }
