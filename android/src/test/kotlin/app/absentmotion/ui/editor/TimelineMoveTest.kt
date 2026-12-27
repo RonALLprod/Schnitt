@@ -78,14 +78,20 @@ class TimelineMoveTest {
         val spanMs = TimelineMath.frameTimeMs(spanFrames, fps)
 
         fun reference(wantedMs: Float, zoneMs: Float): MoveTarget {
-            val snapped = listOf(0f to 0, spanMs to spanFrames).flatMap { (offsetMs, offsetFrames) ->
-                targets.map { hit ->
-                    Triple(hit.toLong() - offsetFrames.toLong(), hit, kotlin.math.abs(TimelineMath.frameTimeMs(hit, fps) - wantedMs - offsetMs))
+            var best: MoveTarget? = null
+            var bestGap = Float.POSITIVE_INFINITY
+            for ((offsetMs, offsetFrames) in listOf(0f to 0, spanMs to spanFrames)) {
+                for (hit in targets.sorted()) {
+                    val start = hit.toLong() - offsetFrames.toLong()
+                    if (start !in 0L..Int.MAX_VALUE.toLong()) continue
+                    val gap = kotlin.math.abs(TimelineMath.frameTimeMs(hit, fps) - wantedMs - offsetMs)
+                    if (gap <= zoneMs && gap < bestGap) {
+                        bestGap = gap
+                        best = MoveTarget(start.toInt(), hit)
+                    }
                 }
-            }.filter { it.first in 0L..Int.MAX_VALUE.toLong() && it.third <= zoneMs }
-                .minWithOrNull(compareBy<Triple<Long, Int, Float>> { it.third }.thenBy { it.second })
-            return snapped?.let { MoveTarget(it.first.toInt(), it.second) }
-                ?: MoveTarget(TimelineMath.nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
+            }
+            return best ?: MoveTarget(TimelineMath.nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
         }
 
         for (frame in -20..12_100 step 113) {
