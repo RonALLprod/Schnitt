@@ -144,7 +144,7 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
     systemProperty("am.native", file("build/$nativeDir/$nativeName").absolutePath)
     systemProperty("am.repo", file("..").absolutePath)
     systemProperty("skiko.data.path", file("build/skiko").absolutePath)
-    systemProperty("apple.awt.application.name", "Schnitt")
+    systemProperty("apple.awt.application.name", "4LL Motion")
     jvmArgs(gcFlags)
     System.getenv("AM_DATA")?.let { systemProperty("am.data", it) }
     System.getenv("AM_LOG")?.let { systemProperty("am.log", it) }
@@ -172,7 +172,7 @@ compose.desktop {
                 fileAssociation("application/x-absentmotion-project", "amproj", "AbsentMotion project")
                 fileAssociation("text/xml", "xml", "AbsentMotion scene")
             }
-            if (!isMac) vendor = "Schnitt"
+            if (!isMac) vendor = "BY RONALL"
             windows {
                 iconFile.set(file("../windows/Schnitt.ico"))
             }
