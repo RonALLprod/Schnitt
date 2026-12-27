@@ -69,7 +69,7 @@ internal fun Scene.applyPresetToLayers(ids: Set<Long>, preset: SavedPreset): Sce
 
 fun applyPreset(target: Layer, preset: Layer, presetId: String? = null, sourceWidth: Int = 0, sourceHeight: Int = 0, targetWidth: Int = 0, targetHeight: Int = 0): Layer {
     val retimed = target.withPresetSpeed(preset)
-    val p = if (sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0) preset.node.adaptPresetGeometry(sourceWidth, sourceHeight, targetWidth, targetHeight) else preset.node
+    val p = if (sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0) preset.node.adaptPresetGeometry(sourceWidth, sourceHeight, targetWidth, targetHeight, preset.assetScaleFor(target).first, preset.assetScaleFor(target).second) else preset.node
     var n = retimed.node
     if (retimed.kind in STYLED) {
         n = n.replaced(setOf("border", "shadow") + if (retimed.kind in STROKED && preset.kind in STROKED) setOf("path-stroke") else emptySet(), p)
@@ -91,7 +91,7 @@ fun applyPreset(target: Layer, preset: Layer, presetId: String? = null, sourceWi
  * canvas to the destination canvas. Position follows each axis; stroke and
  * shadow thickness use a uniform geometric-mean scale to avoid distortion.
  */
-private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int): XmlNode {
+private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int, assetScaleX: Float, assetScaleY: Float): XmlNode {
     val sx = tw.toFloat() / sw
     val sy = th.toFloat() / sh
     val uniform = kotlin.math.sqrt(sx * sy)
@@ -113,7 +113,20 @@ private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int): Xml
             if (key.name == "kf") key.with("v", map(key["v"]) ?: key["v"]) else key
         })
     }
-    val tr = child("transform")?.let { it.withChild("location", it.child("location")?.let(::location)) }
+    val tr = child("transform")?.let { transform ->
+        val scale = transform.child("scale")?.let { node ->
+            fun mapScale(text: String?): String? {
+                val values = text?.split(',')?.map { it.trim().toFloatOrNull() } ?: return null
+                if (values.size < 2 || values.any { it == null || !it.isFinite() }) return text
+                return values.mapIndexed { i, v -> v!! * if (i == 0) assetScaleX else if (i == 1) assetScaleY else 1f }.joinToString(",")
+            }
+            val attrs = node["value"]?.let { node.attrs + ("value" to (mapScale(it) ?: it)) } ?: node.attrs
+            node.copy(attrs = attrs, children = node.children.map { key ->
+                if (key.name == "kf") key.with("v", mapScale(key["v"]) ?: key["v"]) else key
+            })
+        }
+        transform.withChild("location", transform.child("location")?.let(::location)).withChild("scale", scale)
+    }
     var result = withChild("transform", tr)
     for (tag in listOf("border", "shadow", "path-stroke")) {
         result = result.copy(children = result.children.map { style ->
@@ -129,6 +142,16 @@ private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int): Xml
     }
     val textSize = result["size"]?.finiteFloat()?.times(uniform)
     return if (textSize != null && textSize.isFinite()) result.with("size", textSize.toString()) else result
+}
+
+private fun Layer.assetScaleFor(target: Layer): Pair<Float, Float> {
+    fun size(layer: Layer): List<Float>? = layer.node.children
+        .firstOrNull { it.name == "property" && it["name"] == "size" }?.get("value")
+        ?.split(',')?.map { it.trim().toFloatOrNull() ?: return null }
+        ?.takeIf { it.size >= 2 && it[0] > 0f && it[1] > 0f && it.all(Float::isFinite) }
+    val from = size(this) ?: return 1f to 1f
+    val to = size(target) ?: return 1f to 1f
+    return (from[0] / to[0]).coerceIn(0.01f, 100f) to (from[1] / to[1]).coerceIn(0.01f, 100f)
 }
 
 private fun Layer.hasMotionParts(slot: MotionSlot): Boolean = effects.any { it["gen"] == slot.xml } ||
