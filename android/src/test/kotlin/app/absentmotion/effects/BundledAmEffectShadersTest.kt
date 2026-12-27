@@ -1,6 +1,8 @@
 package app.absentmotion.effects
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -14,6 +16,16 @@ import kotlin.io.path.createTempDirectory
  */
 class BundledAmEffectShadersTest {
     private val pack = File("../shared/assets/am-effects")
+
+    @Test fun bccFilmGlowOuterPassUsesTheCompletedInnerBlur() {
+        val file = File(pack, "bcc film glow.xml")
+        val definition = AmEffectImporter.parse(file.readText())!!
+        assertTrue(definition.native)
+        assertEquals(5, definition.passes.size)
+        val outerHorizontal = definition.passes[3].sksl!!
+        assertTrue("outer glow must blur the vertically filtered glowC buffer", outerHorizontal.contains("glowC.eval"))
+        assertFalse("outer glow must not restart from unblurred glowA", outerHorizontal.contains("glowA.eval"))
+    }
 
     @Test fun everyBundledAmEffectTranslatesToCompilableSksl() {
         val files = pack.listFiles { f -> f.extension == "xml" }.orEmpty()
