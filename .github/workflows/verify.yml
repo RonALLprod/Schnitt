@@ -53,7 +53,8 @@ jobs:
       - name: Robolectric
         run: if [ -f tools/fetch_robolectric.sh ]; then sh tools/fetch_robolectric.sh; fi
       - name: Unit tests
-        run: ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon
+        run: |
+          ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || { grep -E '^e: |What went wrong' -A3 test.log | head -30 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'; echo; exit 1; }
       - name: Test report
         if: always()
         run: |
@@ -65,6 +66,7 @@ jobs:
                   total += 1
                   for x in case.findall('failure') + case.findall('error'):
                       bad.append(case.get('classname') + '.' + case.get('name') + ': ' + (x.get('message') or '').split('\n')[0][:200])
-          print('TOTAL', total, 'FAIL', len(bad))
-          print('\n'.join(bad))
+          print('::notice title=Pruebas::%d ejecutadas, %d fallan' % (total, len(bad)))
+          for i in range(0, len(bad), 12)[:9] if False else list(range(0, len(bad), 12))[:9]:
+              print('::warning title=Fallos::' + '%0A'.join(b.replace('%', '%25') for b in bad[i:i + 12]))
           PY
