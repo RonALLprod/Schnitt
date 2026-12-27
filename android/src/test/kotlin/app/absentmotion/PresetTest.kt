@@ -28,8 +28,10 @@ fun main() {
     val test = PresetTest()
     test.auditLayersSurviveSaveAndApplyToAnotherLength()
     test.effectsStyleAndSpeedReplaceTheTargetsAndKeepItsOwnValues()
+    test.presetGeometryAdaptsToDifferentCanvasAspectRatios()
+    test.presetScaleAdaptsToDifferentResourceBounds()
     test.fileIsAScenePresetAndTitlesAreUnique()
-    println("PresetTest: 3 checks passed")
+    println("PresetTest: 5 checks passed")
 }
 
 class PresetTest {
@@ -100,6 +102,53 @@ class PresetTest {
         assertEquals("2", applied.node["speed"])
         assertEquals(500, applied.endTime)
         assertEquals("Fresh", applied.label)
+    }
+
+    @Test fun presetGeometryAdaptsToDifferentCanvasAspectRatios() {
+        val source = shape(
+            0, 1000,
+            XmlNode("transform", children = listOf(
+                XmlNode("location", children = listOf(XmlNode("kf", mapOf("t" to "0.5", "v" to "100,200,10")))),
+            )),
+            XmlNode("border", children = listOf(XmlNode("size", mapOf("value" to "8")))),
+            XmlNode("shadow", children = listOf(XmlNode("size", mapOf("value" to "4")),
+                XmlNode("offset", mapOf("value" to "6,8")))),
+        )
+        val target = shape(0, 1000)
+        val applied = applyPreset(target, source, "adaptive", 1080, 1920, 2160, 1080)
+        val location = applied.node.child("transform")?.child("location")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
+        assertEquals(200.0, location!![0].toDouble(), 0.001)
+        assertEquals(112.5, location[1].toDouble(), 0.001)
+        assertEquals(8.4853, applied.node.child("border")?.child("size")?.get("value")!!.toFloat().toDouble(), 0.001)
+        assertEquals(12.0, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
+        assertEquals(4.5, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
+        assertEquals("adaptive", applied.node["presetId"])
+
+        val textPreset = source.copy(node = source.node.copy(name = "text").with("size", "48"))
+        val textTarget = target.copy(node = target.node.copy(name = "text"))
+        val textApplied = applyPreset(textTarget, textPreset, "text-adaptive", 1080, 1920, 2160, 1080)
+        assertEquals(50.9117, textApplied.node["size"]!!.toFloat().toDouble(), 0.001)
+    }
+
+    @Test fun presetScaleAdaptsToDifferentResourceBounds() {
+        val source = shape(
+            0, 1000,
+            XmlNode("property", mapOf("name" to "size", "type" to "vec2", "value" to "100,200")),
+            XmlNode("transform", children = listOf(XmlNode("scale", mapOf("value" to "2,3"), listOf(
+                XmlNode("kf", mapOf("t" to "0.5", "v" to "2,3")),
+            )))),
+        )
+        val target = shape(
+            0, 1000,
+            XmlNode("property", mapOf("name" to "size", "type" to "vec2", "value" to "200,100")),
+        )
+        val applied = applyPreset(target, source, "asset-adaptive", 1080, 1920, 1080, 1920)
+        val scale = applied.node.child("transform")?.child("scale")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
+        assertEquals(1.0, scale!![0].toDouble(), 0.001)
+        assertEquals(6.0, scale[1].toDouble(), 0.001)
+        val baseScale = applied.node.child("transform")?.child("scale")?.get("value")?.split(",")?.map { it.toFloat() }
+        assertEquals(1.0, baseScale!![0].toDouble(), 0.001)
+        assertEquals(6.0, baseScale[1].toDouble(), 0.001)
     }
 
     @Test fun fileIsAScenePresetAndTitlesAreUnique() {
