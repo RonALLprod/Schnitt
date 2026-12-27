@@ -164,6 +164,8 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         mutableStateOf(lastStyle.let { if (have.size == 1) it.copy(highPrecision = have[0]) else it })
     }
     var phase by remember { mutableStateOf(Phase.Choose) }
+    var useGemini by remember { mutableStateOf(state.settings.geminiKey.isNotBlank() && state.settings.agentProvider == "gemini") }
+    val geminiReady = state.settings.geminiKey.isNotBlank() && state.settings.agentProvider == "gemini"
     val installed = remember(phase) { listOf(false, true).map { CaptionModel.installed(context, it) } }
     DisposableEffect(state) { onDispose { if (state.sourcePick != null) state.sourcePick = null } }
     fun pick() {
@@ -216,6 +218,21 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         cutSegments = emptySet()
         phase = Phase.Transcript
     }
+    suspend fun geminiCaptions() {
+        phase = Phase.Work
+        progress = 0f
+        phaseStart = System.nanoTime()
+        status = "Conectando con Gemini…"
+        val chunks = app.absentmotion.ai.recogniseCaptionsGemini(
+            context, snapshot, chosen, style, state.settings.geminiKey, state.settings.geminiModel,
+        ) { fraction, text ->
+            scope.launch { if (phase == Phase.Work && job?.isActive == true) { progress = fraction; status = text } }
+        }
+        coroutineContext.ensureActive()
+        transcriptChunks = chunks
+        cutSegments = emptySet()
+        phase = Phase.Transcript
+    }
     fun confirmTranscript() {
         val clipId = chosen.singleOrNull()
         val ranges = cutSegments.mapNotNull { transcriptChunks.getOrNull(it) }.map { it.startMs to it.endMs }
@@ -237,7 +254,11 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
-        if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
+        if (useGemini) {
+            if (!geminiReady) { message = "Configura Gemini y su clave en Ajustes > Agente IA."; return }
+            start { geminiCaptions() }
+        } else if (CaptionModel.installed(context, style.highPrecision)) start { captions() }
+        else { message = ""; phase = Phase.Confirm }
     }
     val srt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) start {
@@ -311,6 +332,9 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         chosen = chosen,
                         onPick = ::pick,
                         installed = installed,
+                        useGemini = useGemini,
+                        geminiReady = geminiReady,
+                        onUseGemini = { useGemini = it },
                         style = style,
                         onStyle = ::update,
                         appearanceOpen = appearanceOpen,
@@ -342,6 +366,9 @@ private fun SetupScreen(
     chosen: List<Long>,
     onPick: () -> Unit,
     installed: List<Boolean>,
+    useGemini: Boolean,
+    geminiReady: Boolean,
+    onUseGemini: (Boolean) -> Unit,
     style: CaptionStyle,
     onStyle: (CaptionStyle) -> Unit,
     appearanceOpen: Boolean,
@@ -370,6 +397,13 @@ private fun SetupScreen(
             Spacer(Modifier.height(8.dp))
             }
             val optionsContent: @Composable () -> Unit = {
+            Line("Motor de subtítulos") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (useGemini) "Gemini" else "En el dispositivo", color = Am.OnDark, fontSize = 13.sp)
+                    ThinSwitch(useGemini, onUseGemini)
+                }
+            }
+            if (useGemini && !geminiReady) Text("Selecciona Gemini y configura la clave en Ajustes > Agente IA.", Modifier.fillMaxWidth().padding(bottom = 8.dp), color = Warning, fontSize = 12.sp)
             PreviewSample(style, state.engine.fonts)
             Line(stringResource(R.string.settings_language)) {
                 val languages = app.absentmotion.ai.CAPTION_LANGUAGES
@@ -381,6 +415,7 @@ private fun SetupScreen(
             Line(stringResource(R.string.caption_words_per_caption)) {
                 Steps(style.maxWords, 1..10, 1, "${style.maxWords}") { onStyle(style.copy(maxWords = it)) }
             }
+            if (!useGemini) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(stringResource(R.string.caption_model), color = Am.OnDark, fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
@@ -390,6 +425,7 @@ private fun SetupScreen(
                     Choices(models.map { i -> stringResource(if (i == 0) R.string.caption_model_standard else R.string.caption_model_precision).let { if (installed[i]) modelName(it) else it } },
                         models.indexOf(if (style.highPrecision) 1 else 0)) { onStyle(style.copy(highPrecision = models[it] == 1)) }
                 }
+            }
             }
             Line(stringResource(R.string.caption_appearance), Modifier.clickable { onAppearance(!appearanceOpen) }) {
                 Icon(if (appearanceOpen) ChromeIcons.ChevronDown else ChromeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.OnDark)
