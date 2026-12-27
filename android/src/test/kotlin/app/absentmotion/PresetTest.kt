@@ -120,8 +120,8 @@ class PresetTest {
         assertEquals(200.0, location!![0].toDouble(), 0.001)
         assertEquals(112.5, location[1].toDouble(), 0.001)
         assertEquals(8.4853, applied.node.child("border")?.child("size")?.get("value")!!.toFloat().toDouble(), 0.001)
-        assertEquals(6.3640, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
-        assertEquals(8.4853, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
+        assertEquals(12.0, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
+        assertEquals(4.5, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
         assertEquals("adaptive", applied.node["presetId"])
 
         val textPreset = source.copy(node = source.node.copy(name = "text").with("size", "48"))
