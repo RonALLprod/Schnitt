@@ -147,7 +147,11 @@ std::wstring KeyName(const std::wstring& name) {
     return k.empty() ? L"Schnitt" : k;
 }
 
-std::wstring UninstallKey(const Options& o) { return L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + KeyName(o.name); }
+std::wstring UninstallKey(const Options& o) {
+    // Keep the registry key stable across the Schnitt -> 4LL Motion rebrand.
+    const std::wstring identity = (o.name == L"4LL Motion" || o.name == L"Schnitt") ? L"Schnitt" : KeyName(o.name);
+    return L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + identity;
+}
 
 bool StartsWithFolder(const std::wstring& path, const std::wstring& folder) {
     std::wstring prefix = folder + L"\\";
@@ -961,7 +965,9 @@ std::wstring MsiDir() {
 }
 
 std::wstring InstalledDir(const std::wstring& name) {
-    const std::wstring key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + KeyName(name);
+    // New 4LL Motion installs and legacy Schnitt installs share the original key.
+    const std::wstring identity = (name == L"4LL Motion" || name == L"Schnitt") ? L"Schnitt" : KeyName(name);
+    const std::wstring key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + identity;
     std::wstring where = ReadString(HKEY_CURRENT_USER, key.c_str(), L"InstallLocation");
     if (where.empty() || ReadString(HKEY_CURRENT_USER, key.c_str(), L"UninstallString").find(kSetupName) == std::wstring::npos) return {};
     return Full(where);
@@ -1022,12 +1028,12 @@ void HideMsi(const std::wstring& code) {
 void Register(const Options& o, const std::wstring& version, uint64_t bytes) {
     HKEY k = nullptr;
     LSTATUS st = RegCreateKeyExW(HKEY_CURRENT_USER, UninstallKey(o).c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr);
-    if (st != ERROR_SUCCESS) Fail(L"Could not add Schnitt to Apps: " + SystemMessage((DWORD)st));
+    if (st != ERROR_SUCCESS) Fail(L"Could not add 4LL Motion to Apps: " + SystemMessage((DWORD)st));
     std::wstring setup = Join(o.dir, kSetupName), exe = Join(o.dir, kAppName);
     std::wstring tail = L" --dir " + Quote(o.dir) + (o.name == L"Schnitt" ? L"" : L" --name " + Quote(o.name));
     SetString(k, L"DisplayName", o.name);
     SetString(k, L"DisplayVersion", version);
-    SetString(k, L"Publisher", L"Schnitt");
+    SetString(k, L"Publisher", L"BY RONALL");
     SetString(k, L"DisplayIcon", exe + L",0");
     SetString(k, L"InstallLocation", o.dir + L"\\");
     SetString(k, L"UninstallString", Quote(setup) + L" --uninstall" + tail);
@@ -1050,7 +1056,10 @@ void Register(const Options& o, const std::wstring& version, uint64_t bytes) {
 
 constexpr const wchar_t* kExtensions[] = {L".absproj", L".amproj"};
 
-std::wstring ProgId(const Options& o) { return KeyName(o.name) + L".project"; }
+std::wstring ProgId(const Options& o) {
+    const std::wstring identity = (o.name == L"4LL Motion" || o.name == L"Schnitt") ? L"Schnitt" : KeyName(o.name);
+    return identity + L".project";
+}
 
 bool ClassExists(const std::wstring& progId) {
     HKEY k = nullptr;
@@ -1935,7 +1944,8 @@ int Run(HINSTANCE instance) {
             broken = Tr(Id::Damaged);
         }
     }
-    Handle lock(CreateMutexW(nullptr, FALSE, (L"Local\\SchnittSetup-" + KeyName(o.name)).c_str()));
+    const std::wstring identity = (o.name == L"4LL Motion" || o.name == L"Schnitt") ? L"Schnitt" : KeyName(o.name);
+    Handle lock(CreateMutexW(nullptr, FALSE, (L"Local\\SchnittSetup-" + identity).c_str()));
     if (lock.Valid() && WaitForSingleObject(lock.Get(), o.mode == Mode::Install ? 0 : 120000) == WAIT_TIMEOUT) {
         if (o.mode == Mode::Update) {
             Log(L"another update of " + o.dir + L" was still running");
