@@ -53,8 +53,9 @@ suspend fun EditorState.savePreset(store: PresetStore): SavedPreset? {
 
 fun EditorState.applyPreset(preset: SavedPreset) {
     val id = selectedId ?: return
-    val from = scene.layer(id)?.let { preset.layerFor(it.kind) } ?: preset.layer ?: return
-    edit { s -> s.update(id) { applyPreset(it, from, preset.id) } }
+    val targetScene = scene
+    val from = targetScene.layer(id)?.let { preset.layerFor(it.kind) } ?: preset.layer ?: return
+    edit { s -> s.update(id) { applyPreset(it, from, preset.id, preset.scene.width, preset.scene.height, targetScene.width, targetScene.height) } }
 }
 
 internal fun Scene.applyPresetToLayers(ids: Set<Long>, preset: Layer, presetId: String? = null): Scene =
@@ -63,12 +64,12 @@ internal fun Scene.applyPresetToLayers(ids: Set<Long>, preset: Layer, presetId: 
 internal fun Scene.applyPresetToLayers(ids: Set<Long>, preset: SavedPreset): Scene =
     layers.filter { it.id in ids }.fold(this) { scene, layer ->
         val from = preset.layerFor(layer.kind) ?: return@fold scene
-        scene.update(layer.id) { applyPreset(it, from, preset.id) }
+        scene.update(layer.id) { applyPreset(it, from, preset.id, preset.scene.width, preset.scene.height, width, height) }
     }
 
-fun applyPreset(target: Layer, preset: Layer, presetId: String? = null): Layer {
+fun applyPreset(target: Layer, preset: Layer, presetId: String? = null, sourceWidth: Int = 0, sourceHeight: Int = 0, targetWidth: Int = 0, targetHeight: Int = 0): Layer {
     val retimed = target.withPresetSpeed(preset)
-    val p = preset.node
+    val p = if (sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0) preset.node.adaptPresetGeometry(sourceWidth, sourceHeight, targetWidth, targetHeight) else preset.node
     var n = retimed.node
     if (retimed.kind in STYLED) {
         n = n.replaced(setOf("border", "shadow") + if (retimed.kind in STROKED && preset.kind in STROKED) setOf("path-stroke") else emptySet(), p)
@@ -83,6 +84,50 @@ fun applyPreset(target: Layer, preset: Layer, presetId: String? = null): Layer {
     var applied = retimed.copy(node = n.with("presetId", presetId ?: n["presetId"]))
     for (slot in MotionSlot.entries) if (applied.motion(slot) != null && !applied.hasMotionParts(slot)) applied = applied.copy(node = applied.node.with(slot.attr, null))
     return applied
+}
+
+/**
+ * Rebase pixel-space preset styling and animated positions from the authoring
+ * canvas to the destination canvas. Position follows each axis; stroke and
+ * shadow thickness use a uniform geometric-mean scale to avoid distortion.
+ */
+private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int): XmlNode {
+    val sx = tw.toFloat() / sw
+    val sy = th.toFloat() / sh
+    val uniform = kotlin.math.sqrt(sx * sy)
+    fun multiply(text: String?, factor: Float): String? {
+        val parts = text?.split(',') ?: return null
+        val values = parts.map { it.trim().toFloatOrNull() ?: return text }
+        if (values.any { !it.isFinite() }) return text
+        return values.map { it * factor }.joinToString(",")
+    }
+    fun location(node: XmlNode): XmlNode {
+        fun map(text: String?): String? {
+            val parts = text?.split(',') ?: return null
+            val values = parts.map { it.trim().toFloatOrNull() ?: return text }
+            if (values.size < 2 || values.any { !it.isFinite() }) return text
+            return values.mapIndexed { i, v -> v * when (i) { 0 -> sx; 1 -> sy; else -> uniform } }.joinToString(",")
+        }
+        val attrs = node[ "value" ]?.let { node.attrs + ("value" to (map(it) ?: it)) } ?: node.attrs
+        return node.copy(attrs = attrs, children = node.children.map { key ->
+            if (key.name == "kf") key.with("v", map(key["v"]) ?: key["v"]) else key
+        })
+    }
+    val tr = child("transform")?.let { it.withChild("location", it.child("location")?.let(::location)) }
+    var result = withChild("transform", tr)
+    for (tag in listOf("border", "shadow", "path-stroke")) {
+        result = result.copy(children = result.children.map { style ->
+            if (style.name != tag) style else style.copy(children = style.children.map { part ->
+                if (part.name == "size" || part.name == "offset") {
+                    val attrs = part["value"]?.let { part.attrs + ("value" to (multiply(it, uniform) ?: it)) } ?: part.attrs
+                    part.copy(attrs = attrs, children = part.children.map { key ->
+                        if (key.name == "kf") key.with("v", multiply(key["v"], uniform) ?: key["v"]) else key
+                    })
+                } else part
+            })
+        })
+    }
+    return result
 }
 
 private fun Layer.hasMotionParts(slot: MotionSlot): Boolean = effects.any { it["gen"] == slot.xml } ||
