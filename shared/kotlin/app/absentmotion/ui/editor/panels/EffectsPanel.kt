@@ -71,6 +71,7 @@ import app.absentmotion.ui.editor.effects.AddedEffectBadge
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.Presence
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import app.absentmotion.R
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
