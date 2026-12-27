@@ -8450,10 +8450,10 @@
     <string name="caption_gemini_lyrics">Tu letra (opcional): se sincroniza sin cambiarla</string>
     <string name="caption_gemini_need_key">Primero pega tu API key de Gemini</string>
     <string name="caption_gemini_working">Gemini está escuchando…</string>
-    <string name="caption_gemini_model">ID del modelo de Gemini API</string>
-    <string name="caption_gemini_prompt">Prompt de transcripción</string>
-    <string name="caption_gemini_align_prompt">Prompt para sincronizar la letra</string>
-    <string name="caption_gemini_prompt_help">Conserva los campos JSON que espera el editor: words con text/start/end, o i/start/end para letras. Usa {{word_count}} y {{lyrics}} en el prompt de sincronización.</string>
+    <string name="caption_gemini_model" translatable="false">ID del modelo de Gemini API</string>
+    <string name="caption_gemini_prompt" translatable="false">Prompt de transcripción</string>
+    <string name="caption_gemini_align_prompt" translatable="false">Prompt para sincronizar la letra</string>
+    <string name="caption_gemini_prompt_help" translatable="false">Conserva los campos JSON que espera el editor: words con text/start/end, o i/start/end para letras. Usa {{word_count}} y {{lyrics}} en el prompt de sincronización.</string>
     <string name="caption_start">Inicio</string>
     <string name="caption_end">Fin</string>
     <string name="caption_translate">Traducir:</string>
