@@ -177,6 +177,30 @@ uniform float4 w;
 half4 main(float2 q) { return p.eval(q) * half(w.x) + a.eval(q) * half(w.y) + b.eval(q) * half(w.z) + n.eval(q) * half(w.w); }
 )";
 
+// Reduces "jello": each vector is averaged with neighbours of similar brightness, so noise inside a
+// surface evens out while the motion of one object does not bleed across its edge.
+const char* const kSteady = R"(
+uniform shader flow;
+uniform shader guide;
+half4 main(float2 p) {
+    float2 here = float2(guide.eval(p).rg);
+    float4 sum = float4(0);
+    float2 total = float2(0);
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            float2 q = p + float2(float(x), float(y));
+            float2 diff = float2(guide.eval(q).rg) - here;
+            float near = exp(-float(x * x + y * y) / 4.5);
+            float2 w = near * exp(-diff * diff / 0.008);
+            float4 v = float4(flow.eval(q));
+            sum += float4(v.xy * w.x, v.zw * w.y);
+            total += w;
+        }
+    }
+    return half4(sum / float4(total.x, total.x, total.y, total.y));
+}
+)";
+
 const char* const kMotionBlur = R"(
 uniform shader image;
 uniform shader before;
@@ -217,10 +241,14 @@ half4 main(float2 p) {
     float2 motionPixels = v * d;
     float2 beforeAt = clamp(p - t * motionPixels, float2(0.5), size - float2(0.5));
     float2 afterAt = clamp(p + (1.0 - t) * motionPixels, float2(0.5), size - float2(0.5));
-    float3 beforeColor = float3(before.eval(beforeAt).rgb);
-    float3 afterColor = float3(after.eval(afterAt).rgb);
-    float mismatch = max(max(abs(beforeColor.r - afterColor.r), abs(beforeColor.g - afterColor.g)),
-                         abs(beforeColor.b - afterColor.b));
+    // Averaged over a small cross: a single pixel changes with grain from frame to frame, which made
+    // the trail switch on and off (flicker).
+    float mismatch = 0.0;
+    for (int i = 0; i < 5; i++) {
+        float2 o = i == 1 ? float2(2, 0) : i == 2 ? float2(-2, 0) : i == 3 ? float2(0, 2) : i == 4 ? float2(0, -2) : float2(0);
+        float3 diff = abs(float3(before.eval(beforeAt + o).rgb) - float3(after.eval(afterAt + o).rgb));
+        mismatch += 0.2 * max(max(diff.r, diff.g), diff.b);
+    }
     float confidence = 1.0 - smoothstep(0.18, 0.46, mismatch);
     v *= confidence;
     v *= d * abs(k);
@@ -486,6 +514,13 @@ sk_sp<SkImage> EstimateFlow(const GpuContext& context, const sk_sp<SkImage>& a,
             }
         }
         flow = current;
+    }
+    static const sk_sp<SkRuntimeEffect> steady = Compile(kSteady);
+    if (steady && flow && !pyramid.empty() && pyramid[0] && !gpu.failed()) {
+        SkRuntimeShaderBuilder smooth(steady);
+        smooth.child("flow") = Sample(flow, SkFilterMode::kNearest);
+        smooth.child("guide") = Sample(pyramid[0], SkFilterMode::kNearest);
+        flow = gpu.draw(gpu.field(flow->width(), flow->height()), smooth);
     }
     const bool ok = gpu.submit() && flow;
     if (stats) *stats = {gpu.passes(), (int)pyramid.size(), Since(start)};
