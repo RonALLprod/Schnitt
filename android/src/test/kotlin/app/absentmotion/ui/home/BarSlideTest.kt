@@ -9,9 +9,9 @@ class BarSlideTest {
 
     @Test fun eachQuarterMapsToItsTabInBarOrder() {
         assertEquals(0, at(50f))
-        assertEquals(3, at(150f))
-        assertEquals(1, at(306f))
-        assertEquals(2, at(406f))
+        assertEquals(1, at(150f))
+        assertEquals(2, at(306f))
+        assertEquals(3, at(406f))
     }
 
     @Test fun thePlusInTheMiddleIsNeverATarget() {
@@ -22,19 +22,19 @@ class BarSlideTest {
 
     @Test fun slidingPastTheEndsKeepsTheEdgeTab() {
         assertEquals(0, at(-80f))
-        assertEquals(2, at(900f))
+        assertEquals(3, at(900f))
     }
 
     @Test fun withoutToolsTheLastSlotIsEmpty() {
-        assertNull(at(406f, tools = false))
-        assertEquals(1, at(306f, tools = false))
+        assertEquals(3, at(406f, tools = false))
+        assertNull(at(306f, tools = false))
     }
 
     @Test fun rightToLeftMirrorsTheBar() {
         assertEquals(0, at(406f, rtl = true))
-        assertEquals(3, at(306f, rtl = true))
+        assertEquals(2, at(306f, rtl = true))
         assertEquals(1, at(150f, rtl = true))
-        assertEquals(2, at(50f, rtl = true))
+        assertEquals(0, at(50f, rtl = true))
     }
 
     @Test fun aBarTooNarrowForTabsPicksNothing() {
