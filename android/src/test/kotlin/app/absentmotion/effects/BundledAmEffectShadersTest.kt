@@ -27,6 +27,24 @@ class BundledAmEffectShadersTest {
         assertFalse("outer glow must not restart from unblurred glowA", outerHorizontal.contains("glowA.eval"))
     }
 
+    @Test fun largeShaderTextureRewriteUsesOneMatcherForAllSamples() {
+        val samples = (0 until 1200).joinToString("\n") { "color += texture2D(inputImg.texture, uv).rgb;" }
+        val xml = """<effect id="com.test.large-texture-shader" name="Large Texture Shader" category="other">
+            <params><texture id="inputImg" srcType="content"/></params>
+            <shader type="fragment"><![CDATA[
+                void main() {
+                    vec2 uv = acScreenNorm;
+                    vec3 color = vec3(0.0);
+                    $samples
+                    gl_FragColor = vec4(color / 1200.0, 1.0);
+                }
+            ]]></shader>
+        </effect>"""
+        val definition = AmEffectImporter.parse(xml)!!
+        val shader = definition.sksl!!
+        assertTrue(shader.contains("image.eval"))
+        assertFalse(shader.contains("texture2D("))
+    }
     @Test fun everyBundledAmEffectTranslatesToCompilableSksl() {
         val files = pack.listFiles { f -> f.extension == "xml" }.orEmpty()
         assertTrue("no bundled AM effects found in $pack", files.size > 100)
