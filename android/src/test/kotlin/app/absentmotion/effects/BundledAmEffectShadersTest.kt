@@ -21,10 +21,14 @@ class BundledAmEffectShadersTest {
         val file = File(pack, "bcc film glow.xml")
         val definition = AmEffectImporter.parse(file.readText())!!
         assertTrue(definition.native)
-        assertEquals(5, definition.passes.size)
+        assertTrue("multi-pass imports need a final output shader", definition.sksl != null)
+        assertEquals(listOf("glowA", "glowB", "glowC", "glowD"), definition.passes.map { it.target })
+        assertEquals(listOf(2, 2, 2, 2), definition.passes.map { it.downsample })
         val outerHorizontal = definition.passes[3].sksl!!
         assertTrue("outer glow must blur the vertically filtered glowC buffer", outerHorizontal.contains("glowC.eval"))
         assertFalse("outer glow must not restart from unblurred glowA", outerHorizontal.contains("glowA.eval"))
+        val finalComposite = definition.sksl!!
+        assertTrue(finalComposite.contains("glowC.eval") && finalComposite.contains("glowD.eval"))
     }
 
     @Test fun largeShaderTextureRewriteUsesOneMatcherForAllSamples() {
