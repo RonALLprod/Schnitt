@@ -53,6 +53,16 @@ internal fun chooseAiVideoScale(
     return 0
 }
 
+/** The restoration nets only write 4x, 2x or 1x, so an oversized request steps down through those. */
+internal fun chooseNetVideoScale(width: Int, height: Int, requestedScale: Int, supports: (Int, Int) -> Boolean): Int {
+    var scale = requestedScale
+    while (scale >= 1) {
+        if (chooseAiVideoScale(width, height, scale, supports) == scale) return scale
+        scale /= 2
+    }
+    return 0
+}
+
 internal fun aiVideoOutputScale(width: Int, height: Int, requestedScale: Int, fps: Float): Int =
     chooseAiVideoScale(width, height, requestedScale) { outWidth, outHeight ->
         listOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC).any { mime ->

@@ -22,6 +22,9 @@ object AmEffectImporter {
     private val NonAlphanumeric = Regex("[^a-z0-9]+")
     // Compile once and reuse one ICU matcher for all texture calls in a shader.
     private val TextureCall = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""")
+    private val MainFunction = Regex("""void\s+main\s*\(\s*(?:void)?\s*\)\s*\{""")
+    private val ShaderDeclaration = Regex("""(?m)^[ \t]*(?:(?:uniform|varying|precision)\b[^;]*;|#[^\n]*)""")
+    private const val StageMark = "//@stage"
     private val AutoEffects = setOf("oscillate", "oscillate2", "oscillate3", "spin", "pulsate", "pulsate2",
         "swing", "swing2", "jitter", "randomdisplace", "shake", "shake2", "scaleassist")
     private val OpacityEffects = setOf("fade", "blink", "blink2", "flicker", "flicker2", "pulse-opacity", "pulse_opacity2")
@@ -454,8 +457,16 @@ object AmEffectImporter {
             return stage
         }
 
-        fun compileStage(input: String, availableTargets: List<String>): String {
-            var stage = specializeSampler(input)
+        // Everything the shader declares outside main(): each stage needs these helpers too.
+        val mainAt = MainFunction.find(clean)
+        val helpers = if (mainAt == null) "" else {
+            val end = matchingBrace(clean, mainAt.range.last) ?: return null
+            (clean.substring(0, mainAt.range.first) + clean.substring(end + 1)).replace(ShaderDeclaration, "")
+        }
+
+        fun compileStage(input: String, availableTargets: List<String>, index: Int): String {
+            // Specialise helpers and body together: the calls that name a buffer are in the body.
+            var stage = specializeSampler(Regex("""\bacPass\b""").replace(helpers, index.toString()) + "\n$StageMark\n" + input)
             stage = replaceBufferSizes(stage)
             stage = convertBody(stage, "coord", emptyMap(), images)
             stage = sampleTargets(stage, targetIndices.keys.toList())
@@ -468,15 +479,17 @@ object AmEffectImporter {
             val targetHeader = buildString {
                 for (target in usedTargets) appendLine("uniform shader $target;")
             }
-            return header(params, images, twins) + targetHeader + "half4 main(float2 coord) {\n" + stage + "\n}\n"
+            val declared = reachableHelpers(stage.substringBefore(StageMark, "").trim(), stage.substringAfter(StageMark))
+            return header(params, images, twins) + targetHeader + testSwitches(declared, params) + "\nhalf4 main(float2 coord) {\n" + testSwitches(stage.substringAfter(StageMark), params) + "\n}\n"
         }
 
         if (!clean.contains("acPass")) {
+            val whole = MainFunction.find(clean)?.let { m -> matchingBrace(clean, m.range.last)?.let { clean.substring(m.range.last + 1, it) } } ?: return null
             for (i in passes.indices) {
                 val pass = passes[i]
                 val helper = pass.effect?.let(::decodeEffectId)?.takeIf { it != id }
                 val available = if (i == passes.lastIndex) targets else passes.take(i).mapNotNull { it.target }
-                val stage = if (helper != null && helper.contains("blur", true)) blurShader() else compileStage(clean, available)
+                val stage = if (helper != null && helper.contains("blur", true)) blurShader() else compileStage(whole, available, i)
                 if (i == passes.lastIndex) return NativeStages(out, stage)
                 val target = pass.target?.takeIf { it.isNotBlank() } ?: return null
                 out += EffectPass(target, stage, downsample = pass.downsample)
@@ -484,7 +497,7 @@ object AmEffectImporter {
             return null
         }
 
-        val main = Regex("""void\s+main\s*\(\s*\)\s*\{""").find(clean) ?: return null
+        val main = MainFunction.find(clean) ?: return null
         val open = main.range.last
         val close = matchingBrace(clean, open) ?: return null
         val body = clean.substring(open + 1, close)
@@ -506,7 +519,7 @@ object AmEffectImporter {
                 var stage = common(preamble + (branch ?: "") + tail)
                 stage = Regex("""\bacPass\b""").replace(stage, i.toString())
                 val available = if (i == passes.lastIndex) targets else passes.take(i).mapNotNull { it.target }
-                compileStage(stage, available)
+                compileStage(stage, available, i)
             }
             if (i == passes.lastIndex) {
                 output = shader
@@ -547,7 +560,7 @@ object AmEffectImporter {
         appendLine("float2 uv = (coord - screen.xy) / max(screen.zw, float2(1.0));")
         appendLine("float2 px = vec2(0.0015) * max(featureSize, 1.0) / 50.0;")
         appendLine("float4 sum = float4(0.0);")
-        appendLine("for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) sum += image.eval((uv + float2(x * px.x, y * px.y)) * screen.zw + screen.xy);")
+        appendLine("for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) sum += image.eval((uv + float2(float(x) * px.x, float(y) * px.y)) * screen.zw + screen.xy);")
         appendLine("return sum / 25.0;")
         appendLine("}")
     }
@@ -569,7 +582,7 @@ object AmEffectImporter {
     private fun translatePasses(source: String, params: List<EffectParam>, passes: List<Pass>, textures: Set<String>, twins: Set<String> = emptySet()): String? {
         val clean = common(expandMacros(source))
         if (clean.contains("acPass")) return null
-        val main = Regex("""void\s+main\s*\(\s*\)\s*\{""").find(clean) ?: return null
+        val main = MainFunction.find(clean) ?: return null
         val open = main.range.last
         val close = matchingBrace(clean, open) ?: return null
         val body = clean.substring(open + 1, close)
@@ -664,12 +677,45 @@ object AmEffectImporter {
         s = specializeSampler(s)
         if (cycles.isNotEmpty()) s = rewriteCycles(s, cycles)
         s = convertBody(s, "coord", emptyMap(), textures)
-        s = s.replace(Regex("""void\s+main\s*\(\s*\)"""), "half4 main(float2 coord)")
+        s = s.replace(Regex("""void\s+main\s*\(\s*(?:void)?\s*\)"""), "half4 main(float2 coord)")
         if (!s.contains("half4 main")) return null
         s = s.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
         s = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(s, "return $1;")
         s = s.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-        return header(params, textures, twins, cycles) + s
+        return header(params, textures, twins, cycles) + testSwitches(s, params)
+    }
+
+    /** Drops the helper functions this stage never calls, so another stage's code cannot break it. */
+    private fun reachableHelpers(declared: String, body: String): String {
+        val signature = Regex("""\b\w+\s+(\w+)\s*\([^(){};]*\)\s*\{""")
+        val functions = ArrayList<Pair<String, IntRange>>()
+        var at = 0
+        while (true) {
+            val match = signature.find(declared, at) ?: break
+            val end = matchingBrace(declared, match.range.last) ?: break
+            functions += match.groupValues[1] to (match.range.first..end)
+            at = end + 1
+        }
+        fun calls(code: String, name: String) = Regex("""\b${Regex.escape(name)}\s*\(""").containsMatchIn(code)
+        val outside = functions.asReversed().fold(declared) { rest, (_, range) -> rest.removeRange(range) }
+        val used = HashSet<IntRange>()
+        var frontier = listOf(body, outside)
+        while (frontier.isNotEmpty()) {
+            val next = functions.filter { (name, range) -> range !in used && frontier.any { calls(it, name) } }
+            next.forEach { used += it.second }
+            frontier = next.map { declared.substring(it.second) }
+        }
+        val kept = functions.asReversed().fold(declared) { rest, (_, range) -> if (range in used) rest else rest.removeRange(range) }
+        // Constants that only served another stage go too.
+        return Regex("""(?m)^[ \t]*const\s+\w+\s+(\w+)[^;]*;""").replace(kept) { m ->
+            val name = Regex("""\b${m.groupValues[1]}\b""")
+            if (name.findAll(kept).count() > 1 || name.containsMatchIn(body)) m.value else ""
+        }
+    }
+
+    private fun testSwitches(body: String, params: List<EffectParam>): String = params.filter { it.kind == "switch" }.fold(body) { source, p ->
+        val id = Regex.escape(p.id)
+        Regex("""(\bif\s*\(\s*|&&\s*|\|\|\s*|!\s*)\b$id\b(?=\s*(?:\)|&&|\|\||\?))""").replace(source) { "${it.groupValues[1]}(${p.id} > 0.5)" }
     }
 
     private fun textureIds(source: String): Set<String> =
@@ -790,24 +836,15 @@ object AmEffectImporter {
      * them would change which elements load). Export/divisor 1 is unchanged.
      */
     private fun scaleLoops(s: String): String {
-        var out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
-            .replace(s) { m ->
-                val varName = m.groupValues[1]
-                val bound = m.groupValues[3].toIntOrNull() ?: 0
-                // Only real quality loops shrink with the preview; a 2x2 or
-                // 3x3 tap must keep every sample or the picture changes, not
-                // just its sharpness.
-                if (bound < 8 || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
-                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
-            }
-        out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
-            .replace(out) { m ->
-                val varName = m.groupValues[1]
-                val bound = m.groupValues[3]
-                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(out)) m.value
-                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
-            }
-        return out
+        // The loop test stays constant (SkSL requires it); the preview leaves early instead.
+        val loop = Regex("""for\s*\(\s*int\s+(\w+)\s*=\s*([^;]+);\s*\1\s*<\s*(\d+)\s*;\s*([^\n)]+)\)\s*\{""")
+        return loop.replace(s) { m ->
+            val name = m.groupValues[1]
+            val bound = m.groupValues[3].toIntOrNull() ?: 0
+            // A 2x2 or 3x3 tap must keep every sample, and array indices must not shrink.
+            if (bound < 8 || Regex("\\[\\s*${Regex.escape(name)}\\s*\\]").containsMatchIn(s)) m.value
+            else "${m.value} if (amDivisor > 1.0 && float($name) >= max(1.0, float($bound) / amDivisor)) break;"
+        }
     }
 
     private val coordNameTokens = listOf(
@@ -864,14 +901,13 @@ object AmEffectImporter {
             val defs = StringBuilder()
             for (buffer in sources) {
                 val concrete = Regex("""\b${Regex.escape(sampler)}\b""").replace(body, buffer)
-                val args = extras.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ") { it.substringAfterLast(' ') }
                 defs.append("\n").append(returnType).append(' ').append(helper).append('_').append(buffer)
-                    .append('(').append(args).append(") {").append(concrete).append("}\n")
+                    .append('(').append(extras).append(") {").append(concrete).append("}\n")
             }
             var rewritten = tail
             for (buffer in sources) {
                 rewritten = Regex("""\b${Regex.escape(helper)}\s*\(\s*${Regex.escape(buffer)}\.texture\s*(,\s*)?""")
-                    .replace(rewritten) { m -> helper + "_" + buffer + "(" + m.groupValues[1] }
+                    .replace(rewritten) { helper + "_" + buffer + "(" }
             }
             s = s.substring(0, match.range.first) + defs + rewritten
         }

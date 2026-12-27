@@ -19,8 +19,8 @@ class BundledAmEffectShadersTest {
 
     @Test fun nativeRuntimeRecognisesTheFullAlightEffectNamespace() {
         val source = File("../shared/cpp/effects.cpp").readText()
-        assertTrue(source.contains("id.rfind(\\\"com.alightcreative.\\\", 0) == 0"))
-        assertFalse(source.contains("id.compare(0, 20, \\\"com.alightcreative.\\\")"))
+        assertTrue(source.contains("id.rfind(\"com.alightcreative.\", 0) == 0"))
+        assertFalse(source.contains("id.compare(0, 20, \"com.alightcreative.\")"))
     }
 
     @Test fun bccFilmGlowOuterPassUsesTheCompletedInnerBlur() {

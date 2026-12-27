@@ -4,7 +4,7 @@ on:
     branches: [fix/completar-pendientes]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
@@ -50,6 +50,16 @@ jobs:
         with:
           name: schnitt-debug-arm64
           path: android/build/outputs/apk/foss/debug/*.apk
+      - name: Publicar APK de prueba
+        working-directory: android/build/outputs/apk/foss/debug
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get install -y --no-install-recommends gh >/dev/null
+          tag=prueba-pendientes
+          cp *.apk /tmp/Schnitt-prueba-arm64.apk
+          gh release view $tag -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create $tag -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Prueba: pendientes" --notes "Compilaciones de prueba de la rama fix/completar-pendientes. No es una versión final." || true
+          gh release upload $tag /tmp/Schnitt-prueba-arm64.apk -R "$GITHUB_REPOSITORY" --clobber
       - name: Robolectric
         run: if [ -f tools/fetch_robolectric.sh ]; then sh tools/fetch_robolectric.sh; fi
       - name: Unit tests

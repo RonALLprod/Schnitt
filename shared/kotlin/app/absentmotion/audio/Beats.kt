@@ -36,6 +36,9 @@ class BeatAnalysis internal constructor(
     private val kick: FloatArray = FloatArray(0),
     private val snare: FloatArray = FloatArray(0),
     internal val rhythm: Double = 1.0,
+    // [kick] without the onsets whose low end is only a snare's noise; the tempo tracker keeps the full one.
+    private val kick808: FloatArray = kick,
+    private val snareHits: FloatArray = snare,
 ) {
     val rhythmic: Boolean get() = rhythm >= Beats.RHYTHM_GATE
 
@@ -55,13 +58,13 @@ class BeatAnalysis internal constructor(
 
     /** Detects 808/kick attacks independently of the beat grid and snare. */
     fun pick808(sensitivity: Float = 0.5f): List<BeatHit> =
-        if (kick.isEmpty() || globalPeakRms < 1e-5f) emptyList()
-        else Beats.pickDrumHits(kick, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = false)
+        if (kick808.isEmpty() || globalPeakRms < 1e-5f) emptyList()
+        else Beats.pickDrumHits(kick808, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = false)
 
     /** Detects snare body + wire/crack transients independently of kick. */
     fun pickSnare(sensitivity: Float = 0.5f): List<BeatHit> =
-        if (snare.isEmpty() || globalPeakRms < 1e-5f) emptyList()
-        else Beats.pickDrumHits(snare, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = true)
+        if (snareHits.isEmpty() || globalPeakRms < 1e-5f) emptyList()
+        else Beats.pickDrumHits(snareHits, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = true)
 
     fun levels(tempo: Int = 0, shift: Boolean = false): List<List<BeatHit>> {
         val env = envelopes[BeatBand.All]
@@ -70,8 +73,8 @@ class BeatAnalysis internal constructor(
     }
 
     private fun hits(env: FloatArray, s: Float): List<BeatHit> = when {
-        env === kick -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = false)
-        env === snare -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = true)
+        env === kick808 -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = false)
+        env === snareHits -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = true)
         else -> Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, if (rhythmic) s else min(s, 0.1f), strict = !rhythmic)
     }
 
@@ -139,6 +142,9 @@ object Beats {
     private const val SNARE_BODY_MAX_HZ = 1000.0
     private const val SNARE_CRACK_MIN_HZ = 1500.0
     private const val SNARE_CRACK_MAX_HZ = 9000.0
+    private const val LOW_OVER_HIGH = 1.0
+    // A snare carries some crack; a boom whose low end towers over it is not one.
+    private const val SNARE_MAX_LOW_OVER_CRACK = 20.0f
 
     fun detect(
         pcm: FloatArray,
@@ -184,6 +190,8 @@ object Beats {
         private var allRaw = FloatArray(256)
         private var kickRaw = FloatArray(256)
         private var snareRaw = FloatArray(256)
+        private var kick808Raw = FloatArray(256)
+        private var snareHitRaw = FloatArray(256)
         private var frames = 0
         private var flatSum = 0.0
         private var flatCount = 0
@@ -239,6 +247,8 @@ object Beats {
                 allRaw = allRaw.copyOf(grown)
                 kickRaw = kickRaw.copyOf(grown)
                 snareRaw = snareRaw.copyOf(grown)
+                kick808Raw = kick808Raw.copyOf(grown)
+                snareHitRaw = snareHitRaw.copyOf(grown)
             }
             rmsData[frames] = rms
             peakData[frames] = pk
@@ -307,6 +317,12 @@ object Beats {
                 highRaw[frames] = hv
                 allRaw[frames] = 1.45f * bv + 1.15f * mv + 0.65f * hv + 0.55f * sqrt((bv * (mv + hv)).coerceAtLeast(0f))
                 kickRaw[frames] = (kSum / max(1, filter.kickTo - filter.kickFrom)).toFloat()
+                // Linear (not log) rise, loudest band: an 808 peaks low, a snare's body and crack peak above it.
+                var lowRise = 0f
+                for (b in filter.kickFrom until filter.kickTo) lowRise = max(lowRise, cur[b] - prev[b])
+                var highRise = 0f
+                for (b in filter.kickTo until bandCount) highRise = max(highRise, cur[b] - prev[b])
+                kick808Raw[frames] = if (lowRise >= highRise * LOW_OVER_HIGH) kickRaw[frames] else 0f
                 val snareBody = sBodySum / max(1, filter.snareBodyTo - filter.snareBodyFrom)
                 val snareCrack = sCrackSum / max(1, filter.snareCrackTo - filter.snareCrackFrom)
                 // Balance the low-mid shell impact and high-frequency wire snap;
@@ -317,6 +333,9 @@ object Beats {
                 // A narrow tonal hat can be loud in the crack band but activates
                 // very few logarithmic bands; a snare's noisy wire transient is broad.
                 snareRaw[frames] = (snareBlend * (0.30 + 0.70 * crackSpread)).toFloat()
+                var crackPeak = 0f
+                for (b in filter.snareCrackFrom until filter.snareCrackTo) crackPeak = max(crackPeak, cur[b] - prev[b])
+                snareHitRaw[frames] = if (lowRise <= crackPeak * SNARE_MAX_LOW_OVER_CRACK) snareRaw[frames] else 0f
             } else {
                 bassRaw[frames] = 0f
                 midRaw[frames] = 0f
@@ -324,6 +343,8 @@ object Beats {
                 allRaw[frames] = 0f
                 kickRaw[frames] = 0f
                 snareRaw[frames] = 0f
+                kick808Raw[frames] = 0f
+                snareHitRaw[frames] = 0f
             }
             ringPos = (ringPos + 1) % ringSize
             frames++
@@ -355,6 +376,8 @@ object Beats {
             val envHigh = polishEnvelope(highRaw, n, hopMs)
             val envKick = polishEnvelope(kickRaw, n, hopMs)
             val envSnare = polishEnvelope(snareRaw, n, hopMs)
+            val env808 = polishEnvelope(kick808Raw, n, hopMs)
+            val envSnareHits = polishEnvelope(snareHitRaw, n, hopMs)
             val estimate = estimateTempo(envAll, hopMs, strongDrumPeaks(envKick, envSnare))
             val rhythm = rhythmStrength(envAll, hopMs).let { r ->
                 if (r < RHYTHM_GATE || r >= CLEAR_RHYTHM || flatSum / max(1, flatCount) < NOISE_FLATNESS) r
@@ -374,8 +397,8 @@ object Beats {
                     BeatBand.Bass to envBass,
                     BeatBand.Mid to envMid,
                     BeatBand.High to envHigh,
-                    BeatBand.Kick808 to envKick,
-                    BeatBand.Snare to envSnare,
+                    BeatBand.Kick808 to env808,
+                    BeatBand.Snare to envSnareHits,
                 ),
                 frameRms = rms,
                 globalPeakRms = peakRms,
@@ -384,6 +407,8 @@ object Beats {
                 kick = envKick,
                 snare = envSnare,
                 rhythm = rhythm,
+                kick808 = env808,
+                snareHits = envSnareHits,
             )
         }
 

@@ -359,8 +359,13 @@ internal object AiEnhance {
         val net = AiNet.open(context, options.model, options.blend, GRAIN_WEIGHT)
         return net.use {
             val faces = if (options.mode == EnhanceMode.Faces) FaceWork(net, media.orientation) else null
-            val work = faces ?: FrameWork { pts, argb, width, height, emit -> emit(pts, net.upscale(argb, width, height, options.mode.scale)) }
-            rewriteVideo(context, VideoJob(layer, media, options.mode.scale), progress, work).also {
+            val scale = if (options.mode.scale == 1 || app.absentmotion.platform.PlatformFeatures.desktop) options.mode.scale
+                else chooseNetVideoScale(media.width, media.height, options.mode.scale) { outWidth, outHeight ->
+                    aiVideoOutputScale(outWidth, outHeight, 1, media.fps ?: 30f) == 1
+                }
+            check(scale > 0) { AppText.get(R.string.ai_video_too_large_to_save, media.width.toString(), media.height.toString()) }
+            val work = faces ?: FrameWork { pts, argb, width, height, emit -> emit(pts, net.upscale(argb, width, height, scale)) }
+            rewriteVideo(context, VideoJob(layer, media, scale), progress, work).also {
                 if (faces != null && !faces.found) {
                     it.file.delete()
                     error(AppText.get(R.string.ai_enhance_no_faces))

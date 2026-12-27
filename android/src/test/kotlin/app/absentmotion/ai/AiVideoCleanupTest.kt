@@ -72,6 +72,14 @@ class AiVideoCleanupTest {
         assertEquals(0, chooseAiVideoScale(1440, 1440, 0) { _, _ -> true })
     }
 
+    @Test fun netVideoScaleOnlyStepsThroughScalesTheModelCanWrite() {
+        assertEquals(4, chooseNetVideoScale(360, 640, 4) { _, _ -> true })
+        assertEquals(2, chooseNetVideoScale(360, 4000, 4) { _, _ -> true })
+        assertEquals(2, chooseNetVideoScale(360, 640, 4) { _, height -> height <= 1920 })
+        assertEquals(1, chooseNetVideoScale(720, 4000, 2) { _, height -> height <= 4096 })
+        assertEquals(0, chooseNetVideoScale(360, 640, 4) { _, _ -> false })
+    }
+
     private fun forward(x: Float, y: Float, width: Float, height: Float, turn: Int) = when (turn) {
         90 -> (height - y) to x
         180 -> (width - x) to (height - y)
