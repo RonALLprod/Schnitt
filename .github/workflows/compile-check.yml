@@ -68,8 +68,13 @@ jobs:
             echo
             exit 1
           fi
+      - name: Restore Robolectric jar
+        uses: actions/cache@v4
+        with:
+          path: /root/.m2/repository/org/robolectric
+          key: robolectric-14-10818077-i7
       - name: Descargar Robolectric
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: sh tools/fetch_robolectric.sh
       - name: Pruebas del remaster
         timeout-minutes: 60

@@ -90,8 +90,13 @@ jobs:
           name: 4ll-motion-arm64
           path: android/build/outputs/apk/foss/release/*.apk
           if-no-files-found: error
+      - name: Restore Robolectric jar
+        uses: actions/cache@v4
+        with:
+          path: /root/.m2/repository/org/robolectric
+          key: robolectric-14-10818077-i7
       - name: Descargar Robolectric
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: sh tools/fetch_robolectric.sh
       - name: Pruebas
         # They report problems but never hold back the APK: it is tested on the phone.
