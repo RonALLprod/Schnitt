@@ -76,7 +76,7 @@ internal fun aiVideoOutputScale(width: Int, height: Int, requestedScale: Int, fp
                     true
                 } finally {
                     if (started) runCatching { codec.stop() }
-                    codec.release()
+                    runCatching { codec.release() }
                 }
             }.getOrDefault(false)
         }
