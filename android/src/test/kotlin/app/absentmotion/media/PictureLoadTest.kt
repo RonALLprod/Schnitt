@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PictureLoadTest {
     private val loaded = mutableMapOf<String, Int>()
-    private val decoded = mutableListOf<String>()
+    private val decoded = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val installed = mutableListOf<String>()
     private var readable = true
     private var accepted = true
@@ -44,7 +44,8 @@ class PictureLoadTest {
     @Test fun aLoadedPictureIsNotDecodedAgainUntilItsVersionChanges() {
         load("a", "b")
         load("a", "b")
-        assertEquals(listOf("a", "b"), decoded)
+        // Pictures decode in parallel, so only what was decoded matters, not which finished first.
+        assertEquals(listOf("a", "b"), decoded.sorted())
         version = 2
         load("a", "b")
         assertEquals(listOf("a@1", "b@1", "a@2", "b@2"), installed)
