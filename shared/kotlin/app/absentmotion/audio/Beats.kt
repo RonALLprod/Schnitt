@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class BeatBand { All, Bass, Mid, High }
+enum class BeatBand { All, Bass, Mid, High, Kick808, Snare }
 
 enum class BeatMode { Beats, Hits }
 
@@ -69,8 +69,11 @@ class BeatAnalysis internal constructor(
         return Beats.levels(grid(BeatBand.All, 0.5f), { hits(env, it) }, tempo, shift)
     }
 
-    private fun hits(env: FloatArray, s: Float): List<BeatHit> =
-        Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, if (rhythmic) s else min(s, 0.1f), strict = !rhythmic)
+    private fun hits(env: FloatArray, s: Float): List<BeatHit> = when {
+        env === kick -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = false)
+        env === snare -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = true)
+        else -> Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, if (rhythmic) s else min(s, 0.1f), strict = !rhythmic)
+    }
 
     private fun grid(band: BeatBand, s: Float): List<BeatHit>? {
         if (!rhythmic) return null
@@ -371,6 +374,8 @@ object Beats {
                     BeatBand.Bass to envBass,
                     BeatBand.Mid to envMid,
                     BeatBand.High to envHigh,
+                    BeatBand.Kick808 to envKick,
+                    BeatBand.Snare to envSnare,
                 ),
                 frameRms = rms,
                 globalPeakRms = peakRms,
