@@ -372,10 +372,17 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             effectCatalog.value = merged
         }
         catalogComplete.complete(Unit)
-        // Effects compile into the native engine on demand (loadSceneEffects,
-        // loadEffectAsync) instead of all at startup: compiling thousands of
-        // shaders here starved the preview and burned minutes of CPU.
-        withContext(dispatcher) { surviveLater(); renderNow() }
+        // The scene may have been installed while only the core catalog was
+        // available. In that phase loadSceneEffects intentionally skips ids
+        // whose definitions have not arrived yet (Alight/AEX/extension packs).
+        // Revisit the active scene now that the complete catalog is published;
+        // otherwise those effects remain silently uncompiled until the user
+        // edits or reloads the scene.
+        withContext(dispatcher) {
+            if (!closed) runCatching { scene?.let { loadSceneEffects(engine(), it) } }
+            surviveLater()
+            renderNow()
+        }
     } }
 
     private fun engine(): NativeEngine {
