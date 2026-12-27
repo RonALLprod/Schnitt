@@ -157,7 +157,7 @@ compose.desktop {
             if (!isWindows) targetFormats(if (isMac) org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg else org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
             packageName = "Schnitt"
             packageVersion = rootDir.resolve("../version.properties").readLines().first { it.startsWith("versionName=") }.substringAfter('=').trim()
-            jvmArgs += gcFlags + "-Dapple.awt.application.name=Schnitt"
+            jvmArgs += gcFlags + "-Dapple.awt.application.name=4LL Motion"
             if (isMac && macArch == null) jvmArgs += "-XX:SharedArchiveFile=\$APPDIR/app.jsa"
             if (isWindows) jvmArgs += listOf("-XX:SharedArchiveFile=$appArchive", "-XX:+AutoCreateSharedArchive", "-XX:+VerifySharedSpaces", "-Dam.cdsArchive=$appArchive")
             modules("jdk.localedata", "jdk.management")
@@ -208,7 +208,7 @@ val appVersion = rootDir.resolve("../version.properties").readLines().first { it
 val setupStub = tasks.register<Exec>("setupStub") {
     onlyIf { isWindows }
     outputs.upToDateWhen { false }
-    commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/setup/build.ps1", "-StubOnly", "-Version", appVersion, "-Out", setupDir.get().asFile.path, "-DefaultName", "Schnitt", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}")
+    commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/setup/build.ps1", "-StubOnly", "-Version", appVersion, "-Out", setupDir.get().asFile.path, "-DefaultName", "4LL Motion", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}")
 }
 if (isWindows) tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
     dependsOn(setupStub)
@@ -221,7 +221,7 @@ tasks.register<Exec>("packageAmpack") {
     onlyIf { isWindows }
     dependsOn("createDistributable")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/setup/build.ps1", "-Version", appVersion,
-        "-App", layout.buildDirectory.dir("compose/binaries/main/app/Schnitt").get().asFile.path, "-DefaultName", "Schnitt", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}", "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
+        "-App", layout.buildDirectory.dir("compose/binaries/main/app/Schnitt").get().asFile.path, "-DefaultName", "4LL Motion", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}", "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
 }
 tasks.matching { it.name == "createRuntimeImage" }.configureEach {
     inputs.property("javaHome", System.getProperty("java.home"))
