@@ -500,10 +500,10 @@ object AmEffectImporter {
             val shader = if (helper != null && helper.contains("blur", true)) {
                 blurShader()
             } else {
-                val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] ?: suffix.takeIf { it.isNotBlank() } else null
-                if (branch == null) return null
+                val branch = branches[i] ?: if (i == passes.lastIndex) branches[-1] else null
+                if (branch == null && (i != passes.lastIndex || suffix.isBlank())) return null
                 val tail = if (i == passes.lastIndex) suffix else ""
-                var stage = common(preamble + branch + tail)
+                var stage = common(preamble + (branch ?: "") + tail)
                 stage = Regex("""\bacPass\b""").replace(stage, i.toString())
                 val available = if (i == passes.lastIndex) targets else passes.take(i).mapNotNull { it.target }
                 compileStage(stage, available)
