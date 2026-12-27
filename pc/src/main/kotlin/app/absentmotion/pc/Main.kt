@@ -119,7 +119,8 @@ fun main(args: Array<String>) {
         }
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides app.absentmotion.pc.engine.NativeLoad.errors) { Window(onCloseRequest = desk::requestQuit, visible = !desk.hidden, title = "4LL Motion", state = state,
             onPreviewKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active == 0 && DeskBack.back() || DeskKeys.handle(desk, it) },
-            onKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active > 0 && DeskBack.back() || app.absentmotion.desk.DeskGlobalKeys.handle(desk, it) }) {
+            onKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active > 0 && DeskBack.back() ||
+                app.absentmotion.desk.DeskGlobalKeys.handle(desk, it) || DeskKeys.handle(desk, it) }) {
             DeskFiles.window = window
             LaunchedEffect(window, app.absentmotion.desk.DeskScale.percent) {
                 val factor = app.absentmotion.desk.DeskScale.percent / 100f
