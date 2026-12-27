@@ -8588,7 +8588,7 @@
     <string name="export_level_extreme">Extremo</string>
     <string name="render_tool">Render</string>
     <string name="edit_mode_tool">Edit</string>
-    <string name="caption_ai_note">Whisper turns speech into timed text on this device. It does not rewrite what was said; review and edit the result before adding it.</string>
+    <string name="caption_ai_note">Gemini turns speech into editable, word-timed captions. Review and edit the result before adding it to your timeline.</string>
     <string name="settings_magnetic_edit">CapCut-style editing · magnetic main track</string>
     <string name="extension_restart_to_apply">Restart 4LL Motion to apply</string>
     <string name="extension_description">Extensions are data-only .sc bundles: they contain no executable code and cannot access the network or 4LL Motion internal files.</string>
