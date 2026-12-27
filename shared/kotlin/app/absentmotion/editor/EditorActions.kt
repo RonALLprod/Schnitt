@@ -151,16 +151,26 @@ fun EditorState.deselectLayer() {
     cropAddedScene = null
 }
 
-private val SHARED_PANELS = setOf(EditorPanel.MoveTransform, EditorPanel.Blending, EditorPanel.Effects, EditorPanel.BorderShadow)
+// These inspectors operate on the selected layer's current values and can
+// remain open while moving between clips. Clip-specific editors (text, crop,
+// camera/model setup, frame picking, etc.) still return to the layer tool deck.
+private val SWITCH_SAFE_PANELS = setOf(
+    EditorPanel.Tools, EditorPanel.Speed, EditorPanel.MoveTransform, EditorPanel.ColorFill,
+    EditorPanel.Blending, EditorPanel.Effects, EditorPanel.BorderShadow,
+)
 
 fun EditorState.switchLayer(id: Long) {
-    val before = selectedId?.let { scene.layer(it)?.kind }
+    val before = selectedId?.let { scene.layer(it) }
     if (selectedId == id) return
+    val next = scene.layer(id)
     selectedId = id
-    val now = scene.layer(id)?.kind
-    val keep = now != null && panel != EditorPanel.Tools && panel != EditorPanel.EditText &&
-        (now == before || (panel in SHARED_PANELS && now != "audio" && before != "audio"))
-    if (!keep) panel = EditorPanel.Tools
+    val wasAudio = before?.let { it.kind == "audio" || it.mediaFill?.video == true && it.kind == "audio" } == true
+    val isAudio = next?.kind == "audio"
+    val compatible = next != null && before != null && (wasAudio == isAudio)
+    val keepInspector = compatible && panel in SWITCH_SAFE_PANELS
+    if (!keepInspector) panel = EditorPanel.Tools
+    // Effect/property selection belongs to the old clip. Keep the inspector
+    // itself, but never carry a stale effect index or key target across clips.
     effectIndex = -1
     keyTarget = null
     cropAspect = null
