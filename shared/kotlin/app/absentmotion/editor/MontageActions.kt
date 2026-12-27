@@ -234,3 +234,23 @@ internal fun EditorState.splitByShots(shots: Map<Long, List<Int>>, minShotMs: In
     edit { it.rebuild(changed, pieces) }
     return pieces.size
 }
+
+/**
+ * Keeps only [spans] (start, length, relative to the clip) of one video clip, packed together,
+ * and pulls every later video clip back over what was removed. One undo step.
+ */
+internal fun EditorState.keepSpans(layerId: Long, spans: List<Pair<Int, Int>>): Boolean {
+    val clips = scene.montageClips(-1L)
+    val target = clips.firstOrNull { it.id == layerId } ?: return false
+    val removed = target.lengthMs() - spans.sumOf { it.second }
+    if (spans.isEmpty() || removed <= 0) return false
+    var at = target.startTime
+    val pieces = spans.map { (from, length) -> MontagePiece(target.id, at, from, length).also { at += length } }
+    val later = clips.filter { it.startTime > target.startTime }
+    edit { scene ->
+        var out = scene
+        for (layer in later) out = out.update(layer.id) { it.withTimes(layer.startTime - removed, layer.endTime - removed) }
+        out.rebuild(listOf(target), pieces)
+    }
+    return true
+}

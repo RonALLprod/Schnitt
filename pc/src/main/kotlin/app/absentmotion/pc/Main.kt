@@ -46,6 +46,7 @@ fun main(args: Array<String>) {
     System.getProperty("am.startMarker")?.let { runCatching { File(it).delete() } }
     if (args.firstOrNull() == app.absentmotion.engine.GpuGuard.PROBE) { app.absentmotion.engine.GpuGuard.probeChild(); return }
     System.setProperty("apple.awt.application.appearance", "system")
+    System.setProperty("apple.awt.application.name", "4LL Motion")
     app.absentmotion.ui.home.localFeed()?.let { app.absentmotion.ui.home.Updates.source = it }
     app.absentmotion.ui.home.localCommunity()?.let { app.absentmotion.library.CommunityFeed.source = it }
     when (args.firstOrNull()) {
@@ -112,13 +113,14 @@ fun main(args: Array<String>) {
             onDispose { runCatching { platform?.setQuitHandler(null) }; runCatching { events?.removeAppEventListener(reopen) } }
         }
         LaunchedEffect(DeskExports.running, (DeskExports.fraction * 100).toInt()) { DeskTaskbar.progress(if (DeskExports.running) (DeskExports.fraction * 100).toInt() else null) }
-        if (desk.hidden) Window(onCloseRequest = desk::requestQuit, title = "Schnitt", state = rememberWindowState(position = WindowPosition(Alignment.Center), width = 460.dp, height = 220.dp), resizable = false) {
+        if (desk.hidden) Window(onCloseRequest = desk::requestQuit, title = "4LL Motion", state = rememberWindowState(position = WindowPosition(Alignment.Center), width = 460.dp, height = 220.dp), resizable = false) {
             remember(window) { DeskWindow.secondary(window) }
             DeskExportMini(desk)
         }
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides app.absentmotion.pc.engine.NativeLoad.errors) { Window(onCloseRequest = desk::requestQuit, visible = !desk.hidden, title = "Schnitt", state = state,
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides app.absentmotion.pc.engine.NativeLoad.errors) { Window(onCloseRequest = desk::requestQuit, visible = !desk.hidden, title = "4LL Motion", state = state,
             onPreviewKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active == 0 && DeskBack.back() || DeskKeys.handle(desk, it) },
-            onKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active > 0 && DeskBack.back() || app.absentmotion.desk.DeskGlobalKeys.handle(desk, it) }) {
+            onKeyEvent = { it.type == KeyEventType.KeyDown && it.key == Key.Escape && DeskTyping.active > 0 && DeskBack.back() ||
+                app.absentmotion.desk.DeskGlobalKeys.handle(desk, it) || DeskKeys.handle(desk, it) }) {
             DeskFiles.window = window
             LaunchedEffect(window, app.absentmotion.desk.DeskScale.percent) {
                 val factor = app.absentmotion.desk.DeskScale.percent / 100f

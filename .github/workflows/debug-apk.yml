@@ -1,7 +1,7 @@
 name: APK 4LL Motion
 on:
   push:
-    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul, fix/effect-runtime-and-xml-import]
+    branches: [montaje-magnetico, qa-startup-recovery, qa-product-overhaul, fix/effect-runtime-and-xml-import, fix/4ll-motion-desktop-gemini-glow]
 permissions:
   contents: write
 concurrency:
@@ -85,18 +85,23 @@ jobs:
             echo
             exit 1
           fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-arm64
+          path: android/build/outputs/apk/foss/release/*.apk
+          if-no-files-found: error
+      - name: Restore Robolectric jar
+        uses: actions/cache@v4
+        with:
+          path: /root/.m2/repository/org/robolectric
+          key: robolectric-14-10818077-i7
       - name: Descargar Robolectric
-        continue-on-error: true
-        run: |
-          a=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
-          mkdir -p /root/.m2/repository/$a
-          for e in jar pom; do
-            f=$a/android-all-instrumented-14-robolectric-10818077-i7.$e
-            curl -fsSL --retry 5 --retry-all-errors -o /root/.m2/repository/$f https://repo1.maven.org/maven2/$f
-          done
+        timeout-minutes: 50
+        run: sh tools/fetch_robolectric.sh
       - name: Pruebas
         # They report problems but never hold back the APK: it is tested on the phone.
         continue-on-error: true
+        timeout-minutes: 60
         env:
           SCHNITT_SCREENSHOT_DIR: ${{ github.workspace }}/capturas
           SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
@@ -125,11 +130,6 @@ jobs:
           [ -d capturas ] || exit 0
           cd capturas && git init -q && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm capturas
           git -c "http.extraHeader=Authorization: Basic $(printf 'x:%s' ${{ github.token }} | base64 -w0)" push -qf https://github.com/${{ github.repository }}.git HEAD:refs/heads/capturas
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: 4ll-motion-arm64
-          path: android/build/outputs/apk/foss/release/*.apk
-          if-no-files-found: error
       - name: Resumen de pruebas
         if: always()
         run: |

@@ -19,7 +19,8 @@ private val WholeScreenSize = Regex("""\bgetTexSize\s*\(\s*screen\.zw\s*\)""")
 private val GuidesAsBool = Regex("""\bif\s*\(\s*acShowGuides\s*\)""")
 private val ScalarHelper = Regex("""(?m)^[ \t]*int (amClampI|amMaxI|amMinI)\(int [^\n]*$""")
 private val FloatIndex = Regex("""\[\s*clamp\(\s*(\w+)\s*,\s*0\s*,\s*(\d+)\s*\)\s*\]""")
-private val PairHelper = Regex("""(?m)^[ \t]*int2 amMaxI2\(int2 [^\n]*$""")
+private val PairHelper = Regex("""(?m)^[ \t]*int2 (amMaxI2|amMinI2)\(int2 [^\n]*$""")
+private val GuidesInTernary = Regex("""\bacShowGuides\s*\?""")
 private val LastFragColor = Regex("""\bgl_FragColor\s*=\s*([^;{}]+);(?=\s*\}\s*$)""")
 private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
 private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
@@ -44,7 +45,12 @@ internal fun repairShader(source: String): String {
     // The GM packs hand this to a float4 out parameter.
     s = s.replace("half4 gmGenerated=", "float4 gmGenerated=")
     s = s.replace(FloatIndex) { "[int(clamp(float(${it.groupValues[1]}), 0.0, ${it.groupValues[2]}.0))]" }
-    s = s.replace(PairHelper) { it.value + "\nint amMaxI2(int a, int b) { return a > b ? a : b; }" }
+    s = s.replace(PairHelper) {
+        val (name, sign) = it.groupValues[1] to if (it.groupValues[1] == "amMaxI2") ">" else "<"
+        it.value + "\nint $name(int a, int b) { return a $sign b ? a : b; }\nfloat $name(float a, float b) { return a $sign b ? a : b; }"
+    }
+    s = s.replace(GuidesInTernary, "(acShowGuides > 0.5) ?")
+    s = withTypedUniforms(s)
     s = s.replace(LastFragColor) { "return half4(${it.groupValues[1]});" }
     s = withoutRepeatedFunctions(s)
     val missing = HostValues.filter { (name, _) ->
@@ -61,6 +67,17 @@ private fun vectorOverloads(name: String): String = (2..4).joinToString("\n") { 
     val parts = "xyzw".take(n).map { c -> if (name == "amClampI") "$name(x.$c, lo, hi)" else "$name(a.$c, b.$c)" }.joinToString(", ")
     val args = if (name == "amClampI") "$v x, int lo, int hi" else "$v a, $v b"
     "$v $name($args) { return $v($parts); }"
+}
+
+/** The host declares every control as float; GLSL compared and converted them implicitly. */
+private fun withTypedUniforms(source: String): String {
+    var s = source
+    for (name in FloatUniform.findAll(source).map { it.groupValues[1] }.toSet()) {
+        s = s.replace(Regex("""(?<![\w.])$name(\s*[!=]=\s*)(\d+)(?![\w.])""")) { "$name${it.groupValues[1]}${it.groupValues[2]}.0" }
+        s = s.replace(Regex("""\bint\s+(\w+)\s*=\s*$name(\s*[+-]\s*\d+)?\s*;""")) { "int ${it.groupValues[1]} = int($name)${it.groupValues[2]};" }
+        s = s.replace(Regex("""\b(u_xlatb\d+)\s*=\s*$name\s*;""")) { "${it.groupValues[1]} = $name != 0.0;" }
+    }
+    return s
 }
 
 /** A helper emitted twice with the same parameter types is kept once. */

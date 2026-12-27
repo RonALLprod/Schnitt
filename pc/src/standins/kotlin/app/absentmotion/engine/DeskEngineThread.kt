@@ -634,6 +634,7 @@ class EngineThread(private val background: Int, private val context: Context? = 
                 }
                 if (drawn) {
                     lastRenderMs = (System.nanoTime() - started) / 1e6
+                    renderEmaMs = previewRenderEma(renderEmaMs, lastRenderMs)
                     target.setImmutable()
                     shownTarget = target
                     val shown = target.asComposeImageBitmap()
@@ -911,6 +912,12 @@ class EngineThread(private val background: Int, private val context: Context? = 
             finally { engine?.close(); engine = null; executor.shutdown() }
         }
     }
+}
+
+internal fun previewRenderEma(previousMs: Float, sampleMs: Double): Float {
+    if (!sampleMs.isFinite() || sampleMs < 0.0) return previousMs
+    val sample = sampleMs.toFloat()
+    return if (!previousMs.isFinite() || previousMs <= 0f) sample else previousMs * 0.8f + sample * 0.2f
 }
 
 private val instances = AtomicLong()

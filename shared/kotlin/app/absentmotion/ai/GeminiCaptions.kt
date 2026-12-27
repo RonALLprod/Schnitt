@@ -24,12 +24,30 @@ internal object GeminiKey {
     fun set(context: Context, value: String) { prefs(context).edit().putString("key", value.trim()).apply() }
 }
 
-private const val GEMINI_MODEL = "gemini-3.8-flash"
+internal object GeminiConfig {
+    private fun prefs(context: Context) = context.getSharedPreferences("gemini", Context.MODE_PRIVATE)
+    fun model(context: Context): String = prefs(context).getString("model", DEFAULT_MODEL).orEmpty().trim().ifBlank { DEFAULT_MODEL }
+    fun setModel(context: Context, value: String) { prefs(context).edit().putString("model", value.trim()).apply() }
+    fun prompt(context: Context): String = prefs(context).getString("prompt", DEFAULT_TRANSCRIBE_PROMPT).orEmpty().ifBlank { DEFAULT_TRANSCRIBE_PROMPT }
+    fun setPrompt(context: Context, value: String) { prefs(context).edit().putString("prompt", value).apply() }
+    fun alignTemplate(context: Context): String = prefs(context).getString("align_prompt", DEFAULT_ALIGN_PROMPT).orEmpty().ifBlank { DEFAULT_ALIGN_PROMPT }
+    fun alignPrompt(context: Context, lyrics: String): String {
+        val count = lyrics.trim().split(Regex("\\s+")).size
+        return alignTemplate(context).replace("{{word_count}}", count.toString()).replace("{{lyrics}}", lyrics)
+    }
+    fun setAlignPrompt(context: Context, value: String) { prefs(context).edit().putString("align_prompt", value).apply() }
+
+    private const val DEFAULT_MODEL = "gemini-3.8-flash"
+    private const val DEFAULT_TRANSCRIBE_PROMPT = "Transcribe el audio completo palabra por palabra, en su idioma original, sin traducir ni inventar. Puede ser música con rap, melodías y ad-libs. Devuelve cada palabra con text, start y end en segundos con tres decimales desde el inicio del archivo."
+    private const val DEFAULT_ALIGN_PROMPT = "Haz alineación forzada de esta letra con el audio. No transcribas ni cambies el texto. Divide la letra solo por espacios: hay {{word_count}} palabras. Devuelve un objeto por palabra con i (desde 0), start y end en segundos con tres decimales, según lo que se oye y sin repartir por igual. Si una palabra no se oye, usa start -1 y end -1.\n\nLETRA:\n{{lyrics}}"
+}
+
 private const val GEMINI_HOST = "https://generativelanguage.googleapis.com"
 
 /** Without [lyrics] Gemini transcribes; with them it only finds when each given word is heard. */
 internal suspend fun geminiWords(context: Context, scene: Scene, layerIds: Collection<Long>, lyrics: String, progress: (Float) -> Unit): List<Word> {
     val key = GeminiKey.get(context).ifEmpty { error("Falta la API key de Gemini") }
+    val model = GeminiConfig.model(context)
     val input = scene.captionInput(layerIds)
     val windows = captionWindows(input.startMs, input.endMs)
     check(lyrics.isBlank() || windows.size == 1) { "Para sincronizar una letra, elige un audio de 10 minutos o menos" }
@@ -42,7 +60,8 @@ internal suspend fun geminiWords(context: Context, scene: Scene, layerIds: Colle
                 val file = upload(key, wav(pcm))
                 ensureActive()
                 progress((k + 0.5f) / windows.size)
-                val answer = ask(key, file, if (lyrics.isBlank()) transcribePrompt else alignPrompt(lyrics), lyrics.isNotBlank())
+                val prompt = if (lyrics.isBlank()) GeminiConfig.prompt(context) else GeminiConfig.alignPrompt(context, lyrics)
+                val answer = ask(key, model, file, prompt, lyrics.isNotBlank())
                 ensureActive()
                 parseWords(answer, lyrics, to - from).map { it.copy(startMs = it.startMs + from, endMs = it.endMs + from) }
             }
@@ -50,16 +69,6 @@ internal suspend fun geminiWords(context: Context, scene: Scene, layerIds: Colle
     } finally {
         (mix as? Closeable)?.close()
     }.ifEmpty { error("Gemini no encontró palabras en este audio") }
-}
-
-private val transcribePrompt = "Transcribe el audio completo palabra por palabra, en su idioma original, sin traducir ni inventar. " +
-    "Puede ser música con rap, melodías y ad-libs. Para cada palabra devuelve text, start y end en segundos con tres decimales desde el inicio del archivo."
-
-private fun alignPrompt(lyrics: String): String {
-    val count = lyrics.trim().split(Regex("\\s+")).size
-    return "Haz alineación forzada de esta letra con el audio. No transcribas ni cambies el texto. Divide la letra solo por espacios: hay $count palabras. " +
-        "Devuelve un objeto por palabra con i (desde 0), start y end en segundos con tres decimales, según lo que se oye y sin repartir por igual. " +
-        "Si una palabra no se oye, usa start -1 y end -1.\n\nLETRA:\n$lyrics"
 }
 
 internal fun parseWords(answer: String, lyrics: String, lengthMs: Int): List<Word> {
@@ -131,7 +140,7 @@ private fun upload(key: String, audio: ByteArray): String {
     return JSONObject(done).getJSONObject("file").getString("uri")
 }
 
-private fun ask(key: String, file: String, prompt: String, align: Boolean): String {
+private fun ask(key: String, model: String, file: String, prompt: String, align: Boolean): String {
     fun type(name: String) = JSONObject().put("type", name)
     val fields = JSONObject().put("start", type("number")).put("end", type("number"))
     if (align) fields.put("i", type("integer")) else fields.put("text", type("string"))
@@ -140,13 +149,13 @@ private fun ask(key: String, file: String, prompt: String, align: Boolean): Stri
     val schema = type("object").put("properties", JSONObject().put("words", type("array").put("items", item)))
         .put("required", JSONArray(listOf("words")))
     val input = JSONArray().put(type("text").put("text", prompt)).put(type("audio").put("uri", file).put("mime_type", "audio/wav"))
-    return interact(key, input, schema)
+    return interact(key, model, input, schema)
 }
 
-private fun interact(key: String, input: JSONArray, schema: JSONObject): String {
+private fun interact(key: String, model: String, input: JSONArray, schema: JSONObject): String {
     fun type(name: String) = JSONObject().put("type", name)
     val body = JSONObject()
-        .put("model", GEMINI_MODEL)
+        .put("model", model)
         .put("input", input)
         .put("response_format", type("text").put("mime_type", "application/json").put("schema", schema))
         .put("store", false)
@@ -180,7 +189,8 @@ internal suspend fun translateCaptions(context: Context, chunks: List<Chunk>, ex
         .put("required", JSONArray(listOf("lines")))
     val prompt = "Traduce estos subtítulos a $language. Son frases seguidas de un mismo audio. " +
         "Devuelve cada línea con el mismo i, sin unir, dividir ni omitir ninguna.\n$lines"
-    val answer = withContext(Dispatchers.IO) { interact(key, JSONArray().put(type("text").put("text", prompt)), schema) }
+    val model = GeminiConfig.model(context)
+    val answer = withContext(Dispatchers.IO) { interact(key, model, JSONArray().put(type("text").put("text", prompt)), schema) }
     return applyTranslation(chunks, wanted, answer)
 }
 

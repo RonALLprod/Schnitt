@@ -64,6 +64,48 @@ class TimelineMoveTest {
         assertEquals(MoveTarget(61, 91), move(start + 30f, targets, zoneMs = 40f))
     }
 
+    @Test fun binaryMoveSnapIndexMatchesTheReferenceAcrossDenseKeyframeSets() {
+        val targets = buildSet {
+            for (frame in 0..12_000 step 7) add(frame)
+            add(1)
+            add(29)
+            add(30)
+            add(31)
+            add(12_001)
+        }
+        val sorted = targets.sorted().toIntArray()
+        val spanFrames = 37
+        val spanMs = TimelineMath.frameTimeMs(spanFrames, fps)
+
+        fun reference(wantedMs: Float, zoneMs: Float): MoveTarget {
+            var best: MoveTarget? = null
+            var bestGap = Float.POSITIVE_INFINITY
+            for ((offsetMs, offsetFrames) in listOf(0f to 0, spanMs to spanFrames)) {
+                for (hit in targets.sorted()) {
+                    val start = hit.toLong() - offsetFrames.toLong()
+                    if (start !in 0L..Int.MAX_VALUE.toLong()) continue
+                    val gap = kotlin.math.abs(TimelineMath.frameTimeMs(hit, fps) - wantedMs - offsetMs)
+                    if (gap <= zoneMs && gap < bestGap) {
+                        bestGap = gap
+                        best = MoveTarget(start.toInt(), hit)
+                    }
+                }
+            }
+            return best ?: MoveTarget(TimelineMath.nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
+        }
+
+        for (frame in -20..12_100 step 113) {
+            val wanted = TimelineMath.frameTimeMs(frame, fps) + (frame % 19) * 1.3f
+            for (zoneMs in listOf(0f, 4f, 18f, 45f)) {
+                assertEquals(
+                    "frame=$frame, zone=$zoneMs",
+                    reference(wanted, zoneMs),
+                    TimelineMath.moveTarget(wanted, spanMs, spanFrames, sorted, fps, zoneMs),
+                )
+            }
+        }
+    }
+
     @Test fun movingKeepsTheLengthAndCarriesTheKeyframesAlong() {
         val key = { t: String -> XmlNode("kf", mapOf("t" to t, "v" to "0,0,0")) }
         val clip = XmlNode("shape", mapOf("id" to "1", "startTime" to "0", "endTime" to "999"),

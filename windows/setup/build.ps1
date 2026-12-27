@@ -1,4 +1,4 @@
-param([string]$App = '', [string]$Version = '', [string]$Out = '', [switch]$Xpress, [switch]$StubOnly, [string]$UpgradeCode = '{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}', [string]$DefaultName = 'Schnitt', [string]$Build = '')
+param([string]$App = '', [string]$Version = '', [string]$Out = '', [switch]$Xpress, [switch]$StubOnly, [string]$UpgradeCode = '{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}', [string]$DefaultName = '4LL Motion', [string]$Build = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Version) { $Version = ((Get-Content (Join-Path $root 'version.properties')) | Where-Object { $_ -like 'versionName=*' } | Select-Object -First 1).Split('=')[1].Trim() }

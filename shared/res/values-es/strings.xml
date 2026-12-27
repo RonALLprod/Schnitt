@@ -8158,7 +8158,7 @@
     <string name="theme_snowfall">Nevada</string>
     <string name="settings_show_touches">Mostrar toques</string>
     <string name="timeline_resize_hint">Arrastra para cambiar el tamaño de la línea de tiempo. Toca dos veces para restablecerlo.</string>
-    <string name="caption_ai_note">Whisper convierte la voz en texto sincronizado en el dispositivo. No reescribe lo que se dijo; revisa y edita el resultado antes de añadirlo.</string>
+    <string name="caption_ai_note">Gemini convierte el audio en subtítulos editables y sincronizados palabra por palabra. Revisa y edita el resultado antes de añadirlo a la línea de tiempo.</string>
     <string name="settings_magnetic_edit">Edición tipo CapCut · pista magnética</string>
     <string name="import_warning">Algunos efectos o ajustes no son compatibles y no se importarán. Revisa la lista antes de abrir.</string>
     <string name="aep_unreadable">No se pudo leer este proyecto de After Effects.</string>
@@ -8414,47 +8414,53 @@
     <string name="timeline_touch_trim_start">Inicio</string>
     <string name="timeline_touch_move">Mover</string>
     <string name="timeline_touch_trim_end">Final</string>
-    <string name="samples_title">Muestreo</string>
-    <string name="samples_effect">Muestreo de efectos</string>
-    <string name="samples_note">Todos los efectos se renderizan a esta escala en la vista previa; ninguno queda exento. Un valor menor es más rápido.</string>
-    <string name="samples_export">Usar también al exportar</string>
-    <string name="samples_export_note">Las exportaciones de vídeo comienzan con la misma escala para acelerar el render. Puedes cambiar el tamaño en Exportar.</string>
-    <string name="samples_done">Listo</string>
-    <string name="master_component">Componente maestro</string>
-    <string name="master_component_instance">Nueva instancia</string>
-    <string name="master_component_update">Actualizar desde el maestro</string>
-    <string name="master_component_detach">Separar instancia</string>
-    <string name="master_component_unmake">Deshacer componente maestro</string>
-    <string name="depth_tool_about">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
-    <string name="audio_slope_12">12 dB/oct</string>
-    <string name="audio_slope_24">24 dB/oct</string>
-    <string name="settings_graphics_filament">Filament</string>
-    <string name="loop_alternate">Alternar</string>
-    <string name="library_text_value">%1$s</string>
-    <string name="beat_tempo_half">½×</string>
-    <string name="beat_tempo_double">2×</string>
-    <string name="settings_proxy_360">360p</string>
-    <string name="settings_proxy_540">540p</string>
-    <string name="settings_proxy_720">720p</string>
-    <string name="settings_proxy_1gb">1 GB</string>
-    <string name="settings_proxy_2gb">2 GB</string>
-    <string name="settings_proxy_5gb">5 GB</string>
-    <string name="settings_proxy_10gb">10 GB</string>
-    <string name="settings_proxy_20gb">20 GB</string>
-    <string name="samples_thirty_second">1/32</string>
+    <string name="samples_title" translatable="false">Muestreo</string>
+    <string name="samples_effect" translatable="false">Muestreo de efectos</string>
+    <string name="samples_note" translatable="false">Todos los efectos se renderizan a esta escala en la vista previa; ninguno queda exento. Un valor menor es más rápido.</string>
+    <string name="samples_export" translatable="false">Usar también al exportar</string>
+    <string name="samples_export_note" translatable="false">Las exportaciones de vídeo comienzan con la misma escala para acelerar el render. Puedes cambiar el tamaño en Exportar.</string>
+    <string name="samples_done" translatable="false">Listo</string>
+    <string name="master_component" translatable="false">Componente maestro</string>
+    <string name="master_component_instance" translatable="false">Nueva instancia</string>
+    <string name="master_component_update" translatable="false">Actualizar desde el maestro</string>
+    <string name="master_component_detach" translatable="false">Separar instancia</string>
+    <string name="master_component_unmake" translatable="false">Deshacer componente maestro</string>
+    <string name="depth_tool_about" translatable="false">Crea un mapa de profundidad en escala de grises a partir de un vídeo o una imagen.</string>
+    <string name="audio_slope_12" translatable="false">12 dB/oct</string>
+    <string name="audio_slope_24" translatable="false">24 dB/oct</string>
+    <string name="settings_graphics_filament" translatable="false">Filament</string>
+    <string name="loop_alternate" translatable="false">Alternar</string>
+    <string name="library_text_value" translatable="false">%1$s</string>
+    <string name="beat_tempo_half" translatable="false">½×</string>
+    <string name="beat_tempo_double" translatable="false">2×</string>
+    <string name="settings_proxy_360" translatable="false">360p</string>
+    <string name="settings_proxy_540" translatable="false">540p</string>
+    <string name="settings_proxy_720" translatable="false">720p</string>
+    <string name="settings_proxy_1gb" translatable="false">1 GB</string>
+    <string name="settings_proxy_2gb" translatable="false">2 GB</string>
+    <string name="settings_proxy_5gb" translatable="false">5 GB</string>
+    <string name="settings_proxy_10gb" translatable="false">10 GB</string>
+    <string name="settings_proxy_20gb" translatable="false">20 GB</string>
+    <string name="samples_thirty_second" translatable="false">1/32</string>
     <string name="caption_clean">Quitar muletillas y ordenar mayúsculas</string>
     <string name="caption_engine_device">En el teléfono</string>
     <string name="caption_engine_gemini">Gemini</string>
-    <string name="caption_gemini_privacy">El audio elegido se envía a Google con tu propia API key. La clave se guarda en este dispositivo.</string>
-    <string name="caption_gemini_key">API key de Gemini</string>
-    <string name="caption_gemini_lyrics">Tu letra (opcional): se sincroniza sin cambiarla</string>
-    <string name="caption_gemini_need_key">Primero pega tu API key de Gemini</string>
-    <string name="caption_gemini_working">Gemini está escuchando…</string>
+    <string name="caption_gemini_privacy" translatable="false">El audio elegido se envía a Google con tu propia API key. La clave se guarda en este dispositivo.</string>
+    <string name="caption_gemini_key" translatable="false">API key de Gemini</string>
+    <string name="caption_gemini_lyrics" translatable="false">Tu letra (opcional): se sincroniza sin cambiarla</string>
+    <string name="caption_gemini_need_key" translatable="false">Primero pega tu API key de Gemini</string>
+    <string name="caption_gemini_working" translatable="false">Gemini está escuchando…</string>
+    <string name="caption_gemini_model" translatable="false">ID del modelo de Gemini API</string>
+    <string name="caption_gemini_prompt" translatable="false">Prompt de transcripción</string>
+    <string name="caption_gemini_align_prompt" translatable="false">Prompt para sincronizar la letra</string>
+    <string name="caption_gemini_prompt_help" translatable="false">Conserva los campos JSON que espera el editor: words con text/start/end, o i/start/end para letras. Usa {{word_count}} y {{lyrics}} en el prompt de sincronización.</string>
     <string name="caption_start">Inicio</string>
     <string name="caption_end">Fin</string>
     <string name="caption_translate">Traducir:</string>
     <string name="caption_translating">Traduciendo…</string>
     <string name="caption_translate_changed">Editaste los subtítulos mientras tanto. Vuelve a traducir.</string>
     <string name="desk_key_deselect">Quitar selección</string>
+    <string name="caption_srt_export">Exportar SRT</string>
+    <string name="caption_srt_saved">Subtítulos guardados</string>
 </resources>
 

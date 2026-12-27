@@ -1,7 +1,7 @@
 name: Compilar Kotlin
 on:
   push:
-    branches: [remaster, fix/effect-runtime-and-xml-import, remaster-timeline-hover-separators]
+    branches: [remaster, fix/effect-runtime-and-xml-import, remaster-timeline-hover-separators, fix/4ll-motion-desktop-gemini-glow]
 permissions:
   contents: read
 concurrency:
@@ -10,7 +10,7 @@ concurrency:
 jobs:
   kotlin:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240
     container: debian:trixie
     env:
       DEBIAN_FRONTEND: noninteractive
@@ -21,7 +21,7 @@ jobs:
         working-directory: /
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils python3 openjdk-21-jdk-headless
+          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils bzip2 python3 build-essential clang lld ninja-build openjdk-21-jdk-headless
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           submodules: recursive
@@ -40,6 +40,26 @@ jobs:
             /root/.gradle/wrapper
           key: kotlin-check-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties') }}
           restore-keys: kotlin-check-
+      - name: Restore Skia build outputs
+        id: skia
+        uses: actions/cache/restore@v4
+        with:
+          path: third_party/skia
+          key: skia-qa-universal-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
+      - name: Build Skia for the universal APK (arm64 and armv7)
+        run: |
+          for v in "" arm; do
+            out=out/android-arm64; [ "$v" = arm ] && out=out/android-arm
+            # Both libraries are checked: an old cache can hold libskia.a without the paragraph ones.
+            if [ ! -f "third_party/skia/$out/libskia.a" ] || [ ! -f "third_party/skia/$out/libskparagraph.a" ]; then tools/build_skia.sh $v; fi
+            test -f "third_party/skia/$out/libskparagraph.a" || { echo "::error::Falta $out/libskparagraph.a tras compilar Skia"; exit 1; }
+          done
+      - name: Save Skia build outputs
+        if: steps.skia.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: third_party/skia
+          key: ${{ steps.skia.outputs.cache-primary-key }}
       - name: Compilar
         run: |
           echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
@@ -48,10 +68,32 @@ jobs:
             echo
             exit 1
           fi
+      - name: Restore Robolectric jar
+        uses: actions/cache@v4
+        with:
+          path: /root/.m2/repository/org/robolectric
+          key: robolectric-14-10818077-i7
+      - name: Descargar Robolectric
+        timeout-minutes: 50
+        run: sh tools/fetch_robolectric.sh
       - name: Pruebas del remaster
+        timeout-minutes: 60
         run: |
           if ! ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --tests 'app.absentmotion.Remaster*' --tests 'app.absentmotion.MainTrackTest' --tests 'app.absentmotion.effects.TwinShaderImportTest' --tests 'app.absentmotion.ui.editor.TimelineRowsTest' --tests 'app.absentmotion.ui.editor.TimelineMoveTest' --tests 'app.absentmotion.ai.CaptionsTest' --tests 'app.absentmotion.i18n.AppLanguageTest' --tests 'app.absentmotion.ClipTimingTest' --tests 'app.absentmotion.MotionsTest' --tests 'app.absentmotion.editor.MotionTrackTest' --tests 'app.absentmotion.editor.MotionSculptTest' --tests 'app.absentmotion.editor.FaceTrackTest' --no-daemon > test.log 2>&1; then
             grep -E 'FAILED|Test.*>|AssertionError|Exception|What went wrong' -A3 test.log | head -40 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
             echo
             exit 1
           fi
+      - name: Build Android QA APK
+        run: |
+          if ! ./gradlew :app:assembleFossDebug -PamAbi=universal -PamBuild="$GITHUB_RUN_NUMBER" --no-daemon > apk.log 2>&1; then
+            grep -E '^e: |What went wrong|FAILED|error:' -A3 apk.log | tail -50 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+            echo
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-android-qa-apk
+          path: android/build/outputs/apk/foss/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

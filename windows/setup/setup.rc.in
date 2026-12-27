@@ -13,12 +13,12 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "The Schnitt authors"
+            VALUE "CompanyName", "BY RONALL"
             VALUE "FileDescription", "@AM_DESCRIPTION@"
             VALUE "FileVersion", "@AM_VERSION@"
             VALUE "InternalName", "@AM_TARGET@"
-            VALUE "LegalCopyright", "Copyright The Schnitt authors"
-            VALUE "ProductName", "Schnitt"
+            VALUE "LegalCopyright", "Copyright BY RONALL"
+            VALUE "ProductName", "4LL Motion"
             VALUE "ProductVersion", "@AM_VERSION@"
             VALUE "OriginalFilename", "@AM_TARGET@.exe"
         END

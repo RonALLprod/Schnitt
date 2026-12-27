@@ -1,6 +1,7 @@
 package app.absentmotion.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,35 +32,87 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.absentmotion.R
 import app.absentmotion.ai.GeminiKey
+import app.absentmotion.ai.GeminiConfig
 import app.absentmotion.ui.theme.Am
 
-/** Engine choice for captions, with what Gemini needs: the key and, optionally, the person's lyrics. */
+/** Gemini-only transcription setup. Model and prompts are stored on this device. */
 @Composable
-internal fun GeminiOptions(on: Boolean, onToggle: (Boolean) -> Unit, lyrics: String, onLyrics: (String) -> Unit) {
+internal fun GeminiOptions(lyrics: String, onLyrics: (String) -> Unit) {
     val context = LocalContext.current
     var key by remember { mutableStateOf(GeminiKey.get(context)) }
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action(stringResource(R.string.caption_engine_device), Modifier.weight(1f), primary = !on) { onToggle(false) }
-            Action(stringResource(R.string.caption_engine_gemini), Modifier.weight(1f), primary = on) { onToggle(true) }
+    var model by remember { mutableStateOf(GeminiConfig.model(context)) }
+    var prompt by remember { mutableStateOf(GeminiConfig.prompt(context)) }
+    var alignPrompt by remember { mutableStateOf(GeminiConfig.alignTemplate(context)) }
+    val cardShape = RoundedCornerShape(14.dp)
+    val insetShape = RoundedCornerShape(10.dp)
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp)
+            .clip(cardShape).background(Am.PanelInset)
+            .border(1.dp, Am.Line, cardShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Gemini", color = Am.OnDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+
+        Column(
+            Modifier.fillMaxWidth().clip(insetShape).background(Am.Panel)
+                .border(1.dp, Am.Line, insetShape).padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.caption_gemini_privacy),
+                color = Am.OnDarkDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
         }
-        if (on) {
-            Text(stringResource(R.string.caption_gemini_privacy), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
-            GeminiField(key, stringResource(R.string.caption_gemini_key), secret = true) { key = it; GeminiKey.set(context, it) }
-            GeminiField(lyrics, stringResource(R.string.caption_gemini_lyrics), secret = false, onChange = onLyrics)
+
+        GeminiField(key, stringResource(R.string.caption_gemini_key), secret = true) {
+            key = it
+            GeminiKey.set(context, it)
+        }
+        GeminiField(model, stringResource(R.string.caption_gemini_model), secret = false, singleLine = true) {
+            model = it
+            GeminiConfig.setModel(context, it)
+        }
+        GeminiField(prompt, stringResource(R.string.caption_gemini_prompt), secret = false) {
+            prompt = it
+            GeminiConfig.setPrompt(context, it)
+        }
+        GeminiField(alignPrompt, stringResource(R.string.caption_gemini_align_prompt), secret = false) {
+            alignPrompt = it
+            GeminiConfig.setAlignPrompt(context, it)
+        }
+        GeminiField(lyrics, stringResource(R.string.caption_gemini_lyrics), secret = false, onChange = onLyrics)
+
+        Column(
+            Modifier.fillMaxWidth().clip(insetShape).background(Am.Panel)
+                .border(1.dp, Am.Line, insetShape).padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.caption_gemini_prompt_help),
+                color = Am.OnDarkDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
         }
     }
 }
 
 @Composable
-private fun GeminiField(value: String, hint: String, secret: Boolean, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(hint, color = Am.OnDark, fontSize = 12.sp)
+private fun GeminiField(value: String, hint: String, secret: Boolean, singleLine: Boolean = secret, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(9.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(hint, color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         BasicTextField(
             value, onChange,
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Am.PanelInset).padding(10.dp)
-                .heightIn(min = if (secret) 20.dp else 80.dp, max = 180.dp),
-            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp), singleLine = secret,
+            Modifier.fillMaxWidth().clip(shape).background(Am.Field).border(1.dp, Am.Line, shape)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .heightIn(min = if (singleLine) 20.dp else 80.dp, max = if (singleLine) 44.dp else 180.dp),
+            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp, lineHeight = 19.sp),
+            singleLine = singleLine,
+            maxLines = if (singleLine) 1 else 6,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             cursorBrush = SolidColor(Am.Accent),
         )

@@ -94,7 +94,7 @@ enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>,
     NudgeLater(R.string.history_edit, R.string.desk_key_nudge_later, listOf(plain(Key.Period)), repeats = true),
     NudgeEarlier10(R.string.history_edit, R.string.desk_key_nudge_earlier_10, listOf(plain(Key.Comma, shift = true)), repeats = true),
     NudgeLater10(R.string.history_edit, R.string.desk_key_nudge_later_10, listOf(plain(Key.Period, shift = true)), repeats = true),
-    PlayPause(R.string.desk_menu_playback, R.string.play_play, listOf(plain(Key.Spacebar), plain(Key.Spacebar, shift = true))),
+    PlayPause(R.string.desk_menu_playback, R.string.play_play, listOf(plain(Key.Spacebar))),
     PreviousFrame(R.string.desk_menu_playback, R.string.desk_previous_frame, listOf(plain(Key.DirectionLeft)), repeats = true),
     NextFrame(R.string.desk_menu_playback, R.string.desk_next_frame, listOf(plain(Key.DirectionRight)), repeats = true),
     Back10(R.string.desk_menu_playback, R.string.desk_key_back_10, listOf(plain(Key.DirectionLeft, shift = true)), repeats = true),
@@ -155,7 +155,7 @@ object DeskShortcuts {
     fun resetAll() = save(emptyMap())
 
     private fun taken(chords: List<MenuKey>, by: Shortcut): Map<Shortcut, List<MenuKey>> =
-        custom + Shortcut.entries.filter { it != by && keys(it).any(chords::contains) }.associateWith { keys(it) - chords.toSet() }
+        custom + Shortcut.entries.filter { it != by && keys(it).any(chords::contains) }.associateWith { emptyList() }
 
     private fun save(next: Map<Shortcut, List<MenuKey>>) {
         custom = next.filter { (action, keys) -> keys != action.defaults }
