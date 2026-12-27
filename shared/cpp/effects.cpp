@@ -1951,7 +1951,7 @@ std::string EffectRuntime::load(const std::string& xml) {
     const bool added = id.compare(0, 5, "user.") == 0;
     // Alight Motion imports keep their original com.alightcreative.* ids.
     // They can carry translated multi-pass shader graphs just like user effects.
-    const bool staged = added || id.compare(0, 20, "com.alightcreative.") == 0;
+    const bool staged = added || id.rfind("com.alightcreative.", 0) == 0;
     const char* remove = root->attr("remove");
     if (added && remove && std::string(remove) == "true") {
         fDefinitions.erase(id);
