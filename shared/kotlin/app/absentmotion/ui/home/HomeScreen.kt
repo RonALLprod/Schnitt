@@ -213,7 +213,7 @@ fun HomeScreen(
     var projects by remember { mutableStateOf<List<ProjectInfo>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
-    var tab by rememberSaveable { mutableIntStateOf(lastTab) }
+    var tab by rememberSaveable { mutableIntStateOf(lastTab.coerceIn(0, 1)) }
     var page by rememberSaveable { mutableIntStateOf(lastPage) }
     var customizingTools by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -306,11 +306,7 @@ fun HomeScreen(
                         if (shownPage == 3) SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { onImportFile(it) }
                         else if (shownPage == 2) ToolsTab(Modifier.fillMaxSize(), store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
                         else if (shownPage == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.fillMaxSize(), query, engine)
-                        else if (tab == 2) Column(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-                            Chips(tab, { tab = it }, wide, onImportLink)
-                            TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.weight(1f), query, engine, presetsOnly = true)
-                        } else {
+                        else {
                             val assets = tab == 1
                             val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
                                 pills.receive(it, assets, onHomeImport)
@@ -747,7 +743,6 @@ private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: 
     ) {
         Chip(stringResource(R.string.home_tab_projects), tab == 0, crisp) { onTab(0) }
         Chip(stringResource(R.string.home_tab_assets), tab == 1, crisp) { onTab(1) }
-        Chip(stringResource(R.string.presets), tab == 2, crisp) { onTab(2) }
     }
 }
 
