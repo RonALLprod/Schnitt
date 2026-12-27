@@ -28,8 +28,9 @@ fun main() {
     val test = PresetTest()
     test.auditLayersSurviveSaveAndApplyToAnotherLength()
     test.effectsStyleAndSpeedReplaceTheTargetsAndKeepItsOwnValues()
+    test.presetGeometryAdaptsToDifferentCanvasAspectRatios()
     test.fileIsAScenePresetAndTitlesAreUnique()
-    println("PresetTest: 3 checks passed")
+    println("PresetTest: 4 checks passed")
 }
 
 class PresetTest {
@@ -100,6 +101,27 @@ class PresetTest {
         assertEquals("2", applied.node["speed"])
         assertEquals(500, applied.endTime)
         assertEquals("Fresh", applied.label)
+    }
+
+    @Test fun presetGeometryAdaptsToDifferentCanvasAspectRatios() {
+        val source = shape(
+            0, 1000,
+            XmlNode("transform", children = listOf(
+                XmlNode("location", children = listOf(XmlNode("kf", mapOf("t" to "0.5", "v" to "100,200,10")))),
+            )),
+            XmlNode("border", children = listOf(XmlNode("size", mapOf("value" to "8")))),
+            XmlNode("shadow", children = listOf(XmlNode("size", mapOf("value" to "4")),
+                XmlNode("offset", mapOf("value" to "6,8")))),
+        )
+        val target = shape(0, 1000)
+        val applied = applyPreset(target, source, "adaptive", 1080, 1920, 2160, 1080)
+        val location = applied.node.child("transform")?.child("location")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
+        assertEquals(200.0, location!![0].toDouble(), 0.001)
+        assertEquals(112.5, location[1].toDouble(), 0.001)
+        assertEquals(10.6066, applied.node.child("border")?.child("size")?.get("value")!!.toFloat().toDouble(), 0.001)
+        assertEquals(8.0, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
+        assertEquals(10.6667, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
+        assertEquals("adaptive", applied.node["presetId"])
     }
 
     @Test fun fileIsAScenePresetAndTitlesAreUnique() {
