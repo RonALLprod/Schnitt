@@ -331,6 +331,72 @@ internal const val CAPTION_OVERLAP_MS = 2_000
 internal fun captionWindows(startMs: Int, endMs: Int, windowMs: Int = CAPTION_WINDOW_MS): List<Pair<Int, Int>> =
     (startMs until maxOf(endMs, startMs + 1) step windowMs).map { it to minOf(endMs, it + windowMs) }
 
+
+/** Gemini transcription uses short windows to bound request size and memory. */
+internal suspend fun recogniseCaptionsGemini(
+    context: Context, scene: Scene, layerIds: Collection<Long>, style: CaptionStyle,
+    key: String, model: String, progress: (Float, String) -> Unit,
+): List<Chunk> {
+    check(key.isNotBlank()) { "Configura la clave de Gemini en Ajustes > Agente IA." }
+    val input = scene.captionInput(layerIds)
+    val mix = withContext(Dispatchers.IO) { OfflineMix.of(context, input.scene, Resampler.ULTRA) }
+        ?: error(AppText.get(R.string.ai_no_sound_to_caption))
+    val windows = captionWindows(input.startMs, input.endMs, 60_000)
+    val cues = ArrayList<Chunk>()
+    try {
+        windows.forEachIndexed { index, (keepFrom, keepTo) ->
+            coroutineContext.ensureActive()
+            progress(index.toFloat() / windows.size, "Preparando audio ${index + 1}/${windows.size}")
+            val from = maxOf(input.startMs, keepFrom - 1_000)
+            val pcm = withContext(Dispatchers.IO) {
+                speechPcm(mix, from, keepTo) { fraction -> progress((index + fraction * 0.25f) / windows.size, "Preparando audio") }
+            }
+            val wav = withContext(Dispatchers.Default) { captionWav(pcm) }
+            val encoded = java.util.Base64.getEncoder().encodeToString(wav)
+            val prompt = "Transcribe exactamente el habla del audio adjunto. Devuelve únicamente subtítulos SRT válidos, sin Markdown ni explicaciones. " +
+                "Usa marcas de tiempo precisas relativas al inicio de este fragmento, formato HH:MM:SS,mmm --> HH:MM:SS,mmm. " +
+                "Divide en frases cortas de 1 a 6 palabras. No inventes palabras. Idioma: " +
+                (if (style.effectiveLanguage == "auto") "detecta automáticamente" else style.effectiveLanguage) +
+                ". Si no hay voz, devuelve SRT vacío."
+            val contents = org.json.JSONArray().put(
+                org.json.JSONObject().put("role", "user").put("parts", org.json.JSONArray()
+                    .put(org.json.JSONObject().put("text", prompt))
+                    .put(org.json.JSONObject().put("inlineData", org.json.JSONObject().put("mimeType", "audio/wav").put("data", encoded)))),
+            )
+            progress((index + 0.45f) / windows.size, "Gemini transcribe ${index + 1}/${windows.size}")
+            val reply = withContext(Dispatchers.IO) {
+                GeminiClient.generate(key, model, contents, null, null, provider = "gemini")
+            }
+            val raw = reply.text.trim().removePrefix("```srt").removePrefix("```").removeSuffix("```").trim()
+            val parsed = srtCues(raw)
+            cues += parsed.filter { it.startMs + from >= keepFrom && it.startMs + from < keepTo }.map { cue ->
+                val start = cue.startMs + from
+                Chunk(cue.text, start, maxOf(start + 1, (cue.endMs + from).coerceAtMost(input.endMs)))
+            }
+            progress((index + 1f) / windows.size, "Gemini: fragmento ${index + 1}/${windows.size}")
+        }
+    } finally {
+        (mix as? Closeable)?.close()
+    }
+    return cues.sortedBy { it.startMs }.ifEmpty { error(AppText.get(R.string.ai_no_speech)) }
+}
+
+internal fun captionWav(samples: FloatArray): ByteArray {
+    val pcmBytes = samples.size * 2
+    val out = java.io.ByteArrayOutputStream(44 + pcmBytes)
+    fun ascii(value: String) { out.write(value.toByteArray(Charsets.US_ASCII)) }
+    fun le(value: Int, count: Int) { repeat(count) { shift -> out.write((value ushr (shift * 8)) and 0xff) } }
+    ascii("RIFF"); le(36 + pcmBytes, 4); ascii("WAVE")
+    ascii("fmt "); le(16, 4); le(1, 2); le(1, 2)
+    le(SPEECH_RATE, 4); le(SPEECH_RATE * 2, 4); le(2, 2); le(16, 2)
+    ascii("data"); le(pcmBytes, 4)
+    for (sample in samples) {
+        val value = (sample.coerceIn(-1f, 1f) * if (sample < 0f) 32768f else 32767f).toInt()
+        le(value and 0xffff, 2)
+    }
+    return out.toByteArray()
+}
+
 internal const val SPEECH_RATE = 16000
 private const val SPEECH_CHUNK = SPEECH_RATE
 

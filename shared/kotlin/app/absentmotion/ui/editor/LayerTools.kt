@@ -188,34 +188,33 @@ fun LayerTools(state: EditorState, modifier: Modifier = Modifier, side: Boolean 
         return
     }
     Column(modifier.background(Am.Panel).deskVerticalScroll().padding(start = 62.px, top = 42.px, end = 62.px)) {
-        Row(Modifier.fillMaxWidth().height(107.px)) {
-            SmallTool(PanelIcons.Speed, stringResource(R.string.a11y_speed), Modifier.width(183.px), ToolShape, enabled = still?.speedable == true) { state.panel = EditorPanel.Speed }
-            Spacer(Modifier.width(17.px))
-            Row(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(3.px)) {
-                val clipStart = still?.startTime
-                val clipEnd = still?.endTime
-                val past by remember(state, clipEnd) { derivedStateOf { clipEnd != null && state.sampleMs > clipEnd } }
-                val before by remember(state, clipStart) { derivedStateOf { clipStart != null && state.timeMs < clipStart } }
-                if (past) SmallTool(PanelIcons.TrimRight, stringResource(R.string.a11y_extend_end), Modifier.weight(1f), ToolShape.copy(topEnd = Square, bottomEnd = Square)) {
-                    state.moveClipEdges(true, true)
-                }
-                if (!past) SmallTool(PanelIcons.TrimLeft, stringResource(if (before) R.string.a11y_extend_start else R.string.a11y_trim_start), Modifier.weight(1f), ToolShape.copy(topEnd = Square, bottomEnd = Square)) {
-                    if (before) state.moveClipEdges(false, true) else state.trimStart()
-                }
-                val middle = if (past || before) ToolShape.copy(topStart = Square, bottomStart = Square) else RoundedCornerShape(0.dp)
-                SmallTool(if (past) ChromeIcons.SkipForward else if (before) ChromeIcons.SkipBack else PanelIcons.Split, stringResource(if (past || before) R.string.a11y_move_to_playhead else R.string.a11y_split), Modifier.weight(1f).tutorialTarget("tool_split"), middle) {
-                    if (past || before) state.moveClipEdges(past, false) else state.split()
-                }
-                if (!before && !past) SmallTool(PanelIcons.TrimRight, stringResource(R.string.a11y_trim_end), Modifier.weight(1f), ToolShape.copy(topStart = Square, bottomStart = Square)) {
-                    state.trimEnd()
-                }
+        val clipStart = still?.startTime
+        val clipEnd = still?.endTime
+        val past by remember(state, clipEnd) { derivedStateOf { clipEnd != null && state.sampleMs > clipEnd } }
+        val before by remember(state, clipStart) { derivedStateOf { clipStart != null && state.timeMs < clipStart } }
+        // The three timeline operations are the primary clip controls. Give
+        // them full-width touch targets and visible labels instead of icon-only
+        // buttons squeezed between Speed and Volume.
+        Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (past) {
+                ClipAction(PanelIcons.TrimRight, stringResource(R.string.a11y_extend_end), Modifier.weight(1f), onClick = { state.moveClipEdges(true, true) })
+                ClipAction(ChromeIcons.SkipForward, stringResource(R.string.a11y_move_to_playhead), Modifier.weight(1f), onClick = { state.moveClipEdges(true, false) })
+            } else if (before) {
+                ClipAction(PanelIcons.TrimLeft, stringResource(R.string.a11y_extend_start), Modifier.weight(1f), onClick = { state.moveClipEdges(false, true) })
+                ClipAction(ChromeIcons.SkipBack, stringResource(R.string.a11y_move_to_playhead), Modifier.weight(1f), onClick = { state.moveClipEdges(false, false) })
+            } else {
+                ClipAction(PanelIcons.TrimLeft, stringResource(R.string.a11y_trim_start), Modifier.weight(1f), onClick = { state.trimStart() })
+                ClipAction(PanelIcons.Split, stringResource(R.string.a11y_split), Modifier.weight(1f), emphasized = true, onClick = { state.split() })
+                ClipAction(PanelIcons.TrimRight, stringResource(R.string.a11y_trim_end), Modifier.weight(1f), onClick = { state.trimEnd() })
             }
-            Spacer(Modifier.width(17.px))
+        }
+        Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SmallTool(PanelIcons.Speed, stringResource(R.string.a11y_speed), Modifier.weight(1f), ToolShape, enabled = still?.speedable == true) { state.panel = EditorPanel.Speed }
             val sound = still?.let { it.kind == "audio" || it.mediaFill?.video == true } == true
             val silent by remember(state) { derivedStateOf { (state.selected?.gain ?: 1f) <= 0f } }
             val muted = !sound || silent
-            SmallTool(if (muted) PanelIcons.AudioMuted else AudioIcons.Speaker, stringResource(R.string.volume_volume), Modifier.width(183.px).tutorialTarget("tool_volume"), ToolShape,
-                enabled = sound, iconSize = if (muted) 24.dp else 32.dp) { state.volumeOpen = true }
+            SmallTool(if (muted) PanelIcons.AudioMuted else AudioIcons.Speaker, stringResource(R.string.volume_volume), Modifier.weight(1f), ToolShape,
+                enabled = sound, iconSize = 22.dp) { state.volumeOpen = true }
         }
         Spacer(Modifier.height(28.px))
         val kind = still?.kind
@@ -479,6 +478,31 @@ private val ReverseTool = Tool(R.string.speed_reverse, PanelIcons.Reverse, 19.4f
 private val ScreenshotTool = Tool(R.string.layer_tool_screenshot, PanelIcons.Screenshot, 19.4f)
 private val TexturesTool = Tool(R.string.model_textures, PanelIcons.Textures, 19.4f)
 private val PoseTool = Tool(R.string.model_pose, PanelIcons.Bone, 19.4f)
+
+
+@Composable
+private fun ClipAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier,
+    emphasized: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val press = remember { MutableInteractionSource() }
+    val hovered = if (deskLayout) press.collectIsHoveredAsState().value else false
+    Column(
+        modifier.tutorialGuard().fillMaxHeight().pressScale(press, TilePress).clip(ToolShape)
+            .background(if (emphasized) Am.Accent else if (deskLayout && hovered) Am.Field else Am.Button)
+            .then(if (deskLayout) Modifier.hoverable(press).pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(press, LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        PanelIcon(icon, if (emphasized) Am.OnAccent else Am.OnDark, size = 24.dp, description = label)
+        Text(label, color = if (emphasized) Am.OnAccent else Am.OnDark, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
 
 @Composable
 private fun SmallTool(icon: ImageVector, description: String, modifier: Modifier, shape: RoundedCornerShape, enabled: Boolean = true, iconSize: Dp = 24.dp, onClick: () -> Unit = {}) {
