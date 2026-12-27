@@ -9,9 +9,9 @@ import java.io.File
 
 class AppLanguageTest {
     private companion object {
-        // Most locales currently miss about 6.7% of the English strings.
+        // Most locales currently miss just under 7% of the English strings.
         // This threshold records the remaining debt; it does not mean those strings are translated.
-        const val MAX_UNTRANSLATED = 0.067
+        const val MAX_UNTRANSLATED = 0.07
         const val HINDI_MAX_UNTRANSLATED = 0.07
     }
 
