@@ -867,14 +867,59 @@ internal object TimelineMath {
         return if (best >= 0) MoveTarget(best, best) else MoveTarget(nearestFrame(clamped, fps).coerceIn(0, limit), null)
     }
 
-    fun moveTarget(wantedMs: Float, spanMs: Float, spanFrames: Int, targets: Collection<Int>, fps: Int, zoneMs: Float): MoveTarget {
-        val snapped = listOf(0f to 0, spanMs to spanFrames).flatMap { (offsetMs, offsetFrames) ->
-            targets.map { hit ->
-                Triple(hit.toLong() - offsetFrames.toLong(), hit, abs(frameTimeMs(hit, fps) - wantedMs - offsetMs))
-            }
-        }.filter { it.first in 0L..Int.MAX_VALUE.toLong() && it.third <= zoneMs }.minByOrNull { it.third }
-        return snapped?.let { MoveTarget(it.first.toInt(), it.second) } ?: MoveTarget(nearestFrame(wantedMs, fps).coerceAtLeast(0), null)
+    /** Sorted frame index: built once at drag start, then queried in O(log n) per pointer move. */
+    private fun lowerBound(frames: IntArray, value: Int): Int {
+        var low = 0
+        var high = frames.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (frames[middle] < value) low = middle + 1 else high = middle
+        }
+        return low
     }
+
+    fun moveTarget(wantedMs: Float, spanMs: Float, spanFrames: Int, targets: IntArray, fps: Int, zoneMs: Float): MoveTarget {
+        val rate = fps.coerceAtLeast(1)
+        var bestFrame = -1
+        var bestSnap = -1
+        var bestGap = Float.POSITIVE_INFINITY
+
+        fun inspect(offsetMs: Float, offsetFrames: Int) {
+            if (targets.isEmpty()) return
+            val firstValid = lowerBound(targets, offsetFrames.coerceAtLeast(0))
+            if (firstValid >= targets.size) return
+            val wantedEdgeMs = wantedMs + offsetMs
+            var low = firstValid
+            var high = targets.size
+            while (low < high) {
+                val middle = (low + high) ushr 1
+                if (frameTimeMs(targets[middle], rate) < wantedEdgeMs) low = middle + 1 else high = middle
+            }
+            // The closest value in a sorted frame list must be one of the neighbours
+            // around the insertion point.
+            for (index in intArrayOf(low - 1, low)) {
+                if (index < firstValid || index !in targets.indices) continue
+                val hit = targets[index]
+                val start = hit.toLong() - offsetFrames.toLong()
+                if (start !in 0L..Int.MAX_VALUE.toLong()) continue
+                val gap = abs(frameTimeMs(hit, rate) - wantedEdgeMs)
+                if (gap <= zoneMs && gap < bestGap) {
+                    bestGap = gap
+                    bestFrame = start.toInt()
+                    bestSnap = hit
+                }
+            }
+        }
+
+        inspect(0f, 0)
+        inspect(spanMs, spanFrames)
+        return if (bestFrame >= 0) MoveTarget(bestFrame, bestSnap)
+        else MoveTarget(nearestFrame(wantedMs, rate).coerceAtLeast(0), null)
+    }
+
+    /** Compatibility overload for callers that do not already keep a sorted snap index. */
+    fun moveTarget(wantedMs: Float, spanMs: Float, spanFrames: Int, targets: Collection<Int>, fps: Int, zoneMs: Float): MoveTarget =
+        moveTarget(wantedMs, spanMs, spanFrames, targets.distinct().sorted().toIntArray(), fps, zoneMs)
 
     fun movedStart(scene: Scene, layer: Layer, frame: Int): Int =
         if (frame == scene.firstShownFrame(layer.startTime)) layer.startTime else scene.frameStart(frame)
@@ -1113,6 +1158,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
     var snapAt by mutableStateOf<Int?>(null)
         private set
     private var snapTargets = emptySet<Int>()
+    private var moveSnapTargetsSorted = IntArray(0)
 
     private class Slide(val from: Float, val at: Long)
 
@@ -2194,6 +2240,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
         moveSlide = 0f
         moveArmed = false
         snapTargets = TimelineMath.snapTargets(state.scene, moveGroupIds + id, state.playheadFrame)
+        moveSnapTargetsSorted = snapTargets.toIntArray().sortedArray()
         return true
     }
 
@@ -2205,7 +2252,8 @@ private class TimelineView(val state: EditorState, density: Density, private val
         val wanted = original.startTime + moveDx / pxPerMs + panBias
         val spanFrames = scene.lastShownFrame(original.endTime) + 1 - scene.firstShownFrame(original.startTime)
         val spanMs = TimelineMath.layerSpanMs(original).toFloat()
-        val found = TimelineMath.moveTarget(wanted, spanMs, spanFrames, if (deskLayout && snapDisabled) emptySet() else snapTargets, fps, SnapZone.px / pxPerMs)
+        val targets = if (deskLayout && snapDisabled) IntArray(0) else moveSnapTargetsSorted
+        val found = TimelineMath.moveTarget(wanted, spanMs, spanFrames, targets, fps, SnapZone.px / pxPerMs)
         val target = TimelineMath.groupTarget(scene, original, moveGroup, found)
         val start = TimelineMath.movedStart(scene, original, target.frame)
         showSnap(target.snap, target.snap ?: target.frame)
@@ -2221,6 +2269,7 @@ private class TimelineView(val state: EditorState, density: Density, private val
         moveGroup = emptyList()
         moveGroupIds = emptySet()
         moveBase = null
+        moveSnapTargetsSorted = IntArray(0)
         moveSlide = 0f
     }
 
