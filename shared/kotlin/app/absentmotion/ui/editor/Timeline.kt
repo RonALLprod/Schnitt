@@ -463,6 +463,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                     stringResource(R.string.trim_mode_standard), stringResource(R.string.trim_mode_ripple),
                     stringResource(R.string.trim_mode_rolling), stringResource(R.string.trim_mode_slip),
                 )
+                val beatSnapLabel = stringResource(R.string.beat_snap)
                 Box(
                     Modifier.clip(RoundedCornerShape(50)).background(Am.Field).clickable {
                         if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
@@ -479,7 +480,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                             if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             state.settings.beatSnap = false
                         }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 40.dp)
-                        .semantics { contentDescription = stringResource(R.string.beat_snap) },
+                        .semantics { contentDescription = beatSnapLabel },
                 ) {
                     Text(
                         stringResource(R.string.beat_snap),
