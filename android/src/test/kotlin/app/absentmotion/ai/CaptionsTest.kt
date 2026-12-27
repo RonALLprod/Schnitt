@@ -20,6 +20,17 @@ import kotlin.math.ceil
 import kotlin.math.sin
 
 class CaptionsTest {
+    @Test fun geminiAudioPayloadIsMono16KhzPcmWav() {
+        val wav = captionWav(floatArrayOf(0f, -1f, 1f))
+        assertEquals("RIFF", String(wav, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(wav, 8, 4, Charsets.US_ASCII))
+        assertEquals("fmt ", String(wav, 12, 4, Charsets.US_ASCII))
+        assertEquals(16_000, (wav[24].toInt() and 0xff) or ((wav[25].toInt() and 0xff) shl 8) or
+            ((wav[26].toInt() and 0xff) shl 16) or ((wav[27].toInt() and 0xff) shl 24))
+        assertEquals("data", String(wav, 36, 4, Charsets.US_ASCII))
+        assertEquals(50, wav.size)
+    }
+
     private val spoken = listOf(
         Word("Hello", 0, 500), Word("there,", 500, 1110), Word("this", 1110, 1330), Word("is", 1330, 1490),
         Word("a", 1490, 1520), Word("quick", 1520, 1790), Word("test", 1790, 2030), Word("of", 2030, 2160),
