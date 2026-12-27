@@ -1020,7 +1020,6 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
     val gap = with(LocalDensity.current) { 56.dp.toPx() }
     val tools = app.absentmotion.platform.PlatformFeatures.tools
-    var held by remember { mutableStateOf(false) }
     val current by androidx.compose.runtime.rememberUpdatedState(page)
     val go by androidx.compose.runtime.rememberUpdatedState(onPage)
     val buzz by androidx.compose.runtime.rememberUpdatedState(vibrate)
@@ -1048,32 +1047,29 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
                             go(next)
                             return true
                         }
-                        held = true
                         if (buzz) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         slide(down.position.x)
-                        try {
-                            while (true) {
+                        while (true) {
                                 val change = awaitPointerEvent(initial).changes.firstOrNull { it.id == down.id } ?: break
                                 change.consume()
                                 if (!change.pressed) break
                                 if (slide(change.position.x) && buzz) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                        } finally { held = false }
+                        }
                     }
                 }.padding(top = 12.dp),
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_projects), HomeIcons.ProjectsTab, page == 0 || (held && page == 0)) { onPage(0) }
+                BarItem(stringResource(R.string.home_tab_projects), HomeIcons.ProjectsTab, page == 0) { onPage(0) }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_templates), HomeIcons.TemplatesTab, page == 1 || (held && page == 1)) { onPage(1) }
+                BarItem(stringResource(R.string.home_tab_templates), HomeIcons.TemplatesTab, page == 1) { onPage(1) }
             }
             Spacer(Modifier.width(56.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                if (tools) BarItem(stringResource(R.string.home_tab_tools), HomeIcons.ToolsTab, page == 2 || (held && page == 2)) { onPage(2) }
+                if (tools) BarItem(stringResource(R.string.home_tab_tools), HomeIcons.ToolsTab, page == 2) { onPage(2) }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_community), HomeIcons.CommunityTab, page == 3 || (held && page == 3)) { onPage(3) }
+                BarItem(stringResource(R.string.home_tab_community), HomeIcons.CommunityTab, page == 3) { onPage(3) }
             }
         }
         val press = remember { MutableInteractionSource() }
