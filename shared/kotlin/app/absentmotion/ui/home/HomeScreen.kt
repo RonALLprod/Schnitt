@@ -213,7 +213,7 @@ fun HomeScreen(
     var projects by remember { mutableStateOf<List<ProjectInfo>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
-    var tab by rememberSaveable { mutableIntStateOf(lastTab) }
+    var tab by rememberSaveable { mutableIntStateOf(lastTab.coerceIn(0, 1)) }
     var page by rememberSaveable { mutableIntStateOf(lastPage) }
     var customizingTools by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -306,11 +306,7 @@ fun HomeScreen(
                         if (shownPage == 3) SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { onImportFile(it) }
                         else if (shownPage == 2) ToolsTab(Modifier.fillMaxSize(), store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
                         else if (shownPage == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.fillMaxSize(), query, engine)
-                        else if (tab == 2) Column(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-                            Chips(tab, { tab = it }, wide, onImportLink)
-                            TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.weight(1f), query, engine, presetsOnly = true)
-                        } else {
+                        else {
                             val assets = tab == 1
                             val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
                                 pills.receive(it, assets, onHomeImport)
@@ -569,7 +565,7 @@ private fun ProjectsPane(
     Box(modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-            Chips(tab, onTab, wide, onImportLink)
+            Chips(tab, onTab, wide)
             if (shown.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
                 ListHeader(if (tab == 0) stringResource(R.string.home_your_projects) else null, byName) { settings.sortBy = if (it) "name" else "date" }
@@ -739,7 +735,7 @@ internal fun listRows(list: List<ProjectInfo>, byName: Boolean, dates: DateTimeF
     }
 
 @Composable
-private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: (() -> Unit)?) {
+private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (crisp) 8.dp else 12.dp),
@@ -747,7 +743,6 @@ private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: 
     ) {
         Chip(stringResource(R.string.home_tab_projects), tab == 0, crisp) { onTab(0) }
         Chip(stringResource(R.string.home_tab_assets), tab == 1, crisp) { onTab(1) }
-        Chip(stringResource(R.string.presets), tab == 2, crisp) { onTab(2) }
     }
 }
 
@@ -1011,11 +1006,10 @@ internal object BarSlide {
         val at = (if (rtl) width - x else x).coerceIn(0f, width)
         return when {
             at < side / 2f -> 0
-            at < side -> 3
+            at < side -> 1
             at <= side + gap -> null
-            at < side + gap + side / 2f -> 1
-            tools -> 2
-            else -> null
+            at < side + gap + side / 2f -> if (tools) 2 else null
+            else -> 3
         }
     }
 }
@@ -1026,7 +1020,6 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
     val gap = with(LocalDensity.current) { 56.dp.toPx() }
     val tools = app.absentmotion.platform.PlatformFeatures.tools
-    var held by remember { mutableStateOf(false) }
     val current by androidx.compose.runtime.rememberUpdatedState(page)
     val go by androidx.compose.runtime.rememberUpdatedState(onPage)
     val buzz by androidx.compose.runtime.rememberUpdatedState(vibrate)
@@ -1054,32 +1047,29 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
                             go(next)
                             return true
                         }
-                        held = true
                         if (buzz) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         slide(down.position.x)
-                        try {
-                            while (true) {
+                        while (true) {
                                 val change = awaitPointerEvent(initial).changes.firstOrNull { it.id == down.id } ?: break
                                 change.consume()
                                 if (!change.pressed) break
                                 if (slide(change.position.x) && buzz) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                        } finally { held = false }
+                        }
                     }
                 }.padding(top = 12.dp),
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_projects), if (page == 0) HomeIcons.ProjectsTab else HomeIcons.ProjectsTabOff, held && page == 0) { onPage(0) }
+                BarItem(stringResource(R.string.home_tab_projects), HomeIcons.ProjectsTab, page == 0) { onPage(0) }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_community), if (page == 3) HomeIcons.CommunityTabOn else HomeIcons.CommunityTab, held && page == 3) { onPage(3) }
+                BarItem(stringResource(R.string.home_tab_templates), HomeIcons.TemplatesTab, page == 1) { onPage(1) }
             }
             Spacer(Modifier.width(56.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_templates), if (page == 1) HomeIcons.TemplatesTabOn else HomeIcons.TemplatesTab, held && page == 1) { onPage(1) }
+                if (tools) BarItem(stringResource(R.string.home_tab_tools), HomeIcons.ToolsTab, page == 2) { onPage(2) }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                if (tools) BarItem(stringResource(R.string.home_tab_tools), if (page == 2) HomeIcons.ToolsTabOn else HomeIcons.ToolsTab, held && page == 2) { onPage(2) }
+                BarItem(stringResource(R.string.home_tab_community), HomeIcons.CommunityTab, page == 3) { onPage(3) }
             }
         }
         val press = remember { MutableInteractionSource() }
@@ -1096,25 +1086,47 @@ private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modif
 }
 
 @Composable
-private fun BarItem(label: String, icon: ImageVector, lit: Boolean, onClick: () -> Unit) {
+private fun BarItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val glow by androidx.compose.animation.core.animateFloatAsState(if (pressed || lit) 1f else 0f, androidx.compose.animation.core.tween(140), label = "bar")
-    val ink = Am.Navy
+    val active by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed || selected) 1f else 0f,
+        androidx.compose.animation.core.spring(stiffness = 520f, dampingRatio = 0.78f),
+        label = "home-nav-item",
+    )
+    val shape = RoundedCornerShape(15.dp)
     Column(
-        Modifier.widthIn(min = 78.dp).heightIn(min = 48.dp).drawBehind {
-            if (glow > 0f) {
-                val w = 64.dp.toPx()
-                val h = 32.dp.toPx()
-                drawRoundRect(ink, Offset((size.width - w) / 2f, 12.dp.toPx() - h / 2f), Size(w, h), CornerRadius(h / 2f), alpha = 0.1f * glow)
-            }
-        }.clickable(interactionSource = source, indication = null, onClick = onClick),
+        Modifier.fillMaxWidth().height(58.dp).clip(shape)
+            .background(animatedColor(Am.Navy.copy(alpha = 0.075f * active)))
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, Modifier.size(24.dp).graphicsLayer { val s = 1f - 0.1f * glow; scaleX = s; scaleY = s }, tint = Am.Navy)
-        Spacer(Modifier.height(8.dp))
-        Text(label, Modifier.padding(horizontal = 2.dp), color = Am.Navy, fontWeight = FontWeight.Medium, maxLines = 1, style = androidx.compose.ui.text.TextStyle(lineHeight = 16.sp, fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily),
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(9.sp, 12.sp))
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon, null,
+                Modifier.size(23.dp).graphicsLayer {
+                    val scale = 1f + 0.07f * active
+                    scaleX = scale
+                    scaleY = scale
+                },
+                tint = if (selected) Am.Accent else Am.Navy,
+            )
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            Modifier.padding(horizontal = 1.dp),
+            color = if (selected) Am.Accent else Am.HomeDim,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(
+                lineHeight = 14.sp,
+                fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily,
+            ),
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(8.sp, 11.sp),
+        )
     }
 }
 

@@ -267,7 +267,7 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
     }
     val cardFor: @Composable (String, Modifier) -> Unit = { id, m ->
         val tool = toolInfo(id)
-        ToolCard(tool.icon, stringResource(tool.title), stringResource(tool.about), engine = engine.takeIf { id == "downloader" }, modifier = m) {
+        ToolCard(tool.icon, stringResource(tool.title), stringResource(tool.about), engine = engine.takeIf { id == "downloader" }, compact = !PlatformFeatures.desktop && !LocalWide.current && !app.absentmotion.ui.editor.LocalTablet.current, modifier = m) {
             when (id) {
                 "downloader" -> when {
                     engine is Engine.Getting -> Unit
@@ -287,10 +287,11 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
         } else {
             Spacer(Modifier.height(24.dp))
         }
-        if (PlatformFeatures.desktop || LocalWide.current || app.absentmotion.ui.editor.LocalTablet.current) ToolGrid(order, cardFor)
-        else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            order.forEach { id -> key(id) { cardFor(id, Modifier) } }
-        }
+        ToolGrid(
+            order,
+            cardFor,
+            compact = !PlatformFeatures.desktop && !LocalWide.current && !app.absentmotion.ui.editor.LocalTablet.current,
+        )
         if (more.isNotEmpty()) {
             Spacer(Modifier.height(if (order.isEmpty()) 0.dp else 12.dp))
             AddMoreTools { adding = true }
@@ -380,11 +381,16 @@ private fun AddToolsSheet(settings: AppSettings, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ToolGrid(order: List<String>, card: @Composable (String, Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = app.absentmotion.extensions.ExtensionRuntime.layoutColumns(((maxWidth + 16.dp) / 336.dp).toInt().coerceIn(1, 3))
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun ToolGrid(
+    order: List<String>,
+    card: @Composable (String, Modifier) -> Unit,
+    compact: Boolean = false,
+) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val cellWidth = if (compact) 154.dp else 336.dp
+    val columns = app.absentmotion.extensions.ExtensionRuntime.layoutColumns(((maxWidth + 12.dp) / (cellWidth + 12.dp)).toInt().coerceIn(1, 3))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         order.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { id -> key(id) { card(id, Modifier.weight(1f).fillMaxHeight()) } }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -399,43 +405,85 @@ private fun ToolCard(
     about: String,
     engine: Engine? = null,
     closed: Boolean = false,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val missing = engine == Engine.Missing || engine is Engine.Getting || engine is Engine.Failed
     val dim = missing || closed
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 104.dp).clip(RoundedCornerShape(12.dp)).background(Am.Card)
-            .then(if (closed) Modifier else Modifier.deskPress(12.dp).clickable(onClick = onClick))
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(56.dp).alpha(if (dim) 0.45f else 1f).background(Am.Navy, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(28.dp), tint = Am.OnNavy)
+    val shape = RoundedCornerShape(16.dp)
+    val base = modifier.fillMaxWidth().clip(shape).background(Am.Card)
+        .then(if (closed) Modifier else Modifier.deskPress(12.dp).clickable(onClick = onClick))
+    if (compact) {
+        Column(
+            base.heightIn(min = 150.dp).padding(12.dp),
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).alpha(if (dim) 0.45f else 1f).background(Am.Navy, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(22.dp), tint = Am.OnNavy)
+                }
+                Spacer(Modifier.weight(1f))
+                if (!closed) Icon(HomeIcons.ChevronRight, null, Modifier.size(18.dp).alpha(if (missing) 0.45f else 1f), tint = Am.HomeMid)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                title,
+                Modifier.alpha(if (dim) 0.45f else 1f),
+                color = Am.Navy,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (missing) {
+                    if (engine is Engine.Getting) stringResource(R.string.tools_download_progress, engine.percent)
+                    else stringResource(R.string.tools_download_addon, (downloader.downloadBytes / (1024f * 1024f)).roundToInt())
+                } else about,
+                color = if (missing) Am.Accent else Am.HomeDim,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (missing) FontWeight.Bold else FontWeight.Normal,
+            )
         }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.alpha(if (dim) 0.45f else 1f), color = Am.Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                if (closed) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(Am.HomeLine).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Text(stringResource(R.string.shape_param_closed), color = Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    } else {
+        Row(
+            base.heightIn(min = 104.dp).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(56.dp).alpha(if (dim) 0.45f else 1f).background(Am.Navy, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(28.dp), tint = Am.OnNavy)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.alpha(if (dim) 0.45f else 1f), color = Am.Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    if (closed) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(Am.HomeLine).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text(stringResource(R.string.shape_param_closed), color = Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.fillMaxWidth()) {
+                    Text(about, if (missing) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier.alpha(if (closed) 0.45f else 1f), color = Am.HomeDim, fontSize = 15.sp, lineHeight = 20.sp)
+                    if (missing) Text(
+                        if (engine is Engine.Getting) stringResource(R.string.tools_download_progress, engine.percent)
+                        else stringResource(R.string.tools_download_addon, (downloader.downloadBytes / (1024f * 1024f)).roundToInt()),
+                        Modifier.matchParentSize(), color = Am.Accent, fontSize = 15.sp, lineHeight = 20.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth()) {
-                Text(about, if (missing) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier.alpha(if (closed) 0.45f else 1f), color = Am.HomeDim, fontSize = 15.sp, lineHeight = 20.sp)
-                if (missing) Text(
-                    if (engine is Engine.Getting) stringResource(R.string.tools_download_progress, engine.percent)
-                    else stringResource(R.string.tools_download_addon, (downloader.downloadBytes / (1024f * 1024f)).roundToInt()),
-                    Modifier.matchParentSize(), color = Am.Accent, fontSize = 15.sp, lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            if (!closed) Icon(HomeIcons.ChevronRight, null, Modifier.size(24.dp).alpha(if (missing) 0.45f else 1f), tint = Am.HomeMid)
         }
-        if (!closed) Icon(HomeIcons.ChevronRight, null, Modifier.size(24.dp).alpha(if (missing) 0.45f else 1f), tint = Am.HomeMid)
     }
 }
 
