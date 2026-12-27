@@ -58,13 +58,13 @@ fun planShotEdit(beatsMs: List<Int>, clips: List<MontageClip>, minPieceMs: Int =
     var next = 0
     for (i in 0 until cuts.size - 1) {
         val length = cuts[i + 1] - cuts[i]
-        fun aligned(): Pair<Int, Span>? {
-            for (step in clips.indices) {
-                val index = (next + step) % clips.size
-                val span = spans[index].firstOrNull { it.start >= used[index] && it.length >= length }
-                if (span != null) return index to span
-            }
-            return null
+        // The take whose length best matches the gap between hits wins: short gaps get short takes and
+        // long gaps long ones. Repeating the previous clip is avoided; ties keep the given order.
+        fun aligned(): Pair<Int, Span>? = clips.indices.mapNotNull { step ->
+            val index = (next + step) % clips.size
+            spans[index].firstOrNull { it.start >= used[index] && it.length >= length }?.let { index to it }
+        }.minByOrNull { (index, span) ->
+            (span.length - length).toFloat() / maxOf(1, length) + if (out.lastOrNull()?.clipId == clips[index].id) 2f else 0f
         }
         fun loose(): Int? = clips.indices.map { (next + it) % clips.size }.firstOrNull { clips[it].durationMs - used[it] >= length }
         var found = aligned()
@@ -98,4 +98,18 @@ fun List<Span>.closeUp(originMs: Int): List<Span> {
 fun packStarts(lengths: List<Int>, originMs: Int): List<Int> {
     var at = originMs
     return lengths.map { at.also { _ -> at += it } }
+}
+
+/**
+ * Frame numbers where the picture jumps, from how much each frame differs from the one before.
+ * [pixels] is the mean change per pixel (0..255) on a small grid; [tones] is how much the overall
+ * brightness spread changed (0..1). A change of shot moves the tones. A jump cut inside one shot
+ * barely does, but it is a lone spike far above the movement around it.
+ */
+fun cutFrames(pixels: FloatArray, tones: FloatArray): List<Int> = pixels.indices.filter { i ->
+    if (i == 0) return@filter false
+    if (tones[i] > 0.35f) return@filter true
+    val around = (maxOf(1, i - 8)..minOf(pixels.size - 1, i + 8)).filter { it != i }.map { pixels[it] }.sorted()
+    val usual = if (around.isEmpty()) 0f else around[around.size / 2]
+    pixels[i] > 9f && pixels[i] > usual * 2.8f + 4f
 }

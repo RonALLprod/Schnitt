@@ -103,19 +103,20 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     }
 
     // Which hits count: 1 = 808, 2 = snare, 4 = the steady pulse of the song.
-    var kinds by remember { mutableIntStateOf(3) }
-    var custom by remember { mutableStateOf(false) }
-    var sensitivity by remember { mutableFloatStateOf(firstLink?.sensitivity ?: 0.5f) }
+    var analyse by remember(reference.id) { mutableStateOf(false) }
+    val sensitivity = AutoSensitivity
     var picked by remember(reference.id) { mutableStateOf<List<BeatHit>?>(null) }
-    LaunchedEffect(analysis, kinds, sensitivity) {
-        val ready = analysis ?: run { picked = null; return@LaunchedEffect }
-        delay(120)
+    LaunchedEffect(analysis, analyse) {
+        val ready = analysis
+        if (ready == null || !analyse) {
+            picked = null
+            return@LaunchedEffect
+        }
         picked = withContext(Dispatchers.Default) {
-            buildList {
-                if (kinds and 1 != 0) addAll(ready.drums(false, sensitivity))
-                if (kinds and 2 != 0) addAll(ready.drums(true, sensitivity))
-                if (kinds and 4 != 0) addAll(ready.pick(BeatBand.All, BeatMode.Beats, sensitivity))
-            }.sortedBy { it.atMs }
+            val drums = smartHits(ready.drums(false, sensitivity) + ready.drums(true, sensitivity))
+            // A song with hardly any 808 or snare still gets its steady pulse.
+            if (drums.size >= ready.durationMs / 4000) drums
+            else smartHits(drums + ready.pick(BeatBand.All, BeatMode.Beats, 0.5f))
         }
     }
     val hits = picked.orEmpty()
@@ -151,7 +152,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
     )
     val status = when {
         error != null -> ""
-        picked == null -> stringResource(R.string.beat_reading)
+        picked == null -> if (analysis != null && !analyse) "" else stringResource(R.string.beat_reading)
         hits.isEmpty() -> stringResource(R.string.beat_none)
         else -> stringResource(R.string.beat_found, hits.size)
     }
@@ -184,7 +185,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                         if (marks.isNotEmpty()) state.edit { it.withBookmarks(marks, beat = true) }
                     }
                 }
-                if (cut && made == 0) notice = "Marcas y animación listas, pero no salieron cortes: sube la sensibilidad o usa clips más largos"
+                if (cut && made == 0) notice = "Marcas y animación listas, pero no salieron cortes: usa clips más largos o activa «Repetir clips»"
                 else onClose()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -234,26 +235,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
             ) { BeatWaveformPreview(current, hits, error, height = 58.dp, playheadMs = playheadMs) }
         }
         Spacer(Modifier.height(8.dp))
-        // One tap sets which hits count, how many and how hard they move; everything stays adjustable.
         BeatPills {
-            for (profile in RhythmProfiles) BeatTagPill(profile.name, selected = kinds == profile.kinds && sensitivity == profile.sensitivity && strength == profile.strength) {
-                kinds = profile.kinds
-                sensitivity = profile.sensitivity
-                strength = profile.strength
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        // The detailed controls stay out of the way until asked for.
-        BeatPills { BeatTagPill(tr("Customize", "Personalizar"), selected = custom) { custom = !custom } }
-        if (custom) {
-            Spacer(Modifier.height(6.dp))
-            BeatPills {
-                listOf(tr("Kick", "Bombo"), tr("Snare", "Caja"), tr("Pulse", "Pulso")).forEachIndexed { i, name ->
-                    BeatTagPill(name, selected = kinds and (1 shl i) != 0) { kinds = kinds xor (1 shl i) }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            BeatSliderRow(label = stringResource(R.string.beat_sensitivity), valueText = "${(sensitivity * 100).roundToInt()}%", value = sensitivity, onChange = { sensitivity = it })
+            BeatTagPill(tr("Analyse the whole audio (808 and snare)", "Analizar todo el audio (808 y caja)"), selected = analyse) { analyse = true }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -339,13 +322,24 @@ private fun BeatToggle(label: String, on: Boolean, onToggle: () -> Unit) {
 
 private const val EveryClip = -1L
 
-private class RhythmProfile(val name: String, val kinds: Int, val sensitivity: Float, val strength: Float)
+private const val AutoSensitivity = 0.65f
 
-private val RhythmProfiles = listOf(
-    RhythmProfile("Suave", 1, 0.3f, 0.35f),
-    RhythmProfile("Equilibrado", 3, 0.5f, 0.6f),
-    RhythmProfile("Intenso", 7, 0.75f, 1.1f),
-)
+/**
+ * Keeps the hits that stand out where they happen: each is compared with the loudest one within four
+ * seconds, so a quiet verse keeps its drums while bleed under a loud chorus is dropped.
+ */
+internal fun smartHits(hits: List<BeatHit>): List<BeatHit> {
+    val sorted = hits.sortedBy { it.atMs }
+    val strong = sorted.filter { hit ->
+        hit.strength >= 0.35f * sorted.filter { kotlin.math.abs(it.atMs - hit.atMs) <= 4000 }.maxOf { it.strength }
+    }
+    val out = ArrayList<BeatHit>()
+    for (hit in strong) {
+        val last = out.lastOrNull()
+        if (last == null || hit.atMs - last.atMs >= 90) out.add(hit) else if (hit.strength > last.strength) out[out.lastIndex] = hit
+    }
+    return out
+}
 
 @Composable
 internal fun BeatTagPill(label: String, selected: Boolean, onClick: () -> Unit) {

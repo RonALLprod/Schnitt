@@ -118,7 +118,10 @@ internal fun detectShots(context: Context, layer: Layer): List<Int> {
         val info = MediaCodec.BufferInfo()
         var fed = false
         var last: IntArray? = null
-        var nextUs = fromUs
+        var lastGrid: IntArray? = null
+        val pixels = ArrayList<Float>()
+        val tones = ArrayList<Float>()
+        val times = ArrayList<Int>()
         var idle = 0
         while (idle < 500) {
             if (!fed) {
@@ -141,27 +144,32 @@ internal fun detectShots(context: Context, layer: Layer): List<Int> {
             }
             idle = 0
             val time = info.presentationTimeUs
-            if (time >= nextUs && time <= toUs && info.size > 0) {
+            // Every frame is compared: a jump cut can sit between any two of them.
+            if (time >= fromUs && time <= toUs && info.size > 0) {
                 decoder.getOutputImage(index)?.use { image ->
                     val plane = image.planes[0]
                     val histogram = IntArray(16)
-                    for (y in 0 until 24) for (x in 0 until 24) {
-                        val at = (y * image.height / 24) * plane.rowStride + (x * image.width / 24) * plane.pixelStride
+                    val grid = IntArray(32 * 32)
+                    for (y in 0 until 32) for (x in 0 until 32) {
+                        val at = (y * image.height / 32) * plane.rowStride + (x * image.width / 32) * plane.pixelStride
                         // 10-bit video keeps the high byte second.
                         val luma = plane.buffer.get(at + if (plane.pixelStride == 2) 1 else 0).toInt() and 255
+                        grid[y * 32 + x] = luma
                         histogram[luma / 16]++
                     }
                     val before = last
-                    if (before != null && histogram.indices.sumOf { abs(histogram[it] - before[it]) } > 24 * 24 * 7 / 10) {
-                        out.add(timing.localMs(time / 1000.0).roundToInt().coerceIn(0, length))
-                    }
+                    val beforeGrid = lastGrid
+                    pixels.add(if (beforeGrid == null) 0f else grid.indices.sumOf { abs(grid[it] - beforeGrid[it]) } / 1024f)
+                    tones.add(if (before == null) 0f else histogram.indices.sumOf { abs(histogram[it] - before[it]) } / 2048f)
+                    times.add(timing.localMs(time / 1000.0).roundToInt().coerceIn(0, length))
                     last = histogram
+                    lastGrid = grid
                 }
-                nextUs = time + 100_000
             }
             decoder.releaseOutputBuffer(index, false)
             if (time >= toUs || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
         }
+        for (i in cutFrames(pixels.toFloatArray(), tones.toFloatArray())) out.add(times[i])
     } catch (e: Exception) {
         android.util.Log.i("AMShots", "shot detection stopped: ${e.message}")
     } finally {
