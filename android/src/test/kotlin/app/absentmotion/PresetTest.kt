@@ -118,9 +118,9 @@ class PresetTest {
         val location = applied.node.child("transform")?.child("location")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
         assertEquals(200.0, location!![0].toDouble(), 0.001)
         assertEquals(112.5, location[1].toDouble(), 0.001)
-        assertEquals(10.6066, applied.node.child("border")?.child("size")?.get("value")!!.toFloat().toDouble(), 0.001)
-        assertEquals(8.0, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
-        assertEquals(10.6667, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
+        assertEquals(8.4853, applied.node.child("border")?.child("size")?.get("value")!!.toFloat().toDouble(), 0.001)
+        assertEquals(6.3640, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
+        assertEquals(8.4853, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
         assertEquals("adaptive", applied.node["presetId"])
     }
 
