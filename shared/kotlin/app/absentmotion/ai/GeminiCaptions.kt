@@ -30,16 +30,16 @@ internal object GeminiConfig {
     fun setModel(context: Context, value: String) { prefs(context).edit().putString("model", value.trim()).apply() }
     fun prompt(context: Context): String = prefs(context).getString("prompt", DEFAULT_TRANSCRIBE_PROMPT).orEmpty().ifBlank { DEFAULT_TRANSCRIBE_PROMPT }
     fun setPrompt(context: Context, value: String) { prefs(context).edit().putString("prompt", value).apply() }
+    fun alignTemplate(context: Context): String = prefs(context).getString("align_prompt", DEFAULT_ALIGN_PROMPT).orEmpty().ifBlank { DEFAULT_ALIGN_PROMPT }
     fun alignPrompt(context: Context, lyrics: String): String {
-        val count = lyrics.trim().split(Regex("\\\\s+")).size
-        return prefs(context).getString("align_prompt", DEFAULT_ALIGN_PROMPT).orEmpty().ifBlank { DEFAULT_ALIGN_PROMPT }
-            .replace("{{word_count}}", count.toString()).replace("{{lyrics}}", lyrics)
+        val count = lyrics.trim().split(Regex("\\s+")).size
+        return alignTemplate(context).replace("{{word_count}}", count.toString()).replace("{{lyrics}}", lyrics)
     }
     fun setAlignPrompt(context: Context, value: String) { prefs(context).edit().putString("align_prompt", value).apply() }
 
     private const val DEFAULT_MODEL = "gemini-3.8-flash"
     private const val DEFAULT_TRANSCRIBE_PROMPT = "Transcribe el audio completo palabra por palabra, en su idioma original, sin traducir ni inventar. Puede ser música con rap, melodías y ad-libs. Devuelve cada palabra con text, start y end en segundos con tres decimales desde el inicio del archivo."
-    private const val DEFAULT_ALIGN_PROMPT = "Haz alineación forzada de esta letra con el audio. No transcribas ni cambies el texto. Divide la letra solo por espacios: hay {{word_count}} palabras. Devuelve un objeto por palabra con i (desde 0), start y end en segundos con tres decimales, según lo que se oye y sin repartir por igual. Si una palabra no se oye, usa start -1 y end -1.\\n\\nLETRA:\\n{{lyrics}}"
+    private const val DEFAULT_ALIGN_PROMPT = "Haz alineación forzada de esta letra con el audio. No transcribas ni cambies el texto. Divide la letra solo por espacios: hay {{word_count}} palabras. Devuelve un objeto por palabra con i (desde 0), start y end en segundos con tres decimales, según lo que se oye y sin repartir por igual. Si una palabra no se oye, usa start -1 y end -1.\n\nLETRA:\n{{lyrics}}"
 }
 
 private const val GEMINI_HOST = "https://generativelanguage.googleapis.com"
