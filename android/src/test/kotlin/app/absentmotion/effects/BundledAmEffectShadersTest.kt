@@ -17,6 +17,12 @@ import kotlin.io.path.createTempDirectory
 class BundledAmEffectShadersTest {
     private val pack = File("../shared/assets/am-effects")
 
+    @Test fun nativeRuntimeRecognisesTheFullAlightEffectNamespace() {
+        val source = File("../shared/cpp/effects.cpp").readText()
+        assertTrue(source.contains("id.rfind(\\\"com.alightcreative.\\\", 0) == 0"))
+        assertFalse(source.contains("id.compare(0, 20, \\\"com.alightcreative.\\\")"))
+    }
+
     @Test fun bccFilmGlowOuterPassUsesTheCompletedInnerBlur() {
         val file = File(pack, "bcc film glow.xml")
         val definition = AmEffectImporter.parse(file.readText())!!
