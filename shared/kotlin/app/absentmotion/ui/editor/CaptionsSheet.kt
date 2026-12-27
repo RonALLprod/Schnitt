@@ -400,7 +400,7 @@ private fun SetupScreen(
             Line("Motor de subtítulos") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (useGemini) "Gemini" else "En el dispositivo", color = Am.OnDark, fontSize = 13.sp)
-                    ThinSwitch(useGemini, onUseGemini)
+                    ThinSwitch(useGemini, onChange = onUseGemini)
                 }
             }
             if (useGemini && !geminiReady) Text("Selecciona Gemini y configura la clave en Ajustes > Agente IA.", Modifier.fillMaxWidth().padding(bottom = 8.dp), color = Warning, fontSize = 12.sp)
