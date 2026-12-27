@@ -134,7 +134,7 @@ class PresetTest {
         val source = shape(
             0, 1000,
             XmlNode("property", mapOf("name" to "size", "type" to "vec2", "value" to "100,200")),
-            XmlNode("transform", children = listOf(XmlNode("scale", children = listOf(
+            XmlNode("transform", children = listOf(XmlNode("scale", mapOf("value" to "2,3"), listOf(
                 XmlNode("kf", mapOf("t" to "0.5", "v" to "2,3")),
             )))),
         )
