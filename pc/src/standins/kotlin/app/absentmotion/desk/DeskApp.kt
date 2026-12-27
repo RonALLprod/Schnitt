@@ -614,7 +614,7 @@ private fun DeskContent(app: DeskAppState, scale: Float) {
             if (open != null) DeskTopBar(open, { scope.launch { app.closeEditor() } }, menu)
             else {
                 menu()
-                Text("Schnitt", Modifier.padding(start = 8.dp), color = if (barColor.luminance() > .5f) Am.Navy else Am.OnDark, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text("4LL Motion", Modifier.padding(start = 8.dp), color = if (barColor.luminance() > .5f) Am.Navy else Am.OnDark, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
