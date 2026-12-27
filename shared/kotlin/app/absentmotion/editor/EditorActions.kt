@@ -164,7 +164,7 @@ fun EditorState.switchLayer(id: Long) {
     if (selectedId == id) return
     val next = scene.layer(id)
     selectedId = id
-    val wasAudio = before?.let { it.kind == "audio" || it.mediaFill?.video == true && it.kind == "audio" } == true
+    val wasAudio = before?.kind == "audio"
     val isAudio = next?.kind == "audio"
     val compatible = next != null && before != null && (wasAudio == isAudio)
     val keepInspector = compatible && panel in SWITCH_SAFE_PANELS
