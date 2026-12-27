@@ -122,6 +122,11 @@ class PresetTest {
         assertEquals(6.3640, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[0].toFloat().toDouble(), 0.001)
         assertEquals(8.4853, applied.node.child("shadow")?.child("offset")?.get("value")!!.split(',')[1].toFloat().toDouble(), 0.001)
         assertEquals("adaptive", applied.node["presetId"])
+
+        val textPreset = source.copy(node = source.node.copy(name = "text").with("size", "48"))
+        val textTarget = target.copy(node = target.node.copy(name = "text"))
+        val textApplied = applyPreset(textTarget, textPreset, "text-adaptive", 1080, 1920, 2160, 1080)
+        assertEquals(50.9117, textApplied.node["size"]!!.toFloat().toDouble(), 0.001)
     }
 
     @Test fun fileIsAScenePresetAndTitlesAreUnique() {
