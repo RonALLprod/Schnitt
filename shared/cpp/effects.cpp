@@ -1949,6 +1949,9 @@ std::string EffectRuntime::load(const std::string& xml) {
     }
     const std::string id = root->attr("id");
     const bool added = id.compare(0, 5, "user.") == 0;
+    // Alight Motion imports keep their original com.alightcreative.* ids.
+    // They can carry translated multi-pass shader graphs just like user effects.
+    const bool staged = added || id.compare(0, 20, "com.alightcreative.") == 0;
     const char* remove = root->attr("remove");
     if (added && remove && std::string(remove) == "true") {
         fDefinitions.erase(id);
@@ -2002,7 +2005,7 @@ std::string EffectRuntime::load(const std::string& xml) {
             if (!image) return "shader error: bad image " + std::string(name);
             d.images[name] = std::move(image);
         }
-        if (added) {
+        if (staged) {
             for (const auto& c : root->children) {
                 if (c->name != "pass") continue;
                 Pass p;
@@ -2029,7 +2032,7 @@ std::string EffectRuntime::load(const std::string& xml) {
         const std::string error = compile(sksl, &shader);
         if (!shader) return error;
         if (!shader->findChild("image")) return "shader error: no 'uniform shader image'";
-        if ((added || !d.images.empty()) && !reads(*shader)) return "shader error: unknown shader input";
+        if ((staged || !d.images.empty()) && !reads(*shader)) return "shader error: unknown shader input";
         d.brightPass = shader->findChild("bright") != nullptr;
         d.plainBlur = shader->findChild("blurred") != nullptr;
         d.wide = shader->findChild("wide") != nullptr && shader->findChild("wider") != nullptr;
