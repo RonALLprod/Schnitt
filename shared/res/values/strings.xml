@@ -3529,6 +3529,10 @@
     <string name="effects_paste_effect">Paste Effect</string>
 
     <string name="effects_paste_effects">Paste Effects</string>
+    <plurals name="effects_paste_to_selected_layers">
+        <item quantity="one">Paste effects to %1$d selected layer</item>
+        <item quantity="other">Paste effects to %1$d selected layers</item>
+    </plurals>
 
     <string name="effects_paste_all">Paste All Effects</string>
 
