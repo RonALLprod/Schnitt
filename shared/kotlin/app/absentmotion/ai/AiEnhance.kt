@@ -336,8 +336,23 @@ internal object AiEnhance {
             val gm = withContext(Dispatchers.IO) { GmUpscale.open(context, options.mode) }
                 ?: error(AppText.get(R.string.ai_model_failed))
             return gm.use {
-                val work = FrameWork { pts, argb, width, height, emit -> emit(pts, gm.upscale(argb, width, height)) }
-                rewriteVideo(context, VideoJob(layer, media, options.mode.scale), progress, work)
+                val outputScale = aiVideoOutputScale(media.width, media.height, options.mode.scale, media.fps ?: 30f)
+                check(outputScale > 0) {
+                    AppText.get(R.string.ai_video_too_large_to_save, media.width.toString(), media.height.toString())
+                }
+                // The GM model itself is fixed at 4x. For a device that cannot
+                // encode that full size (or where it would exceed the frame
+                // memory budget), feed a proportionally smaller working frame
+                // to the model and resize its result to the best supported
+                // output size. This avoids allocating an unencodable 5760² ARGB
+                // frame just to fail later in MediaCodec.
+                val work = FrameWork { pts, argb, width, height, emit ->
+                    val outWidth = (width * outputScale).coerceAtLeast(2) and -2
+                    val outHeight = (height * outputScale).coerceAtLeast(2) and -2
+                    val working = max(2, (outWidth / 4) and -2) to max(2, (outHeight / 4) and -2)
+                    emit(pts, gm.frame(argb, width, height, working, outWidth to outHeight))
+                }
+                rewriteVideo(context, VideoJob(layer, media, outputScale), progress, work)
             }
         }
         AiDevice.probeGpu(context, options.model)
