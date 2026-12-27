@@ -40,7 +40,7 @@ class FilmGlowEffectTest {
         assertTrue("The final composite shader is missing", !definition.sksl.isNullOrBlank())
         assertTrue("All intermediate stages must have translated shaders", definition.passes.all { !it.sksl.isNullOrBlank() })
 
-        val work = createTempDir(prefix = "4ll-film-glow-")
+        val work = java.nio.file.Files.createTempDirectory("4ll-film-glow-").toFile()
         val picture = File(work, "film-glow-fixture.png")
         val source = BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB)
         val graphics = source.createGraphics()
