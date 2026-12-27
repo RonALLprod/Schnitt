@@ -62,11 +62,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.absentmotion.R
 import androidx.compose.ui.text.font.FontFamily
-import app.absentmotion.ai.CaptionModel
 import app.absentmotion.ai.CaptionPosition
 import app.absentmotion.ai.CaptionStyle
 import app.absentmotion.ai.addCaptions
-import app.absentmotion.ai.recogniseCaptions
 import app.absentmotion.ai.srtChunks
 import app.absentmotion.ai.srtText
 import app.absentmotion.platform.readAtMost
@@ -101,7 +99,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
-import java.io.IOException
 import kotlin.math.roundToInt
 
 internal val SheetShape get() = if (deskLayout) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
@@ -119,7 +116,7 @@ private fun CaptionPosition.labelRes() = when (this) {
     CaptionPosition.Bottom -> R.string.caption_position_bottom
 }
 
-private enum class Phase { Choose, Confirm, Download, Work, Transcript }
+private enum class Phase { Choose, Work, Transcript }
 
 internal fun captionRemainingSeconds(elapsedMs: Long, progress: Float): Long? {
     if (elapsedMs < 2_000L || !progress.isFinite()) return null
@@ -161,12 +158,8 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     val sources = remember { snapshot.layers.filter { it.soundUri != null }.reversed() }
     val locked = clipId != null
     var chosen by remember { mutableStateOf(listOfNotNull(clipId)) }
-    var style by remember {
-        val have = listOf(false, true).filter { CaptionModel.installed(context, it) }
-        mutableStateOf(lastStyle.let { if (have.size == 1) it.copy(highPrecision = have[0]) else it })
-    }
+    var style by remember { mutableStateOf(lastStyle) }
     var phase by remember { mutableStateOf(Phase.Choose) }
-    val installed = remember(phase) { listOf(false, true).map { CaptionModel.installed(context, it) } }
     DisposableEffect(state) { onDispose { if (state.sourcePick != null) state.sourcePick = null } }
     fun pick() {
         state.playing = false
@@ -183,7 +176,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     var status by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    app.absentmotion.ui.theme.ThemeFade.Hold(phase == Phase.Work || phase == Phase.Download)
+    app.absentmotion.ui.theme.ThemeFade.Hold(phase == Phase.Work)
     var browsing by remember { mutableStateOf(false) }
     var appearanceOpen by remember { mutableStateOf(false) }
     var phaseStart by remember { mutableLongStateOf(0L) }
@@ -198,12 +191,11 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             catch (e: Exception) { message = app.absentmotion.i18n.failureText(context.getString(R.string.caption_unable), e) }
             catch (_: OutOfMemoryError) { message = context.getString(R.string.caption_out_of_memory) }
             catch (_: LinkageError) { message = context.getString(R.string.caption_unavailable_build) }
-            finally { job = null; if (phase == Phase.Work || phase == Phase.Download) phase = Phase.Choose }
+            finally { job = null; if (phase == Phase.Work) phase = Phase.Choose }
         }
     }
     var transcriptChunks by remember { mutableStateOf<List<app.absentmotion.ai.Chunk>>(emptyList()) }
     var excludedSegments by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var useGemini by remember { mutableStateOf(app.absentmotion.ai.GeminiKey.get(context).isNotEmpty()) }
     var lyrics by remember { mutableStateOf("") }
     var transcriptWords by remember { mutableStateOf<List<app.absentmotion.ai.Word>>(emptyList()) }
     suspend fun geminiCaptions() {
@@ -223,22 +215,6 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     fun applyEdit(edit: app.absentmotion.ai.CaptionTranscriptEdit) {
         transcriptChunks = edit.chunks
         excludedSegments = edit.excluded
-    }
-    suspend fun captions() {
-        phase = Phase.Work
-        progress = 0f
-        phaseStart = System.nanoTime()
-        status = context.getString(R.string.caption_reading_audio)
-        val chunks = recogniseCaptions(context, snapshot, chosen, style) { fraction, text ->
-            scope.launch { if (phase == Phase.Work && job?.isActive == true) { progress = fraction; status = text } }
-        }
-        coroutineContext.ensureActive()
-        // Review the transcript before insertion. Excluded segments affect
-        // captions only; the selected audio and the rest of the timeline stay intact.
-        transcriptWords = emptyList()
-        transcriptChunks = chunks
-        excludedSegments = emptySet()
-        phase = Phase.Transcript
     }
     fun confirmTranscript() {
         val included = app.absentmotion.ai.captionChunksExcluding(transcriptChunks, excludedSegments)
@@ -290,12 +266,11 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
-        if (useGemini) {
-            if (app.absentmotion.ai.GeminiKey.get(context).isEmpty()) message = context.getString(R.string.caption_gemini_need_key)
-            else start { geminiCaptions() }
+        if (app.absentmotion.ai.GeminiKey.get(context).isEmpty()) {
+            message = context.getString(R.string.caption_gemini_need_key)
             return
         }
-        if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
+        start { geminiCaptions() }
     }
     val srt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) start {
@@ -306,14 +281,6 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             onClose()
         }
     }
-    fun download() = start {
-        phase = Phase.Download
-        progress = 0f
-        phaseStart = System.nanoTime()
-        try { CaptionModel.download(context, style.highPrecision) { fraction -> scope.launch { if (phase == Phase.Download && job?.isActive == true) progress = fraction } } }
-        catch (_: IOException) { error(context.getString(R.string.caption_download_failed)) }
-        captions()
-    }
     fun dismiss() {
         val running = job
         when {
@@ -323,7 +290,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         }
     }
 
-    val working = phase == Phase.Download || phase == Phase.Work
+    val working = phase == Phase.Work
     val scrimTap by rememberUpdatedState { if (!working && !browsing) dismiss() }
     if (state.sourcePick == null) Dialog(::dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
         val wide = app.absentmotion.ui.adaptive.adaptiveWindowIsWide()
@@ -340,12 +307,6 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             ) {
                 when {
                     browsing -> FontBrowser(fonts, onSelect = { name -> fonts.remember(name); update(style.copy(font = name)); browsing = false }, onClose = { browsing = false })
-                    phase == Phase.Confirm -> ConfirmScreen(
-                        highPrecision = style.highPrecision,
-                        minHeight = minOf(sheetMax, 300.dp),
-                        onCancel = { phase = Phase.Choose },
-                        onDownload = { download() },
-                    )
                     phase == Phase.Transcript -> TranscriptScreen(
                         chunks = transcriptChunks,
                         excluded = excludedSegments,
@@ -381,7 +342,6 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         locked = locked,
                         chosen = chosen,
                         onPick = ::pick,
-                        installed = installed,
                         style = style,
                         onStyle = ::update,
                         appearanceOpen = appearanceOpen,
@@ -391,7 +351,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onGenerate = ::generate,
                         onImport = { srt.launch(arrayOf("*/*")) },
                         onClose = ::dismiss,
-                        engine = { GeminiOptions(useGemini, { useGemini = it }, lyrics, { lyrics = it }) },
+                        engine = { GeminiOptions(lyrics, { lyrics = it }) },
                     )
                 }
             }
@@ -413,7 +373,6 @@ private fun SetupScreen(
     locked: Boolean,
     chosen: List<Long>,
     onPick: () -> Unit,
-    installed: List<Boolean>,
     style: CaptionStyle,
     onStyle: (CaptionStyle) -> Unit,
     appearanceOpen: Boolean,
@@ -451,25 +410,8 @@ private fun SetupScreen(
                 Icon(if (transcriptionOpen) ChromeIcons.ChevronDown else ChromeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.OnDark)
             }
             if (transcriptionOpen) {
-            Line(stringResource(R.string.settings_language)) {
-                val languages = app.absentmotion.ai.CAPTION_LANGUAGES
-                val selected = languages.indexOfFirst { it.first == style.language }.coerceAtLeast(0)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    Choices(languages.map { it.second }, selected) { onStyle(style.copy(language = languages[it].first, english = false)) }
-                }
-            }
             Line(stringResource(R.string.caption_words_per_caption)) {
                 Steps(style.maxWords, 1..10, 1, "${style.maxWords}") { onStyle(style.copy(maxWords = it)) }
-            }
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text(stringResource(R.string.caption_model), color = Am.OnDark, fontSize = 14.sp)
-                Spacer(Modifier.height(8.dp))
-                val precise = CaptionModel.preciseFits(LocalContext.current)
-                val models = if (precise) listOf(0, 1) else listOf(0)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    Choices(models.map { i -> stringResource(if (i == 0) R.string.caption_model_standard else R.string.caption_model_precision).let { if (installed[i]) modelName(it) else it } },
-                        models.indexOf(if (style.highPrecision) 1 else 0)) { onStyle(style.copy(highPrecision = models[it] == 1)) }
-                }
             }
             }
             GroupTitle(stringResource(R.string.caption_visual_style))
@@ -577,24 +519,6 @@ private fun PreviewSample(style: CaptionStyle, library: FontLibrary?) {
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun ColumnScope.ConfirmScreen(highPrecision: Boolean, minHeight: Dp, onCancel: () -> Unit, onDownload: () -> Unit) {
-    val context = LocalContext.current
-    CenteredPanel(minHeight, actions = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Action(stringResource(R.string.caption_not_now), Modifier.weight(1f), onClick = onCancel)
-            Action(stringResource(R.string.caption_download), Modifier.weight(1f), primary = true, onClick = onDownload)
-        }
-    }) {
-        Text(stringResource(R.string.auto_captions), color = Am.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            app.absentmotion.platform.captionDownloadDescription(context, CaptionModel.name(highPrecision), CaptionModel.bytes(highPrecision)),
-            Modifier.fillMaxWidth(), color = Am.OnDark, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
         )
     }
 }
@@ -740,7 +664,7 @@ private fun ColumnScope.WorkingScreen(
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.caption_working), color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        val text = if (phase == Phase.Download) stringResource(R.string.caption_downloading_model) else status
+        val text = status
         Text(text, Modifier.fillMaxWidth(), color = Am.OnDarkDim, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.caption_progress, pct.toString()), color = Am.OnDark, fontSize = 14.sp)
