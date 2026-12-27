@@ -1,7 +1,6 @@
 package app.absentmotion.pc
 
 import app.absentmotion.effects.AmEffectImporter
-import app.absentmotion.model.Scene
 import app.absentmotion.pc.engine.DesktopNative
 import java.awt.Color
 import java.awt.image.BufferedImage
@@ -55,14 +54,15 @@ class FilmGlowEffectTest {
         val uri = picture.toURI().toString()
         val handle = DesktopNative.create()
         try {
-            assertTrue("The source image must load into the desktop renderer", DesktopNative.setPicture(handle, uri, picture.absolutePath, false))
             val load = DesktopNative.loadEffect(handle, definition.runtimeXml())
             assertEquals("Film Glow must compile and register on the desktop native renderer: $load", "ok", load.substringBefore('\n'))
 
             assertEquals(null, DesktopNative.setScene(handle, scene(uri)))
+            assertTrue("The source image must load into the desktop renderer", DesktopNative.setPicture(handle, uri, picture.absolutePath, false))
             val plain = DesktopNative.still(handle, 0.0, side, side, true)
             assertNotNull("The unprocessed source must render", plain)
             assertEquals(null, DesktopNative.setScene(handle, scene(uri, definition.instance().toXml())))
+            assertTrue("The source image must stay available after the effect scene is installed", DesktopNative.setPicture(handle, uri, picture.absolutePath, false))
             val glowed = DesktopNative.still(handle, 0.0, side, side, true)
             assertNotNull("Film Glow output must render", glowed)
 
