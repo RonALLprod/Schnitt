@@ -55,3 +55,16 @@ jobs:
             echo
             exit 1
           fi
+      - name: Build Android QA APK
+        run: |
+          if ! ./gradlew :app:assembleFossDebug -PamAbi=universal -PamBuild="$GITHUB_RUN_NUMBER" --no-daemon > apk.log 2>&1; then
+            grep -E '^e: |What went wrong|FAILED|error:' -A3 apk.log | tail -50 | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'
+            echo
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-android-qa-apk
+          path: android/build/outputs/apk/foss/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
