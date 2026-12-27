@@ -55,6 +55,23 @@ class AiVideoCleanupTest {
         }
     }
 
+    @Test fun gmVideoScaleRespectsTheSixteenMegapixelFrameBudget() {
+        assertEquals(2, chooseAiVideoScale(1440, 1440, 4) { _, _ -> true })
+        assertEquals(2, chooseAiVideoScale(1080, 1920, 4) { _, _ -> true })
+        assertEquals(4, chooseAiVideoScale(720, 1280, 4) { _, _ -> true })
+    }
+
+    @Test fun gmVideoScaleFallsBackToTheLargestCodecSupportedSize() {
+        assertEquals(1, chooseAiVideoScale(1440, 1440, 4) { width, height -> width <= 2048 && height <= 2048 })
+        assertEquals(0, chooseAiVideoScale(1440, 1440, 4) { _, _ -> false })
+    }
+
+    @Test fun gmVideoScaleRejectsInvalidDimensionsAndScale() {
+        assertEquals(0, chooseAiVideoScale(0, 1440, 4) { _, _ -> true })
+        assertEquals(0, chooseAiVideoScale(1440, -1, 4) { _, _ -> true })
+        assertEquals(0, chooseAiVideoScale(1440, 1440, 0) { _, _ -> true })
+    }
+
     private fun forward(x: Float, y: Float, width: Float, height: Float, turn: Int) = when (turn) {
         90 -> (height - y) to x
         180 -> (width - x) to (height - y)
