@@ -29,8 +29,9 @@ fun main() {
     test.auditLayersSurviveSaveAndApplyToAnotherLength()
     test.effectsStyleAndSpeedReplaceTheTargetsAndKeepItsOwnValues()
     test.presetGeometryAdaptsToDifferentCanvasAspectRatios()
+    test.presetScaleAdaptsToDifferentResourceBounds()
     test.fileIsAScenePresetAndTitlesAreUnique()
-    println("PresetTest: 4 checks passed")
+    println("PresetTest: 5 checks passed")
 }
 
 class PresetTest {
@@ -127,6 +128,24 @@ class PresetTest {
         val textTarget = target.copy(node = target.node.copy(name = "text"))
         val textApplied = applyPreset(textTarget, textPreset, "text-adaptive", 1080, 1920, 2160, 1080)
         assertEquals(50.9117, textApplied.node["size"]!!.toFloat().toDouble(), 0.001)
+    }
+
+    @Test fun presetScaleAdaptsToDifferentResourceBounds() {
+        val source = shape(
+            0, 1000,
+            XmlNode("property", mapOf("name" to "size", "type" to "vec2", "value" to "100,200")),
+            XmlNode("transform", children = listOf(XmlNode("scale", children = listOf(
+                XmlNode("kf", mapOf("t" to "0.5", "v" to "2,3")),
+            )))),
+        )
+        val target = shape(
+            0, 1000,
+            XmlNode("property", mapOf("name" to "size", "type" to "vec2", "value" to "200,100")),
+        )
+        val applied = applyPreset(target, source, "asset-adaptive", 1080, 1920, 1080, 1920)
+        val scale = applied.node.child("transform")?.child("scale")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
+        assertEquals(1.0, scale!![0].toDouble(), 0.001)
+        assertEquals(6.0, scale[1].toDouble(), 0.001)
     }
 
     @Test fun fileIsAScenePresetAndTitlesAreUnique() {
