@@ -381,7 +381,7 @@ internal suspend fun recogniseCaptionsGemini(
     return cues.sortedBy { it.startMs }.ifEmpty { error(AppText.get(R.string.ai_no_speech)) }
 }
 
-private fun captionWav(samples: FloatArray): ByteArray {
+internal fun captionWav(samples: FloatArray): ByteArray {
     val pcmBytes = samples.size * 2
     val out = java.io.ByteArrayOutputStream(44 + pcmBytes)
     fun ascii(value: String) { out.write(value.toByteArray(Charsets.US_ASCII)) }
