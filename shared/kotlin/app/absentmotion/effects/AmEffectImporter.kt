@@ -20,6 +20,8 @@ import kotlinx.coroutines.withContext
 object AmEffectImporter {
     private const val FOLDER = "am-effects"
     private val NonAlphanumeric = Regex("[^a-z0-9]+")
+    // Compile once and reuse one ICU matcher for all texture calls in a shader.
+    private val TextureCall = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""")
     private val AutoEffects = setOf("oscillate", "oscillate2", "oscillate3", "spin", "pulsate", "pulsate2",
         "swing", "swing2", "jitter", "randomdisplace", "shake", "shake2", "scaleassist")
     private val OpacityEffects = setOf("fade", "blink", "blink2", "flicker", "flicker2", "pulse-opacity", "pulse_opacity2")
@@ -884,8 +886,12 @@ object AmEffectImporter {
     private fun rewriteTextures(source: String, map: (String, String, String) -> String?): String {
         val out = StringBuilder(source.length + 64)
         var at = 0
-        while (true) {
-            val match = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""").find(source, at) ?: break
+        var consumedUntil = 0
+        val matches = TextureCall.findAll(source).iterator()
+        while (matches.hasNext()) {
+            val match = matches.next()
+            // Ignore nested sampler calls after their containing expression was consumed.
+            if (match.range.first < consumedUntil) continue
             val open = source.indexOf('(', match.range.first)
             var p = open + 1
             var depth = 1
@@ -903,24 +909,29 @@ object AmEffectImporter {
                 if (depth == 0) break
                 p++
             }
-            if (depth != 0 || comma < 0) { out.append(source, at, p + 1); at = p + 1; continue }
+            if (depth != 0 || comma < 0) {
+                val end = (p + 1).coerceAtMost(source.length)
+                out.append(source, at, end)
+                at = end
+                consumedUntil = end
+                continue
+            }
             val call = match.groupValues[1]
             val texture = source.substring(open + 1, comma).trim().removeSuffix(".texture").trim()
             val secondEnd = commas.getOrNull(1) ?: p
             var coord = source.substring(comma + 1, secondEnd).trim()
             // GLSL sampler calls may carry an optional bias or gradient pair.
-            // A runtime shader has no derivatives/bias, so the first coordinate
-            // argument is the complete sample position for this use.
+            // Runtime shaders have no derivatives/bias, so use the first coordinate argument.
             if (call == "texture2DProj") coord = "($coord).xy / max(($coord).w, 1e-6)"
             val replacement = map(call, texture, coord)
             out.append(source, at, match.range.first)
             out.append(replacement ?: source.substring(match.range.first, p + 1))
             at = p + 1
+            consumedUntil = at
         }
         out.append(source, at, source.length)
         return out.toString()
     }
-
     private fun rewriteCycles(source: String, cycles: Set<String>): String {
         var s = source
         for (id in cycles) {
