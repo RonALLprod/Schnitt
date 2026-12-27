@@ -371,6 +371,56 @@ class BeatsTest {
         assertTrue("expected low(${low.size}) < mid(${mid.size}) < high(${high.size})", low.size < mid.size && mid.size < high.size)
     }
 
+    @Test
+    fun independent808AndSnareDetectorsSeparateSubBassFromSnareTransients() {
+        val sr = Beats.ANALYSIS_RATE
+        val seconds = 12
+        val pcm = FloatArray(seconds * sr)
+        val random = Random(731)
+        val kicks = generateSequence(300.0) { it + 1000.0 }.takeWhile { it < 11_000.0 }.toList()
+        val snares = generateSequence(800.0) { it + 1000.0 }.takeWhile { it < 11_000.0 }.toList()
+        for (at in kicks) {
+            val start = (at * sr / 1000).toInt()
+            for (k in 0 until minOf(sr / 3, pcm.size - start)) {
+                val t = k.toDouble() / sr
+                val phase = 2 * PI * (48.0 * t + 40.0 * (1.0 - exp(-35.0 * t)) / 35.0)
+                pcm[start + k] += (0.9 * sin(phase) * exp(-t * 4.5)).toFloat()
+            }
+        }
+        for (at in snares) {
+            val start = (at * sr / 1000).toInt()
+            var previous = 0.0
+            for (k in 0 until minOf(sr / 8, pcm.size - start)) {
+                val t = k.toDouble() / sr
+                val noise = random.nextDouble() - 0.5
+                val highPassed = noise - previous
+                previous = noise
+                val body = 0.32 * sin(2 * PI * 210.0 * t) * exp(-t * 32.0)
+                val crack = 0.62 * highPassed * exp(-t * 65.0)
+                pcm[start + k] += (body + crack).toFloat()
+            }
+        }
+        // Narrow tonal hats should not be mistaken for broadband snare wire.
+        for (at in generateSequence(500.0) { it + 250.0 }.takeWhile { it < 11_500.0 }) {
+            val start = (at * sr / 1000).toInt()
+            for (k in 0 until minOf(sr / 40, pcm.size - start)) {
+                val t = k.toDouble() / sr
+                pcm[start + k] += (0.18 * sin(2 * PI * 6800.0 * t) * exp(-t * 100.0)).toFloat()
+            }
+        }
+        val analysis = Beats.analyze(pcm, sr)
+        val found808 = analysis.pick(BeatBand.Kick808, BeatMode.Hits, 0.5f).map { it.atMs }
+        val foundSnare = analysis.pick(BeatBand.Snare, BeatMode.Hits, 0.5f).map { it.atMs }
+        assertTrue("808 detector missed attacks: $found808",
+            kicks.all { at -> found808.any { abs(it - at) <= 45.0 } })
+        assertTrue("snare detector missed attacks: $foundSnare",
+            snares.all { at -> foundSnare.any { abs(it - at) <= 45.0 } })
+        assertTrue("808 detector leaked snare hits: $found808",
+            found808.none { hit -> snares.any { abs(hit - it) <= 45.0 } })
+        assertTrue("snare detector leaked 808 hits: $foundSnare",
+            foundSnare.none { hit -> kicks.any { abs(hit - it) <= 45.0 } })
+    }
+
     private fun ping(pcm: FloatArray, ms: Double, amplitude: Double, hz: Double, decayMs: Double, sampleRate: Int = rate) {
         val start = (ms * sampleRate / 1000).toInt()
         for (k in 0 until minOf((decayMs * 5 * sampleRate / 1000).toInt(), pcm.size - start)) {

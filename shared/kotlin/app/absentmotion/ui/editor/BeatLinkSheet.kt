@@ -63,7 +63,7 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
         state.scene.layers.filter { it.kind != "audio" && it.kind != "camera" && it.kind != "light" }
     }
     val modes = listOf(BeatMode.Beats, BeatMode.Hits)
-    val bands = listOf(BeatBand.All, BeatBand.Bass, BeatBand.Mid, BeatBand.High)
+    val bands = listOf(BeatBand.All, BeatBand.Bass, BeatBand.Mid, BeatBand.High, BeatBand.Kick808, BeatBand.Snare)
     val properties = listOf(BeatProperty.Scale, BeatProperty.Position, BeatProperty.Rotation, BeatProperty.Opacity)
     val links = source.beatLinks
     val firstLink = remember(source.id) { links.firstOrNull() }
@@ -189,6 +189,8 @@ internal fun BeatLinkSheet(state: EditorState, source: Layer, onClose: () -> Uni
                 stringResource(R.string.beat_bass),
                 stringResource(R.string.beat_mid),
                 stringResource(R.string.beat_high),
+                "808",
+                "Snare",
             ),
             selected = band,
             onSelect = { band = it },

@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class BeatBand { All, Bass, Mid, High }
+enum class BeatBand { All, Bass, Mid, High, Kick808, Snare }
 
 enum class BeatMode { Beats, Hits }
 
@@ -53,14 +53,27 @@ class BeatAnalysis internal constructor(
         }
     }
 
+    /** Detects 808/kick attacks independently of the beat grid and snare. */
+    fun pick808(sensitivity: Float = 0.5f): List<BeatHit> =
+        if (kick.isEmpty() || globalPeakRms < 1e-5f) emptyList()
+        else Beats.pickDrumHits(kick, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = false)
+
+    /** Detects snare body + wire/crack transients independently of kick. */
+    fun pickSnare(sensitivity: Float = 0.5f): List<BeatHit> =
+        if (snare.isEmpty() || globalPeakRms < 1e-5f) emptyList()
+        else Beats.pickDrumHits(snare, frameRms, globalPeakRms, hopMs, windowMs, durationMs, sensitivity, isSnare = true)
+
     fun levels(tempo: Int = 0, shift: Boolean = false): List<List<BeatHit>> {
         val env = envelopes[BeatBand.All]
         if (env == null || env.size < 4 || globalPeakRms < 1e-5f) return List(Beats.LEVELS) { emptyList() }
         return Beats.levels(grid(BeatBand.All, 0.5f), { hits(env, it) }, tempo, shift)
     }
 
-    private fun hits(env: FloatArray, s: Float): List<BeatHit> =
-        Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, if (rhythmic) s else min(s, 0.1f), strict = !rhythmic)
+    private fun hits(env: FloatArray, s: Float): List<BeatHit> = when {
+        env === kick -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = false)
+        env === snare -> Beats.pickDrumHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, s, isSnare = true)
+        else -> Beats.pickHits(env, frameRms, globalPeakRms, hopMs, windowMs, durationMs, if (rhythmic) s else min(s, 0.1f), strict = !rhythmic)
+    }
 
     private fun grid(band: BeatBand, s: Float): List<BeatHit>? {
         if (!rhythmic) return null
@@ -116,10 +129,16 @@ object Beats {
     private const val STRICT_DELTA_MEAN = 3.0f
     private const val STRICT_DELTA_MAX = 0.45f
     private const val STRICT_FLOOR_SHARE = 0.30f
-    private const val KICK_MIN_HZ = 35.0
-    private const val KICK_MAX_HZ = 110.0
-    private const val SNARE_MIN_HZ = 1500.0
-    private const val SNARE_MAX_HZ = 7000.0
+    // 808 fundamentals and pitch sweeps often sit below 60 Hz; include the
+    // upper kick harmonics so the detector still works on phone speakers.
+    private const val KICK_MIN_HZ = 30.0
+    private const val KICK_MAX_HZ = 160.0
+    // A snare is not only its bright wire crack: its shell/body has useful
+    // attack energy from roughly 120 Hz through the low mids.
+    private const val SNARE_BODY_MIN_HZ = 120.0
+    private const val SNARE_BODY_MAX_HZ = 1000.0
+    private const val SNARE_CRACK_MIN_HZ = 1500.0
+    private const val SNARE_CRACK_MAX_HZ = 9000.0
 
     fun detect(
         pcm: FloatArray,
@@ -255,7 +274,9 @@ object Beats {
                 var mSum = 0.0
                 var hSum = 0.0
                 var kSum = 0.0
-                var sSum = 0.0
+                var sBodySum = 0.0
+                var sCrackSum = 0.0
+                var sCrackActive = 0
                 for (b in 0 until bandCount) {
                     var ref = prev[b]
                     if (b > 0 && prev[b - 1] > ref) ref = prev[b - 1]
@@ -270,7 +291,11 @@ object Beats {
                                 else -> hSum += diff
                             }
                             if (b in filter.kickFrom until filter.kickTo) kSum += diff
-                            if (b in filter.snareFrom until filter.snareTo) sSum += diff
+                            if (b in filter.snareBodyFrom until filter.snareBodyTo) sBodySum += diff
+                            if (b in filter.snareCrackFrom until filter.snareCrackTo) {
+                                sCrackSum += diff
+                                sCrackActive++
+                            }
                         }
                     }
                 }
@@ -282,7 +307,16 @@ object Beats {
                 highRaw[frames] = hv
                 allRaw[frames] = 1.45f * bv + 1.15f * mv + 0.65f * hv + 0.55f * sqrt((bv * (mv + hv)).coerceAtLeast(0f))
                 kickRaw[frames] = (kSum / max(1, filter.kickTo - filter.kickFrom)).toFloat()
-                snareRaw[frames] = (sSum / max(1, filter.snareTo - filter.snareFrom)).toFloat()
+                val snareBody = sBodySum / max(1, filter.snareBodyTo - filter.snareBodyFrom)
+                val snareCrack = sCrackSum / max(1, filter.snareCrackTo - filter.snareCrackFrom)
+                // Balance the low-mid shell impact and high-frequency wire snap;
+                // geometric mixing prevents either component dominating by level.
+                val crackBands = max(1, filter.snareCrackTo - filter.snareCrackFrom)
+                val crackSpread = (sCrackActive.toDouble() / crackBands).coerceIn(0.0, 1.0)
+                val snareBlend = 0.35 * snareBody + 0.65 * snareCrack + 0.55 * sqrt(snareBody * snareCrack)
+                // A narrow tonal hat can be loud in the crack band but activates
+                // very few logarithmic bands; a snare's noisy wire transient is broad.
+                snareRaw[frames] = (snareBlend * (0.30 + 0.70 * crackSpread)).toFloat()
             } else {
                 bassRaw[frames] = 0f
                 midRaw[frames] = 0f
@@ -340,6 +374,8 @@ object Beats {
                     BeatBand.Bass to envBass,
                     BeatBand.Mid to envMid,
                     BeatBand.High to envHigh,
+                    BeatBand.Kick808 to envKick,
+                    BeatBand.Snare to envSnare,
                 ),
                 frameRms = rms,
                 globalPeakRms = peakRms,
@@ -418,6 +454,27 @@ object Beats {
         val deltaMean = if (strict) STRICT_DELTA_MEAN else 1.60f - 1.15f * sensitivity
         val deltaMax = if (strict) STRICT_DELTA_MAX else 0.34f - 0.27f * sensitivity
         val floorShare = if (strict) STRICT_FLOOR_SHARE else 0.16f - 0.135f * sensitivity
+        val peaks = detectSuperFluxPeaks(env, rms, peakRms, hopMs, combineMs, deltaMean, deltaMax, floorShare)
+        return toHits(peaks, hopMs, windowMs, durationMs)
+    }
+
+    internal fun pickDrumHits(
+        env: FloatArray,
+        rms: FloatArray,
+        peakRms: Float,
+        hopMs: Double,
+        windowMs: Double,
+        durationMs: Double,
+        sensitivity: Float,
+        isSnare: Boolean,
+    ): List<BeatHit> {
+        val s = sensitivity.coerceIn(0f, 1f)
+        // Shorter merge windows preserve fast snare rolls; 808s get a little
+        // more spacing so pitch-sweep ripples are not counted as extra kicks.
+        val combineMs = if (isSnare) 58.0 - 20.0 * s else 92.0 - 28.0 * s
+        val deltaMean = if (isSnare) 1.75f - 1.15f * s else 1.95f - 1.25f * s
+        val deltaMax = if (isSnare) 0.30f - 0.20f * s else 0.34f - 0.22f * s
+        val floorShare = if (isSnare) 0.18f - 0.12f * s else 0.20f - 0.13f * s
         val peaks = detectSuperFluxPeaks(env, rms, peakRms, hopMs, combineMs, deltaMean, deltaMax, floorShare)
         return toHits(peaks, hopMs, windowMs, durationMs)
     }
@@ -1420,8 +1477,10 @@ object Beats {
         val highCount: Int
         val kickFrom: Int
         val kickTo: Int
-        val snareFrom: Int
-        val snareTo: Int
+        val snareBodyFrom: Int
+        val snareBodyTo: Int
+        val snareCrackFrom: Int
+        val snareCrackTo: Int
 
         init {
             val bins = window / 2
@@ -1453,8 +1512,10 @@ object Beats {
             var mEnd = 0
             var kFrom = -1
             var kTo = -1
-            var sFrom = -1
-            var sTo = -1
+            var sbFrom = -1
+            var sbTo = -1
+            var scFrom = -1
+            var scTo = -1
             for (b in 0 until count) {
                 val s = if (b < uniqueBins.size - 2) uniqueBins[b] else max(1, bins - 3)
                 val m = if (b < uniqueBins.size - 2) uniqueBins[b + 1] else max(2, bins - 2)
@@ -1468,9 +1529,13 @@ object Beats {
                     if (kFrom < 0) kFrom = b
                     kTo = b + 1
                 }
-                if (centerHz in SNARE_MIN_HZ..SNARE_MAX_HZ) {
-                    if (sFrom < 0) sFrom = b
-                    sTo = b + 1
+                if (centerHz in SNARE_BODY_MIN_HZ..SNARE_BODY_MAX_HZ) {
+                    if (sbFrom < 0) sbFrom = b
+                    sbTo = b + 1
+                }
+                if (centerHz in SNARE_CRACK_MIN_HZ..SNARE_CRACK_MAX_HZ) {
+                    if (scFrom < 0) scFrom = b
+                    scTo = b + 1
                 }
                 val len = (e - s + 1).coerceAtLeast(1)
                 val w = DoubleArray(len)
@@ -1498,8 +1563,10 @@ object Beats {
             highCount = max(1, count - midEnd)
             kickFrom = max(0, kFrom)
             kickTo = max(kickFrom, kTo)
-            snareFrom = max(0, sFrom)
-            snareTo = max(snareFrom, sTo)
+            snareBodyFrom = max(0, sbFrom)
+            snareBodyTo = max(snareBodyFrom, sbTo)
+            snareCrackFrom = max(0, scFrom)
+            snareCrackTo = max(snareCrackFrom, scTo)
         }
     }
 
