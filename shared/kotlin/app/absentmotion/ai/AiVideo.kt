@@ -29,6 +29,59 @@ import app.absentmotion.library.openableUri
 
 internal fun videoBitrate(width: Int, height: Int, fps: Float): Int = (width.toDouble() * height * fps * 0.1).coerceIn(1_500_000.0, 50_000_000.0).toInt()
 
+// AI video frames are held as ARGB in addition to the encoder's YUV planes.
+// Keep the output below 16 MP even when the device advertises a larger codec
+// size, then choose the highest integer scale that an installed encoder accepts.
+internal const val AI_VIDEO_MAX_OUTPUT_PIXELS = 16_000_000L
+
+internal fun chooseAiVideoScale(
+    width: Int,
+    height: Int,
+    requestedScale: Int,
+    supports: (Int, Int) -> Boolean,
+): Int {
+    if (width <= 0 || height <= 0 || requestedScale <= 0) return 0
+    var scale = requestedScale.coerceAtMost(4)
+    while (scale > 1 && width.toLong() * height * scale * scale > AI_VIDEO_MAX_OUTPUT_PIXELS) scale--
+    for (candidate in scale downTo 1) {
+        val outWidth = (width * candidate).coerceAtLeast(2) and -2
+        val outHeight = (height * candidate).coerceAtLeast(2) and -2
+        if (outWidth >= 2 && outHeight >= 2 && outWidth.toLong() * outHeight <= AI_VIDEO_MAX_OUTPUT_PIXELS &&
+            runCatching { supports(outWidth, outHeight) }.getOrDefault(false)
+        ) return candidate
+    }
+    return 0
+}
+
+internal fun aiVideoOutputScale(width: Int, height: Int, requestedScale: Int, fps: Float): Int =
+    chooseAiVideoScale(width, height, requestedScale) { outWidth, outHeight ->
+        listOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC).any { mime ->
+            runCatching {
+                val format = MediaFormat.createVideoFormat(mime, outWidth, outHeight).apply {
+                    setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                    setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate(outWidth, outHeight, fps))
+                    setInteger(MediaFormat.KEY_FRAME_RATE, fps.roundToInt().coerceIn(1, 480))
+                    setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                    setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+                    setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
+                    setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+                }
+                val name = app.absentmotion.media.CodecList.regular.findEncoderForFormat(format) ?: return@runCatching false
+                val codec = MediaCodec.createByCodecName(name)
+                var started = false
+                try {
+                    codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    codec.start()
+                    started = true
+                    true
+                } finally {
+                    if (started) runCatching { codec.stop() }
+                    runCatching { codec.release() }
+                }
+            }.getOrDefault(false)
+        }
+    }
+
 internal fun writeYuv(argb: IntArray, stride: Int, width: Int, height: Int, image: Image) {
     val (yPlane, uPlane, vPlane) = image.planes
     val y = yPlane.buffer
