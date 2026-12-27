@@ -454,7 +454,7 @@ object AmEffectImporter {
             return stage
         }
 
-        fun compileStage(input: String): String {
+        fun compileStage(input: String, availableTargets: List<String>): String {
             var stage = specializeSampler(input)
             stage = replaceBufferSizes(stage)
             stage = convertBody(stage, "coord", emptyMap(), images)
@@ -462,7 +462,7 @@ object AmEffectImporter {
             stage = stage.replace(Regex("""\bgl_FragColor\s*=\s*([^;]+);"""), "return $1;")
             stage = Regex("""\bfragColor\s*=\s*([^;]+);""").replace(stage, "return $1;")
             stage = stage.replace(Regex("""\breturn\s*;"""), "return half4(0.0);")
-            val usedTargets = targets.filter { target ->
+            val usedTargets = availableTargets.filter { target ->
                 Regex("""\b${Regex.escape(target)}\.eval\b""").containsMatchIn(stage)
             }
             val targetHeader = buildString {
@@ -475,7 +475,8 @@ object AmEffectImporter {
             for (i in passes.indices) {
                 val pass = passes[i]
                 val helper = pass.effect?.let(::decodeEffectId)?.takeIf { it != id }
-                val stage = if (helper != null && helper.contains("blur", true)) blurShader() else compileStage(clean)
+                val available = if (i == passes.lastIndex) targets else passes.take(i).mapNotNull { it.target }
+                val stage = if (helper != null && helper.contains("blur", true)) blurShader() else compileStage(clean, available)
                 if (i == passes.lastIndex) return NativeStages(out, stage)
                 val target = pass.target?.takeIf { it.isNotBlank() } ?: return null
                 out += EffectPass(target, stage, downsample = pass.downsample)
@@ -504,7 +505,8 @@ object AmEffectImporter {
                 val tail = if (i == passes.lastIndex) suffix else ""
                 var stage = common(preamble + branch + tail)
                 stage = Regex("""\bacPass\b""").replace(stage, i.toString())
-                compileStage(stage)
+                val available = if (i == passes.lastIndex) targets else passes.take(i).mapNotNull { it.target }
+                compileStage(stage, available)
             }
             if (i == passes.lastIndex) {
                 output = shader
