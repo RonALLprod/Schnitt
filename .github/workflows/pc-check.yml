@@ -145,3 +145,14 @@ jobs:
             if (!$done) { taskkill /T /F /PID $p.Id }
             exit 1
           }
+      - name: Upload PC test diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-windows-test-diagnostics
+          path: |
+            pc/test.log
+            pc/build/test-results/test/**
+            pc/build/reports/tests/test/**
+          if-no-files-found: warn
+          retention-days: 14
