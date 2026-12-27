@@ -8634,5 +8634,7 @@
     <string name="caption_translating">Translating…</string>
     <string name="caption_translate_changed">You edited the captions while waiting. Translate again.</string>
     <string name="desk_key_deselect">Deselect</string>
+    <string name="caption_srt_export">Export SRT</string>
+    <string name="caption_srt_saved">Subtitles saved</string>
 </resources>
 

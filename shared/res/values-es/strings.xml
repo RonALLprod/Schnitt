@@ -8460,5 +8460,7 @@
     <string name="caption_translating">Traduciendo…</string>
     <string name="caption_translate_changed">Editaste los subtítulos mientras tanto. Vuelve a traducir.</string>
     <string name="desk_key_deselect">Quitar selección</string>
+    <string name="caption_srt_export">Exportar SRT</string>
+    <string name="caption_srt_saved">Subtítulos guardados</string>
 </resources>
 

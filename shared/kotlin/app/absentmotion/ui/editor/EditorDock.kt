@@ -64,6 +64,7 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
     var settings by remember { mutableStateOf(false) }
     var joins by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
     var animate by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var silences by remember { mutableStateOf<Layer?>(null) }
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun add(tab: Int) { state.playing = false; state.addTab = tab; state.addOpen = true }
     fun onClip(then: () -> Unit) {
@@ -100,6 +101,11 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
                 state.beatLinkOpen = true
             }
         },
+        DockItem("Silencios", PanelIcons.Split) {
+            val here = state.clipHere()
+            val video = here?.takeIf { it.mediaFill?.video == true && it.soundUri != null }
+            if (video == null) say("Pon el cabezal sobre un video con sonido") else { state.playing = false; silences = video }
+        },
         DockItem("Ajustes", ChromeIcons.Gear) { state.playing = false; settings = true },
     )
     Box(modifier.fillMaxWidth().height(DockHeight).background(Am.Panel)) {
@@ -117,6 +123,7 @@ internal fun EditorDock(state: EditorState, modifier: Modifier = Modifier) {
         }
         Presence(settings) { ProjectSettingsPopup(state) { settings = false } }
     }
+    silences?.let { SilenceDialog(state, it) { silences = null } }
     // From here a choice applies to every cut at once.
     if (joins.isNotEmpty()) TransitionSheet(state, joins) { joins = emptyList() }
     if (animate.isNotEmpty()) AnimationSheet(state, animate) { animate = emptySet() }

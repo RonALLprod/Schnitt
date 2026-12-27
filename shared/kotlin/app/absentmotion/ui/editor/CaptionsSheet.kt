@@ -281,6 +281,17 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
             onClose()
         }
     }
+    val srtExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+        if (uri != null) {
+            val text = app.absentmotion.ai.toSrt(transcriptChunks, excludedSegments)
+            scope.launch(Dispatchers.IO) {
+                val saved = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, context.getString(if (saved) R.string.caption_srt_saved else R.string.caption_unable), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     fun dismiss() {
         val running = job
         when {
@@ -315,6 +326,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                         onSplit = ::splitTranscript,
                         onMerge = ::mergeTranscript,
                         onClean = ::cleanTranscript,
+                        onExport = { srtExport.launch("subtitulos.srt") },
                         most = style.maxWords,
                         translate = { TranslateRow(translating, translateError, ::translate) },
                         onMost = { n ->
@@ -532,6 +544,7 @@ private fun ColumnScope.TranscriptScreen(
     onSplit: (Int) -> Unit,
     onMerge: (Int) -> Unit,
     onClean: () -> Unit,
+    onExport: () -> Unit,
     most: Int,
     translate: @Composable () -> Unit,
     onMost: (Int) -> Unit,
@@ -554,6 +567,7 @@ private fun ColumnScope.TranscriptScreen(
         Text(stringResource(R.string.caption_transcript_hint), color = Am.OnDarkDim, fontSize = 12.sp, lineHeight = 16.sp)
         // An open text field would overwrite the cleaned text with its old draft when saved.
         if (editingIndex < 0) Line(stringResource(R.string.caption_words_per_caption)) { Steps(most, 1..10, 1, most.toString(), onChange = onMost) }
+        Action(stringResource(R.string.caption_srt_export), Modifier.fillMaxWidth(), enabled = editingIndex < 0, onClick = onExport)
         Action(stringResource(R.string.caption_clean), Modifier.fillMaxWidth(), enabled = editingIndex < 0, onClick = onClean)
         if (editingIndex < 0) translate()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
