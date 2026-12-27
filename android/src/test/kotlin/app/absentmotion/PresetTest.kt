@@ -146,6 +146,9 @@ class PresetTest {
         val scale = applied.node.child("transform")?.child("scale")?.keyframes?.single()?.v?.split(',')?.map { it.toFloat() }
         assertEquals(1.0, scale!![0].toDouble(), 0.001)
         assertEquals(6.0, scale[1].toDouble(), 0.001)
+        val baseScale = applied.node.child("transform")?.child("scale")?.get("value")?.split(",")?.map { it.toFloat() }
+        assertEquals(1.0, baseScale!![0].toDouble(), 0.001)
+        assertEquals(6.0, baseScale[1].toDouble(), 0.001)
     }
 
     @Test fun fileIsAScenePresetAndTitlesAreUnique() {
