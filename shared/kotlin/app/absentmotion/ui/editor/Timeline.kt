@@ -897,11 +897,11 @@ internal object TimelineMath {
             }
             // The closest value in a sorted frame list must be one of the neighbours
             // around the insertion point.
-            for (index in intArrayOf(low - 1, low)) {
-                if (index < firstValid || index !in targets.indices) continue
+            fun consider(index: Int) {
+                if (index < firstValid || index !in targets.indices) return
                 val hit = targets[index]
                 val start = hit.toLong() - offsetFrames.toLong()
-                if (start !in 0L..Int.MAX_VALUE.toLong()) continue
+                if (start !in 0L..Int.MAX_VALUE.toLong()) return
                 val gap = abs(frameTimeMs(hit, rate) - wantedEdgeMs)
                 if (gap <= zoneMs && gap < bestGap) {
                     bestGap = gap
@@ -909,6 +909,8 @@ internal object TimelineMath {
                     bestSnap = hit
                 }
             }
+            consider(low - 1)
+            consider(low)
         }
 
         inspect(0f, 0)
