@@ -167,13 +167,28 @@ internal fun EffectsPanel(state: EditorState, modifier: Modifier) {
             }
             EffectFrameButton(PanelIcons.Easing, stringResource(R.string.a11y_easing), Modifier.weight(1f), target != null) { if (target != null && layer.easing(target.ref) != null) state.easingOpen = true else state.hintEasing(target?.let { layer.keyframes(it.ref).size } ?: 0) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                EffectFrameButton(PanelIcons.More, stringResource(R.string.effects_more), Modifier.fillMaxSize(), instance == null) { menu = true }
+                EffectFrameButton(
+                    PanelIcons.More,
+                    stringResource(R.string.effects_more),
+                    Modifier.fillMaxSize(),
+                    instance == null && layer.effects.isEmpty() && EffectClipboard.effects.isEmpty(),
+                ) { menu = true }
                 Presence(menu) {
                     MenuPopup(AboveLeft, { menu = false }, TransformOrigin(0f, 1f)) {
                         MenuRow(stringResource(R.string.effects_copy_effects), enabled = layer.effects.isNotEmpty()) { choosing = true; menu = false }
                         MenuRow(stringResource(if (EffectClipboard.effects.size == 1) R.string.effects_paste_effect else R.string.effects_paste_effects), enabled = EffectClipboard.effects.isNotEmpty(), divider = true) {
                             state.editSelected { EffectClipboard.effects.fold(it) { next, effect -> next.addEffect(effect) } }
                             menu = false
+                        }
+                        val chosenCount = state.chosenLayers.size
+                        if (chosenCount > 1) {
+                            MenuRow(
+                                pluralStringResource(R.plurals.effects_paste_to_selected_layers, chosenCount, chosenCount),
+                                enabled = EffectClipboard.effects.isNotEmpty(),
+                            ) {
+                                state.pasteEffectsOnChosen()
+                                menu = false
+                            }
                         }
                     }
                 }
