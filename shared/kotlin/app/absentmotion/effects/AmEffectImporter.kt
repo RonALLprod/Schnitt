@@ -247,7 +247,8 @@ object AmEffectImporter {
 
     /** Some community packs store the effect id as ASCII hex instead of text. */
     private fun decodeEffectId(raw: String): String {
-        if (raw.length < 16 || raw.length % 2 != 0) return raw        if (!raw.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return raw
+        if (raw.length < 16 || raw.length % 2 != 0) return raw
+        if (!raw.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return raw
         val text = runCatching {
             ByteArray(raw.length / 2) { raw.substring(it * 2, it * 2 + 2).toInt(16).toByte() }.toString(Charsets.UTF_8)
         }.getOrNull() ?: return raw
@@ -496,7 +497,8 @@ object AmEffectImporter {
         return out
     }
 
-    private fun blurShader(): String = buildString {        appendLine("uniform shader image;")
+    private fun blurShader(): String = buildString {
+        appendLine("uniform shader image;")
         appendLine("uniform float2 amSize;")
         appendLine("uniform float4 screen;")
         appendLine("uniform float2 layer;")
@@ -745,7 +747,8 @@ object AmEffectImporter {
         s = s.replace("gl_FragCoord", "float4($uv, 0.0, 1.0)")
         s = sampleTextures(s, uv, targets, textures)
         // inputImg is the layer's own content, so its pixel size is the layer
-        // size, not the whole composition. Using screen.zw here made every        // Alight shader that converts pixels to UV (blurs, outlines, edge
+        // size, not the whole composition. Using screen.zw here made every
+        // Alight shader that converts pixels to UV (blurs, outlines, edge
         // detection, noise, ...) operate at the wrong radius whenever the
         // layer was smaller than the project.
         s = s.replace("getTexSize(inputImg.size)", "acLayerSize")
@@ -1009,7 +1012,8 @@ object AmEffectImporter {
         .replace(Regex("""\bmat2\b"""), "float2x2").replace(Regex("""\bmat3\b"""), "float3x3").replace(Regex("""\bmat4\b"""), "float4x4")
         .replace(Regex("""\b(?:highp|mediump|lowp)\b"""), "")
         .replace(Regex("""\bin\s+"""), "")
-        .replace("acTime", "amTime").replace("acResolution", "acPreviewSize")        // Twin-format (GLSL ES 3.00) shaders may declare the output explicitly.
+        .replace("acTime", "amTime").replace("acResolution", "acPreviewSize")
+        // Twin-format (GLSL ES 3.00) shaders may declare the output explicitly.
         .replace(Regex("""(?m)^[ \t]*(?:out\s+)?(?:vec4|half4|float4)\s+fragColor\s*;[ \t]*\n?"""), "")
         .let { boundedIntLoops(boundedLoops(it)) }
 
