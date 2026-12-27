@@ -8445,11 +8445,11 @@
     <string name="caption_clean">Quitar muletillas y ordenar mayúsculas</string>
     <string name="caption_engine_device">En el teléfono</string>
     <string name="caption_engine_gemini">Gemini</string>
-    <string name="caption_gemini_privacy">El audio elegido se envía a Google con tu propia API key. La clave se guarda en este dispositivo.</string>
-    <string name="caption_gemini_key">API key de Gemini</string>
-    <string name="caption_gemini_lyrics">Tu letra (opcional): se sincroniza sin cambiarla</string>
-    <string name="caption_gemini_need_key">Primero pega tu API key de Gemini</string>
-    <string name="caption_gemini_working">Gemini está escuchando…</string>
+    <string name="caption_gemini_privacy" translatable="false">El audio elegido se envía a Google con tu propia API key. La clave se guarda en este dispositivo.</string>
+    <string name="caption_gemini_key" translatable="false">API key de Gemini</string>
+    <string name="caption_gemini_lyrics" translatable="false">Tu letra (opcional): se sincroniza sin cambiarla</string>
+    <string name="caption_gemini_need_key" translatable="false">Primero pega tu API key de Gemini</string>
+    <string name="caption_gemini_working" translatable="false">Gemini está escuchando…</string>
     <string name="caption_gemini_model" translatable="false">ID del modelo de Gemini API</string>
     <string name="caption_gemini_prompt" translatable="false">Prompt de transcripción</string>
     <string name="caption_gemini_align_prompt" translatable="false">Prompt para sincronizar la letra</string>
