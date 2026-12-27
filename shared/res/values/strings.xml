@@ -8624,10 +8624,10 @@
     <string name="caption_gemini_lyrics">Your lyrics (optional): they are synced without changing them</string>
     <string name="caption_gemini_need_key">Enter your Gemini API key first</string>
     <string name="caption_gemini_working">Gemini is listening…</string>
-    <string name="caption_gemini_model">Gemini API model ID</string>
-    <string name="caption_gemini_prompt">Transcription prompt</string>
-    <string name="caption_gemini_align_prompt">Lyrics alignment prompt</string>
-    <string name="caption_gemini_prompt_help">Keep the JSON fields expected by the editor: words with text/start/end, or i/start/end for lyrics. Use {{word_count}} and {{lyrics}} in the alignment prompt.</string>
+    <string name="caption_gemini_model" translatable="false">Gemini API model ID</string>
+    <string name="caption_gemini_prompt" translatable="false">Transcription prompt</string>
+    <string name="caption_gemini_align_prompt" translatable="false">Lyrics alignment prompt</string>
+    <string name="caption_gemini_prompt_help" translatable="false">Keep the JSON fields expected by the editor: words with text/start/end, or i/start/end for lyrics. Use {{word_count}} and {{lyrics}} in the alignment prompt.</string>
     <string name="caption_start">Start</string>
     <string name="caption_end">End</string>
     <string name="caption_translate">Translate:</string>
