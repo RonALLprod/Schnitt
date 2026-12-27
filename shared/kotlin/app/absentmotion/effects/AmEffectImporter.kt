@@ -247,8 +247,7 @@ object AmEffectImporter {
 
     /** Some community packs store the effect id as ASCII hex instead of text. */
     private fun decodeEffectId(raw: String): String {
-        if (raw.length < 16 || raw.length % 2 != 0) return raw
-        if (!raw.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return raw
+        if (raw.length < 16 || raw.length % 2 != 0) return raw        if (!raw.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return raw
         val text = runCatching {
             ByteArray(raw.length / 2) { raw.substring(it * 2, it * 2 + 2).toInt(16).toByte() }.toString(Charsets.UTF_8)
         }.getOrNull() ?: return raw
@@ -497,8 +496,7 @@ object AmEffectImporter {
         return out
     }
 
-    private fun blurShader(): String = buildString {
-        appendLine("uniform shader image;")
+    private fun blurShader(): String = buildString {        appendLine("uniform shader image;")
         appendLine("uniform float2 amSize;")
         appendLine("uniform float4 screen;")
         appendLine("uniform float2 layer;")
@@ -747,8 +745,7 @@ object AmEffectImporter {
         s = s.replace("gl_FragCoord", "float4($uv, 0.0, 1.0)")
         s = sampleTextures(s, uv, targets, textures)
         // inputImg is the layer's own content, so its pixel size is the layer
-        // size, not the whole composition. Using screen.zw here made every
-        // Alight shader that converts pixels to UV (blurs, outlines, edge
+        // size, not the whole composition. Using screen.zw here made every        // Alight shader that converts pixels to UV (blurs, outlines, edge
         // detection, noise, ...) operate at the wrong radius whenever the
         // layer was smaller than the project.
         s = s.replace("getTexSize(inputImg.size)", "acLayerSize")
@@ -879,13 +876,22 @@ object AmEffectImporter {
             else "$texture.eval(($coord) * screen.zw + screen.xy)"
         }
 
+    private val TextureCall = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""")
+
     /** Rewrites texture2D/texture2DCv (and texelFetch) calls with balanced
      *  parentheses, so nested expressions such as (vec4(uv,0,1) * acLayerToScreen).xy survive intact. */
     private fun rewriteTextures(source: String, map: (String, String, String) -> String?): String {
         val out = StringBuilder(source.length + 64)
         var at = 0
-        while (true) {
-            val match = Regex("""\b(texelFetch|texture2DCv|texture2DProj|texture2D|texture)\s*\(""").find(source, at) ?: break
+        // findAll keeps one ICU Matcher for the whole shader. Calling Regex.find
+        // in this loop creates a fresh native matcher for every texture call;
+        // ICU copies the entire input into native memory on each reset, which
+        // can exhaust Scudo on large imported effect shaders.
+        val matches = TextureCall.findAll(source).iterator()
+        var skipUntil = 0
+        while (matches.hasNext()) {
+            val match = matches.next()
+            if (match.range.first < skipUntil) continue
             val open = source.indexOf('(', match.range.first)
             var p = open + 1
             var depth = 1
@@ -903,7 +909,12 @@ object AmEffectImporter {
                 if (depth == 0) break
                 p++
             }
-            if (depth != 0 || comma < 0) { out.append(source, at, p + 1); at = p + 1; continue }
+            if (depth != 0 || comma < 0) {
+                out.append(source, at, p + 1)
+                at = p + 1
+                skipUntil = at
+                continue
+            }
             val call = match.groupValues[1]
             val texture = source.substring(open + 1, comma).trim().removeSuffix(".texture").trim()
             val secondEnd = commas.getOrNull(1) ?: p
@@ -916,6 +927,7 @@ object AmEffectImporter {
             out.append(source, at, match.range.first)
             out.append(replacement ?: source.substring(match.range.first, p + 1))
             at = p + 1
+            skipUntil = at
         }
         out.append(source, at, source.length)
         return out.toString()
@@ -997,8 +1009,7 @@ object AmEffectImporter {
         .replace(Regex("""\bmat2\b"""), "float2x2").replace(Regex("""\bmat3\b"""), "float3x3").replace(Regex("""\bmat4\b"""), "float4x4")
         .replace(Regex("""\b(?:highp|mediump|lowp)\b"""), "")
         .replace(Regex("""\bin\s+"""), "")
-        .replace("acTime", "amTime").replace("acResolution", "acPreviewSize")
-        // Twin-format (GLSL ES 3.00) shaders may declare the output explicitly.
+        .replace("acTime", "amTime").replace("acResolution", "acPreviewSize")        // Twin-format (GLSL ES 3.00) shaders may declare the output explicitly.
         .replace(Regex("""(?m)^[ \t]*(?:out\s+)?(?:vec4|half4|float4)\s+fragColor\s*;[ \t]*\n?"""), "")
         .let { boundedIntLoops(boundedLoops(it)) }
 
