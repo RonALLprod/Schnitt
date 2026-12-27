@@ -22,7 +22,8 @@ jobs:
       - name: Tools (LLVM, ninja, nasm, gn)
         shell: pwsh
         run: |
-          if (!(Test-Path 'C:\Program Files\LLVM\bin\clang-cl.exe')) { choco install llvm -y --no-progress }
+          choco upgrade llvm -y --no-progress
+          & 'C:\Program Files\LLVM\bin\clang-cl.exe' --version
           choco install ninja nasm -y --no-progress
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -latest -property installationPath
@@ -98,7 +99,9 @@ jobs:
           Push-Location $skia
           gn gen out/win-ft-x64
           Pop-Location
-          ninja -C "$skia\out\win-ft-x64" skia
+          ninja -C "$skia\out\win-ft-x64" skia skparagraph skshaper skunicode_core skunicode_icu
+          New-Item -ItemType Directory -Force "$skia\out\win-x64" | Out-Null
+          Copy-Item "$skia\out\win-ft-x64\icudtl.dat" "$skia\out\win-x64\icudtl.dat" -Force
       - name: Build FFamp dependencies
         shell: pwsh
         run: |
@@ -106,8 +109,8 @@ jobs:
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -latest -property installationPath
           $bash = 'C:\Program Files\Git\bin\bash.exe'
-          & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" third_party/FFamp/third_party/build_windows.sh third_party/ffamp-deps"
-          if ($LASTEXITCODE -ne 0) { throw "FFamp deps build failed" }
+          & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" third_party/FFamp/third_party/build_windows.sh third_party/ffamp-deps" *> ffamp.log
+          if ($LASTEXITCODE -ne 0) { $t = (Get-Content ffamp.log -Tail 25) -join "%0A"; Write-Host "::error::$t"; throw "FFamp deps build failed" }
       - name: Build the PC app (:packageAmpack)
         shell: pwsh
         run: |
@@ -115,17 +118,20 @@ jobs:
           $env:SKIA_DIR = "$PWD\third_party\skia"
           $env:FFAMP_DEPS = "$PWD\third_party\ffamp-deps"
           Set-Location pc
-          .\gradlew.bat :packageAmpack --console=plain
+          .\gradlew.bat :packageAmpack --console=plain *> pc.log
+          if ($LASTEXITCODE -ne 0) { $t = (Select-String -Path pc.log -CaseSensitive -Pattern '^e: |What went wrong|FAILED|: (fatal )?error|error LNK|^ld|lld-link: error' -Context 0,4 | Select-Object -Last 8 | Out-String) -replace "`r?`n","%0A"; Write-Host "::error::$t"; throw "packageAmpack failed" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pc-build
-          path: pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
+          path: |
+            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
+            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64.ampack
           if-no-files-found: error
-      - name: Prerelease con el instalador
+      - name: Publicar el instalador
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=prueba-pendientes
-          gh release view $tag >/dev/null 2>&1 || gh release create $tag --prerelease --target "$GITHUB_SHA" --title "Prueba: pendientes" --notes "Compilaciones de prueba de la rama fix/completar-pendientes. No es una versión final."
-          gh release upload $tag pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe --clobber
+          gh release view $tag -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create $tag -R "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$GITHUB_SHA" --title "Prueba: pendientes" --notes "Compilaciones de prueba de la rama fix/completar-pendientes. No es una versión final." || true
+          gh release upload $tag pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe -R "$GITHUB_REPOSITORY" --clobber
