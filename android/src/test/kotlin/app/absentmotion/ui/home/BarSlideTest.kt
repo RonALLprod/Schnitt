@@ -32,9 +32,9 @@ class BarSlideTest {
 
     @Test fun rightToLeftMirrorsTheBar() {
         assertEquals(0, at(406f, rtl = true))
-        assertEquals(2, at(306f, rtl = true))
-        assertEquals(1, at(150f, rtl = true))
-        assertEquals(0, at(50f, rtl = true))
+        assertEquals(1, at(306f, rtl = true))
+        assertEquals(2, at(150f, rtl = true))
+        assertEquals(3, at(50f, rtl = true))
     }
 
     @Test fun aBarTooNarrowForTabsPicksNothing() {
