@@ -468,7 +468,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                     Modifier.clip(RoundedCornerShape(50)).background(Am.Field).clickable {
                         if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         state.settings.trimMode = (state.settings.trimMode + 1) % 4
-                    }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 40.dp)
+                    }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 48.dp)
                         .semantics { contentDescription = modeLabels[state.settings.trimMode] },
                 ) {
                     Text(modeLabels[state.settings.trimMode], color = Am.OnDark, fontSize = 11.sp, maxLines = 1)
@@ -479,7 +479,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                         .clickable {
                             if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             state.settings.beatSnap = false
-                        }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 40.dp)
+                        }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 48.dp)
                         .semantics { contentDescription = beatSnapLabel },
                 ) {
                     Text(
