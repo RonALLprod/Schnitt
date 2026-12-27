@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -466,7 +467,8 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                     Modifier.clip(RoundedCornerShape(50)).background(Am.Field).clickable {
                         if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         state.settings.trimMode = (state.settings.trimMode + 1) % 4
-                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                    }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 40.dp)
+                        .semantics { contentDescription = modeLabels[state.settings.trimMode] },
                 ) {
                     Text(modeLabels[state.settings.trimMode], color = Am.OnDark, fontSize = 11.sp, maxLines = 1)
                 }
@@ -476,7 +478,8 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                         .clickable {
                             if (state.settings.vibration) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             state.settings.beatSnap = false
-                        }.padding(horizontal = 10.dp, vertical = 5.dp),
+                        }.padding(horizontal = 12.dp, vertical = 7.dp).heightIn(min = 40.dp)
+                        .semantics { contentDescription = stringResource(R.string.beat_snap) },
                 ) {
                     Text(
                         stringResource(R.string.beat_snap),
