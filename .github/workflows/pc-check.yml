@@ -122,13 +122,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $t = (Select-String -Path pc.log -CaseSensitive -Pattern '^e: |What went wrong|FAILED|: (fatal )?error|error LNK|^ld|lld-link: error' -Context 0,4 | Select-Object -Last 8 | Out-String) -replace "`r?`n","%0A"; Write-Host "::error::$t"; throw "packageAmpack failed" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pc-build
-          path: |
-            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
-            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64.ampack
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
           name: 4ll-motion-windows-qa
           path: |
             pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
