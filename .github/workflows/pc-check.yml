@@ -4,7 +4,7 @@ on:
     branches: [fix/4ll-motion-desktop-gemini-glow]
 concurrency:
   group: pc-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -113,6 +113,7 @@ jobs:
           & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" third_party/FFamp/third_party/build_windows.sh third_party/ffamp-deps" *> ffamp.log
           if ($LASTEXITCODE -ne 0) { $t = (Get-Content ffamp.log -Tail 25) -join "%0A"; Write-Host "::error::$t"; throw "FFamp deps build failed" }
       - name: Build the PC app (:packageAmpack)
+        timeout-minutes: 90
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
