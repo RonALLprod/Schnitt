@@ -1,4 +1,4 @@
-name: EXE de prueba
+name: EXE de prueba  # reintento
 on:
   push:
     branches: [fix/completar-pendientes]
