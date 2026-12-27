@@ -1,6 +1,7 @@
 package app.absentmotion.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,8 +43,30 @@ internal fun GeminiOptions(lyrics: String, onLyrics: (String) -> Unit) {
     var model by remember { mutableStateOf(GeminiConfig.model(context)) }
     var prompt by remember { mutableStateOf(GeminiConfig.prompt(context)) }
     var alignPrompt by remember { mutableStateOf(GeminiConfig.alignTemplate(context)) }
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.caption_gemini_privacy), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
+    val cardShape = RoundedCornerShape(14.dp)
+    val insetShape = RoundedCornerShape(10.dp)
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp)
+            .clip(cardShape).background(Am.PanelInset)
+            .border(1.dp, Am.Line, cardShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Gemini", color = Am.OnDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+
+        Column(
+            Modifier.fillMaxWidth().clip(insetShape).background(Am.Panel)
+                .border(1.dp, Am.Line, insetShape).padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.caption_gemini_privacy),
+                color = Am.OnDarkDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+        }
+
         GeminiField(key, stringResource(R.string.caption_gemini_key), secret = true) {
             key = it
             GeminiKey.set(context, it)
@@ -61,19 +84,35 @@ internal fun GeminiOptions(lyrics: String, onLyrics: (String) -> Unit) {
             GeminiConfig.setAlignPrompt(context, it)
         }
         GeminiField(lyrics, stringResource(R.string.caption_gemini_lyrics), secret = false, onChange = onLyrics)
-        Text(stringResource(R.string.caption_gemini_prompt_help), color = Am.OnDarkDim, fontSize = 11.sp, lineHeight = 15.sp)
+
+        Column(
+            Modifier.fillMaxWidth().clip(insetShape).background(Am.Panel)
+                .border(1.dp, Am.Line, insetShape).padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.caption_gemini_prompt_help),
+                color = Am.OnDarkDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }
 
 @Composable
 private fun GeminiField(value: String, hint: String, secret: Boolean, singleLine: Boolean = secret, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(hint, color = Am.OnDark, fontSize = 12.sp)
+    val shape = RoundedCornerShape(9.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(hint, color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         BasicTextField(
             value, onChange,
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Am.PanelInset).padding(10.dp)
+            Modifier.fillMaxWidth().clip(shape).background(Am.Field).border(1.dp, Am.Line, shape)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .heightIn(min = if (singleLine) 20.dp else 80.dp, max = if (singleLine) 44.dp else 180.dp),
-            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp), singleLine = singleLine, maxLines = if (singleLine) 1 else 6,
+            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp, lineHeight = 19.sp),
+            singleLine = singleLine,
+            maxLines = if (singleLine) 1 else 6,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             cursorBrush = SolidColor(Am.Accent),
         )
