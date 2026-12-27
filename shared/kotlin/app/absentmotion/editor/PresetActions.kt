@@ -148,7 +148,7 @@ private fun Layer.assetScaleFor(target: Layer): Pair<Float, Float> {
     fun size(layer: Layer): List<Float>? = layer.node.children
         .firstOrNull { it.name == "property" && it["name"] == "size" }?.get("value")
         ?.split(',')?.map { it.trim().toFloatOrNull() ?: return null }
-        ?.takeIf { it.size >= 2 && it[0] > 0f && it[1] > 0f && it.all(Float::isFinite) }
+        ?.takeIf { it.size >= 2 && it[0] > 0f && it[1] > 0f && it.all { value -> value.isFinite() } }
     val from = size(this) ?: return 1f to 1f
     val to = size(target) ?: return 1f to 1f
     return (from[0] / to[0]).coerceIn(0.01f, 100f) to (from[1] / to[1]).coerceIn(0.01f, 100f)
