@@ -565,7 +565,7 @@ private fun ProjectsPane(
     Box(modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-            Chips(tab, onTab, wide, onImportLink)
+            Chips(tab, onTab, wide)
             if (shown.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
                 ListHeader(if (tab == 0) stringResource(R.string.home_your_projects) else null, byName) { settings.sortBy = if (it) "name" else "date" }
@@ -735,7 +735,7 @@ internal fun listRows(list: List<ProjectInfo>, byName: Boolean, dates: DateTimeF
     }
 
 @Composable
-private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: (() -> Unit)?) {
+private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (crisp) 8.dp else 12.dp),
