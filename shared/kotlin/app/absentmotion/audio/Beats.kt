@@ -273,6 +273,7 @@ object Beats {
                 var kSum = 0.0
                 var sBodySum = 0.0
                 var sCrackSum = 0.0
+                var sCrackActive = 0
                 for (b in 0 until bandCount) {
                     var ref = prev[b]
                     if (b > 0 && prev[b - 1] > ref) ref = prev[b - 1]
@@ -288,7 +289,10 @@ object Beats {
                             }
                             if (b in filter.kickFrom until filter.kickTo) kSum += diff
                             if (b in filter.snareBodyFrom until filter.snareBodyTo) sBodySum += diff
-                            if (b in filter.snareCrackFrom until filter.snareCrackTo) sCrackSum += diff
+                            if (b in filter.snareCrackFrom until filter.snareCrackTo) {
+                                sCrackSum += diff
+                                sCrackActive++
+                            }
                         }
                     }
                 }
@@ -304,8 +308,12 @@ object Beats {
                 val snareCrack = sCrackSum / max(1, filter.snareCrackTo - filter.snareCrackFrom)
                 // Balance the low-mid shell impact and high-frequency wire snap;
                 // geometric mixing prevents either component dominating by level.
-                snareRaw[frames] = sqrt(snareBody * snareCrack).toFloat() * 1.4142f +
-                    (0.35 * snareBody + 0.65 * snareCrack).toFloat()
+                val crackBands = max(1, filter.snareCrackTo - filter.snareCrackFrom)
+                val crackSpread = (sCrackActive.toDouble() / crackBands).coerceIn(0.0, 1.0)
+                val snareBlend = 0.35 * snareBody + 0.65 * snareCrack + 0.55 * sqrt(snareBody * snareCrack)
+                // A narrow tonal hat can be loud in the crack band but activates
+                // very few logarithmic bands; a snare's noisy wire transient is broad.
+                snareRaw[frames] = (snareBlend * (0.30 + 0.70 * crackSpread)).toFloat()
             } else {
                 bassRaw[frames] = 0f
                 midRaw[frames] = 0f
