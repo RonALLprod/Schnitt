@@ -311,6 +311,25 @@ class DeskShortcutsTest {
         } finally { s.close() }
     }
 
+    @Test fun previewAndBubbleKeyRoutesCannotApplyTheSameShortcutTwice() {
+        val s = session("double-window-route")
+        try {
+            val clip = s.state.scene.layers.last()
+            s.state.selectedId = clip.id
+            s.state.frame = 30
+            val before = s.state.scene.layers.size
+            val down = event(VK_B, true, command)
+
+            // Compose's preview phase runs first. The bubble phase is a fallback
+            // only, and the per-key latch prevents a second edit if both see it.
+            assertTrue(DeskKeys.handle(s.app, down))
+            assertTrue(DeskKeys.handle(s.app, down))
+            DeskKeys.handle(s.app, event(VK_B, false, command))
+
+            assertEquals(before + 1, s.state.scene.layers.size)
+        } finally { s.close() }
+    }
+
     @Test fun qAndWTrimTheClipToThePlayheadAndExtendItFromOutside() {
         val s = session("trim")
         try {
