@@ -218,7 +218,12 @@ Options Parse() {
     if (o.dir.empty()) o.dir = o.mode == Mode::Uninstall ? Parent(SelfPath()) : Join(Known(FOLDERID_UserProgramFiles), o.name);
     if (!named && o.mode != Mode::Install) {
         std::wstring found = NameFor(o.dir);
-        if (!found.empty()) o.name = found;
+        if (!found.empty()) {
+            // The first 4LL Motion update discovers older installs under their
+            // legacy display name; keep the stable registry identity, but rebrand
+            // the next registration and generated uninstall command.
+            o.name = o.mode == Mode::Update && found == L"Schnitt" ? L"4LL Motion" : found;
+        }
     }
     return o;
 }
