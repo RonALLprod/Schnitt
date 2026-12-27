@@ -127,7 +127,8 @@ private fun XmlNode.adaptPresetGeometry(sw: Int, sh: Int, tw: Int, th: Int): Xml
             })
         })
     }
-    return result
+    val textSize = result["size"]?.finiteFloat()?.times(uniform)
+    return if (textSize != null && textSize.isFinite()) result.with("size", textSize.toString()) else result
 }
 
 private fun Layer.hasMotionParts(slot: MotionSlot): Boolean = effects.any { it["gen"] == slot.xml } ||
