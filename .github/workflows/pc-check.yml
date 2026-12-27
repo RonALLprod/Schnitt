@@ -1,9 +1,9 @@
 name: EXE Windows 4LL Motion
 on:
-  pull_request:
-    branches: [remaster]
+  push:
+    branches: [fix/4ll-motion-desktop-gemini-glow]
 concurrency:
-  group: pc-${{ github.event.pull_request.number || github.ref }}
+  group: pc-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
