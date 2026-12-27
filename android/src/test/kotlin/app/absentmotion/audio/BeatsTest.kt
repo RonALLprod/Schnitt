@@ -409,8 +409,8 @@ class BeatsTest {
             }
         }
         val analysis = Beats.analyze(pcm, sr)
-        val found808 = analysis.pick808(0.5f).map { it.atMs }
-        val foundSnare = analysis.pickSnare(0.5f).map { it.atMs }
+        val found808 = analysis.pick(BeatBand.Kick808, BeatMode.Hits, 0.5f).map { it.atMs }
+        val foundSnare = analysis.pick(BeatBand.Snare, BeatMode.Hits, 0.5f).map { it.atMs }
         assertTrue("808 detector missed attacks: $found808",
             kicks.all { at -> found808.any { abs(it - at) <= 45.0 } })
         assertTrue("snare detector missed attacks: $foundSnare",
