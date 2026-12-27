@@ -8158,7 +8158,7 @@
     <string name="theme_snowfall">Nevada</string>
     <string name="settings_show_touches">Mostrar toques</string>
     <string name="timeline_resize_hint">Arrastra para cambiar el tamaño de la línea de tiempo. Toca dos veces para restablecerlo.</string>
-    <string name="caption_ai_note">Whisper convierte la voz en texto sincronizado en el dispositivo. No reescribe lo que se dijo; revisa y edita el resultado antes de añadirlo.</string>
+    <string name="caption_ai_note">Gemini convierte el audio en subtítulos editables y sincronizados palabra por palabra. Revisa y edita el resultado antes de añadirlo a la línea de tiempo.</string>
     <string name="settings_magnetic_edit">Edición tipo CapCut · pista magnética</string>
     <string name="import_warning">Algunos efectos o ajustes no son compatibles y no se importarán. Revisa la lista antes de abrir.</string>
     <string name="aep_unreadable">No se pudo leer este proyecto de After Effects.</string>
