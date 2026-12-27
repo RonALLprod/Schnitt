@@ -49,11 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import app.absentmotion.R
 import app.absentmotion.editor.MultiSelect
 import app.absentmotion.editor.EditorPanel
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.deleteSelected
+import app.absentmotion.editor.duplicateChosen
 import app.absentmotion.editor.rename
 import app.absentmotion.editor.renameLayer
 import app.absentmotion.editor.stepBack
@@ -163,6 +165,12 @@ fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Mo
                 HoldName(stringResource(R.string.structure_link_parent))
                 Presence(parentMenuOpen) { ParentMenu(state) { parentMenuOpen = false } }
             }
+            Spacer(Modifier.width(6.dp))
+            BarButton(
+                ChromeIcons.Duplicate,
+                pluralStringResource(R.plurals.menu_duplicate_layers, 1, "1"),
+                cell.enterFade(),
+            ) { act { state.duplicateChosen() } }
             Spacer(Modifier.width(6.dp))
             BarButton(ChromeIcons.Trash, stringResource(R.string.topbar_delete_layer), cell.enterFade()) { act { state.deleteSelected() } }
             Spacer(Modifier.width(6.dp))
