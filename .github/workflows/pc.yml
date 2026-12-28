@@ -1,4 +1,4 @@
-name: EXE de prueba  # reintento
+name: 4LL Motion Windows
 on:
   push:
     branches: [fix/completar-pendientes]
@@ -124,8 +124,8 @@ jobs:
         with:
           name: pc-build
           path: |
-            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe
-            pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64.ampack
+            pc/build/compose/binaries/main/ampack/4LL-Motion-*-windows-x64-setup.exe
+            pc/build/compose/binaries/main/ampack/4LL-Motion-*-windows-x64.ampack
           if-no-files-found: error
       - name: Publicar el instalador
         shell: bash
@@ -134,4 +134,4 @@ jobs:
         run: |
           tag=prueba-pendientes
           gh release view $tag -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create $tag -R "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$GITHUB_SHA" --title "Prueba: pendientes" --notes "Compilaciones de prueba de la rama fix/completar-pendientes. No es una versión final." || true
-          gh release upload $tag pc/build/compose/binaries/main/ampack/Schnitt-*-windows-x64-setup.exe -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload $tag pc/build/compose/binaries/main/ampack/4LL-Motion-*-windows-x64-setup.exe -R "$GITHUB_REPOSITORY" --clobber
