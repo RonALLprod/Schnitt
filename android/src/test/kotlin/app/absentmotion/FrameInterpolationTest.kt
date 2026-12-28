@@ -229,7 +229,7 @@ class FrameInterpolationTest {
         assertPair(stamps[0], stamps[1], 0.5f, layer.pairAt(project, 61, stamps, 60))
     }
 
-    @Test fun aTrimBetweenSourceFramesNeverBlendsInAFrameOutsideIt() {
+    @Test fun aTrimStartBetweenSourceFramesBlendsWithTheFrameBeforeItAndTheEndIsHeld() {
         val project = scene(30)
         val stamps = rounded(30.0, 60)
         val end = clip(outTime = 990)
@@ -237,8 +237,8 @@ class FrameInterpolationTest {
         for (frame in 60..70) assertPair(stamps[29], stamps[29], 0f, end.pairAt(project, frame, stamps, 60))
         assertPair(stamps[28], stamps[29], 0.5f, end.pairAt(project, 57, stamps, 60))
         val start = clip(inTime = 10)
-        assertPair(stamps[1], stamps[1], 0f, start.pairAt(project, 0, stamps, 60))
-        assertPair(stamps[1], stamps[1], 0f, start.pairAt(project, 1, stamps, 60))
+        assertPair(stamps[0], stamps[1], 0.3f, start.pairAt(project, 0, stamps, 60))
+        assertPair(stamps[0], stamps[1], 0.8f, start.pairAt(project, 1, stamps, 60))
         assertPair(stamps[1], stamps[2], 0.3f, start.pairAt(project, 2, stamps, 60))
     }
 

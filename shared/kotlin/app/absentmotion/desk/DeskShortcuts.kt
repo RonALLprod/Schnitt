@@ -262,7 +262,10 @@ object DeskShortcuts {
                 code.toLongOrNull()?.let { MenuKey(Key(it), command = 'c' in mods, alt = 'a' in mods, shift = 's' in mods) }
             }
         }
-        val claimed = saved.values.flatten().toSet()
-        saved + Shortcut.entries.filter { it !in saved && it.defaults.any(claimed::contains) }.associateWith { it.defaults - claimed }
+        // Shift+Space used to be a second play key; an untouched old binding hands it to quick effects.
+        val space = MenuKey(Key.Spacebar, command = false, alt = false, shift = false)
+        val current = if (saved[Shortcut.PlayPause] == listOf(space, space.copy(shift = true))) saved + (Shortcut.PlayPause to listOf(space)) else saved
+        val claimed = current.values.flatten().toSet()
+        current + Shortcut.entries.filter { it !in current && it.defaults.any(claimed::contains) }.associateWith { it.defaults - claimed }
     }.getOrDefault(emptyMap())
 }
