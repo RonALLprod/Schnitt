@@ -22,6 +22,9 @@ private val FloatIndex = Regex("""\[\s*clamp\(\s*(\w+)\s*,\s*0\s*,\s*(\d+)\s*\)\
 private val PairHelper = Regex("""(?m)^[ \t]*int2 (amMaxI2|amMinI2)\(int2 [^\n]*$""")
 private val GuidesInTernary = Regex("""\bacShowGuides\s*\?""")
 private val LastFragColor = Regex("""\bgl_FragColor\s*=\s*([^;{}]+);(?=\s*\}\s*$)""")
+private val GluedMacro = Regex("""\bAcLayerNorm\(coord\)(?=[A-Za-z_])""")
+private val ShaderInput = Regex("""\buniform\s+shader\s+(\w+)\s*;""")
+private val IntName = Regex("""\bint\s+(\w+)\b(?!\s*\()""")
 private val AllBitsInt = Regex("""\bint\s*\(\s*(?:0[xX][Ff]{8}|4294967295)[uU]?\s*\)""")
 private val BareAllBits = Regex("""\b4294967295\b(?![uU])""")
 private val VectorShift = Regex("""\b([a-z]\.[xy])\s*(<<|>>)\s*(\(\s*32 - [a-z]\s*\)|\(\s*[a-z] - 32\s*\)|[ns]\b)""")
@@ -51,6 +54,18 @@ internal fun repairShader(source: String): String {
     }
     s = s.replace(GuidesInTernary, "(acShowGuides > 0.5) ?")
     s = withTypedUniforms(s)
+    // A macro expansion glued to a longer name, as in "AcLayerNorm(coord)Am".
+    s = s.replace(GluedMacro, "amLayer_")
+    // texture(name, st) on a picture input.
+    for (name in ShaderInput.findAll(s).map { it.groupValues[1] }.toSet()) {
+        s = s.replace(Regex("""\btexture\(\s*$name\s*,\s*(\w+)\s*\)""")) { "$name.eval((${it.groupValues[1]}) * screen.zw + screen.xy)" }
+    }
+    // An int compared with a whole number written as a float.
+    for (name in IntName.findAll(s).map { it.groupValues[1] }.toSet() - floats) {
+        if (!Regex("""\bfloat\s+$name\b""").containsMatchIn(s)) {
+            s = s.replace(Regex("""(?<![\w.])$name(\s*[!=]=\s*)(\d+)\.0(?![\w.])""")) { "$name${it.groupValues[1]}${it.groupValues[2]}" }
+        }
+    }
     s = s.replace(LastFragColor) { "return half4(${it.groupValues[1]});" }
     // Multi-pass sources write gl_FragColor inside a pass function while main returns its own colour.
     if ("gl_FragColor" in s && "half4 main(" in s && "return amColor;" in s) {
