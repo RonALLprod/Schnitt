@@ -11,7 +11,7 @@ class EffectPackTest {
     private val pack = File("../shared/assets/effects")
     private val catalog = EffectCatalog.parse { File(pack, it).inputStream() }
 
-    private val aliases = org.json.JSONObject(File(pack, "thumb-aliases.json").readText())
+    private val aliases = File(pack, "thumb-aliases.json").takeIf { it.isFile }?.readText()?.let(::org.json.JSONObject) ?: org.json.JSONObject()
 
     /** The picture the app loads: identical thumbnails are stored once and aliased. */
     private fun picture(path: String) = File(pack, aliases.optString(path).ifEmpty { path })
