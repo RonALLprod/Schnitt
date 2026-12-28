@@ -2,7 +2,7 @@ name: 4LL Motion Windows
 on:
   push:
     branches: [fix/completar-pendientes]
-    paths: ['.github/workflows/pc.yml']
+    paths: ['.github/workflows/pc.yml', 'pc/build.gradle.kts', 'windows/setup/build.ps1', 'windows/setup/CMakeLists.txt', 'shared/cpp/jni.cpp']
   workflow_dispatch:
 permissions:
   contents: write
