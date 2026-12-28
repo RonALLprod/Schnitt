@@ -120,6 +120,16 @@ jobs:
           Set-Location pc
           .\gradlew.bat :packageAmpack --console=plain *> pc.log
           if ($LASTEXITCODE -ne 0) { $t = (Select-String -Path pc.log -CaseSensitive -Pattern '^e: |What went wrong|FAILED|: (fatal )?error|error LNK|^ld|lld-link: error' -Context 0,4 | Select-Object -Last 8 | Out-String) -replace "`r?`n","%0A"; Write-Host "::error::$t"; throw "packageAmpack failed" }
+      - name: Upload PC build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-windows-diagnostics
+          if-no-files-found: ignore
+          path: |
+            pc/pc.log
+            pc/build/reports/problems/**
+            pc/hs_err_pid*.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pc-build
