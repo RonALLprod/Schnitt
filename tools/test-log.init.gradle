@@ -1,5 +1,8 @@
 allprojects {
     tasks.withType(Test).configureEach {
-        testLogging { events 'started', 'failed' }
+        testLogging {
+            events 'started', 'failed'
+            exceptionFormat 'short'
+        }
     }
 }

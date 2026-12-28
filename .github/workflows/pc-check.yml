@@ -140,9 +140,16 @@ jobs:
           $p = Start-Process cmd -ArgumentList '/c','gradlew.bat test --init-script ..\tools\test-log.init.gradle --console=plain > test.log 2>&1' -PassThru -NoNewWindow
           $done = $p.WaitForExit(40 * 60 * 1000)
           if (!$done -or $p.ExitCode -ne 0) {
-            $t = (Select-String -Path test.log -Pattern 'STARTED$|FAILED|What went wrong' | Select-Object -Last 12 | ForEach-Object Line) -join "%0A"
+            $t = (Select-String -Path test.log -Pattern 'FAILED|What went wrong' -Context 1,3 | Select-Object -First 6 | ForEach-Object { $_.Context.PreContext + $_.Line + $_.Context.PostContext }) -join "%0A"
             Write-Host "::error::$(if ($done) {'PC tests failed'} else {'PC tests hung'})%0A$t"
-            if (!$done) { taskkill /T /F /PID $p.Id }
+            if (!$done) {
+              # Where the test JVM is stuck, and which test it was running.
+              $last = (Select-String -Path test.log -Pattern 'STARTED$' | Select-Object -Last 1).Line
+              $stacks = jps -l | Select-String 'GradleWorkerMain' | ForEach-Object { jstack ($_.Line -split ' ')[0] }
+              $main = ($stacks | Select-String '"Test worker"' -Context 0,18 | Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext }) -join "%0A"
+              Write-Host "::error::Stuck after $last%0A$main"
+              taskkill /T /F /PID $p.Id
+            }
             exit 1
           }
       - name: Upload PC test diagnostics

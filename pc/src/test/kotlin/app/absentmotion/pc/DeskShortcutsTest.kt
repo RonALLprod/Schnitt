@@ -146,8 +146,9 @@ class DeskShortcutsTest {
             assertEquals(Shortcut.Settings, DeskShortcuts.conflict(Shortcut.Split, MenuKey(Key.Comma)))
             DeskShortcuts.bind(Shortcut.Split, cmdD)
             assertEquals(listOf(cmdD), DeskShortcuts.keys(Shortcut.Split))
-            // Duplicate keeps its other key, D; only the one that was taken is gone.
-            assertEquals(Shortcut.Duplicate.defaults - cmdD, DeskShortcuts.keys(Shortcut.Duplicate))
+            // Taking one of its keys empties the other action, D included.
+            assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.Duplicate))
+            assertEquals("", DeskShortcuts.text(Shortcut.Duplicate))
             DeskShortcuts.reset(Shortcut.Duplicate)
             assertEquals(Shortcut.Duplicate.defaults, DeskShortcuts.keys(Shortcut.Duplicate))
             assertEquals(emptyList<MenuKey>(), DeskShortcuts.keys(Shortcut.Split))
