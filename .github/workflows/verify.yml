@@ -67,8 +67,19 @@ jobs:
       - name: Unit tests
         env:
           SKSL_CHECK: ${{ github.workspace }}/build/sksl_check/sksl_check
+          AM_EFFECT_DIAGNOSTICS: ${{ github.workspace }}/am-effect-diagnostics.txt
         run: |
           ./gradlew :app:testFossDebugUnitTest -PamAbi=arm64-v8a --no-daemon > test.log 2>&1 || { grep -E '^e: |What went wrong' -A3 test.log | head -30 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g;s/^/::error::/'; echo; exit 1; }
+      - name: Upload detailed test diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 4ll-motion-test-diagnostics
+          if-no-files-found: ignore
+          path: |
+            android/build/test-results/testFossDebugUnitTest/*.xml
+            android/build/reports/tests/testFossDebugUnitTest/**
+            am-effect-diagnostics.txt
       - name: Test report
         if: always()
         run: |
