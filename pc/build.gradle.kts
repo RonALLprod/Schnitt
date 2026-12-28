@@ -221,7 +221,7 @@ tasks.register<Exec>("packageAmpack") {
     onlyIf { isWindows }
     dependsOn("createDistributable")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/setup/build.ps1", "-Version", appVersion,
-        "-App", layout.buildDirectory.dir("compose/binaries/main/app/4LL Motion").get().asFile.path, "-DefaultName", "Schnitt", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}", "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
+        "-App", layout.buildDirectory.dir("compose/binaries/main/app/4LL Motion").get().asFile.path, "-DefaultName", "4LL Motion", "-UpgradeCode", "{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}", "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
 }
 tasks.matching { it.name == "createRuntimeImage" }.configureEach {
     inputs.property("javaHome", System.getProperty("java.home"))
