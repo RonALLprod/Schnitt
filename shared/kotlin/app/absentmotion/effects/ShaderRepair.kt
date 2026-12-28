@@ -52,6 +52,12 @@ internal fun repairShader(source: String): String {
     s = s.replace(GuidesInTernary, "(acShowGuides > 0.5) ?")
     s = withTypedUniforms(s)
     s = s.replace(LastFragColor) { "return half4(${it.groupValues[1]});" }
+    // Multi-pass sources write gl_FragColor inside a pass function while main returns its own colour.
+    if ("gl_FragColor" in s && "half4 main(" in s && "return amColor;" in s) {
+        s = s.replace("gl_FragColor", "amFragColor").replace("return amColor;", "return half4(amFragColor);")
+        val declare = "float4 amFragColor;\n"
+        s = if (s.startsWith("#version")) s.substringBefore('\n') + "\n" + declare + s.substringAfter('\n') else declare + s
+    }
     s = withoutRepeatedFunctions(s)
     val missing = HostValues.filter { (name, _) ->
         Regex("""\b$name\b""").containsMatchIn(s) && !Regex("""\b(?:uniform|const|float2?|int)\s+(?:float2?\s+|int\s+)?$name\b""").containsMatchIn(s)
@@ -75,7 +81,18 @@ private fun withTypedUniforms(source: String): String {
     for (name in FloatUniform.findAll(source).map { it.groupValues[1] }.toSet()) {
         s = s.replace(Regex("""(?<![\w.])$name(\s*[!=]=\s*)(\d+)(?![\w.])""")) { "$name${it.groupValues[1]}${it.groupValues[2]}.0" }
         s = s.replace(Regex("""\bint\s+(\w+)\s*=\s*$name(\s*[+-]\s*\d+)?\s*;""")) { "int ${it.groupValues[1]} = int($name)${it.groupValues[2]};" }
-        s = s.replace(Regex("""\b(u_xlatb\d+)\s*=\s*$name\s*;""")) { "${it.groupValues[1]} = $name != 0.0;" }
+        s = s.replace(Regex("""\b(u_xlatb\d+(?:\.[xyzw])?)\s*=\s*$name\s*;""")) { "${it.groupValues[1]} = $name != 0.0;" }
+        // An int declared from the setting, as in "int codigo = pinning < 3 ? pinning + 1 : 0;".
+        s = s.replace(Regex("""(?m)\bint[ \t]+(\w+)[ \t]*=([^;{}\n]*(?<![\w.(])$name(?![\w.])[^;{}\n]*);""")) { m ->
+            val value = m.groupValues[2].replace(Regex("""(?<![\w.])(?<!int\()$name(?![\w.])"""), "int($name)")
+            if (value.contains('.') || value.contains("float(")) m.value else "int ${m.groupValues[1]} =$value;"
+        }
+        s = s.replace(Regex("""\bclamp\(\s*$name\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)""")) { "clamp(int($name), ${it.groupValues[1]}, ${it.groupValues[2]})" }
+        // Compared with an int variable or constant.
+        s = s.replace(Regex("""(?<![\w.])$name(\s*[!=]=\s*)([A-Za-z_]\w*)\b(?![.(])""")) { m ->
+            val other = m.groupValues[2]
+            if (Regex("""\bint\s+$other\b""").containsMatchIn(source)) "int($name)${m.groupValues[1]}$other" else m.value
+        }
     }
     return s
 }
