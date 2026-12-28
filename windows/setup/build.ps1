@@ -1,11 +1,11 @@
-param([string]$App = '', [string]$Version = '', [string]$Out = '', [switch]$Xpress, [switch]$StubOnly, [string]$UpgradeCode = '{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}', [string]$DefaultName = 'Schnitt', [string]$Build = '')
+param([string]$App = '', [string]$Version = '', [string]$Out = '', [switch]$Xpress, [switch]$StubOnly, [string]$UpgradeCode = '{8E1B4C2D-77A3-4F5E-9C1A-2B3D4E5F6071}', [string]$DefaultName = '4LL Motion', [string]$Build = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Version) { $Version = ((Get-Content (Join-Path $root 'version.properties')) | Where-Object { $_ -like 'versionName=*' } | Select-Object -First 1).Split('=')[1].Trim() }
-if (-not $App) { $App = Join-Path $root 'pc/build/compose/binaries/main/app/Schnitt' }
+if (-not $App) { $App = Join-Path $root 'pc/build/compose/binaries/main/app/4LL Motion' }
 if (-not $Out) { $Out = Join-Path $root 'pc/build/compose/binaries/main/setup' }
 if (-not $Build) { $Build = Join-Path $root 'pc/build/setup-win' }
-if (-not $StubOnly -and -not (Test-Path (Join-Path $App 'Schnitt.exe'))) { throw "No app image in $App; run gradlew createDistributable first" }
+if (-not $StubOnly -and -not (Test-Path (Join-Path $App '4LL Motion.exe'))) { throw "No app image in $App; run gradlew createDistributable first" }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $vs) { throw 'Visual C++ Build Tools were not found' }
@@ -25,12 +25,12 @@ if ($StubOnly) {
     Copy-Item (Join-Path $Build 'Schnitt.exe') (Join-Path $Out 'Schnitt.exe') -Force
     exit 0
 }
-$exe = Join-Path $Out "Schnitt-$Version-windows-x64-setup.exe"
+$exe = Join-Path $Out "4LL-Motion-$Version-windows-x64-setup.exe"
 $extra = @()
 if ($Xpress) { $extra += '--xpress' }
 & (Join-Path $Build 'ampack.exe') $App $Version (Join-Path $Build 'SchnittSetup.exe') $exe @extra
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$pack = Join-Path $Out "Schnitt-$Version-windows-x64.ampack"
+$pack = Join-Path $Out "4LL-Motion-$Version-windows-x64.ampack"
 & (Join-Path $Build 'ampack.exe') $App $Version (Join-Path $Build 'SchnittSetup.exe') $pack @extra --payload-only
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 exit 0
