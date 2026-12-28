@@ -1,0 +1,53 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader inputImg2;
+uniform float2 inputImg2Size;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float count;
+uniform float smoothness;
+uniform float speed;
+uniform float angle;
+uniform float feather;
+uniform float reverse;
+half4 main(float2 coord){
+float2 uv = AcLayerNorm(coord);
+float progress = fract(amTime * speed);
+float rad = angle * 0.017453292519943295;
+float2 v = normalize(float2(cos(rad), -sin(rad)));
+float p = dot(uv - float2(0.5), v) + 0.5;
+float pr = smoothstep(-smoothness, 0.0, p - progress * (1.0 + smoothness));
+float cell = fract(count * p);
+float useFeather = step(1e-6, feather);
+float sHard = step(pr, cell);
+float sSoft = smoothstep(pr, pr + feather, cell);
+float s = mix(sHard, sSoft, useFeather);
+return float4(float3(s), s);
+}

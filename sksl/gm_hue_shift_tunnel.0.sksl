@@ -1,0 +1,151 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float tunnelShape;
+uniform float wallScale;
+uniform float depth;
+uniform float speed;
+uniform float twist;
+uniform float swirl;
+uniform float2 centre;
+uniform float huePerDepth;
+uniform float globalHue;
+uniform float saturation;
+uniform float brightness;
+uniform float rings;
+uniform float shading;
+uniform float falloff;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The tunnel is built around a layer point, so it is part of
+// the layer rather than a screen effect.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float3 rgb2hsv(half3 c){
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+float3 hsv2rgb(half3 c){
+half3 rgb = clamp(abs(mod(c.x * 6.0 + float3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+rgb = rgb * rgb * (3.0 - 2.0 * rgb);
+return c.z * mix(float3(1.0), rgb, clamp(c.y, 0.0, 1.0));
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  c0  = centre - float2(0.5);
+c0.x *= asp;
+float2  q   = lp - float2(0.5);
+q.x *= asp;
+q -= c0;
+
+float rr  = length(q);
+float ang = atan(q.y, q.x);
+
+// ---- cross section ------------------------------------------------------
+// Every bore is an angle remap. The square one projects the ray onto the
+// square's perimeter first, which is what makes the corners read as corners.
+float a;
+if (tunnelShape <= 0){
+a = ang / 6.2831853 + 0.5;
+} else if (tunnelShape <= 1){
+float c = cos(ang);
+float s = sin(ang);
+float m = max(abs(c), abs(s));
+float2  sq = float2(c, s) / max(m, 1.0e-4);
+a = atan(sq.y, sq.x) / 6.2831853 + 0.5;
+} else if (tunnelShape <= 2){
+a = fract((ang / 6.2831853 + 0.5) * 6.0);
+} else if (tunnelShape <= 3){
+a = fract((ang / 6.2831853 + 0.5) * 3.0);
+} else {
+a = ang / 6.2831853 + 0.5;
+}
+
+// ---- depth --------------------------------------------------------------
+// Inverse radius is the depth. Clamped away from zero so the centre does not
+// blow up into a single-pixel singularity.
+float z = (1.0 / max(rr, 0.02)) * max(depth, 0.05) * max(wallScale, 0.05);
+z += amTime * speed * 2.0;
+
+// Twist skews the bore with distance, swirl rotates the whole wall.
+a += z * twist * 0.15 + amTime * swirl * 0.10;
+
+float dn = fract(z * 0.25);
+
+float2 tuv = float2(fract(a), dn);
+float4 got = image.eval((clamp(tuv, 0.0, 1.0)) * screen.zw + screen.xy);
+float ga = max(got.a, 1.0e-4);
+half3  c  = got.rgb / ga;
+
+// ---- ring shading + depth falloff --------------------------------------
+if (shading > 0.001){
+float ringsF = 0.5 + 0.5 * sin(dn * max(rings, 1.0) * 6.2831853);
+c *= mix(1.0, 0.42 + 0.90 * ringsF, clamp(shading, 0.0, 1.0));
+}
+c *= mix(1.0, 0.25 + 0.90 * smoothstep(0.0, 0.85, rr), clamp(falloff, 0.0, 1.0));
+
+// ---- hue with depth -----------------------------------------------------
+half3 hsv = rgb2hsv(sat3v(c));
+hsv.x = fract(hsv.x + (dn * huePerDepth + globalHue) / 360.0);
+hsv.y = clamp(hsv.y * max(saturation, 0.0), 0.0, 1.0);
+hsv.z = clamp(hsv.z * brightness, 0.0, 1.0);
+c = sat3v(hsv2rgb(hsv));
+
+// Kill the last few pixels at the vanishing point, where the mapping is all
+// noise and no signal.
+c *= mix(0.12, 1.0, smoothstep(0.0, 0.05, rr));
+
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

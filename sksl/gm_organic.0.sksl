@@ -1,0 +1,192 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float organicMode;
+uniform float scale;
+uniform float cellVar;
+uniform float complexity;
+uniform float seed;
+uniform float distortion;
+uniform float pulse;
+uniform float pulseSpeed;
+uniform float veinWidth;
+uniform float veinGlow;
+uniform float membrane;
+uniform float colourShift;
+uniform float4 cellCol;
+uniform float4 veinCol;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. The cellular field is built layer space, so the tissue is
+// grown from the layer's own pixels and travels with it.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 1.61, float2(127.1, 311.7))) * 43758.5453123); }
+float h22(float2 p){ return fract(sin(dot(p + seed * 1.61, float2(269.5, 183.3))) * 43758.5453123); }
+
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm(float2 p){
+float s = 0.0;
+float amp = 0.5;
+for (int i = 0; i < 6; i++){
+if (float(i) >= complexity) break;
+s += amp * vnoise(p);
+p *= 2.05;
+amp *= 0.5;
+}
+return s;
+}
+
+// F1, F2 and the winning cell, packed so the whole search stays one call.
+float4 cellField(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+float d1 = 8.0;
+float d2 = 8.0;
+float2  bid = i;
+for (int j = -1; j <= 1; j++){
+for (int k = -1; k <= 1; k++){
+float2 n  = float2(float(k), float(j));
+float2 c  = i + n;
+float2 pt = n + float2(0.5) + (float2(h21(c), h22(c)) - 0.5) * 0.85;
+float d = length(pt - f);
+if (d < d1){ d2 = d1; d1 = d; bid = c; }
+else if (d < d2){ d2 = d; }
+}
+}
+return float4(d1, d2, bid);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+
+// ---- field --------------------------------------------------------------
+// Pulse stretches the whole lattice, which is what makes it breathe rather than
+// just fade - the cells genuinely change size.
+float pulseF = 1.0 + sin(amTime * pulseSpeed) * clamp(pulse, 0.0, 1.0) * 0.25;
+float cells  = max(acLayerSize.y / max(scale, 1.0), 1.0) * pulseF;
+
+float2 g = float2(lp.x * asp, lp.y) * cells;
+
+// Sinew stretches the lattice along one axis so the cells become long fibres.
+if (organicMode >= 5){
+g.y *= 3.2;
+}
+
+// Complexity folds low-frequency noise into the lattice, which breaks the
+// regularity of the jitter without needing a bigger search.
+if (complexity > 1.0){
+g += float2(fbm(g * 0.5), fbm(g * 0.5 + 7.7)) * (complexity - 1.0) * 0.14;
+}
+
+half4  W = cellField(g);
+float d1 = W.x;
+float d2 = W.y;
+float2  bid = W.zw;
+
+float2 jit = (float2(h21(bid), h22(bid)) - 0.5) * 0.85;
+float2 bc  = bid + float2(0.5) + jit;
+float2 f   = fract(g);
+float2 rel = f - (bc - floor(g));
+
+// ---- veins and membrane -------------------------------------------------
+// F2 - F1 is zero exactly on a cell wall and grows inward, so it is a distance
+// field to the wall that needs no extra taps.
+float border = max(d2 - d1, 0.0);
+float vw = veinWidth * (1.0 + (h21(bid) - 0.5) * cellVar * 1.6);
+float vein = 1.0 - smoothstep(0.0, max(vw, 0.002), border);
+float mem  = smoothstep(0.0, 0.05, border) * (1.0 - smoothstep(0.05, 0.18, border));
+
+// ---- tissue distortion --------------------------------------------------
+// Pull the source outward from the cell centre. Veins pull hardest, so the
+// walls read as thicker tissue rather than as drawn lines.
+float2 dpos = lp;
+if (distortion > 0.0005){
+float2 dir = rel / max(cells, 1.0e-4);
+dpos = lp + dir * distortion * (1.0 + vein * 1.8);
+}
+
+half3 base = strL(dpos);
+
+// ---- shade and colour ---------------------------------------------------
+float dome = sqrt(max(1.0 - clamp(d1 * 2.0, 0.0, 1.0), 0.0));
+base *= 0.62 + 0.62 * dome;
+
+half3 tint = mix(cellCol.rgb, veinCol.rgb, vein);
+base = mix(base, tint * (0.55 + 0.85 * lum(base)), clamp(colourShift, 0.0, 1.0));
+
+base += veinCol.rgb * vein * veinGlow * 0.85;
+base += float3(mem * membrane * 0.55);
+
+// Mode tweaks: lean on whichever element the preset is named after.
+if (organicMode >= 1 && organicMode <= 1){
+base += veinCol.rgb * vein * 0.35;
+}
+if (organicMode >= 2 && organicMode <= 2){
+base += float3(mem * 0.55);
+}
+if (organicMode >= 3 && organicMode <= 3){
+base *= 1.0 + vein * 0.25;
+}
+if (organicMode >= 4 && organicMode <= 4){
+base *= 0.85 + 0.45 * fbm(g * 1.7);
+}
+
+base = sat3v(base);
+half3  col = mix(sc, base, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

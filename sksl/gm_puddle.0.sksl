@@ -1,0 +1,74 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float speed;
+uniform float density;
+uniform float distortion;
+uniform float frequency;
+uniform float decay;
+uniform float alpha;
+float2 hash22(float2 p) {
+half3 p3 = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.xx + p3.yz) * p3.zy);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float aspect = acScreenSize.x / max(acScreenSize.y, 1.0);
+float2 st = uv;
+st.x *= aspect;
+float t = amTime * speed;
+float2 totalDistortion = float2(0.0);
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 3.0)) break; 
+float layerTime = t + i * 1.5;
+float timeInt = floor(layerTime);
+float timeFrac = fract(layerTime);
+float2 gridCenter = float2(0.5 * aspect, 0.5);
+float2 randPos = hash22(float2(timeInt, i)) * density;
+float2 gv = st * density - randPos;
+float2 id = floor(gv);
+float2 fv = fract(gv) - 0.5;
+float d = length(fv);
+float maxRadius = 0.5;
+float currentRadius = timeFrac * maxRadius;
+if (d < currentRadius && d > currentRadius - 0.2) {
+float ringPos = (d - (currentRadius - 0.2)) / 0.2;
+float wave = sin(ringPos * frequency * 3.14159265359) * distortion;
+float fade = exp(-currentRadius * decay);
+float2 dir = normalize(fv);
+totalDistortion += dir * wave * fade;
+}
+}
+float2 distortedUv = uv + float2(totalDistortion.x / aspect, totalDistortion.y);
+float4 finalColor = image.eval((clamp(distortedUv, 0.0, 1.0)) * screen.zw + screen.xy);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+return mix(original, finalColor, alpha);
+}

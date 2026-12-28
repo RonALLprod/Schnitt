@@ -1,0 +1,157 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cellSize;
+uniform float mosaicMode;
+uniform float jitter;
+uniform float seed;
+uniform float sizeScale;
+uniform float sizeVar;
+uniform float edgeSoft;
+uniform float shade;
+uniform float rotate;
+uniform float ringCount;
+uniform float ringDepth;
+uniform float gapMix;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. The lattice is built layer space and every source read
+// comes back through the layer transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 1.37, float2(127.1, 311.7))) * 43758.5453123); }
+float h22(float2 p){ float n = h21(p); return fract(sin(n * 91.7 + 41.3) * 24634.6345); }
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  lpA = float2(lp.x * asp, lp.y);
+
+float cells = max(acLayerSize.y / max(cellSize, 1.0), 1.0);
+float2  g = lpA * cells;
+float2  id = floor(g);
+float2  f  = fract(g);
+
+// Mode flags hoisted out of the search loop - one value compared nine times
+// per pixel for nothing is the kind of thing that makes an effect feel heavy.
+float hexOn   = 0.0;
+float ringOn  = 0.0;
+float bubOn   = 0.0;
+if (mosaicMode >= 1 && mosaicMode <= 1) hexOn = 1.0;
+if (mosaicMode >= 3 && mosaicMode <= 3) ringOn = 1.0;
+if (mosaicMode >= 4) bubOn = 1.0;
+
+// ---- nearest disc centre over the 3x3 neighbourhood --------------------
+float bd  = 9.0;
+float2  bc  = float2(0.5);
+float2  bid = id;
+for (int j = -1; j <= 1; j++){
+for (int i = -1; i <= 1; i++){
+float2 n = float2(float(i), float(j));
+float2 c = id + n;
+float2 ctr = n + float2(0.5);
+if (hexOn > 0.5){
+if (mod(c.y, 2.0) > 0.5) ctr.x += 0.5;
+}
+ctr += (float2(h21(c), h22(c)) - 0.5) * 0.80 * jitter;
+float2 dv = ctr - f;
+float d = dot(dv, dv);
+if (d < bd){ bd = d; bc = ctr; bid = c; }
+}
+}
+
+// Disc centre back into layer space, then read the layer there.
+float2 discA = (id + bc) / max(cells, 1.0);
+float2 discLp = float2(discA.x / asp, discA.y);
+
+half3  dcol = strL(discLp);
+float dl   = lum(dcol);
+float hv   = h21(bid);
+
+// Radius: base size scaled by a per-disc hash so the mosaic breathes, and
+// driven a little by brightness so dark areas pack smaller.
+float rad = sizeScale * 0.52 * (1.0 + (hv - 0.5) * sizeVar) * (0.72 + 0.56 * dl);
+float d   = sqrt(bd);
+
+// ---- ring / bubble structure -------------------------------------------
+float rr = d / max(rad, 1e-4);
+if (ringOn > 0.5){
+float ring = 0.5 + 0.5 * cos(rr * max(ringCount, 1.0) * 6.2831853);
+rad *= mix(1.0, 0.55 + 0.55 * ring, clamp(ringDepth, 0.0, 1.0));
+}
+
+float aa = 0.006 + 0.055 * clamp(edgeSoft, 0.0, 1.0);
+float m  = 1.0 - smoothstep(rad - aa, rad + aa, d);
+
+// Per-disc shading: a directional term plus a radial falloff so each disc reads
+// as a dome rather than as a flat coin.
+float la  = radians(rotate);
+float2  ldir = float2(cos(la), sin(la));
+float dom  = 1.0 - 0.55 * clamp(rr, 0.0, 1.0);
+float dir  = 0.5 + 0.5 * dot(normalize(float2(bc.x - f.x, bc.y - f.y) + float2(1e-4)), ldir);
+half3  v    = dcol * mix(1.0, dom * (0.72 + 0.62 * dir), clamp(shade, 0.0, 1.0));
+
+if (bubOn > 0.5){
+// Bubbles: an off-centre specular plus a rim, which is what sells the glass.
+float2  hp   = (f - bc) - float2(-0.30 * rad, -0.30 * rad);
+float spec = exp(-dot(hp, hp) / max(rad * rad * 0.055, 1.0e-5));
+float rim  = smoothstep(rad * 0.70, rad, d);
+v += float3(spec * 0.85) + float3(rim * 0.22);
+}
+
+v = sat3v(v);
+
+// Background between the discs: the source, pulled toward its own luminance so
+// the discs read as the subject and the gaps as the ground.
+half3 bg = mix(sc * 0.35, float3(lum(sc)) * 0.45, clamp(gapMix, 0.0, 1.0));
+
+half3  c   = mix(bg, v, m);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

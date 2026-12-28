@@ -1,0 +1,92 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float temperature;
+uniform float tint;
+uniform float keepLuma;
+
+
+float3 paraLinear(half3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(0.04045, c));
+}
+
+float3 paraSrgb(half3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+// Rec. 709: os pesos com que o olho soma os três canais.
+float luma(half3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 luz = paraLinear(clamp(color.rgb, 0.0, 1.0));
+
+    /*
+     * Quente sobe o vermelho e baixa o azul; frio faz o contrário. O verde
+     * fica de fora deste eixo — é ele o eixo do `tint`.
+     *
+     * Os multiplicadores eram 0,4/0,3 — pensados como CORREÇÃO de balanço de
+     * branco (o uso mais comum: uma foto levemente amarelada). No máximo do
+     * controle (±100%) isso dava um empurrão de só ±40% no ganho — fraco
+     * demais para quem quer um visual de propósito, não um conserto sutil.
+     * Relato do snow (25/09/2026): "eu jogo tudo pro lado pra ficar azul, e
+     * ele fica um azul fraquinho, e aquele é o limite máximo". Com 1,4/1,0 o
+     * canal oposto ao extremo escolhido chega a ZERO (`max(ganho, 0.0)` logo
+     * abaixo já cobria esse caso) — um visual saturado de verdade no máximo,
+     * e ainda proporcional para valores pequenos (a correção sutil de sempre
+     * continua sutil perto de 0).
+     */
+    float t = clamp(temperature, -1.0, 1.0) * 1.4;
+    float m = clamp(tint, -1.0, 1.0) * 1.0;
+
+    half3 ganho = float3(
+        1.0 + t,
+        1.0 - m,
+        1.0 - t
+    );
+    // O magenta é a ausência de verde: subir os dois extremos junto com a
+    // queda do verde é o que mantém o resultado neutro em brilho.
+    ganho.r += m * 0.5;
+    ganho.b += m * 0.5;
+
+    half3 antes = luz;
+    luz *= max(ganho, float3(0.0));
+
+    if (keepLuma > 0.5) {
+        float l0 = luma(antes);
+        float l1 = luma(luz);
+        if (l1 > 0.0001) luz *= l0 / l1;
+    }
+
+    return float4(clamp(paraSrgb(max(luz, 0.0)), 0.0, 1.0), color.a);
+}
+
+    

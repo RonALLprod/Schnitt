@@ -1,0 +1,114 @@
+#version 300
+int amMaxInt(int a, int b) { if (a > b) { return a; } return b; }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float angle_d;
+uniform float angle_s;
+uniform float2 intensity;
+uniform float2 elevation;
+uniform float spec;
+uniform float4 color_d;
+uniform float4 color_s;
+uniform float iter;
+uniform shader xDistBuf;
+float2 amCoord;
+float2 encodeFloat(float v) {
+ float2 enc = fract(float2(1.0, 255.0)*v);
+enc.x -= enc.y/255.0;
+return enc;
+}
+float decodeFloat(float2 v) {
+return dot(v,float2(1.0,1.0/255.0));
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 imgSize = acLayerSize;
+float radius2 = radius * length(imgSize) / length(float2(1024, 1024));
+int from = -amMaxInt(1, int(radius2));
+int to = amMaxInt(1, int(radius2));
+float px = (1.0/imgSize.x);
+float py = (1.0/imgSize.y);
+
+float as = angle_s * 0.0174533;
+float ad = angle_d * 0.0174533;
+half3 light_s = float3( cos(as), -sin(as), -elevation.y );
+half3 light_d = float3( cos(ad), -sin(ad), -elevation.x );
+float nearestTopLeft        = 16383.0;
+float nearestTopRight       = 16383.0;
+float nearestBottomLeft     = 16383.0;
+float nearestBottomRight    = 16383.0;
+for(int i=from; i<0; i++ ) {
+float y = float(i);
+float4 sample = xDistBuf.eval((float2(AcScreenNorm(coord).s,AcScreenNorm(coord).t + y*(py/1.0))) * screen.zw + screen.xy);
+float nearestLeft = decodeFloat(sample.rg) * 16383.0;
+float nearestRight = decodeFloat(sample.ba) * 16383.0;
+float ydist = abs(y);
+float ldist = length(float2(nearestLeft,ydist));
+float rdist = length(float2(nearestRight,ydist));
+nearestBottomLeft = min(nearestBottomLeft,ldist);
+nearestBottomRight = min(nearestBottomRight,rdist);
+}
+for (int __n1 = 0; __n1 < 256; __n1++) { int i = (0) + (1) * __n1; if (!(i < to)) break; 
+float y = float(i);
+float4 sample = xDistBuf.eval((float2(AcScreenNorm(coord).s,AcScreenNorm(coord).t + y*(py/1.0))) * screen.zw + screen.xy);
+float nearestLeft = decodeFloat(sample.rg) * 16383.0;
+float nearestRight = decodeFloat(sample.ba) * 16383.0;
+float ydist = abs(y);
+float ldist = length(float2(nearestLeft,ydist));
+float rdist = length(float2(nearestRight,ydist));
+nearestTopLeft = min(nearestTopLeft,ldist);
+nearestTopRight = min(nearestTopRight,rdist);
+}
+float nearestInside = nearestTopRight;
+float4 original = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+nearestTopLeft = smoothstep(0.0,1.0, nearestTopLeft/(radius2/1.0));
+nearestTopRight = smoothstep(0.0,1.0, nearestTopRight/(radius2/1.0));
+nearestBottomLeft = smoothstep(0.0,1.0, nearestBottomLeft/(radius2/1.0));
+nearestBottomRight = smoothstep(0.0,1.0, nearestBottomRight/(radius2/1.0));
+half3 bl = float3(-1.0,-1.0,-1.0)*nearestBottomLeft;
+half3 br = float3(1.0,-1.0,-1.0)*nearestBottomRight;
+half3 tl = float3(-1.0,1.0,-1.0)*nearestTopLeft;
+half3 tr = float3(1.0,1.0,-1.0)*nearestTopRight;
+half3 v = (bl + br + tl + tr) / 4.0;
+float lum_s = pow(dot(normalize(v),normalize(light_s)),spec);
+float lum_d = dot(normalize(v),normalize(light_d));
+half4 lit_color_s = color_s * lum_s * intensity.y * original.a;
+half4 lit_color_d = color_d * lum_d * intensity.x * original.a;
+half4 result = original;
+result = lit_color_d + result*(1.0-lit_color_d.a);
+result = lit_color_s + result*(1.0-lit_color_s.a);
+return result;
+
+
+}

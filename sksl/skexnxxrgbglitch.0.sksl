@@ -1,0 +1,97 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader black;
+uniform float2 blackSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progressd;
+uniform float progressb;
+uniform float progressa;
+uniform float progressc;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float random2d(float2 n) {
+return fract(sin(dot(n, float2(12.9898, 4.1414))) * 43758.5453);
+}
+float randomRange (float2 seed, float min, float max) {
+return min + random2d(seed) * (max - min);
+}
+float insideRange(float v, float bottom, float top) {
+return step(bottom, v) - step(top, v);
+}
+half4 main(float2 coord)
+{
+if(progressb <= 0.0) { return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy); }
+else if(progressb >= 0.0001) {
+float2 syamjaidtz = AcLayerNorm(coord);
+syamjaidtz -= 0.5;
+syamjaidtz += 0.5;
+syamjaidtz.x *= acLayerSize.x/acLayerSize.y;
+syamjaidtz.x /= acLayerSize.x/acLayerSize.y;
+syamjaidtz /= 1.0;
+float2 sampleCoord = l2s(syamjaidtz);
+float4 texColor = image.eval((sampleCoord) * screen.zw + screen.xy);
+half4 result;
+float time = floor(progressa * 0.6 * 60.0);
+float2 uv = sampleCoord;
+float3 outCol = image.eval((uv) * screen.zw + screen.xy).rgb;
+float maxOffset = progressb/2.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 10.0 * progressb)) break; 
+float sliceY = random2d(float2(time , 2345.0 + float(i)));
+float sliceH = random2d(float2(time , 9035.0 + float(i))) * progressd;
+float hOffset = randomRange(float2(time , 9625.0 + float(i)), -maxOffset, maxOffset);
+float2 uvOff = uv;
+uvOff.x += hOffset;
+if (insideRange(uv.y, sliceY, fract(sliceY+sliceH)) == 1.0 ){
+outCol = image.eval((uvOff) * screen.zw + screen.xy).rgb;
+}
+}
+float maxColOffset = progressc/6.0;
+float rnd = random2d(float2(time , 9545.0));
+float2 colOffset = float2(randomRange(float2(time , 9545.0),-maxColOffset,maxColOffset),
+randomRange(float2(time , 7205.0),-maxColOffset,maxColOffset));
+if (rnd < 0.33){
+outCol.r = image.eval((uv + colOffset) * screen.zw + screen.xy).r;
+}else if (rnd < 0.66){
+outCol.g = image.eval((uv + colOffset) * screen.zw + screen.xy).g;
+} else{
+outCol.b = image.eval((uv + colOffset) * screen.zw + screen.xy).b;
+}
+result = float4(outCol,1.0);
+half4 factor = result * texColor.a;
+return mix(texColor,factor,1.0);
+}
+}

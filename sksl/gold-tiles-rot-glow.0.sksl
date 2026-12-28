@@ -1,0 +1,68 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float SCALE;
+uniform float ROT_SPEED;
+uniform float BORDER;
+uniform float DIST_COEF;
+uniform float EDGE_FREQ;
+uniform float EDGE_TIME;
+uniform float EDGE_POW;
+uniform float EDGE_GAIN;
+uniform float POW_R;
+uniform float POW_G;
+uniform float POW_B;
+float sdBox(float2 p, float b){
+float2 d = abs(p) - float2(b);
+return length(max(d, 0.0));
+}
+float2x2 rot(float a){ return float2x2(cos(a), -sin(a), sin(a), cos(a)); }
+half4 main(float2 coord){
+float2 R = acScreenSize;
+float2 frag = AcScreenNorm(coord) * R;
+float2 uv = (frag - 0.5 * R) / max(R.x, 1.0);
+float a = ROT_SPEED * amTime;
+uv = rot(a) * uv;
+uv += 0.5 / SCALE;
+float2 scaled_uv = SCALE * uv;
+float2 tile = fract(scaled_uv) - 0.5;
+float square_dist = length(floor(scaled_uv));
+float square_dist_distortion = square_dist * EDGE_FREQ * (1.0 + pow(sin(amTime * EDGE_TIME), 2.0));
+float edge = sin(0.5 * amTime + square_dist_distortion);
+edge *= edge;
+edge = pow(edge, EDGE_POW) * EDGE_GAIN;
+float border = BORDER;
+float value = 1.5 - smoothstep(0.0 - border, 0.0 + border, sdBox(tile, edge));
+value -= square_dist * DIST_COEF;
+value = max(value, 0.0);
+half3 col = float3(pow(value, POW_R), pow(value, POW_G), pow(value, POW_B));
+return float4(col, 1.0);
+}

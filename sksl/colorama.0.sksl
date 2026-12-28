@@ -1,0 +1,162 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float octaves;
+uniform float scale;
+uniform float lacunarity;
+uniform float gain;
+uniform float timeSpeed;
+uniform float seed;
+uniform float colorizeHSV;
+uniform float hueScale;
+uniform float saturation;
+uniform float value;
+uniform float blend;
+uniform float alpha;
+float hash11(float n) {
+return fract(sin(n) * 43758.5453123);
+}
+float hash21(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float hash31(half3 p) {
+return fract(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453123);
+}
+float2 randVec2(float2 p){
+float a = hash21(p) * 6.28318530718;
+return float2(cos(a), sin(a));
+}
+float3 randVec3(half3 p){
+float a = hash31(p);
+float b = hash31(p + 17.17);
+float theta = a * 6.28318530718;
+float phi = acos(1.0 - 2.0 * b);
+return float3(sin(phi)*cos(theta), sin(phi)*sin(theta), cos(phi));
+}
+float2 smooth2(float2 x){ return x*x*x*((6.0*x - 15.0)*x + 10.0); }
+float3 smooth3(half3 x){ return x*x*x*((6.0*x - 15.0)*x + 10.0); }
+float perlin2(float2 p){
+float2 ip = floor(p);
+float2 f = fract(p);
+float2 u = smooth2(f);
+float2 g00 = randVec2(ip);
+float2 g10 = randVec2(ip + float2(1.0, 0.0));
+float2 g01 = randVec2(ip + float2(0.0, 1.0));
+float2 g11 = randVec2(ip + float2(1.0, 1.0));
+float n00 = dot(g00, f);
+float n10 = dot(g10, f - float2(1.0, 0.0));
+float n01 = dot(g01, f - float2(0.0, 1.0));
+float n11 = dot(g11, f - float2(1.0, 1.0));
+float nx0 = mix(n00, n10, u.x);
+float nx1 = mix(n01, n11, u.x);
+float nxy = mix(nx0, nx1, u.y);
+return nxy * 1.41421356 * 0.5 + 0.5;
+}
+float perlin3(half3 p){
+half3 ip = floor(p);
+half3 f = fract(p);
+half3 u = smooth3(f);
+half3 g000 = randVec3(ip);
+half3 g100 = randVec3(ip + float3(1.0, 0.0, 0.0));
+half3 g010 = randVec3(ip + float3(0.0, 1.0, 0.0));
+half3 g110 = randVec3(ip + float3(1.0, 1.0, 0.0));
+half3 g001 = randVec3(ip + float3(0.0, 0.0, 1.0));
+half3 g101 = randVec3(ip + float3(1.0, 0.0, 1.0));
+half3 g011 = randVec3(ip + float3(0.0, 1.0, 1.0));
+half3 g111 = randVec3(ip + float3(1.0, 1.0, 1.0));
+float n000 = dot(g000, f);
+float n100 = dot(g100, f - float3(1.0, 0.0, 0.0));
+float n010 = dot(g010, f - float3(0.0, 1.0, 0.0));
+float n110 = dot(g110, f - float3(1.0, 1.0, 0.0));
+float n001 = dot(g001, f - float3(0.0, 0.0, 1.0));
+float n101 = dot(g101, f - float3(1.0, 0.0, 1.0));
+float n011 = dot(g011, f - float3(0.0, 1.0, 1.0));
+float n111 = dot(g111, f - float3(1.0, 1.0, 1.0));
+float nx00 = mix(n000, n100, u.x);
+float nx10 = mix(n010, n110, u.x);
+float nx01 = mix(n001, n101, u.x);
+float nx11 = mix(n011, n111, u.x);
+float nxy0 = mix(nx00, nx10, u.y);
+float nxy1 = mix(nx01, nx11, u.y);
+float nxyz = mix(nxy0, nxy1, u.z);
+return nxyz * 1.154700538 * 0.5 + 0.5;
+}
+float fbm2(float2 p, int oct){
+float sum = 0.0;
+float amp = 1.0;
+float tot = 0.0;
+float freq = 1.0;
+for(int i=0;i<8;i++){
+if(i>=oct) break;
+sum += perlin2(p*freq) * amp;
+tot += amp;
+freq *= lacunarity;
+amp *= gain;
+}
+return sum / max(tot, 1e-6);
+}
+float fbm3(half3 p, int oct){
+float sum = 0.0;
+float amp = 1.0;
+float tot = 0.0;
+float freq = 1.0;
+for(int i=0;i<8;i++){
+if(i>=oct) break;
+sum += perlin3(p*freq) * amp;
+tot += amp;
+freq *= lacunarity;
+amp *= gain;
+}
+return sum / max(tot, 1e-6);
+}
+float3 hsv2rgb(half3 c){
+half4 K = float4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+uv.x *= acScreenSize.x / acScreenSize.y;
+int oct = int(clamp(float(octaves), 1.0, 8.0));
+float t = amTime * timeSpeed;
+float3 p3 = float3(uv * scale + seed, t);
+float n = fbm3(p3, oct);
+half3 col;
+if (colorizeHSV > 0.5){
+col = hsv2rgb(float3(n * hueScale, clamp(saturation,0.0,1.0), value));
+} else {
+col = float3(n);
+}
+float4 src = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half3 outRGB = mix(src.rgb, col, clamp(blend, 0.0, 1.0));
+float a = src.a * alpha;
+return float4(outRGB, 1.0) * a;
+}

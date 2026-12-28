@@ -1,0 +1,107 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amplitude;
+uniform float frequency;
+uniform float width;
+uniform float phase;
+uniform float offset;
+uniform float4 color;
+uniform float punchout;
+uniform float smoothing;
+uniform float4 tintColor;
+uniform float tint;
+uniform float angle;
+
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord).st;
+
+            float a = angle * 0.0174533;
+            st -= 0.5;
+            st *= float2x2(
+                cos(a), -sin(a),
+                sin(a), cos(a)
+            );
+            st += 0.5;
+
+            float x = st.x;
+
+            float y;
+            float t;
+
+            y = sin(x * frequency);
+            t = 0.01*(-phase*130.0);
+            y += sin(x*frequency*2.1 + t)*4.5;
+            y += sin(x*frequency*1.72 + t*1.121)*4.0;
+            y += sin(x*frequency*2.221 + t*0.437)*5.0;
+            y += sin(x*frequency*3.1122+ t*4.269)*2.5;
+            y *= amplitude*0.03;
+            y += 0.5 + offset;
+
+            float y1 = y;
+
+            y = sin(x * frequency);
+            t = 0.01*(-phase*130.0)+width;
+            y += sin(x*frequency*2.1 + t)*4.5;
+            y += sin(x*frequency*1.72 + t*1.121)*4.0;
+            y += sin(x*frequency*2.221 + t*0.437)*5.0;
+            y += sin(x*frequency*3.1122+ t*4.269)*2.5;
+            y *= amplitude*0.03;
+            y += 0.5 + offset;
+
+            float y2 = y;
+
+            //float p = = st.y > min(y1,y2) && st.y < max(y1,y2) ? color : float4(0.);
+
+            float lowy = min(y1,y2);
+            float highy = max(y1,y2);
+
+            //float b = smoothing*(highy-lowy)/2.;
+            float b = smoothing/20.;
+
+            //float p = st.y > lowy && st.y < highy ? 1.0 : 0.0;
+
+            float p = min(smoothstep(lowy-b/2.,lowy+b/2.,st.y), 1.-smoothstep(highy-b/2.,highy+b/2.,st.y));
+
+            half4 mixedColor = mix(color,tintColor,smoothstep(y1,y2,st.y)*tint);
+
+            half4 c = mixedColor * p;
+            if (punchout > 0.5) {
+                return texColor * (1.0-p);
+            } else {
+                c *= texColor.a;
+                return c + (texColor*(1.0-c.a));
+            }
+        }
+
+    

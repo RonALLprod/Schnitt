@@ -1,0 +1,65 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float angle;
+uniform float radial;
+
+
+half4 main(float2 coord) {
+    float2 direction;
+
+    if (radial > 0.5) {
+        // No modo radial o deslocamento aponta para fora do centro, o que imita
+        // de verdade como uma lente real erra — o erro cresce nas bordas.
+        float2 fromCenter = AcScreenNorm(coord) - float2(0.5);
+        direction = fromCenter * 2.0;
+    } else {
+        // Não chame a variável de `radians`: o nome sombrearia a função nativa
+        // `radians()` já dentro do próprio inicializador, e não compila.
+        float rad = radians(angle);
+        direction = float2(cos(rad), sin(rad));
+    }
+
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 offset = direction * (amount * (acLayerSize.x / max(screen.zw.x, 1.0))) * (float2(1.0) / max(acLayerSize, float2(1.0)));
+
+    // Só o alpha do canal central importa: os outros dois já estão deslocados e
+    // usar o alpha deles produziria franjas transparentes na borda da camada.
+    float4 center = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float r = image.eval((AcScreenNorm(coord) + offset) * screen.zw + screen.xy).r;
+    float b = image.eval((AcScreenNorm(coord) - offset) * screen.zw + screen.xy).b;
+
+    return float4(r, center.g, b, center.a);
+}
+
+    

@@ -1,0 +1,121 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float quality;
+uniform float exposure;
+uniform float blendMode;
+uniform float mixAmount;
+uniform shader h;
+float2 amCoord;
+const float PI = 3.14159265358979323846;
+
+float4 sampleTex_inputImg(float2 uv) { return image.eval((uv) * screen.zw + screen.xy); }
+
+float4 sampleTex_h(float2 uv) { return h.eval((uv) * screen.zw + screen.xy); }
+
+float4 sampleTex_v(float2 uv) { return half4(0.0); }
+
+
+float4 blurInternal_inputImg(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return sampleTex_inputImg( st);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = sampleTex_inputImg( st) * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += sampleTex_inputImg( stL) * weightL;
+avgValue += sampleTex_inputImg( stR) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float4 blurInternal_h(float2 texOffset, float2 st, float numBlurPixelsPerSide) {
+if(numBlurPixelsPerSide <= 0.0) return sampleTex_h( st);
+ half3 incrementalGaussian;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * max(adjSigma, 1e-4));
+incrementalGaussian.y = exp(-0.5 / (max(adjSigma, 1e-4) * max(adjSigma, 1e-4)));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = sampleTex_h( st) * incrementalGaussian.x;
+ float coefficientSum = incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 256.0)) break; 
+if (i > numBlurPixelsPerSide) break;
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / max(weightL, 1e-6);
+float2 stL = st - offsetL * texOffset;
+float2 stR = st + offsetL * texOffset;
+avgValue += sampleTex_h( stL) * weightL;
+avgValue += sampleTex_h( stR) * weightL;
+}
+return avgValue / max(coefficientSum, 1e-6);
+}
+
+float tapsForQualityF(float q){
+return (q < 1.5) ? 6.0 : ((q < 2.5) ? 10.0 : 14.0);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = tapsForQualityF(float(quality));
+float kernelSize = radius * 0.5 * (taps/10.0);
+
+float2 to = float2(0.0, 1.0 / screen.zw.y);
+return blurInternal_h( to, uv, kernelSize);
+return half4(0.0);
+
+}

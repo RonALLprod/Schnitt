@@ -1,0 +1,133 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float posX;
+uniform float posY;
+uniform float intensity;
+uniform float flareHue;
+uniform float flareType;
+uniform float glowSize;
+uniform float ghostStr;
+uniform float streakStr;
+uniform float starburstStr;
+float3 hueShift(half3 col, float shift) {
+half3 P = float3(0.55735) * dot(float3(0.55735), col);
+half3 U = col - P;
+half3 V = cross(float3(0.55735), U);
+col = U * cos(shift * 6.2832) + V * sin(shift * 6.2832) + P;
+return max(float3(0.0), col);
+}
+float hash(float n) { return fract(sin(n) * 43758.5453123); }
+float3 lensFlare(float2 uv, float2 pos) {
+float2 main = uv - pos;
+float dist = length(main);
+float ang = atan(main.y, main.x);
+half3 f = float3(0.0);
+half3 colCore = hueShift(float3(1.0, 0.9, 0.8), flareHue);
+half3 colStreak = hueShift(float3(0.8, 0.5, 0.2), flareHue);
+half3 colGhost = hueShift(float3(0.9, 0.8, 1.0), flareHue);
+int type = int(floor(flareType + 0.5));
+float activeStreak = 0.0;
+float activeStar = 0.0;
+float activeGhosts = 0.0;
+if (type == 0) {
+activeStreak = 0.0;
+activeStar = 0.0;
+activeGhosts = 0.0;
+} else if (type == 1) {
+activeStreak = 1.0;
+activeStar = 0.0;
+activeGhosts = 0.2;
+} else if (type == 2) {
+activeStreak = 0.0;
+activeStar = 1.0;
+activeGhosts = 0.1;
+} else {
+activeStreak = 0.3;
+activeStar = 0.2;
+activeGhosts = 1.0;
+}
+float sStr = streakStr * activeStreak;
+float stStr = starburstStr * activeStar;
+float gStr = ghostStr * activeGhosts;
+float core = 1.0 / (dist * (20.0 / glowSize) + 0.5);
+core = pow(core, 2.0);
+f += colCore * core * 2.0;
+if (stStr > 0.01) {
+float rays = abs(cos(ang * 3.0)) * 0.5 + abs(cos(ang * 12.0)) * 0.2;
+rays += smoothstep(0.0, 1.0, abs(sin(ang * 100.0))) * 0.1;
+rays *= 0.2 / (dist + 0.1);
+f += colCore * rays * stStr;
+}
+if (sStr > 0.01) {
+float vDist = abs(main.y);
+float streak = exp(-vDist * 40.0);
+streak *= smoothstep(1.5, 0.1, abs(main.x));
+f += colStreak * streak * sStr;
+}
+if (gStr > 0.01) {
+float2 ghostVec = -pos * 0.5;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (0.0) + (1.0) * float(__i0); if (!(i < 5.0)) break; 
+float t = fract(i * 0.35 + 0.3);
+float2 gPos = pos + ghostVec * (t * 4.0);
+float size = 0.05 + 0.15 * hash(i * 12.3);
+float chr = 0.02 * dist;
+half3 ghostCol = float3(0.0);
+float d = length(uv - gPos);
+ghostCol.r = smoothstep(size + chr, size - 0.01 + chr, d);
+ghostCol.g = smoothstep(size,       size - 0.01,       d);
+ghostCol.b = smoothstep(size - chr, size - 0.01 - chr, d);
+float hollow = smoothstep(0.0, size * 0.8, d);
+ghostCol *= 0.5 + 0.5 * hollow;
+float alpha = 0.1 * gStr * (1.0 - t * 0.5);
+f += ghostCol * alpha * colGhost;
+}
+}
+return f * intensity;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float2 aspectVec = float2(acLayerSize.x / acLayerSize.y, 1.0);
+float2 cUV = (uv - 0.5) * aspectVec;
+float2 lightPos = (float2(posX, 1.0 - posY) - 0.5) * aspectVec;
+float3 col = image.eval((uv) * screen.zw + screen.xy).rgb;
+float3 flare = lensFlare(cUV, lightPos);
+col += flare;
+col = col * 0.8;
+const float a = 2.51;
+const float b = 0.03;
+const float c = 2.43;
+const float d = 0.59;
+const float e = 0.14;
+col = clamp((col*(a*col+b))/(col*(c*col+d)+e), 0.0, 1.0);
+col = pow(col, float3(1.0/2.2));
+return float4(col, 1.0);
+}

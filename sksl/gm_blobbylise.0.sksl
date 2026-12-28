@@ -1,0 +1,200 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float blobMode;
+uniform float scale;
+uniform float blobSize;
+uniform float merge;
+uniform float seed;
+uniform float wobble;
+uniform float wobbleScale;
+uniform float depth;
+uniform float gloss;
+uniform float glossSharp;
+uniform float edge;
+uniform float refractAmt;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. The blob field lives layer space, so the blobs are made of
+// the layer's own pixels and travel with it.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 3.31, float2(127.1, 311.7))) * 43758.5453123); }
+float h22(float2 p){ return fract(sin(dot(p + seed * 3.31, float2(269.5, 183.3))) * 43758.5453123); }
+
+float vnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Polynomial smooth minimum. This is the whole effect: a plain min() would give
+// hard Voronoi cells, smooth-min lets two blobs fuse with a fillet between them.
+float smin(float a, float b, float k){
+float h = clamp(0.5 + 0.5 * (b - a) / max(k, 1.0e-4), 0.0, 1.0);
+return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// F1, F2 and the winning cell id, packed. Returning the id instead of using an
+// out-parameter keeps the whole search one function.
+float4 blobField(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+float d1 = 8.0;
+float d2 = 8.0;
+float2  bid = i;
+for (int j = -1; j <= 1; j++){
+for (int m = -1; m <= 1; m++){
+float2 n  = float2(float(m), float(j));
+float2 c  = i + n;
+float2 pt = n + float2(0.5) + (float2(h21(c), h22(c)) - 0.5) * 0.80;
+float d = length(pt - f);
+if (d < d1){ d2 = d1; d1 = d; bid = c; }
+else if (d < d2){ d2 = d; }
+}
+}
+return float4(d1, d2, bid);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+float asp   = acLayerSize.x / max(acLayerSize.y, 1.0);
+float cells = max(acLayerSize.y / max(scale, 1.0), 1.0);
+float2  p     = float2(lp.x * asp, lp.y) * cells;
+
+half4  F   = blobField(p);
+float d1  = F.x;
+float d2  = F.y;
+float2  bid = F.zw;
+float2  bc  = bid + float2(0.5) + (float2(h21(bid), h22(bid)) - 0.5) * 0.80;
+float2  f   = fract(p);
+
+// The blob's own colour, read from the layer at the blob centre.
+float2  blp = (bid + bc) / cells;
+blp.x /= asp;
+half3  bcol = strL(blp);
+
+// Boundary wobble: push the distance around with a noise field so the blob edge
+// is organic rather than a perfect circle.
+float d1w = d1;
+if (wobble > 0.001){
+d1w += (vnoise(p * wobbleScale + bid * 1.7) - 0.5) * wobble * 0.28;
+}
+
+// Radius comes from the layer's brightness as well as the size control, so dark
+// areas shrink and bright areas swell - the blobs follow the picture.
+float rad = blobSize * 0.55 * (0.70 + 0.60 * lum(bcol));
+
+// Merge: smooth-min against the second-nearest cell. At 0 this is a plain
+// Voronoi; at 1 the blobs flow into each other.
+float sd = d1w - rad;
+if (merge > 0.001){
+sd = smin(d1w - rad, d2 - rad, merge * 0.75);
+}
+
+float inside = 1.0 - smoothstep(-0.012, 0.012, sd);
+
+// Dome profile - 1 at the blob centre, 0 at its rim. Drives both the shading
+// and the refraction, so they always agree.
+float rr   = clamp(d1w / max(rad, 1.0e-4), 0.0, 1.0);
+float dome = sqrt(max(1.0 - rr * rr, 0.0));
+
+// ---- refraction ---------------------------------------------------------
+// Bend the lookup outward from the blob centre, strongest at the rim. This is
+// what gives the liquid look at the seams between blobs.
+half3 c = bcol;
+if (refractAmt > 0.0005){
+float2 nrm = bc - f;
+float nl = length(nrm);
+nrm = (nl < 1.0e-4) ? float2(0.0) : nrm / nl;
+float2 dpos = lp + nrm * refractAmt * (1.0 - dome);
+c = strL(dpos);
+}
+
+// ---- shading ------------------------------------------------------------
+float sh = mix(1.0, 0.55 + 0.85 * dome, clamp(depth, 0.0, 1.0));
+c *= sh;
+
+// Gloss: a tight highlight where the dome faces the viewer, offset upward so it
+// reads as a reflection rather than as a centre brightening.
+if (gloss > 0.001){
+float sp = pow(dome, mix(14.0, 2.0, clamp(glossSharp, 0.0, 1.0)));
+c += float3(sp * gloss * 0.75);
+}
+
+// Edge darkening: the rim of every blob drops toward the blob's own shadow.
+if (edge > 0.001){
+float rim = smoothstep(0.55, 1.0, rr);
+c *= 1.0 - rim * edge * 0.65;
+}
+
+// Mode tweaks. Cells keeps a hard edge, Liquid Voronoi leans on the seams,
+// Wax pushes the dome the hardest.
+if (blobMode >= 3 && blobMode <= 3){
+c = mix(c, bcol * (0.72 + 0.55 * dome), 0.25);
+}
+if (blobMode >= 2 && blobMode <= 2){
+c *= 1.0 - (1.0 - dome) * 0.28;
+}
+if (blobMode >= 4){
+c *= 0.70 + 0.70 * dome;
+}
+
+c = sat3v(c);
+
+// Outside every blob, fall back to the source darkened - so the effect reads as
+// blobs sitting the picture, not as a full-frame replace.
+half3 bg = sc * 0.32;
+half3 v  = mix(bg, c, inside);
+
+half3  col = mix(sc, v, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

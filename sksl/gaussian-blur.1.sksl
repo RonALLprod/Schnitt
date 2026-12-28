@@ -1,0 +1,78 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float iterations;
+float2 amCoord;
+
+
+// Gaussiana de 9 amostras fundida em 5 leituras bilineares (truque bilinear):
+// cada par de amostras adjacentes vira uma única leitura no ponto que reproduz
+// a mesma média ponderada pela interpolação bilinear da GPU — ~44% menos leituras
+// por passe, mesma "suavidade" de gaussiana.
+// offsets = média ponderada dos pares adjacentes; weights = soma dos pares.
+const int   SAMPLE_COUNT = 5;
+const float OFFSETS[5] = float[5](-3.2307692308, -1.3846153846, 0.0, 1.3846153846, 3.2307692308);
+const float WEIGHTS[5] = float[5](0.0702702703, 0.3162162162, 0.2270270270, 0.3162162162, 0.0702702703);
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+    if (radius <= 0.0) {
+        return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return half4(0.0);
+    }
+
+    // O passe 0 caminha em X, o passe 1 em Y. Um shader, duas direções.
+    //
+    // Cuidado com nomes aqui: `sample` é palavra RESERVADA no GLSL ES 3.00 e
+    // `step` é uma função nativa. Usar qualquer um dos dois como variável dá
+    // erro de compilação (ou, pior, sombreia a função nativa sem avisar).
+    float2 direction = (0 == 0) ? float2(1.0, 0.0) : float2(0.0, 1.0);
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stepUv = direction * (float2(1.0) / max(acLayerSize, float2(1.0))) * (radius * (acLayerSize.x / max(screen.zw.x, 1.0)) / 4.0);
+
+    half4 sum = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < SAMPLE_COUNT)) break; 
+        // O passe 1 lê o buffer que o passe 0 escreveu, não a entrada original.
+        float2 uv = AcScreenNorm(coord) + stepUv * OFFSETS[i];
+        float4 texel = (0 == 0)
+            ? image.eval((uv) * screen.zw + screen.xy)
+            : half4(0.0);
+        sum += texel * WEIGHTS[i];
+    }
+
+    return sum;
+
+}

@@ -1,0 +1,108 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float repeatx;
+uniform float repeaty;
+uniform float scale;
+uniform float mirror;
+uniform float zdist;
+uniform float enableLight;
+uniform float lightIntensity;
+uniform float4 lightColor;
+uniform float2 lightDir;
+uniform float lightDepth;
+uniform float2 rot;
+uniform float4 oldcolor;
+uniform float4 newcolor;
+uniform float feather;
+
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+        half4 main(float2 coord) {
+
+            float r = 1.;
+
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st *= 2.0;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            st = st * 10.0 / max(0.0001,zdist+10.0);
+
+            float dist = length(st)/r;
+            if( dist > 1. )
+                return half4(0.0);
+
+            float height = sqrt(1.-dist*dist);
+            half3 norm = normalize(float3(st,height));
+
+            half3 light = normalize(float3(lightDir.x,-lightDir.y,lightDepth+zdist));
+            //light = (float4(light,1.)*lightOrient).xyz;
+            float lum = dot(norm,light);
+
+            norm = normalize((float4(norm,1.) * orient).xyz);
+
+            float2 uv = float2(
+                0.5 + atan(norm.z,norm.x) / 6.2831853072,
+                0.5 + asin(norm.y)/3.14159
+            );
+
+            uv.x *= repeatx;
+            uv.y *= repeaty;
+
+            if (mirror > 0.5) {
+                uv.x = abs(mod(uv.x,2.0)-1.0);
+                uv.y = abs(mod(uv.y,2.0)-1.0);
+            } else {
+                uv.x = mod(uv.x,1.0);
+                uv.y = mod(uv.y,1.0);
+            }
+
+            uv.x = 1.0-uv.x;
+
+            float pix = 1.0/min(acLayerSize.x,acLayerSize.y);
+
+            uv -= 0.5;
+            uv *= 1.0-(2.0*pix);
+            uv += 0.5;
+
+            float4 texColor = image.eval((l2s(uv)) * screen.zw + screen.xy);
+            if (enableLight > 0.5) {
+                texColor.rgb *= lum*lightIntensity*lightColor.rgb;
+            }
+            return texColor;
+        }
+
+    

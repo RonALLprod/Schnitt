@@ -1,0 +1,57 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 lightCenter;
+uniform float edgeThreshold;
+uniform float rayLength;
+uniform float decay;
+uniform float intensity;
+uniform float4 rayColor;
+uniform float mixAmount;
+uniform shader edgeBuf;
+float2 amCoord;
+float gmLum(half3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+float gmLumaAt(float2 uv, float2 texel) { return gmLum(image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy).rgb); }
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+
+float4 src=image.eval((uv) * screen.zw + screen.xy);
+float2 stepUv=(lightCenter-uv)*(rayLength/32.0);
+float2 pos=uv; float illumination=0.0; float weight=1.0; float norm=0.0;
+for(int i=0;i<32;i++){pos+=stepUv;float e=edgeBuf.eval((clamp(pos,0.0,1.0)) * screen.zw + screen.xy).r;illumination+=e*weight;norm+=weight;weight*=decay;}
+half3 rays=rayColor.rgb*(illumination/max(norm,0.0001))*intensity;
+half3 outRgb=1.0-(1.0-src.rgb)*(1.0-clamp(rays,0.0,1.0));outRgb+=max(rays-1.0,0.0);
+return float4(mix(src.rgb,outRgb,mixAmount),src.a);
+
+}

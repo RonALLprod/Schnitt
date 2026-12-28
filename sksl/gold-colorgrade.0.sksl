@@ -1,0 +1,108 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float EXPOSURE;
+uniform float CONTRAST;
+uniform float SATURATION;
+uniform float VIBRANCE;
+uniform float4 SHADOWS_COLOR;
+uniform float SHADOWS_STRENGTH;
+uniform float4 MIDTONES_COLOR;
+uniform float MIDTONES_STRENGTH;
+uniform float4 HIGHLIGHTS_COLOR;
+uniform float HIGHLIGHTS_STRENGTH;
+uniform float TEMPERATURE;
+uniform float TINT;
+uniform float GRAIN;
+uniform float VIGNETTE;
+uniform float FADE;
+float3 rgb2hsv(half3 c) {
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+float random(float2 st) {
+return fract(sin(dot(st.xy, float2(12.9898, 78.233))) * 43758.5453123);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 color = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = color.rgb;
+if (TEMPERATURE != 0.0) {
+float t = TEMPERATURE * 0.05;
+rgb.r += t;
+rgb.b -= t;
+}
+if (TINT != 0.0) {
+float t = TINT * 0.05;
+rgb.g += t;
+}
+rgb *= pow(2.0, EXPOSURE);
+float luminance = dot(rgb, float3(0.299, 0.587, 0.114));
+float shadowsMask = 1.0 - smoothstep(0.0, 0.5, luminance);
+float highlightsMask = smoothstep(0.5, 1.0, luminance);
+float midtonesMask = 1.0 - shadowsMask - highlightsMask;
+half3 shadowsColor = mix(float3(1.0), SHADOWS_COLOR.rgb, SHADOWS_STRENGTH);
+half3 midtonesColor = mix(float3(1.0), MIDTONES_COLOR.rgb, MIDTONES_STRENGTH);
+half3 highlightsColor = mix(float3(1.0), HIGHLIGHTS_COLOR.rgb, HIGHLIGHTS_STRENGTH);
+rgb = rgb * shadowsColor * shadowsMask +
+rgb * midtonesColor * midtonesMask +
+rgb * highlightsColor * highlightsMask;
+rgb = mix(float3(0.5), rgb, CONTRAST);
+half3 hsv = rgb2hsv(rgb);
+hsv.y *= SATURATION;
+if (VIBRANCE != 0.0) {
+float sat = hsv.y;
+hsv.y = mix(sat, pow(sat, 0.25), VIBRANCE);
+}
+rgb = hsv2rgb(hsv);
+if (GRAIN > 0.0) {
+float grain = random(uv * amTime) * 2.0 - 1.0;
+rgb += grain * GRAIN;
+}
+if (VIGNETTE > 0.0) {
+float2 center = uv - 0.5;
+float vignette = 1.0 - dot(center, center) * 1.5 * VIGNETTE;
+rgb *= clamp(vignette, 0.0, 1.0);
+}
+if (FADE > 0.0) {
+rgb = mix(rgb, float3(0.5, 0.5, 0.5), FADE);
+}
+return float4(rgb, color.a);
+}

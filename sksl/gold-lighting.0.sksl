@@ -1,0 +1,108 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float colorR;
+uniform float colorG;
+uniform float colorB;
+uniform float intensity;
+uniform float width;
+uniform float speed;
+uniform float octaves;
+uniform float warp;
+uniform float rotate;
+float hash11(float p)
+{
+p = fract(p * 0.1031);
+p *= p + 33.33;
+p *= p + p;
+return fract(p);
+}
+float hash12(float2 p)
+{
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float2x2 rotate2d(float theta)
+{
+float c = cos(theta);
+float s = sin(theta);
+return float2x2(c, -s, s, c);
+}
+float noise2(float2 p)
+{
+float2 ip = floor(p);
+float2 fp = fract(p);
+float a = hash12(ip);
+float b = hash12(ip + float2(1.0, 0.0));
+float c = hash12(ip + float2(0.0, 1.0));
+float d = hash12(ip + float2(1.0, 1.0));
+float2 t = smoothstep(0.0, 1.0, fp);
+return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+}
+float fbm(float2 p, int octaveCount, float rotAngle)
+{
+float value = 0.0;
+float amplitude = 0.5;
+float2x2 R = rotate2d(rotAngle);
+for (int i = 0; i < 12; ++i)
+{
+if(i >= octaveCount) break;
+value += amplitude * noise2(p);
+p = R * p * 2.0;
+amplitude *= 0.5;
+}
+return value;
+}
+void imagePass(out float4 fragColor, float2 fragCoord)
+{
+float2 iResolution = acScreenSize;
+float2 uv = fragCoord / iResolution.xy;
+uv = 2.0 * uv - 1.0;
+uv.x *= iResolution.x / iResolution.y;
+float t = amTime * speed;
+int   oct = int(octaves + 0.5);
+float wobble = fbm(uv + t, oct, rotate);
+uv += warp * (wobble - 0.5) * 2.0;
+float dist = max(1e-4, abs(uv.x));
+half3 baseCol = float3(colorR, colorG, colorB);
+float jitter = mix(0.0, intensity, hash11(amTime));
+float glow = pow(jitter * width / dist, 1.0);
+half3 col = baseCol * glow;
+fragColor = float4(col, 1.0);
+}
+half4 main(float2 coord){
+float4 amColor = float4(0.0);
+float2 fragCoord = AcScreenNorm(coord) * acScreenSize;
+half4 c; imagePass(c, fragCoord); return c; return amColor;
+
+return amColor;
+}

@@ -1,0 +1,50 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float sensitivity;
+uniform float split;
+uniform float feather;
+uniform float strength;
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord), px=1.0/max(acScreenSize,float2(1.0));
+float4 base=image.eval((uv) * screen.zw + screen.xy); half3 sum=base.rgb; float w=1.0;
+for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){
+if(x==0 && y==0) continue;
+float2 off=float2(float(x),float(y))*px*radius*0.5;
+float3 s=image.eval((clamp(uv+off,0.0,1.0)) * screen.zw + screen.xy).rgb;
+float edge=1.0-smoothstep(sensitivity,sensitivity*2.0,length(s-base.rgb));
+float weight=edge/(1.0+dot(float2(float(x),float(y)),float2(float(x),float(y)))); sum+=s*weight; w+=weight;
+}
+half3 blurred=sum/max(w,0.0001); float mask=smoothstep(split-feather,split+feather,uv.x);
+half3 outCol=mix(base.rgb,blurred,strength*mask);
+return float4(outCol,base.a);
+}

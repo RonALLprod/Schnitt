@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float expansion;
+uniform float roughness;
+uniform float bleed;
+uniform float speed;
+uniform float seed;
+uniform float4 inkColor;
+uniform float4 paperColor;
+uniform float alphaMode;
+float hash(float2 p) {
+p = fract(p * float2(123.34, 456.21));
+p += dot(p, p + 45.32);
+return fract(p.x * p.y);
+}
+float noise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+float a = hash(i + float2(0.0, 0.0));
+float b = hash(i + float2(1.0, 0.0));
+float c = hash(i + float2(0.0, 1.0));
+float d = hash(i + float2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(float2 p) {
+float total = 0.0;
+float amp = 0.5;
+float2x2 rot = float2x2(0.877582, 0.479426, -0.479426, 0.877582);
+for (int i = 0; i < 6; i++) {
+total += noise(p) * amp;
+p = rot * p * 2.0 + 100.0;
+amp *= 0.5;
+}
+return total;
+}
+half4 main(float2 coord) {
+float2 uv = AcLayerNorm(coord).xy - 0.5;
+uv.x *= acLayerSize.x / acLayerSize.y;
+float t = amTime * speed + seed;
+float2 q = float2(0.0);
+q.x = fbm(uv + float2(0.0, 0.0) + 0.05 * t);
+q.y = fbm(uv + float2(5.2, 1.3) + 0.05 * t);
+float2 r = float2(0.0);
+r.x = fbm(uv + 4.0 * q + float2(1.7, 9.2) + 0.15 * t);
+r.y = fbm(uv + 4.0 * q + float2(8.3, 2.8) + 0.126 * t);
+float f = fbm(uv + 4.0 * r);
+float dist = length(uv);
+float inkShape = (expansion * 0.3) - dist + (f - 0.5) * (roughness * 0.2);
+float safeBleed = max(bleed, 0.001);
+float mask = smoothstep(-safeBleed, 0.0, inkShape);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+if (alphaMode > 0.5) {
+return float4(texColor.rgb, texColor.a * mask);
+} else {
+half3 finalCol = mix(paperColor.rgb, inkColor.rgb, mask);
+return float4(finalCol, 1.0);
+}
+}

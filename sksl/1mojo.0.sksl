@@ -1,0 +1,161 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mojo;
+uniform float tint;
+uniform float punch;
+uniform float bleach;
+uniform float fade;
+uniform float blueSqueeze;
+uniform float skinSqueeze;
+uniform float exposure;
+uniform float coolWarm;
+uniform float greenMagenta;
+uniform float skinYellowPink;
+uniform float preserveHighlights;
+uniform float protectSkinTones;
+float3 rgb2hsv(half3 c) {
+half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+float3 hsv2rgb(half3 c) {
+half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+bool isSkinTone(half3 rgb) {
+half3 hsv = rgb2hsv(rgb);
+float h = hsv.x;
+float s = hsv.y;
+float v = hsv.z;
+bool hueRange = (h > 0.02 && h < 0.16);
+bool satRange = (s > 0.1 && s < 0.85);
+bool valRange = (v > 0.15 && v < 0.95);
+return hueRange && satRange && valRange;
+}
+float3 applyMojo(half3 rgb) {
+float mojoStrength = mojo * 0.01;
+rgb *= pow(2.0, exposure);
+if (coolWarm != 0.0) {
+float temp = coolWarm * 0.01 * mojoStrength;
+rgb.r += temp * 0.15;
+rgb.b -= temp * 0.15;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+if (greenMagenta != 0.0) {
+float tint = greenMagenta * 0.01 * mojoStrength;
+rgb.g += tint * 0.15;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+if (punch != 0.0) {
+float punchStrength = punch * 0.01 * mojoStrength;
+half3 contrast = mix(float3(0.5), rgb, 1.0 + punchStrength * 0.5);
+rgb = contrast;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+if (bleach != 0.0) {
+float bleachStrength = bleach * 0.01 * mojoStrength;
+float luminance = dot(rgb, float3(0.299, 0.587, 0.114));
+half3 bleachColor = mix(rgb, float3(luminance), 0.5 * bleachStrength);
+rgb = mix(rgb, bleachColor, mojoStrength);
+rgb = clamp(rgb, 0.0, 1.0);
+}
+if (fade != 0.0) {
+float fadeStrength = fade * 0.01 * mojoStrength;
+half3 fadeColor = mix(rgb, float3(0.5, 0.5, 0.5), fadeStrength);
+rgb = fadeColor;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+if (blueSqueeze != 0.0) {
+float luminance = dot(rgb, float3(0.299, 0.587, 0.114));
+float blueSqueezeStrength = blueSqueeze * 0.01 * mojoStrength;
+if (luminance < 0.7) {
+float shadowFactor = (0.7 - luminance) / 0.7;
+rgb.b += blueSqueezeStrength * shadowFactor * 0.2;
+rgb.r -= blueSqueezeStrength * shadowFactor * 0.1;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+}
+if (skinSqueeze != 0.0) {
+if (isSkinTone(rgb)) {
+float skinSqueezeStrength = skinSqueeze * 0.01 * mojoStrength;
+half3 hsv = rgb2hsv(rgb);
+hsv.y = mix(hsv.y, min(hsv.y * 1.3, 1.0), skinSqueezeStrength);
+if (hsv.x < 0.04) {
+hsv.x = mix(hsv.x, 0.08, skinSqueezeStrength * 0.3);
+} else if (hsv.x > 0.13) {
+hsv.x = mix(hsv.x, 0.10, skinSqueezeStrength * 0.3);
+}
+rgb = hsv2rgb(hsv);
+rgb = clamp(rgb, 0.0, 1.0);
+}
+}
+if (skinYellowPink != 0.0) {
+if (isSkinTone(rgb)) {
+float skinAdjust = skinYellowPink * 0.01 * mojoStrength;
+half3 hsv = rgb2hsv(rgb);
+hsv.x = clamp(hsv.x + skinAdjust * 0.08, 0.03, 0.14);
+rgb = hsv2rgb(hsv);
+rgb = clamp(rgb, 0.0, 1.0);
+}
+}
+if (tint != 0.0) {
+float tintStrength = tint * 0.01 * mojoStrength;
+half3 tintColor = float3(1.0 + tintStrength * 0.2, 1.0, 1.0 - tintStrength * 0.2);
+rgb *= tintColor;
+rgb = clamp(rgb, 0.0, 1.0);
+}
+return rgb;
+}
+float3 protectHighlights(half3 rgb) {
+if (preserveHighlights > 0.5) {
+float maxChannel = max(max(rgb.r, rgb.g), rgb.b);
+if (maxChannel > 0.95) {
+float highlightReduction = (maxChannel - 0.95) / 0.05;
+rgb = mix(rgb, clamp(rgb, 0.0, 0.95), highlightReduction * 0.5);
+}
+}
+return rgb;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = original.rgb;
+half3 mojoColor = applyMojo(rgb);
+mojoColor = protectHighlights(mojoColor);
+half3 finalColor = mix(rgb, mojoColor, mojo * 0.01);
+finalColor = clamp(finalColor, 0.0, 1.0);
+return float4(finalColor, original.a);
+}

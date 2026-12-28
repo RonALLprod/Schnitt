@@ -1,0 +1,97 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 keyColor;
+uniform float tolerance;
+uniform float softness;
+uniform float spill;
+uniform float showMatte;
+
+
+float2 chroma(half3 rgb) {
+    float cb = -0.168736 * rgb.r - 0.331264 * rgb.g + 0.5 * rgb.b;
+    float cr =  0.5 * rgb.r - 0.418688 * rgb.g - 0.081312 * rgb.b;
+    return float2(cb, cr);
+}
+
+float luma(half3 rgb) {
+    return dot(rgb, float3(0.299, 0.587, 0.114));
+}
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Saturação da cor escolhida: ~0,53 no verde puro, 0 em preto/cinza/branco.
+    // Até 0,05 o brilho conta inteiro; de 0,15 para cima não conta nada.
+    float2 keyChroma = chroma(keyColor.rgb);
+    float lumaWeight = 1.0 - smoothstep(0.05, 0.15, length(keyChroma));
+
+    // Não chamar de `distance`: sombrearia a função nativa distance() para o
+    // resto do shader. É legal em GLSL, mas basta alguém acrescentar uma linha
+    // que a use para o arquivo parar de compilar sem motivo óbvio.
+    float lumaGap = (luma(color.rgb) - luma(keyColor.rgb)) * lumaWeight;
+    float chromaGap = length(float3(chroma(color.rgb) - keyChroma, lumaGap));
+
+    // smoothstep dá a rampa de transparência. Sem essa rampa a borda do recorte
+    // fica serrilhada como recorte de tesoura.
+    float alpha = smoothstep(tolerance, tolerance + softness + 0.001, chromaGap);
+
+    half3 rgb = color.rgb;
+
+    // Vazamento: o verde do fundo reflete na pessoa e tinge a borda do cabelo.
+    // A correção puxa o canal dominante do fundo para a média dos outros dois —
+    // é o truque padrão, barato e convincente. Fundo sem cor não tinge nada:
+    // com preto o "canal dominante" caía no verde e tirava verde da imagem toda.
+    if (spill > 0.0 && lumaWeight < 1.0) {
+        float keyStrength = max(max(keyColor.r, keyColor.g), keyColor.b);
+        if (keyColor.g >= keyStrength) {
+            float limit = (rgb.r + rgb.b) * 0.5;
+            rgb.g = mix(rgb.g, min(rgb.g, limit), spill);
+        } else if (keyColor.b >= keyStrength) {
+            float limit = (rgb.r + rgb.g) * 0.5;
+            rgb.b = mix(rgb.b, min(rgb.b, limit), spill);
+        } else {
+            float limit = (rgb.g + rgb.b) * 0.5;
+            rgb.r = mix(rgb.r, min(rgb.r, limit), spill);
+        }
+    }
+
+    // Ver o recorte em preto e branco é como se ajusta tolerância de verdade:
+    // o alvo é fundo 100% preto e sujeito 100% branco, sem cinza no meio.
+    if (showMatte > 0.5) {
+        return float4(float3(alpha), 1.0);
+        return half4(0.0);
+    }
+
+    return float4(rgb, color.a * alpha);
+}
+
+    

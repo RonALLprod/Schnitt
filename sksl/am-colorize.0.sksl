@@ -1,0 +1,61 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 tint;
+
+// O croma (U, V) e a volta do YUV para o RGB, nos números do BT.601 (os mesmos do AM).
+float2 cromaDe(half3 c) {
+    return float2(dot(c, float3(-0.14713, -0.28886, 0.436)),
+                dot(c, float3(0.615, -0.51499, -0.10001)));
+}
+
+float3 rgbDe(float y, float2 uv) {
+    return float3(y + 1.13983 * uv.y,
+                y - 0.39465 * uv.x - 0.58060 * uv.y,
+                y + 2.03211 * uv.x);
+}
+
+// A cor pura do matiz (em voltas, 0..1) com brilho 0,5: a rampa de seis lados do HSV com saturação 1.
+float3 corDoMatiz(float voltas) {
+    half3 rampa = abs(fract(float3(voltas) + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return 0.5 * clamp(rampa - 1.0, 0.0, 1.0);
+}
+
+half4 main(float2 coord) {
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float a = camada.a;
+    half3 pre = camada.rgb * a;                                   // o AM trabalha pré-multiplicado
+    float y = dot(pre, float3(0.299, 0.587, 0.114));
+    float2 uv = mix(cromaDe(pre), cromaDe(corDoMatiz(tint.x / 360.0)), tint.y * a);
+    float3 saida = clamp(rgbDe(y, uv), 0.0, 1.0);                  // o buffer de 8 bits do AM corta em 0 e 1
+    return a > 0.0 ? float4(min(saida / a, float3(1.0)), a) : float4(0.0);
+}
+    

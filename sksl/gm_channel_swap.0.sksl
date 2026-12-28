@@ -1,0 +1,150 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float swapMode;
+uniform float rotateSteps;
+uniform float pairMode;
+uniform float invertMask;
+uniform float mixRR;
+uniform float mixRG;
+uniform float mixRB;
+uniform float mixGR;
+uniform float mixGG;
+uniform float mixGB;
+uniform float mixBR;
+uniform float mixBG;
+uniform float mixBB;
+uniform float gain;
+uniform float saturation;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN: the source is always fetched through the layer transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+// Three positions only, so the cycle always returns home after three steps.
+float3 rot3(half3 c, float n){
+float k = mod(floor(n), 3.0);
+if (k < 0.5) return c;
+if (k < 1.5) return float3(c.g, c.b, c.r);
+return float3(c.b, c.r, c.g);
+}
+
+// m=0 none, 1 R<->G, 2 G<->B, 3 R<->B, 4 full cycle.
+float3 swapPairs(half3 c, float m){
+if (m < 0.5) return c;
+if (m < 1.5) return float3(c.g, c.r, c.b);
+if (m < 2.5) return float3(c.r, c.b, c.g);
+if (m < 3.5) return float3(c.b, c.g, c.r);
+return float3(c.b, c.r, c.g);
+}
+
+// A 3-bit mask beats three separate switches: one control flips any subset.
+float3 invertBits(float m){
+float r = mod(floor(m), 2.0);
+float g = mod(floor(m / 2.0), 2.0);
+float b = mod(floor(m / 4.0), 2.0);
+return float3(r, g, b);
+}
+
+// Luma Split needs a real CHROMA rotation, not a channel permutation: permuting
+// is linear, so rotating the whole colour and rotating only its chroma give the
+// same answer. Going through YCbCr and spinning the (Cb,Cr) pair is the only way
+// to hold the luminance exactly while the colour balance turns.
+float3 rgb2ycc(half3 c){
+return float3(dot(c, float3(0.299, 0.587, 0.114)),
+dot(c, float3(-0.168736, -0.331264, 0.5)) + 0.5,
+dot(c, float3(0.5, -0.418688, -0.081312)) + 0.5);
+}
+float3 ycc2rgb(half3 v){
+float y  = v.x;
+float cb = v.y - 0.5;
+float cr = v.z - 0.5;
+return float3(y + 1.402 * cr,
+y - 0.344136 * cb - 0.714136 * cr,
+y + 1.772 * cb);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+// Un-premultiply for the colour work, re-premultiply at the end.
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+
+half3 c = sat3v(sc * gain);
+
+half3 v = c;
+if (swapMode <= 0){
+v = rot3(c, rotateSteps);
+} else if (swapMode <= 1){
+// The mixer rows are read straight from the params, so this one branch can
+// express a plain swap, a mono conversion, a cross-process or a full invert.
+v = float3(dot(c, float3(mixRR, mixRG, mixRB)),
+         dot(c, float3(mixGR, mixGG, mixGB)),
+         dot(c, float3(mixBR, mixBG, mixBB)));
+} else if (swapMode <= 2){
+v = c;
+} else if (swapMode <= 3){
+v = swapPairs(c, pairMode);
+} else {
+// Luma Split - spin the chroma pair around a fixed luma, 120 degrees per step,
+// so the picture keeps its brightness and only the colour balance turns.
+half3  ycc = rgb2ycc(c);
+float ang = rotateSteps * 2.0943951;
+float ca  = cos(ang);
+float sa  = sin(ang);
+float2  q   = float2(ycc.y - 0.5, ycc.z - 0.5);
+q = float2(q.x * ca - q.y * sa, q.x * sa + q.y * ca);
+v = sat3v(ycc2rgb(float3(ycc.x, q.x + 0.5, q.y + 0.5)));
+}
+
+// Invert mask last, so it also applies to the mixer and the pair swaps.
+v = mix(v, float3(1.0) - v, invertBits(invertMask));
+
+float l2 = lum(v);
+v = sat3v(mix(float3(l2), v, max(saturation, 0.0)));
+
+half3  col = mix(sc, v, mixAmt);
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

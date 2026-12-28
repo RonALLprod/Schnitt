@@ -1,0 +1,100 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float intensity;
+uniform float4 tint;
+uniform shader bright;
+uniform shader blurH;
+uniform shader blurV;
+float2 amCoord;
+
+
+const int TAPS = 9;
+const float WEIGHTS[9] = float[9](
+    0.0162162162, 0.0540540541, 0.1216216216, 0.1945945946,
+    0.2270270270,
+    0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162
+);
+
+
+float4 blurPass_bright(float2 direction) {
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stepUv = direction * (float2(1.0) / max(acLayerSize, float2(1.0))) * (radius * (acLayerSize.x / max(screen.zw.x, 1.0)) / 4.0);
+    half4 sum = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < TAPS)) break; 
+        float offset = float(i - TAPS / 2);
+        sum += bright.eval((AcScreenNorm(amCoord) + stepUv * offset) * screen.zw + screen.xy) * WEIGHTS[i];
+    }
+    return sum;
+}
+
+float4 blurPass_blurH(float2 direction) {
+    // Em pixels da COMPOSIÇÃO: `(acLayerSize.x / max(screen.zw.x, 1.0))` converte para o buffer, e a prévia
+    // reduzida (o Auto da tela, o play) fica do tamanho da exportação (0.516.0).
+    float2 stepUv = direction * (float2(1.0) / max(acLayerSize, float2(1.0))) * (radius * (acLayerSize.x / max(screen.zw.x, 1.0)) / 4.0);
+    half4 sum = float4(0.0);
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < TAPS)) break; 
+        float offset = float(i - TAPS / 2);
+        sum += blurH.eval((AcScreenNorm(amCoord) + stepUv * offset) * screen.zw + screen.xy) * WEIGHTS[i];
+    }
+    return sum;
+}
+
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+
+    float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float4 light = blurV.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Soma (linear dodge) e não mistura: luz se ACUMULA. Misturar deixaria a
+    // imagem de baixo mais fraca, que é o oposto do que brilho faz.
+    half3 luz = clamp(light.rgb * tint.rgb * intensity, 0.0, 1.0);
+    half3 rgb = clamp(base.rgb + light.rgb * tint.rgb * intensity, 0.0, 1.0);
+
+    // O alpha também cresce, senão o brilho não vaza para fora da silhueta da
+    // camada — e vazar para fora é justamente a graça. Fora dela é SÓ a luz (não a cor escondida do pixel
+    // transparente), e o alfa é screen(alfa da camada, maior canal da luz), como o Unmult do Deep Glow do AE.
+    // Sobre a camada opaca, nada muda.
+    float alpha = 1.0 - (1.0 - base.a) * (1.0 - max(luz.r, max(luz.g, luz.b)));
+    half3 pre = rgb * base.a + luz * (1.0 - base.a);
+
+    return alpha > 0.0 ? float4(min(pre / alpha, float3(1.0)), alpha) : float4(0.0);
+
+}

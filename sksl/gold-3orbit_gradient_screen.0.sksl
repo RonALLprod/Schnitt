@@ -1,0 +1,143 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float4 color2;
+uniform float radius;
+uniform float falloff1;
+uniform float falloff2;
+uniform float speed;
+uniform float progress;
+uniform float angle;
+uniform float noiseAmt;
+uniform float blendMode;
+uniform float alphab;
+float4 sample(float2 uv){ return image.eval((uv) * screen.zw + screen.xy); }
+float rnd(float2 p){ return fract(sin(dot(p, float2(12.9898,78.233))) * 43758.5453); }
+float3 rgb2hsv(half3 c){
+half4 k = float4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
+half4 p = mix(float4(c.bg, k.wz), float4(c.gb, k.xy), step(c.b, c.g));
+half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+float d = q.x - min(q.w, q.y);
+float e = 1.0e-10;
+return float3(abs(q.z + (q.w - q.y) / (6.0*d + e)), d / (q.x + e), q.x);
+}
+float3 hsv2rgb(half3 c){
+half4 k = float4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+half3 p = abs(fract(c.xxx + k.xyz) * 6.0 - k.www);
+return c.z * mix(k.xxx, clamp(p - k.xxx, 0.0, 1.0), c.y);
+}
+float3 screenBlend(half3 a, half3 b){ return 1.0 - (1.0 - a) * (1.0 - b); }
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 res = acScreenSize;
+float aspect = res.x / res.y;
+float a = radians(angle) + progress * 6.28318530718 + amTime * speed;
+float2 center = float2(0.5, 0.5);
+float2 pos1 = center + float2(cos(a), sin(a)) * radius;
+float2 pos2 = center + float2(cos(a + 3.14159265359), sin(a + 3.14159265359)) * radius;
+float2 uvA = uv * float2(aspect, 1.0);
+float2 p1A = pos1 * float2(aspect, 1.0);
+float2 p2A = pos2 * float2(aspect, 1.0);
+float d1 = distance(uvA, p1A);
+float d2 = distance(uvA, p2A);
+float s1 = exp(-d1 * falloff1);
+float s2 = exp(-d2 * falloff2);
+half3 c1 = color1.rgb * s1;
+half3 c2 = color2.rgb * s2;
+half3 grad = clamp(c1 + c2, 0.0, 1.0);
+float n = rnd(uv);
+grad += n * noiseAmt;
+float3 base = sample(uv).rgb;
+half3 comp;
+int bm = int(blendMode);
+if(bm == 0){
+comp = grad;
+} else if(bm == 1){
+comp = base * grad;
+} else if(bm == 2){
+comp = screenBlend(base, grad);
+} else if(bm == 3){
+comp = mix(2.0 * base * grad, 1.0 - 2.0 * (1.0 - base) * (1.0 - grad), step(0.5, base));
+} else if(bm == 4){
+half3 hb = rgb2hsv(base);
+half3 hg = rgb2hsv(grad);
+comp = hsv2rgb(float3(hg.x, hg.y, hb.z));
+} else if(bm == 5 || bm == 13){
+comp = max(base, grad);
+} else if(bm == 6){
+comp = clamp(base / max(1.0 - grad, 1e-6), 0.0, 1.0);
+} else if(bm == 7){
+comp = clamp(1.0 - (1.0 - base) / max(grad, 1e-6), 0.0, 1.0);
+} else if(bm == 8){
+comp = clamp(base + grad, 0.0, 1.0);
+} else if(bm == 9){
+comp = clamp(base + grad - 1.0, 0.0, 1.0);
+} else if(bm == 10){
+comp = clamp(base + 2.0 * grad - 1.0, 0.0, 1.0);
+} else if(bm == 11 || bm == 12){
+comp = min(base, grad);
+} else if(bm == 14){
+comp = clamp((1.0 - 2.0 * grad) * base * base + 2.0 * grad * base, 0.0, 1.0);
+} else if(bm == 15){
+comp = mix(2.0 * base * grad, 1.0 - 2.0 * (1.0 - base) * (1.0 - grad), step(0.5, grad));
+} else if(bm == 16){
+comp = mix(2.0 * base * grad, 1.0 - 2.0 * (1.0 - base) * (1.0 - grad), step(0.5, grad));
+} else if(bm == 17){
+half3 hb = rgb2hsv(base);
+half3 hg = rgb2hsv(grad);
+comp = hsv2rgb(float3(hg.x, hb.y, hb.z));
+} else if(bm == 18){
+comp = abs(base - grad);
+} else if(bm == 19){
+half3 hb = rgb2hsv(base);
+half3 hg = rgb2hsv(grad);
+comp = hsv2rgb(float3(hb.x, hb.y, hg.z));
+} else if(bm == 20){
+half3 hb = rgb2hsv(base);
+half3 hg = rgb2hsv(grad);
+comp = hsv2rgb(float3(hb.x, hg.y, hb.z));
+} else if(bm == 21){
+half3 low = clamp(1.0 - (1.0 - base) / max(2.0 * grad, 1e-6), 0.0, 1.0);
+half3 high = clamp(base / max(2.0 * (1.0 - grad), 1e-6), 0.0, 1.0);
+comp = mix(low, high, step(0.5, grad));
+} else if(bm == 22){
+comp = mix(min(base, 2.0 * grad), max(base, 2.0 * grad - 1.0), step(0.5, grad));
+} else if(bm == 23){
+comp = clamp(base / max(grad, 1e-6), 0.0, 1.0);
+} else if(bm == 24){
+comp = clamp(base - grad, 0.0, 1.0);
+} else {
+comp = screenBlend(base, grad);
+}
+half3 outc = mix(base, comp, alphab);
+return float4(outc, 1.0);
+}

@@ -1,0 +1,93 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float smoothness;
+uniform float rotateWarpDir;
+uniform float puff;
+uniform float wrapMode;
+uniform float followLayer;
+uniform float blend;
+float getLuma(half3 color) {
+return dot(color, float3(0.299, 0.587, 0.114));
+}
+float getSmoothLuma(AC_ImageInfo img, float2 uv, float smoothVal) {
+float luma = 0.0;
+float samples = 0.0;
+float blurRadius = smoothVal * 0.01;
+for (int __i0 = 0; __i0 < 512; __i0++) { float x = (-1.0) + (1.0) * float(__i0); if (!(x <= 1.0)) break; 
+for (int __i1 = 0; __i1 < 512; __i1++) { float y = (-1.0) + (1.0) * float(__i1); if (!(y <= 1.0)) break; 
+float2 offset = float2(x, y) * blurRadius;
+luma += getLuma(texture2DCv(img.texture, uv + offset).rgb);
+samples++;
+}
+}
+return luma / samples;
+}
+float2 applyWrap(float2 uv, int mode) {
+if (mode == 1) return fract(uv);
+if (mode == 2) return abs(mod(uv - 1.0, 2.0) - 1.0);
+return uv;
+}
+float2 rotate(float2 v, float a) {
+float s = sin(a), c = cos(a);
+return float2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+half4 main(float2 coord) {
+float2 luv = AcLayerNorm(coord).xy;
+float2 suv = AcScreenNorm(coord).xy;
+float2 uv;
+float2 aspect;
+if (followLayer > 0.5) {
+uv = luv;
+aspect = float2(acLayerSize.x / acLayerSize.y, 1.0);
+} else {
+uv = suv;
+aspect = float2(acScreenSize.x / acScreenSize.y, 1.0);
+}
+float delta = 0.005;
+float l  = getSmoothLuma(inputImg, uv, smoothness);
+float lx = getSmoothLuma(inputImg, uv + float2(delta, 0.0), smoothness);
+float ly = getSmoothLuma(inputImg, uv + float2(0.0, delta), smoothness);
+float2 gradient = float2(lx - l, ly - l);
+gradient.x *= aspect.x;
+if (rotateWarpDir != 0.0) {
+gradient = rotate(gradient, rotateWarpDir * (3.14159265359 / 180.0));
+}
+float dirMult = (puff > 0.5) ? -1.0 : 1.0;
+float2 displacement = gradient * amount * dirMult;
+displacement.x /= aspect.x;
+float2 warpedUV = uv + displacement;
+warpedUV = applyWrap(warpedUV, int(wrapMode));
+float4 color = image.eval((warpedUV) * screen.zw + screen.xy);
+float4 base = image.eval((suv) * screen.zw + screen.xy);
+return mix(base, color, blend);
+}

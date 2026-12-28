@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float strength;
+uniform float angle;
+uniform float phase;
+uniform float4 color1;
+uniform float4 color2;
+
+
+        const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+        half4 main(float2 coord) {
+
+            float rad = angle * 0.0174533;
+            float2x2 rot = float2x2(cos(rad),-sin(rad),sin(rad),cos(rad));
+            float2x2 invrot = float2x2(cos(-rad),-sin(-rad),sin(-rad),cos(-rad));
+
+            float2 st = AcScreenNorm(coord);
+
+            st -= acLayerCenterNorm;
+            st.y *= (acScreenSize.y/acScreenSize.x);
+            st *= rot;
+
+            float dist = mod(st.y*amount+phase,1.);
+
+            if( dist < 0.5 ) {
+                dist = -dist;
+            } else {
+                dist = 1.0-dist;
+            }
+
+            float absDist = abs(dist);
+
+            dist /= amount;
+
+            st.y += dist;
+
+            st *= invrot;
+            st.y /= (acScreenSize.y/acScreenSize.x);
+            st += acLayerCenterNorm;
+
+            float4 samp = image.eval((st) * screen.zw + screen.xy);
+            float lum = dot( samp.rgb, luminanceWeighting );
+
+            float p = smoothstep( 0.4,0.6, lum + (1.-samp.a) + absDist + strength - 0.5);
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+            //half4 color1 = float4(0., 0., 0., 1.);
+            //half4 color2 = float4(1., 1., 1., 1.);
+
+            half4 outColor = mix( color1, color2, p ) * texColor.a;
+
+            return outColor;
+
+        }
+
+    

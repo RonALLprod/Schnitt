@@ -1,0 +1,139 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float SPEED;
+uniform float CYCLE;
+uniform float ROT_Y;
+uniform float ROT_X;
+uniform float ROT_SPEED;
+uniform float FBM_SCALE;
+uniform float FBM_OCT;
+uniform float FBM_PERSIST;
+uniform float FOCAL_DEPTH;
+uniform float DISK_MIN;
+uniform float DISK_SCALE;
+uniform float4 COLOR_BASE;
+uniform float WHITE_GAIN;
+uniform float GAMMA;
+uniform float WHITEOUT;
+float3 hash33(half3 p3){
+p3 = fract(p3 * float3(0.1031, 0.11369, 0.13787));
+p3 += dot(p3, p3.yxz + 19.19);
+return -1.0 + 2.0 * fract(float3(
+(p3.x + p3.y) * p3.z,
+(p3.x + p3.z) * p3.y,
+(p3.y + p3.z) * p3.x
+));
+}
+float simplexNoise(half3 p){
+const float K1 = 0.333333333;
+const float K2 = 0.166666667;
+half3 i = floor(p + (p.x + p.y + p.z) * K1);
+half3 d0 = p - (i - (i.x + i.y + i.z) * K2);
+half3 e = step(float3(0.0), d0 - d0.yzx);
+half3 i1 = e * (1.0 - e.zxy);
+half3 i2 = 1.0 - e.zxy * (1.0 - e);
+half3 d1 = d0 - (i1 - float3(1.0) * K2);
+half3 d2 = d0 - (i2 - float3(2.0) * K2);
+half3 d3 = d0 - (float3(1.0) - float3(3.0) * K2);
+half4 h = max(0.6 - float4(dot(d0,d0), dot(d1,d1), dot(d2,d2), dot(d3,d3)), 0.0);
+half4 n = h * h * h * h * float4(dot(d0, hash33(i)), dot(d1, hash33(i + i1)), dot(d2, hash33(i + i2)), dot(d3, hash33(i + float3(1.0))));
+return dot(float4(31.316), n);
+}
+float fbm3(half3 p){
+float f = 0.0;
+float scale = FBM_SCALE;
+float amp = 0.75;
+int oct = int(clamp(FBM_OCT, 1.0, 8.0));
+const int MAX_OCT = 8;
+for (int i=0; i<MAX_OCT; ++i){
+if (i >= oct) break;
+f += simplexNoise(p * scale) * amp;
+amp *= FBM_PERSIST;
+scale *= 2.0;
+}
+return min(f, 1.0);
+}
+float3x3 rotY(float a){ return float3x3(cos(a),0.0,sin(a), 0.0,1.0,0.0, -sin(a),0.0,cos(a)); }
+float3x3 rotX(float a){ return float3x3(1.0,0.0,0.0, 0.0,cos(a),sin(a), 0.0,-sin(a),cos(a)); }
+half4 main(float2 coord){
+float2 R = acScreenSize;
+float2 frag = AcScreenNorm(coord) * R;
+float t2 = max(CYCLE, 1e-3);
+float t = mod(amTime, t2) / t2;
+float2 q = frag / R;
+float2 p = (2.0 * frag - R) / min(R.y, R.x);
+p += float2(0.0, -0.1);
+float ay = ROT_Y;
+float ax = ROT_X;
+float3x3 m = rotX(ax) * rotY(ay);
+half3 v = float3(p, 1.0);
+v = m * v;
+float v_xy = length(v.xy);
+float z = v.z / max(v_xy, 1e-5);
+float focal_depth = FOCAL_DEPTH;
+float whiteoutSel = float(WHITEOUT);
+if (whiteoutSel > 0.5){
+float wf = smoothstep(0.65, 0.9, t);
+focal_depth = mix(0.15, 0.015, wf);
+}
+float2 polar;
+float p_len = length(v.xy);
+polar.y = z * focal_depth + amTime * SPEED;
+float a = atan(v.y, v.x);
+a = 0.5 + 0.5 * a / 3.141592653589793;
+a -= amTime * ROT_SPEED;
+float x = fract(a);
+if (x >= 0.5) x = 1.0 - x;
+polar.x = x;
+float val = 0.45 + 0.55 * fbm3(float3(float2(2.0, 0.5) * polar, 0.15 * amTime));
+val = clamp(val, 0.0, 1.0);
+half3 baseCol = COLOR_BASE.rgb;
+half3 col = baseCol * float3(val);
+half3 white = WHITE_GAIN * float3(smoothstep(0.55, 1.0, val));
+col += white;
+col = clamp(col, 0.0, 1.0);
+float w_total = 0.0;
+float w_out = 0.0;
+if (whiteoutSel > 0.5){
+float w_in = abs(1.0 - smoothstep(0.0, 0.25, t));
+w_out = abs(smoothstep(0.8, 1.0, t));
+w_total = max(w_in, w_out);
+}
+float disk_size = max(DISK_MIN, DISK_SCALE * w_out);
+float disk_col = exp(-(p_len - disk_size) * 4.0);
+col += clamp(float3(disk_col), 0.0, 1.0);
+if (whiteoutSel > 0.5){
+col = mix(col, float3(1.0), w_total);
+}
+col = pow(max(col, 0.0), float3(GAMMA));
+return float4(col, 1.0);
+}

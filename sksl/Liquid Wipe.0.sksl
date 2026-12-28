@@ -1,0 +1,132 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float wipeMode;
+uniform float angle;
+uniform float edgeSoftness;
+uniform float blobAmount;
+uniform float blobScale;
+uniform float shineAmount;
+uniform float shineWidth;
+uniform float lensStrength;
+uniform float4 shineColor;
+uniform float invert;
+ float hash(float2 p) {
+p = fract(p * float2(127.1, 311.7));
+p += dot(p, p + 19.19);
+return fract(p.x * p.y);
+}
+ float noise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+float2 u = f * f * (3.0 - 2.0 * f);
+return mix(
+mix(hash(i + float2(0.0,0.0)), hash(i + float2(1.0,0.0)), u.x),
+mix(hash(i + float2(0.0,1.0)), hash(i + float2(1.0,1.0)), u.x),
+u.y
+);
+}
+ float fbm(float2 p) {
+ float v = 0.0;
+ float a = 0.5;
+float2x2 rot = float2x2(0.8660, 0.5, -0.5, 0.8660);
+for (int i = 0; i < 6; i++) {
+v += a * noise(p);
+p  = rot * p * 2.1;
+a *= 0.48;
+}
+return v;
+}
+half4 main(float2 coord) {
+float2 uv = AcLayerNorm(coord);
+int mode = int(floor(wipeMode + 0.5));
+ float p_mapped = clamp((invert > 0.5) ? (1.0 - progress) : progress, 0.0, 1.0);
+if (p_mapped <= 0.0) {
+return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+return half4(0.0);
+}
+if (p_mapped >= 1.0) {
+return float4(0.0, 0.0, 0.0, 0.0);
+return half4(0.0);
+}
+ float axis;
+if (mode == 0) {
+ float rad = angle * 3.14159265 / 180.0;
+axis = dot(uv - float2(0.5), float2(cos(rad), sin(rad))) * 0.7071 + 0.5;
+} else if (mode == 1) {
+axis = 1.0 - uv.x;
+} else if (mode == 2) {
+axis = uv.y;
+} else if (mode == 3) {
+axis = 1.0 - uv.y;
+} else if (mode == 4) {
+axis = 1.0 - clamp(length(uv - float2(0.5)) * 2.0, 0.0, 1.0);
+} else {
+float2 sc = uv * blobScale * 0.9;
+ float n1 = fbm(sc + float2(1.7, 3.4));
+ float n2 = fbm(sc + float2(n1 * 1.8, 5.1) + p_mapped * 0.3);
+axis = fbm(sc + float2(n2 * 1.5, n1 * 1.6) + p_mapped * 0.2);
+}
+axis = clamp(axis, 0.0, 1.0);
+float2 q  = uv * blobScale;
+ float q1 = fbm(q);
+ float q2 = fbm(q + float2(5.2, 1.3));
+float2 r  = uv * blobScale + float2(q1, q2) * 2.2;
+ float r1 = fbm(r + float2(1.7, 9.2));
+ float r2 = fbm(r + float2(8.3, 2.8));
+ float blob = fbm(uv * blobScale + float2(r1, r2) * 2.0);
+blob = pow(clamp(blob, 0.0, 1.0), 0.45);
+ float wipeVal = clamp(axis + (blob - 0.5) * blobAmount, 0.0, 1.0);
+ float thresh = p_mapped;
+ float d = wipeVal - thresh;
+float mask = smoothstep(-edgeSoftness, edgeSoftness, d);
+ float lensZone = 1.0 - smoothstep(0.0, shineWidth * 5.0, abs(d));
+ float rad2 = angle * 3.14159265 / 180.0;
+float2 lensDir  = normalize(float2(cos(rad2), sin(rad2)) + float2(0.001));
+float2 lensedUV = clamp(
+AcScreenNorm(coord) + lensDir * lensZone * lensStrength * sign(d),
+float2(0.001), float2(0.999)
+);
+float4 texNormal = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+float4 texLensed = image.eval((lensedUV) * screen.zw + screen.xy);
+half4 texColor  = mix(texNormal, texLensed,
+lensZone * min(lensStrength * 6.0, 1.0));
+float shine1 = smoothstep(0.0, shineWidth, d)
+* (1.0 - smoothstep(shineWidth, shineWidth * 2.2, d));
+float shine2 = smoothstep(-shineWidth * 0.3, shineWidth * 1.5, d)
+* (1.0 - smoothstep(shineWidth * 1.5, shineWidth * 4.0, d)) * 0.2;
+float shineFinal = clamp(shine1 + shine2, 0.0, 1.0) * shineAmount;
+half4 outColor = texColor * mask;
+outColor.rgb += shineColor.rgb * shineFinal * mask;
+outColor.a    = max(outColor.a, shineFinal * mask * 0.9);
+return outColor;
+}

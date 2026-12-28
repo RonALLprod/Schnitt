@@ -1,0 +1,111 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 fromAt;
+uniform float2 toAt;
+uniform float thickness;
+uniform float4 beamColor;
+uniform float glow;
+uniform float core;
+uniform float tipGlow;
+uniform float pulse;
+uniform float pulseSpeed;
+uniform float wobble;
+uniform float grow;
+
+
+const float PI = 3.14159265;
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 p = float2(AcScreenNorm(coord).x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), AcScreenNorm(coord).y);
+    float2 origem = float2(fromAt.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), fromAt.y);
+    float2 destinoTotal = float2(toAt.x * (acPreviewSize.x / max(acPreviewSize.y, 1.0)), toAt.y);
+
+    // "Quanto já saiu" encurta o feixe a partir da origem. Com keyframe, é o
+    // sabre de luz sendo ligado — e sai de graça, sem máscara animada.
+    float2 destino = mix(origem, destinoTotal, clamp(grow, 0.0, 1.0));
+
+    float2 eixo = destino - origem;
+    float comprimento = length(eixo);
+    if (comprimento < 1e-4) {
+        return original;
+        return half4(0.0);
+    }
+
+    float2 direcao = eixo / comprimento;
+    float2 perpendicular = float2(-direcao.y, direcao.x);
+    float2 rel = p - origem;
+
+    float ao = dot(rel, direcao);          // ao longo do feixe
+    float t = clamp(ao / comprimento, 0.0, 1.0);
+    float trav = dot(rel, perpendicular);  // atravessado
+
+    // Ondulação: o eixo do feixe serpenteia enquanto anda. Some com wobble 0.
+    trav -= sin(t * 14.0 - amTime * pulseSpeed * 1.7) * wobble * 0.02;
+
+    // A distância usada nas quatro camadas é a mesma — o que muda é a largura
+    // de cada uma. Fora do trecho do feixe, a distância vira a distância até a
+    // PONTA, e é isso que arredonda os extremos em vez de cortá-los reto.
+    float fora = max(max(-ao, ao - comprimento), 0.0);
+    float d = length(float2(fora, trav));
+
+    float esp = thickness * 0.006;
+
+    float nucleo = (1.0 - smoothstep(0.0, esp * 0.55, d)) * core;
+    float corpo = 1.0 - smoothstep(0.0, esp, d);
+    float halo = exp(-d / max(esp * 6.0, 1e-5)) * glow;
+
+    // As pontas ganham um brilho extra: é onde a energia "entra" e "sai", e sem
+    // isso o feixe parece um tubo de neon apagado nas extremidades.
+    float naPonta = exp(-length(p - origem) / max(esp * 4.0, 1e-5)) +
+                    exp(-length(p - destino) / max(esp * 4.0, 1e-5));
+    float pontas = naPonta * tipGlow;
+
+    // O pulso ANDA pelo comprimento: `t` entra na fase, e é isso que faz a
+    // energia parecer correr pelo feixe em vez de o feixe inteiro piscar.
+    float onda = 1.0 + pulse * 0.6 * sin(t * 12.0 - amTime * pulseSpeed * PI);
+
+    half3 cor = beamColor.rgb * (corpo + halo + pontas) * onda + float3(1.0) * nucleo;
+    float alfa = clamp(max(max(nucleo, corpo), max(halo, pontas) * 0.7), 0.0, 1.0) *
+        beamColor.a * clamp(onda, 0.0, 2.0);
+
+    half4 desenhado = float4(cor, clamp(alfa, 0.0, 1.0));
+    float saidaAlfa = desenhado.a + original.a * (1.0 - desenhado.a);
+    half3 saidaCor = saidaAlfa > 0.0
+        ? (desenhado.rgb * desenhado.a + original.rgb * original.a * (1.0 - desenhado.a)) / saidaAlfa
+        : float3(0.0);
+
+    return float4(saidaCor, saidaAlfa);
+}
+
+    

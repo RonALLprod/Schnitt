@@ -1,0 +1,45 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scale;
+uniform float speed;
+uniform float sharpness;
+uniform float intensity;
+uniform float depthFade;
+uniform float evolution;
+uniform float4 lightColor;
+uniform float mixAmount;
+float wave(float2 p,float t){float a=sin(p.x*1.3+t)+sin(p.y*1.7-t*.8)+sin((p.x+p.y)*1.1+t*.6)+sin(length(p)*2.2-t);return a*.25;}half4 main(float2 coord){
+float4 amColor = float4(0.0);float2 uv=AcScreenNorm(coord),p=(uv-.5)*scale;float t=amTime*speed+evolution;float e=.03;float v=wave(p,t),gx=wave(p+float2(e,0),t)-wave(p-float2(e,0),t),gy=wave(p+float2(0,e),t)-wave(p-float2(0,e),t);float caustic=pow(clamp(1.0-length(float2(gx,gy))/e*.12,0.0,1.0),sharpness);caustic*=mix(1.0,1.0-uv.y,depthFade)*intensity;float4 src=image.eval((uv) * screen.zw + screen.xy);half3 light=lightColor.rgb*caustic;float3 screen=1.0-(1.0-src.rgb)*(1.0-clamp(light,0.0,1.0));return float4(mix(src.rgb,screen,mixAmount),src.a+clamp(caustic,0.0,1.0)*mixAmount*(1.0-src.a));
+amColor *= image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).a;
+
+return amColor;
+}

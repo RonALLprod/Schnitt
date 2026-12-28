@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float barCount;
+uniform float barHeight;
+uniform float barGap;
+uniform float vizSpeed;
+uniform float vizSeed;
+uniform float4 barColA;
+uniform float4 barColB;
+uniform float barGlow;
+uniform float mirrorBars;
+uniform float barsOverlay;
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float gmBarLevel(float id, float t, float seed){
+float h = gmHash2(float2(id, seed));
+float h2 = gmHash2(float2(id * 1.7, seed + 3.0));
+float a = sin(t * (2.0 + h * 3.0) + h * 6.2831);
+float b = sin(t * (1.1 + h2 * 2.3) + h2 * 6.2831 + a * 0.8);
+float c = 0.5 + 0.5 * sin(t * 0.7 + id * 0.35);
+float lvl = 0.5 + 0.34 * a * c + 0.26 * b;
+return clamp(lvl, 0.06, 1.0);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float n = max(floor(barCount), 4.0);
+float xpos = uv.x;
+if (mirrorBars > 0.5) {
+xpos = abs(xpos * 2.0 - 1.0);
+n = max(floor(n * 0.5), 4.0);
+}
+float bid = floor(xpos * n);
+float bf = fract(xpos * n);
+float gap = clamp(barGap, 0.0, 0.8);
+float barM = step(gap * 0.5, bf) * step(bf, 1.0 - gap * 0.5);
+float lvl = gmBarLevel(bid, amTime * vizSpeed, vizSeed);
+float maxH = barHeight * 0.01;
+float inBar = step(uv.y, lvl * maxH) * barM;
+float hn = clamp(uv.y / max(lvl * maxH, 1e-4), 0.0, 1.0);
+half3 barCol = mix(barColA.rgb, barColB.rgb, hn);
+float tipD = uv.y - lvl * maxH;
+float glow = exp(-max(tipD, 0.0) * 26.0) * barGlow * barM * step(0.0, tipD);
+half3 bars = barCol * inBar * (1.0 + barGlow * 0.2) + barCol * glow * 0.45;
+if (barsOverlay > 0.5) {
+return float4(src.rgb * src.a + bars * src.a, src.a);
+} else {
+half3 bg = float3(0.01, 0.012, 0.02);
+return float4(bg + bars, src.a);
+}
+}

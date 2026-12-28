@@ -1,0 +1,106 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader rgbanoise;
+uniform float2 rgbanoiseSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 camera;
+uniform float densityParam;
+uniform float seed;
+uniform float4 shadowColor;
+uniform float4 lightColor;
+uniform float fill;
+uniform float octaves;
+
+
+
+        float noise( half3 x )
+        {
+            half3 p = floor(x);
+            half3 f = fract(x);
+            f = f*f*(3.0-2.0*f);
+            float2 uv = (p.xy+float2(37.0,17.0)*p.z) + f.xy;
+            uv = (uv+0.5)/256.0;
+            float2 rg = rgbanoise.eval((uv) * rgbanoiseSize).yx;
+            return mix( rg.x, rg.y, f.z );
+        }
+
+		float fbm( half3 p ) {
+            return noise(p)/2.
+                + noise(p*2.)/4.
+                + noise(p*4.)/8.
+                + noise(p*8.)/16.
+                ;
+        }
+
+        float4 comp( half4 bg, half4 fg ) {
+            return bg * (1.-fg.a) + fg;
+        }
+
+        float calcDensity(half3 p) {
+            //p.y *= 1.;
+            float density = max(0.,fbm(p) - densityParam);
+            return density;
+        }
+
+
+        half4 main(float2 coord) {
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st = AcLayerNorm(coord);
+            st -= 0.5;
+            st.x *= acLayerSize.x/acLayerSize.y;
+
+            half3 ro = camera/100.;
+            half3 rd = normalize(float3(st, 1.));
+
+            half3 dd = rd / float(50) * 6.;
+
+            half4 color = float4(0.);
+
+            half3 light = float3(20.0,120.0,-200.5);
+            float radius = 1.464;
+
+            for( int i=0; i<50; i++ ) {
+                half3 p = ro + dd * float(i);
+                half3 lightDir = normalize(light-p);
+                float t = 1.-float(i)/float(50);
+                float density = calcDensity(p);
+                float lightGrad = density - calcDensity(p+lightDir*dd);
+                half4 c = mix(lightColor,shadowColor,lightGrad*6. - densityParam);
+                //half4 c = lightColor;
+                density *= smoothstep(0.2,0.50,t);
+                color = comp(c*density,color);
+            }
+
+            return comp(texColor * fill,color * texColor.a);
+        }
+
+    

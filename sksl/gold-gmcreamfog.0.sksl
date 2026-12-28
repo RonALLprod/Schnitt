@@ -1,0 +1,78 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fogDensity;
+uniform float fogSpeed;
+uniform float fogScale;
+uniform float4 fogColor;
+uniform float heightBias;
+uniform float fogLift;
+uniform float fogSoft;
+uniform float mixFog;
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+float gmVnoise(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+float a = gmHash2(i);
+float b = gmHash2(i + float2(1.0, 0.0));
+float c = gmHash2(i + float2(0.0, 1.0));
+float d = gmHash2(i + float2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float aspect = max(acLayerSize.x / max(acLayerSize.y, 1.0), 0.5);
+float2 fp = uv * float2(fogScale, fogScale / aspect);
+float t = amTime * fogSpeed;
+float n1 = gmVnoise(fp + float2(t * 0.30, -t * 0.12));
+float n2 = gmVnoise(fp * 2.3 + float2(-t * 0.5, t * 0.2) + n1 * 1.2);
+float fog = n1 * 0.62 + n2 * 0.38;
+fog = smoothstep(0.25, 0.95, fog);
+float hb = mix(1.0, 1.0 - uv.y * 0.85, heightBias);
+fog *= hb;
+fog *= fogDensity;
+half3 col = src.rgb;
+if (fogSoft > 0.01) {
+float2 px = 1.5 / acLayerSize;
+float3 softC = image.eval((uv + float2(px.x, 0.0)) * screen.zw + screen.xy).rgb
++ image.eval((uv - float2(px.x, 0.0)) * screen.zw + screen.xy).rgb
++ image.eval((uv + float2(0.0, px.y)) * screen.zw + screen.xy).rgb
++ image.eval((uv - float2(0.0, px.y)) * screen.zw + screen.xy).rgb;
+softC *= 0.25;
+col = mix(col, softC, fogSoft * fog);
+}
+col = mix(col, fogColor.rgb * (0.85 + 0.3 * fog), clamp(fog, 0.0, 1.0) * 0.85);
+col = mix(col, col + fogColor.rgb * fogLift * fog, 1.0);
+col = max(col, fogColor.rgb * fogLift * fog * 0.6);
+return float4(mix(src.rgb, col, mixFog * 0.01) * src.a, src.a);
+}

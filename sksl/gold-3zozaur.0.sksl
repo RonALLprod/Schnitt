@@ -1,0 +1,69 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float TIME_SPEED;
+uniform float ITER;
+uniform float ROT;
+uniform float S0;
+uniform float S_GROW;
+uniform float4 COLOR_MUL;
+uniform float ADD_BIAS;
+uniform float POST_SUB_D;
+uniform float GAMMA;
+float2x2 rotate2D(float r){ return float2x2(cos(r), sin(r), -sin(r), cos(r)); }
+half4 main(float2 coord){
+float2 R = acLayerSize;
+float2 uv = (AcLayerNorm(coord) * R - 0.5 * R) / max(R.y, 1.0);
+half3 col = float3(0.0);
+float t = amTime * TIME_SPEED;
+float2 n = float2(0.0);
+float2 q = float2(0.0);
+float2 p = uv;
+float d = dot(p, p);
+float S = S0;
+float aAcc = 0.0;
+float2x2 m = rotate2D(ROT);
+int iters = int(clamp(ITER, 1.0, 64.0));
+for (int j = 0; j < 64; j++){
+if (j < iters) {
+p = m * p;
+n = m * n;
+q = p * S + t * 4.0 + sin(t * 4.0 - d * 6.0) * 0.8 + float(j) + n;
+aAcc += dot(cos(q) / S, float2(0.2));
+n -= sin(q);
+S *= S_GROW;
+}
+}
+half3 cm = COLOR_MUL.rgb;
+col = cm * (aAcc + ADD_BIAS) + aAcc + aAcc - d * POST_SUB_D;
+col = pow(max(col, 0.0), float3(GAMMA));
+return float4(col, 1.0);
+}

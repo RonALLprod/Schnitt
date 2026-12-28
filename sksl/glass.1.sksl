@@ -1,0 +1,102 @@
+#version 300
+int amMaxInt(int a, int b) { if (a > b) { return a; } return b; }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radius;
+uniform float angle_d;
+uniform float angle_s;
+uniform float4 color_d;
+uniform float4 color_s;
+uniform float intensity_d;
+uniform float intensity_s;
+uniform float elevation_d;
+uniform float elevation_s;
+uniform float spec;
+uniform float refract_p;
+uniform float fill;
+float2 amCoord;
+
+
+
+        float2 encodeFloat(float v) {
+             float2 enc = fract(float2(1.0, 255.0)*v);
+            enc.x -= enc.y/255.0;
+            return enc;
+        }
+
+        float decodeFloat(float2 v) {
+            return dot(v,float2(1.0,1.0/255.0));
+        }
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+            //float radius=max(max(innerBorderSize,outerBorderSize),centerBorderSize)*1.0;
+
+            int from = -amMaxInt(1, int(radius));
+            int to = amMaxInt(1, int(radius));
+
+            // Size of a pixel
+            float2 imgSize = acLayerSize;
+            float px = (1.0/imgSize.x);
+            float py = (1.0/imgSize.y);
+
+            
+
+                // Calculate distance on X-axis and encode a texture
+
+                float nearestLeft = 16383.0;
+                float nearestRight = 16383.0;
+
+                for(int i=from; i<0; i++ ) {
+                    float x = float(i);
+                    float4 sample = image.eval((float2(AcScreenNorm(coord).s + x*(px/1.0),AcScreenNorm(coord).t)) * screen.zw + screen.xy);
+                    float dist = sample.a < 0.003 ? abs(x) : radius*2.0;
+                    nearestLeft = min(nearestLeft,dist);
+                }
+
+                for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < to)) break; 
+                    float x = float(i);
+                    float4 sample = image.eval((float2(AcScreenNorm(coord).s + x*(px/1.0),AcScreenNorm(coord).t)) * screen.zw + screen.xy);
+                    float dist = sample.a < 0.003 ? abs(x) : radius*2.0;
+                    nearestRight = min(nearestRight,dist);
+                }
+
+                return float4(encodeFloat(nearestLeft/16383.0),encodeFloat(nearestRight/16383.0));
+
+            
+        
+}

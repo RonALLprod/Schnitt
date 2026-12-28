@@ -1,0 +1,76 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float hue;
+uniform float saturation;
+uniform float vibrance;
+uniform float lightness;
+
+
+float3 rgb2hsv(half3 c) {
+    half4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    half4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+    half4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    // O epsilon evita divisão por zero em cinza puro, onde d = 0.
+    const float EPS = 1.0e-10;
+    return float3(
+        abs(q.z + (q.w - q.y) / (6.0 * d + EPS)),
+        d / (q.x + EPS),
+        q.x
+    );
+}
+
+float3 hsv2rgb(half3 c) {
+    half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 hsv = rgb2hsv(color.rgb);
+
+    // fract() faz o matiz dar a volta: 350° + 30° = 20°, e não 380°.
+    hsv.x = fract(hsv.x + hue / 360.0);
+
+    // Vibração é saturação seletiva: mexe pouco no que já está saturado e muito
+    // no que está sem graça. É o motivo de fotógrafo preferir vibração a
+    // saturação — ela não estoura tom de pele.
+    float boost = vibrance * (1.0 - hsv.y);
+    hsv.y = clamp(hsv.y * (1.0 + saturation) + boost, 0.0, 1.0);
+
+    hsv.z = clamp(hsv.z + lightness, 0.0, 1.0);
+
+    return float4(hsv2rgb(hsv), color.a);
+}
+
+    

@@ -1,0 +1,105 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float facetDensity;
+uniform float iorStrength;
+uniform float bevelSharpness;
+uniform float facetAngle;
+uniform float dispersion;
+uniform float caustics;
+uniform float shimmerSpeed;
+uniform float4 sparkleColor;
+uniform float alpha;
+float2 hash22(float2 p) {
+half3 p3 = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.xx + p3.yz) * p3.zy);
+}
+float2x2 rot(float a) {
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float aspect = acScreenSize.x / max(acScreenSize.y, 1.0);
+float2 st = (uv - 0.5) * float2(aspect, 1.0);
+st *= rot(facetAngle * 0.0174532925);
+float2 gv = st * facetDensity;
+float2 id = floor(gv);
+float2 fv = fract(gv);
+float minDist = 100.0;
+float2 minCell = float2(0.0);
+float2 minDiff = float2(0.0);
+for(int y = -1; y <= 1; y++) {
+for(int x = -1; x <= 1; x++) {
+float2 neighbor = float2(float(x), float(y));
+float2 pt = hash22(id + neighbor);
+float2 diff = neighbor + pt - fv;
+float dist = length(diff);
+if (dist < minDist) {
+minDist = dist;
+minCell = id + neighbor;
+minDiff = diff;
+}
+}
+}
+float minEdge = 100.0;
+for(int y = -1; y <= 1; y++) {
+for(int x = -1; x <= 1; x++) {
+float2 neighbor = float2(float(x), float(y));
+float2 pt = hash22(id + neighbor);
+float2 diff = neighbor + pt - fv;
+if (dot(minDiff - diff, minDiff - diff) > 0.00001) {
+float d = dot(0.5 * (minDiff + diff), normalize(diff - minDiff));
+minEdge = min(minEdge, d);
+}
+}
+}
+float2 cellRand = hash22(minCell) - 0.5;
+float2 facetTilt = cellRand * 2.0;
+float edgeNorm = smoothstep(0.0, 0.15, minEdge);
+float2 facetNormal = normalize(minDiff + facetTilt * 0.5) * (1.0 - edgeNorm * bevelSharpness);
+float2 dispVec = (facetNormal * iorStrength) * float2(1.0 / aspect, 1.0);
+float2 dispChroma = (facetNormal * dispersion) * float2(1.0 / aspect, 1.0);
+float4 colR = image.eval((clamp(uv + dispVec + dispChroma, 0.0, 1.0)) * screen.zw + screen.xy);
+float4 colG = image.eval((clamp(uv + dispVec, 0.0, 1.0)) * screen.zw + screen.xy);
+float4 colB = image.eval((clamp(uv + dispVec - dispChroma, 0.0, 1.0)) * screen.zw + screen.xy);
+half3 refracted = float3(colR.r, colG.g, colB.b);
+float causticLine = smoothstep(0.04, 0.0, minEdge) * 1.5;
+float shimmer = sin(amTime * shimmerSpeed * 3.0 + dot(minCell, float2(12.7, 31.1))) * 0.5 + 0.5;
+shimmer = pow(shimmer, 4.0);
+half3 causticGlow = sparkleColor.rgb * (causticLine + shimmer * 0.8) * caustics * sparkleColor.a;
+refracted += causticGlow;
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half4 finalColor = float4(clamp(refracted, 0.0, 1.0), colG.a);
+return mix(original, finalColor, alpha);
+}

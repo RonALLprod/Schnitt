@@ -1,0 +1,265 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float edgeStrength;
+uniform float edgeThickness;
+uniform float edgeThreshold;
+uniform float edgeSoftness;
+uniform float edgeType;
+uniform float glowAmount;
+uniform float glowRadius;
+uniform float glowFalloff;
+uniform float innerGlow;
+uniform float innerRadius;
+uniform float innerSoftness;
+uniform float outerGlow;
+uniform float outerSpread;
+uniform float4 edgeColor;
+uniform float edgeColorStrength;
+uniform float useSourceColor;
+uniform float edgeSaturation;
+uniform float4 glowColorCore;
+uniform float4 glowColorMid;
+uniform float4 glowColorOuter;
+uniform float colorMapStrength;
+uniform float edgeBoost;
+uniform float edgeContrast;
+uniform float edgeGamma;
+uniform float edgeInvert;
+uniform float pulseSpeed;
+uniform float pulseAmount;
+uniform float hueRotateSpeed;
+uniform float blendMode;
+uniform float quality;
+uniform float edgeOnly;
+uniform float glowOnly;
+uniform float ditherAmt;
+uniform float globalMix;
+float2 amCoord;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 rgb2hsl(half3 c) {
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+float l = (mx + mn) * 0.5;
+float d = mx - mn;
+float s = 0.0;
+float h = 0.0;
+if (d > 0.00001) {
+s = (l > 0.5) ? d / max(2.0 - mx - mn, 0.00001) : d / max(mx + mn, 0.00001);
+if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+else { h = (c.r - c.g) / d + 4.0; }
+h /= 6.0;
+}
+return float3(h, s, l);
+}
+float h2r(float p, float q, float t) {
+if (t < 0.0) t += 1.0;
+if (t > 1.0) t -= 1.0;
+if (t < 1.0/6.0) return p + (q - p) * 6.0 * t;
+if (t < 0.5) return q;
+if (t < 2.0/3.0) return p + (q - p) * (2.0/3.0 - t) * 6.0;
+return p;
+}
+float3 hsl2rgb(half3 c) {
+if (c.y < 0.00001) return float3(c.z);
+float q = (c.z < 0.5) ? c.z * (1.0 + c.y) : c.z + c.y - c.z * c.y;
+float p = 2.0 * c.z - q;
+return float3(h2r(p,q,c.x+1.0/3.0), h2r(p,q,c.x), h2r(p,q,c.x-1.0/3.0));
+}
+float getTaps(float q) {
+if (q < 1.5) return 10.0;
+if (q < 2.5) return 18.0;
+return 28.0;
+}
+
+float4 separableBlur_edgeBuf(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float4 separableBlur_glowH(float2 uv, float2 dir, float radius, float taps) {
+if (radius <= 0.5) return half4(0.0);
+float sigma = radius / 2.14596602;
+sigma = max(sigma, 0.00001);
+float baseCoeff = 1.0 / (sqrt(2.0 * 3.14159265359) * sigma);
+float decayRate = exp(-0.5 / (sigma * sigma));
+float decaySq = decayRate * decayRate;
+float4 acc = half4(0.0) * baseCoeff;
+float wSum = baseCoeff;
+float coeff = baseCoeff;
+float decay = decayRate;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= 64.0)) break; 
+if (i > taps) break;
+float p0 = i;
+float p1 = i + 1.0;
+coeff *= decay;
+wSum += 2.0 * coeff;
+float w0 = coeff;
+coeff *= decay;
+decay *= decaySq;
+wSum += 2.0 * coeff;
+float w1 = coeff;
+float wPair = w0 + w1;
+float oPair = (p0*w0 + p1*w1) / max(wPair, 0.00001);
+float2 uvA = clamp(uv - oPair * dir, 0.0, 1.0);
+float2 uvB = clamp(uv + oPair * dir, 0.0, 1.0);
+acc += half4(0.0) * wPair;
+acc += half4(0.0) * wPair;
+}
+return acc / max(wSum, 0.00001);
+}
+
+float detectEdgeLuminance(float2 uv, float2 px, float thick) {
+float2 o = px * thick;
+float c = lum(image.eval((uv) * screen.zw + screen.xy).rgb);
+float t = lum(image.eval((clamp(uv + float2(0.0, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float b = lum(image.eval((clamp(uv + float2(0.0, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float l = lum(image.eval((clamp(uv + float2(-o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float r = lum(image.eval((clamp(uv + float2(o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float edge = abs(t - b) + abs(l - r);
+return edge;
+}
+float detectEdgeSobel(float2 uv, float2 px, float thick) {
+float2 o = px * thick;
+float tl = lum(image.eval((clamp(uv + float2(-o.x, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float tc = lum(image.eval((clamp(uv + float2(0.0, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float tr = lum(image.eval((clamp(uv + float2(o.x, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float ml = lum(image.eval((clamp(uv + float2(-o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float mr = lum(image.eval((clamp(uv + float2(o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float bl = lum(image.eval((clamp(uv + float2(-o.x, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float bc = lum(image.eval((clamp(uv + float2(0.0, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float br = lum(image.eval((clamp(uv + float2(o.x, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float gx = -tl - 2.0*ml - bl + tr + 2.0*mr + br;
+float gy = -tl - 2.0*tc - tr + bl + 2.0*bc + br;
+return sqrt(gx*gx + gy*gy);
+}
+float detectEdgeColor(float2 uv, float2 px, float thick) {
+float2 o = px * thick;
+float3 c = image.eval((uv) * screen.zw + screen.xy).rgb;
+float3 t = image.eval((clamp(uv + float2(0.0, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 b = image.eval((clamp(uv + float2(0.0, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 l = image.eval((clamp(uv + float2(-o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float3 r = image.eval((clamp(uv + float2(o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+float edge = length(t - b) + length(l - r);
+return edge;
+}
+float detectEdgeDepthLike(float2 uv, float2 px, float thick) {
+float2 o = px * thick * 2.0;
+float c = lum(image.eval((uv) * screen.zw + screen.xy).rgb);
+float t = lum(image.eval((clamp(uv + float2(0.0, -o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float b = lum(image.eval((clamp(uv + float2(0.0, o.y), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float l = lum(image.eval((clamp(uv + float2(-o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float r = lum(image.eval((clamp(uv + float2(o.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy).rgb);
+float laplacian = abs(t + b + l + r - 4.0 * c);
+return laplacian * 2.0;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float taps = getTaps(float(quality));
+
+float2 px = 1.0 / acLayerSize;
+float et = float(edgeType);
+float edge = 0.0;
+if (et < 1.5) {
+edge = detectEdgeLuminance(uv, px, edgeThickness);
+} else if (et < 2.5) {
+edge = detectEdgeSobel(uv, px, edgeThickness);
+} else if (et < 3.5) {
+edge = detectEdgeColor(uv, px, edgeThickness);
+} else {
+edge = detectEdgeDepthLike(uv, px, edgeThickness);
+}
+edge *= edgeStrength;
+float soft = max(edgeSoftness, 0.01);
+edge = smoothstep(edgeThreshold - soft * 0.5, edgeThreshold + soft * 0.5, edge);
+if (abs(edgeContrast) > 0.00001) {
+float c = 1.0 + edgeContrast;
+edge = clamp((edge - 0.5) * c + 0.5, 0.0, 1.0);
+}
+if (abs(edgeGamma - 1.0) > 0.00001) {
+edge = pow(max(edge, 0.0), 1.0 / max(edgeGamma, 0.00001));
+}
+if (edgeBoost > 0.00001) {
+edge = min(edge * (1.0 + edgeBoost), 1.0);
+}
+if (edgeInvert > 0.5) {
+edge = 1.0 - edge;
+}
+float3 srcColor = image.eval((uv) * screen.zw + screen.xy).rgb;
+half3 eColor;
+if (useSourceColor > 0.5) {
+eColor = srcColor;
+} else {
+eColor = edgeColor.rgb;
+}
+if (abs(edgeSaturation - 1.0) > 0.00001) {
+float eL = lum(eColor);
+eColor = mix(float3(eL), eColor, edgeSaturation);
+}
+eColor = mix(float3(1.0), eColor, edgeColorStrength);
+half3 edgeRGB = eColor * edge;
+return float4(edgeRGB, edge);
+return half4(0.0);
+
+}

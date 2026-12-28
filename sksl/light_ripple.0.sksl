@@ -1,0 +1,71 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float speed;
+uniform float frequency;
+uniform float waveAmp;
+uniform float lightIntensity;
+uniform float lightSpread;
+uniform float lightAngle;
+uniform float autoRotate;
+uniform float4 tint;
+
+float getHeight(float2 p) {
+float dist = length(p);
+float decay = smoothstep(1.0, 0.1, dist);
+return sin(dist * frequency - amTime * speed) * waveAmp * decay;
+}
+half4 main(float2 coord) {
+float2 uv = (AcScreenNorm(coord).st - 0.5) * float2(acScreenSize.x / acScreenSize.y, 1.0);
+float eps = 0.002;
+float h = getHeight(uv);
+float h_x = getHeight(uv + float2(eps, 0.0));
+float h_y = getHeight(uv + float2(0.0, eps));
+half3 normal = normalize(float3(h - h_x, h - h_y, eps));
+half3 viewDir = normalize(float3(0.0, 0.0, 1.0));
+half3 col = float3(0.0);
+float currentAngle = lightAngle;
+if (autoRotate > 0.5) {
+currentAngle = amTime * 0.3;
+}
+half3 lightPos1 = float3(cos(currentAngle) * lightSpread, sin(currentAngle) * lightSpread, 1.0);
+float3 lightDir1 = normalize(lightPos1 - float3(uv, 0.0));
+half3 halfDir1 = normalize(lightDir1 + viewDir);
+float spec1 = pow(max(dot(normal, halfDir1), 0.0), 80.0);
+half3 lightPos2 = float3(-lightPos1.x, -lightPos1.y, 1.0);
+float3 lightDir2 = normalize(lightPos2 - float3(uv, 0.0));
+half3 halfDir2 = normalize(lightDir2 + viewDir);
+float spec2 = pow(max(dot(normal, halfDir2), 0.0), 80.0);
+col += (spec1 + spec2) * tint.rgb * lightIntensity;
+col *= smoothstep(0.8, 0.2, length(uv));
+col = pow(col, float3(0.4545));
+return float4(col, 1.0);
+}

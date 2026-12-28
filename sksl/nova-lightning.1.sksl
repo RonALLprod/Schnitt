@@ -1,0 +1,155 @@
+#version 300
+int amClampI(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+ivec2 amClampI(ivec2 x, int lo, int hi) { return ivec2(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi)); }
+ivec3 amClampI(ivec3 x, int lo, int hi) { return ivec3(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi)); }
+ivec4 amClampI(ivec4 x, int lo, int hi) { return ivec4(amClampI(x.x, lo, hi), amClampI(x.y, lo, hi), amClampI(x.z, lo, hi), amClampI(x.w, lo, hi)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 fromAt;
+uniform float2 toAt;
+uniform float thickness;
+uniform float chaos;
+uniform float detail;
+uniform float branches;
+uniform float speed;
+uniform float seed;
+uniform float4 boltColor;
+uniform float glow;
+uniform float flicker;
+float2 amCoord;
+
+
+float hash(float x) {
+    return fract(sin(x * 127.1 + seed * 13.7) * 43758.5453);
+}
+
+/** Ruído de uma dimensão, suave: é ele que entorta a linha reta. */
+float ruido1(float x) {
+    float i = floor(x);
+    float f = fract(x);
+    float s = f * f * (3.0 - 2.0 * f);
+    return mix(hash(i), hash(i + 1.0), s) * 2.0 - 1.0;
+}
+
+/**
+ * Quanto o caminho se afasta da reta, na posição `t` (0 = origem, 1 = destino).
+ *
+ * O `sin(t * PI)` é o que prende as pontas: ele vale zero nos dois extremos e um
+ * no meio. Sem isso, o raio sairia dos terminais e o efeito perderia o sentido.
+ */
+float desvio(float t, float semente, float tempo, int oitavas) {
+    float soma = 0.0;
+    float amplitude = 1.0;
+    float frequencia = 3.0;
+    float peso = 0.0;
+
+    for (int i = 0; i < 6; i++) {
+        if (i >= oitavas) break;
+        soma += ruido1(t * frequencia + tempo + semente * 7.3) * amplitude;
+        peso += amplitude;
+        amplitude *= 0.55;
+        frequencia *= 2.1;
+    }
+
+    return (soma / max(peso, 1e-4)) * sin(t * 3.14159265);
+}
+
+const int PASSOS = 20;
+
+/** O trecho de um raio: o principal (0) vai de 0 a 1; o galho i nasce num ponto do principal e morre antes do fim. */
+float2 trecho(int raio) {
+    if (raio == 0) return float2(0.0, 1.0);
+    float s = float(raio);
+    float nasce = 0.15 + hash(s * 3.1) * 0.6;
+    float morre = nasce + 0.15 + hash(s * 5.7) * 0.25;
+    return float2(nasce, morre);
+}
+
+/** O desvio guardado pelo passe 0: o ponto i do raio. */
+float desvioGuardado(int raio, int i) {
+    uvec4 b = uvec4(half4(0.0) * 255.0 + 0.5);
+    return uintBitsToFloat(b.r | (b.g << 8) | (b.b << 16) | (b.a << 24));
+}
+
+/**
+ * A distância do ponto até UM caminho (principal ou galho).
+ *
+ * O caminho é percorrido em passos; para cada passo, a distância até o segmento.
+ * Vinte passos bastam porque o raio é fino: buracos entre os passos ficariam
+ * menores que a espessura da linha.
+ */
+float distanciaAoRaio(float2 p, float2 origem, float2 destino, int raio,
+                      float inicio, float fim, float forca) {
+    float2 direcao = destino - origem;
+    float comprimento = length(direcao);
+    if (comprimento < 1e-4) return 1e9;
+
+    float2 perpendicular = float2(-direcao.y, direcao.x) / comprimento;
+
+    float menor = 1e9;
+    float2 anterior = float2(0.0);
+
+    for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i <= PASSOS)) break; 
+        float t = mix(inicio, fim, float(i) / float(PASSOS));
+        float2 atual = origem + direcao * t +
+            perpendicular * desvioGuardado(raio, i) * chaos * forca * comprimento;
+
+        if (i > 0) {
+            float2 pa = p - anterior;
+            float2 ba = atual - anterior;
+            float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+            menor = min(menor, length(pa - ba * h));
+        }
+        anterior = atual;
+    }
+
+    return menor;
+}
+
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float tempo = amTime * speed;
+    int oitavas = amClampI(int(detail + 0.5), 1, 6);
+
+    
+        // o desvio do ponto i (coluna) do raio (linha): os 4 bytes do float, para o passe 1 ler o mesmo número
+        ivec2 o = ivec2(float4(coord, 0.0, 1.0).xy);
+        float2 tr = trecho(o.y);
+        float t = mix(tr.x, tr.y, float(o.x) / float(PASSOS));
+        uint u = floatBitsToUint(desvio(t, float(o.y), tempo, oitavas));
+        return float4(float(u & 255u), float((u >> 8) & 255u), float((u >> 16) & 255u), float(u >> 24)) / 255.0;
+        return half4(0.0);
+    
+}

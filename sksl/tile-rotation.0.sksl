@@ -1,0 +1,73 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float countX;
+uniform float countY;
+uniform float rotationAmount;
+uniform float offsetAmount;
+uniform float scaleAmount;
+uniform float seed;
+
+
+float hash(float2 p, float semente) {
+    return fract(sin(dot(p, float2(127.1, 311.7)) + semente * 43.71) * 43758.5453);
+}
+
+half4 main(float2 coord) {
+    float2 counts = float2(max(countX, 1.0), max(countY, 1.0));
+    float2 grid = AcScreenNorm(coord) * counts;
+    float2 cell = floor(grid);
+    float2 local = fract(grid) - 0.5; // -0.5..0.5, centralizado na própria célula
+
+    float anguloAleatorio = (hash(cell, seed) - 0.5) * 2.0 * radians(rotationAmount);
+    float2 deslocAleatorio = float2(
+        hash(cell + float2(17.0, 0.0), seed) - 0.5,
+        hash(cell + float2(0.0, 29.0), seed) - 0.5
+    ) * offsetAmount;
+    float escalaAleatoria = 1.0 + (hash(cell + float2(41.0, 5.0), seed) - 0.5) * 2.0 * scaleAmount;
+
+    // A volta: desfaz o giro e a escala DESTA célula, pra achar de onde a
+    // amostra deveria vir na imagem original.
+    float c = cos(-anguloAleatorio);
+    float s = sin(-anguloAleatorio);
+    float2 local2 = float2x2(c, -s, s, c) * (local / max(escalaAleatoria, 0.05)) - deslocAleatorio;
+
+    float2 uv = (cell + local2 + 0.5) / counts;
+
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+        return float4(0.0);
+        return half4(0.0);
+    }
+
+    return image.eval((uv) * screen.zw + screen.xy);
+}
+
+    

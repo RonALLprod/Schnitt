@@ -1,0 +1,143 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float density;
+uniform float size;
+uniform float zDist;
+uniform float scatter;
+float3 hash3(float2 p) {
+half3 q = float3(
+dot(p, float2(127.1, 311.7)),
+dot(p, float2(269.5, 183.3)),
+dot(p, float2(419.2, 371.9))
+);
+return fract(sin(q) * 43758.5453);
+}
+float gradientNoise(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+float2 u = f * f * (3.0 - 2.0 * f);
+float n = mix(
+mix(
+dot(-1.0 + 2.0 * hash3(i).xy, f - float2(0.0, 0.0)),
+dot(-1.0 + 2.0 * hash3(i + float2(1.0, 0.0)).xy, f - float2(1.0, 0.0)),
+u.x
+),
+mix(
+dot(-1.0 + 2.0 * hash3(i + float2(0.0, 1.0)).xy, f - float2(0.0, 1.0)),
+dot(-1.0 + 2.0 * hash3(i + float2(1.0, 1.0)).xy, f - float2(1.0, 1.0)),
+u.x
+),
+u.y
+);
+return 0.5 + 0.5 * n;
+}
+float fbm(float2 p) {
+float v = 0.0;
+float amp = 0.5;
+float freq = 1.0;
+for (int i = 0; i < 4; i++) {
+v += amp * gradientNoise(p * freq);
+freq *= 2.0;
+amp *= 0.5;
+}
+return v;
+}
+half4 main(float2 coord) {
+float2 iResolution = acScreenSize;
+float2 fragCoord = AcScreenNorm(coord) * iResolution;
+float2 uv = fragCoord / iResolution;
+float aspect = iResolution.x / iResolution.y;
+float noiseScale = 3.0;
+float dissolveMap = fbm(uv * float2(aspect, 1.0) * noiseScale + 10.0);
+float t = progress * 1.6;
+float solidAlpha = smoothstep(t - 0.05, t + 0.05, dissolveMap);
+half3 finalColor = float3(0.0);
+if (solidAlpha > 0.001) {
+float3 imgCol = image.eval((uv) * screen.zw + screen.xy).rgb;
+finalColor = imgCol * solidAlpha;
+}
+float gridDim = density;
+float2 dims = float2(gridDim * aspect, gridDim);
+float2 cellSize = 1.0 / dims;
+float2 id = floor(uv * dims);
+int range = 2;
+for (int y = -2; y <= 2; y++) {
+for (int x = -2; x <= 2; x++) {
+float2 offset = float2(float(x), float(y));
+float2 neighborID = id + offset;
+float2 origin = (neighborID + 0.5) * cellSize;
+half3 rnd = hash3(neighborID);
+float pThreshold = fbm(origin * float2(aspect, 1.0) * noiseScale + 10.0);
+if (t < pThreshold) {
+continue;
+}
+float age = t - pThreshold;
+float z = 1.0 + (age * zDist);
+if (z < 0.05) {
+continue;
+}
+if (z > 1.0 && solidAlpha > 0.5) {
+continue;
+}
+float2 flow = float2(
+gradientNoise(neighborID * 0.1 + age),
+gradientNoise(neighborID * 0.1 + age + 100.0)
+) - 0.5;
+float2 jitter = rnd.xy - 0.5;
+float2 posOffset = (flow * 0.8 + jitter * 0.2) * scatter * age;
+float2 worldPos = (origin - 0.5) * aspect;
+worldPos += posOffset;
+float2 projectedPos = worldPos / z;
+projectedPos.x /= aspect;
+float2 screenPos = projectedPos + 0.5;
+float2 diff = uv - screenPos;
+diff.x *= aspect;
+float dist = length(diff);
+float pSize = size * (0.8 + 0.4 * rnd.z);
+float radius = (0.5 * pSize) / density / z;
+float alpha = 1.0 - smoothstep(radius * 0.5, radius, dist);
+if (alpha > 0.0) {
+float3 pCol = image.eval((origin) * screen.zw + screen.xy).rgb;
+float distFade = 1.0;
+if (z > 1.0) {
+distFade = 1.0 / (1.0 + age * 2.0);
+} else {
+distFade = smoothstep(0.05, 0.3, z);
+}
+alpha *= distFade;
+finalColor = mix(finalColor, pCol, alpha);
+}
+}
+}
+return float4(finalColor, 1.0);
+}

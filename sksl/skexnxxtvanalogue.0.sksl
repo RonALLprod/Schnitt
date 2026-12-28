@@ -1,0 +1,99 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 position;
+uniform float progressa;
+uniform float scale;
+uniform float bright_p;
+uniform float alpha;
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float hash( float2 p )
+{
+float h = dot(p + progressa * 0.0001,float2(127.1,311.7));
+return fract(sin(h)*43758.5453123);
+}
+float hash2( float2 p )
+{
+float h = dot(p ,float2(127.1,311.7));
+return fract(sin(h)*43758.5453123);
+}
+float noise( float2 p )
+{
+float2 i = floor( p );
+float2 f = fract( p );
+float2 u = f*f*(3.0-2.0*f);
+return mix( mix( hash( i + float2(0.0,0.0) ),
+hash( i + float2(1.0,0.0) ), u.x),
+mix( hash( i + float2(0.0,1.0) ),
+hash( i + float2(1.0,1.0) ), u.x), u.y);
+}
+half4 main(float2 coord)
+{
+float4 amColor = float4(0.0);
+float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+half4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;
+float2 syamjaidtz;
+syamjaidtz = AcScreenNorm(coord);
+syamjaidtz /= scale;
+syamjaidtz += float2((0.0+position.x), (0.0+position.y))*float2(-1.,1.)/500.;
+if(progressa <= 0.0) { return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy); }
+else if(progressa >= 0.0001) {
+float2 uv = syamjaidtz;
+float glitch = hash2(floor(progressa * 4.0 - uv * 20.0) / 20.0);
+uv += pow(fract(glitch + progressa * 0.1), 30.0);
+float n = pow((noise(uv * 150.0) + noise(uv * 350.0)) * 0.5, 3.0);
+n *= abs(sin(uv.y * 250.0 + progressa * 2.0));
+float offset = sign(sin(uv.x * 6.0 + progressa * 3.0)) * 0.1;
+offset += sign(sin(uv.y * 10.0 + uv.x * 14.5 + progressa * 20.0)) * 0.1;
+offset += sign(sin(sin(progressa) * uv.y * 12.0 - uv.x * 22.0 - progressa * 40.0)) * 0.2;
+offset = pow(offset - 0.5, 4.0);
+n *= min(1.0, floor((1.5 - uv.y + offset) * 3.0) / 3.0);
+float waver = abs(noise(float2(progressa * 3.7)) * 2.0);
+n *= pow(fract(floor(uv.y * 15.0) / 15.0 + progressa * 0.3) * waver * 0.4 + 0.4, 0.65);
+n *= 0.75 + waver * 0.125;
+n = clamp(n, 0.0, 1.0);
+return float4(n);
+half4 factor = mix(texColorX,amColor,alpha);
+half4 resultfinal;
+factor *= bright_p;
+resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;
+return resultfinal;
+}
+
+return amColor;
+}

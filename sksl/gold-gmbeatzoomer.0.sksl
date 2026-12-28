@@ -1,0 +1,56 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float punchAmt;
+uniform float punchCurvePow;
+uniform float punchScale;
+uniform float punchChroma;
+uniform float punchCX;
+uniform float punchCY;
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float2 c = float2(punchCX * 0.01, punchCY * 0.01);
+float p = pow(clamp(punchAmt, 0.0, 1.0), punchCurvePow);
+float zoom = 1.0 - p * punchScale * 0.5;
+float2 suv = c + (uv - c) / max(zoom, 0.05);
+half3 col;
+if (punchChroma > 0.001 && p > 0.001) {
+float ch = punchChroma * p * 0.004;
+float2 dir = (suv - c);
+col.r = image.eval((clamp(suv - dir * ch, 0.0, 1.0)) * screen.zw + screen.xy).r;
+col.g = image.eval((clamp(suv, 0.0, 1.0)) * screen.zw + screen.xy).g;
+col.b = image.eval((clamp(suv + dir * ch, 0.0, 1.0)) * screen.zw + screen.xy).b;
+} else {
+col = image.eval((clamp(suv, 0.0, 1.0)) * screen.zw + screen.xy).rgb;
+}
+float4 outC = image.eval((clamp(suv, 0.0, 1.0)) * screen.zw + screen.xy);
+return float4(col, outC.a);
+}

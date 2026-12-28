@@ -1,0 +1,68 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float fill;
+uniform shader copia;
+float2 amCoord;
+
+// k ÷ 255 com o arredondamento certo: o float EXATO que a textura de 8 bits devolve ao AM (ver `am-color-balance.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// A cor reta do Nova pré-multiplicada EM 8 BITS, pelo mais perto (o premul do Android): o que a textura do AM guarda.
+// No opaco a cor já é o float da textura, bit a bit.
+float4 doAm(half4 c) {
+    if (c.a >= 1.0) return c;
+    half3 k = floor(c.rgb * c.a * 255.0 + 0.5);
+    return float4(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b), c.a);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        // A pré-multiplicada do AM, já em 8 bits, de volta para a cor reta do Nova.
+        float4 q = copia.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        return q.a > 0.0 ? float4(clamp(q.rgb / q.a, 0.0, 1.0), q.a) : float4(0.0);
+        return half4(0.0);
+    
+}

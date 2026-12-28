@@ -1,0 +1,139 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader envTex;
+uniform float2 envTexSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float dropletCount;
+uniform float expandSpeed;
+uniform float heightFactor;
+uniform float rippleFreq;
+uniform float timeSpeed;
+uniform float seed;
+uniform float normalOffset;
+uniform float normalStrength;
+uniform float blend;
+uniform float alpha;
+uniform float dropletsOnly;
+uniform float shockwave;
+uniform float shockStrength;
+uniform float shockWidth;
+const float PI = 3.141592653589793;
+float hash11(float p) {
+p = fract(p * 0.1031);
+p *= p + 33.33;
+p *= p + p;
+return fract(p);
+}
+float hash21(float2 p) {
+half3 p3 = fract(float3(p.xyx) * 0.1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float2 hash22(float2 p) {
+float n = hash21(p);
+float m = hash21(p + 17.17);
+return float2(n, m);
+}
+float getDropletHeight(float2 uv) {
+float timeVal = (amTime + seed) * timeSpeed;
+float height = 0.0;
+int N = int(clamp(float(dropletCount), 1.0, 64.0));
+for (int i = 0; i < 64; ++i) {
+if (i >= N) break;
+float fi = float(i);
+float decayRate = 0.323 + 2.0 * hash11(fi * 1.123 + 0.237);
+float dropletStrength = hash11(fi * 0.713 + 0.001);
+float dropletStrengthBias = 0.1 + 0.2 * hash11(fi * 2.371 + 0.345);
+float dropFractionFull = timeVal / decayRate;
+float dropIndex = floor(dropFractionFull);
+float dropFraction = fract(dropFractionFull);
+float2 rnd = hash22(float2(fi * 0.731 + dropIndex * 0.1, dropIndex * 1.123));
+float2 dropletPosition = rnd * 2.0 - 1.0;
+float ringRadius = expandSpeed * dropFraction * dropletStrength - dropletStrengthBias;
+ringRadius = max(ringRadius, 0.0001);
+float distToDroplet = distance(uv, dropletPosition);
+float within = distToDroplet > ringRadius ? 0.0 : 1.0;
+float edgeDist = max(0.0, ringRadius - distToDroplet) / ringRadius;
+float h = within > 0.5 ? distToDroplet : 0.0;
+h = cos(PI + (h - ringRadius) * rippleFreq * dropletStrength) * 0.5 + 0.5;
+h *= 1.0 - dropFraction;
+h *= within > 0.5 ? distToDroplet / ringRadius : 0.0;
+float shaped = (1.0 - (cos(h * PI) + 1.0) * 0.5);
+height += shaped * heightFactor;
+}
+return height;
+}
+float3 getDropletNormal(float2 uv) {
+float off = normalOffset;
+half3 ofs = float3(-off, 0.0, off);
+float s11 = getDropletHeight(uv);
+float s01 = getDropletHeight(uv + ofs.xy);
+float s21 = getDropletHeight(uv + ofs.zy);
+float s10 = getDropletHeight(uv + ofs.yx);
+float s12 = getDropletHeight(uv + ofs.yz);
+half3 va = normalize(float3(ofs.z, 0.0, s21 - s11));
+half3 vb = normalize(float3(0.0, ofs.z, s12 - s11));
+half3 n = normalize(cross(va, vb));
+n.xy *= s11 * normalStrength;
+return normalize(n);
+}
+half4 main(float2 coord){
+float2 aspect = float2(acScreenSize.x / acScreenSize.y, 1.0);
+float2 uv = (AcScreenNorm(coord) - 0.5) * 2.0;
+uv.x *= aspect.x;
+float3 normal = getDropletNormal(uv);
+float h = getDropletHeight(uv);
+float mask = clamp(h * 8.0, 0.0, 1.0);
+float2 envUV = normal.xy * 0.5 + 0.5;
+float3 envColor = envTex.eval((envUV) * envTexSize).rgb;
+float2 srcUV = AcScreenNorm(coord);
+if((shockwave > 0.5) && (dropletsOnly <= 0.5)){
+float eps = max(0.001, normalOffset);
+float hx = getDropletHeight(uv + float2(eps, 0.0)) - getDropletHeight(uv - float2(eps, 0.0));
+float hy = getDropletHeight(uv + float2(0.0, eps)) - getDropletHeight(uv - float2(0.0, eps));
+float2 grad = float2(hx, hy) / (2.0 * eps);
+float edge = clamp(length(grad) * shockWidth, 0.0, 1.0);
+float2 dir = normalize(grad + 1e-6);
+float2 offset = dir * edge * shockStrength;
+float2 offsetScreen = float2(offset.x / aspect.x, offset.y) * 0.5;
+srcUV += offsetScreen * mask;
+}
+float4 src = image.eval((srcUV) * screen.zw + screen.xy);
+if (dropletsOnly > 0.5){
+half3 col = envColor * mask;
+float a = mask * alpha;
+return float4(col, 1.0) * a;
+} else {
+half3 outRGB = mix(src.rgb, src.rgb + envColor * mask, clamp(blend, 0.0, 1.0));
+float a = src.a * alpha;
+return float4(outRGB, 1.0) * a;
+}
+}

@@ -1,0 +1,72 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float THRESH;
+uniform float RADIUS;
+uniform float SIZEX;
+uniform float BLUR_GAIN;
+uniform float BASE_GAIN;
+uniform float GAMMA;
+float SCurve(float x){
+x = x * 2.0 - 1.0;
+return -x * abs(x) * 0.5 + x + 0.5;
+}
+
+float4 BlurH_inputImg(float2 uv, float radius, float sizeX) {
+if (radius < 1.0) return image.eval((uv) * screen.zw + screen.xy);
+float width = 1.0 / max(sizeX, 1.0);
+half3 C = float3(0.0);
+float divisor = 0.0;
+const int MAX_R = 128;
+float rad = clamp(radius, 0.0, float(MAX_R));
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (-MAX_R) + (1) * __n0; if (!(i <= MAX_R)) break; 
+float x = float(i);
+if (abs(x) > rad) continue;
+float w = SCurve(1.0 - (abs(x) / max(rad, 1e-3)));
+float2 o = float2(x * width, 0.0);
+C += image.eval((clamp(uv + o, 0.0, 1.0)) * screen.zw + screen.xy).rgb * w;
+divisor += w;
+}
+return float4(C / max(divisor, 1e-6), 1.0);
+}
+
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float3 src = image.eval((uv) * screen.zw + screen.xy).rgb;
+float thresh = THRESH;
+float b = dot(src, float3(0.2126, 0.7152, 0.0722));
+half3 bright = (b > thresh) ? src : float3(0.0);
+float4 blurredSrc = BlurH_inputImg( uv, RADIUS, SIZEX);
+half3 blurredBright = blurredSrc.rgb * step(thresh, b);
+half3 outc = src * BASE_GAIN + blurredBright * BLUR_GAIN;
+outc = pow(max(outc, 0.0), float3(GAMMA));
+return float4(outc, 1.0);
+}

@@ -1,0 +1,106 @@
+#version 300
+int amMaxInt(int a, int b) { if (a > b) { return a; } return b; }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float4 color2;
+uniform float width;
+uniform float offset;
+uniform float alpha;
+uniform float fill;
+uniform float fade;
+uniform shader distX;
+float2 amCoord;
+
+// O buffer guarda a distância como fração deste teto (16 bits em dois canais de 8).
+const float TETO = 16383.0;
+
+float2 guardar(float d) {
+    float v = d / TETO;
+    float baixo = fract(v * 255.0);
+    return float2(v - baixo / 255.0, baixo);
+}
+
+float ler(float2 rg) {
+    return (rg.x + rg.y / 255.0) * TETO;
+}
+
+// O smoothstep com as pontas em qualquer ordem (o GLSL não garante o resultado com e0 > e1).
+float degrau(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    // "Pixels de 1024²" → pixels deste buffer.
+    float escala = length(acPreviewSize) / length(float2(1024.0));
+    float inicio = offset * escala;
+    float largura = width * escala;
+    float alcance = inicio + largura;
+    int n = amMaxInt(1, int(alcance));
+    float longe = alcance * 2.0;
+
+    
+
+    // Na coluna: o menor √(dx² + dy²), de −n a n − 1 linhas; a ponta +n (de fora) é a de CIMA na tela, como no AM.
+    float sentido = 0 == 1 ? 1.0 : -1.0;
+    float melhor = 1e9;
+    for (int __n1 = 0; __n1 < 256; __n1++) { int k = (0) + (1) * __n1; if (!(k <= n)) break; 
+        float dy = float(k);
+        if (dy >= melhor) break;    // daqui para fora nada fica mais perto
+        float dx = ler(distX.eval((AcScreenNorm(coord) - float2(0.0, sentido * dy * (float2(1.0) / max(acLayerSize, float2(1.0))).y)) * screen.zw + screen.xy).rg);
+        melhor = min(melhor, length(float2(dx, dy)));
+        if (k < n) {
+            dx = ler(distX.eval((AcScreenNorm(coord) + float2(0.0, sentido * dy * (float2(1.0) / max(acLayerSize, float2(1.0))).y)) * screen.zw + screen.xy).rg);
+            melhor = min(melhor, length(float2(dx, dy)));
+        }
+    }
+
+    float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half4 camada = float4(base.rgb * base.a, base.a) * fill;   // pré-multiplicada
+
+    half4 c = float4(0.0);
+    if (largura > 0.0) {
+        float aa = 1.0 / largura / 2.0;
+        float p = clamp((melhor - inicio) / largura, 0.0, 1.0);
+        float mascara = (fade > 0.5) ? degrau(1.0, 0.0, p) * degrau(0.0, aa, p)
+            : degrau(0.0, aa, p) * degrau(1.0, 1.0 - aa, p);
+        c = mix(color1, color2, p) * (alpha * mascara * (1.0 - base.a));
+    }
+
+    half4 saida = camada * (1.0 - c.a) + c;
+    return saida.a > 0.0 ? float4(saida.rgb / saida.a, saida.a) : float4(0.0);
+
+}

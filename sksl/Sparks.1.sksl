@@ -1,0 +1,185 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float PROGRESS;
+uniform float PARTICLE_SIZE;
+uniform float SIZE_MOD;
+uniform float ALPHA_MOD;
+uniform float LAYERS_COUNT;
+uniform float scale;
+uniform float2 position;
+uniform float2 stretch;
+uniform float bright_p;
+uniform float alpha;
+uniform float angle;
+uniform float4 color1;
+uniform float4 color2;
+uniform float blendMode;
+uniform float2 MOVEMENT_DIRECTION;
+uniform float2 PARTICLE_SCALE;
+uniform float2 PARTICLE_SCALE_VAR;
+uniform float2 PARTICLE_BLOOM_SCALE;
+uniform float2 PARTICLE_BLOOM_SCALE_VAR;
+float2 amCoord;
+float4 newLayer( half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float2x2 rot2m(float a){
+float s = sin(a);
+float c = cos(a);
+return float2x2(c, -s, s, c);
+}
+float2 l2s( float2 v ) {
+return (float3(v, 1.0) * acLayerToScreen).xy;
+}
+float hash1_2(float2 x)
+{
+return fract(sin(dot(x, float2(52.127, 61.2871))) * 521.582);
+}
+float2 hash2_2(float2 x)
+{
+return fract(sin(x * float2x2(20.52, 24.1994, 70.291, 80.171)) * 492.194);
+}
+float2 noise2_2(float2 uv)
+{
+float2 f = smoothstep(0.0, 1.0, fract(uv));
+float2 uv00 = floor(uv);
+float2 uv01 = uv00 + float2(0,1);
+float2 uv10 = uv00 + float2(1,0);
+float2 uv11 = uv00 + 1.0;
+float2 v00 = hash2_2(uv00);
+float2 v01 = hash2_2(uv01);
+float2 v10 = hash2_2(uv10);
+float2 v11 = hash2_2(uv11);
+float2 v0 = mix(v00, v01, f.y);
+float2 v1 = mix(v10, v11, f.y);
+float2 v = mix(v0, v1, f.x);
+return v;
+}
+float noise1_2(float2 uv)
+{
+float2 f = fract(uv);
+float2 uv00 = floor(uv);
+float2 uv01 = uv00 + float2(0,1);
+float2 uv10 = uv00 + float2(1,0);
+float2 uv11 = uv00 + 1.0;
+float v00 = hash1_2(uv00);
+float v01 = hash1_2(uv01);
+float v10 = hash1_2(uv10);
+float v11 = hash1_2(uv11);
+float v0 = mix(v00, v01, f.y);
+float v1 = mix(v10, v11, f.y);
+float v = mix(v0, v1, f.x);
+return v;
+}
+float layeredNoise1_2(float2 uv, float sizeMod, float alphaMod, int layers, float animation)
+{
+float noise = 0.0;
+float alpha = 1.0;
+float size = 1.0;
+float2 offset;
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < layers)) break; 
+offset += hash2_2(float2(alpha, size)) * 10.0;
+noise += noise1_2(uv * size + PROGRESS * animation * 8.0 * MOVEMENT_DIRECTION * 1.0 + offset) * alpha;
+alpha *= alphaMod;
+size *= sizeMod;
+}
+noise *= (1.0 - alphaMod)/(1.0 - pow(alphaMod, float(layers)));
+return noise;
+}
+float2 rotate(float2 point, float deg)
+{
+float s = sin(deg);
+float c = cos(deg);
+return float2x2(s, c, -c, s) * point;
+}
+float2 voronoiPointFromRoot(float2 root, float deg)
+{
+float2 point = hash2_2(root) - 0.5;
+float s = sin(deg);
+float c = cos(deg);
+point = float2x2(s, c, -c, s) * point * 0.66;
+point += root + 0.5;
+return point;
+}
+float degFromRootUV(float2 uv)
+{
+return PROGRESS * 1.5 * (hash1_2(uv) - 0.5) * 2.0;
+}
+float2 randomAround2_2(float2 point, float2 range, float2 uv)
+{
+return point + (hash2_2(uv) - 0.5) * range;
+}
+float3 fireParticles(float2 uv, float2 originalUV)
+{
+half3 particles = float3(0.0);
+float2 rootUV = floor(uv);
+float deg = degFromRootUV(rootUV);
+float2 pointUV = voronoiPointFromRoot(rootUV, deg);
+float dist = 2.0;
+float distBloom = 0.0;
+float2 tempUV = uv + (noise2_2(uv * 2.0) - 0.5) * 0.1;
+tempUV += -(noise2_2(uv * 3.0 + PROGRESS) - 0.5) * 0.07;
+dist = length(rotate(tempUV - pointUV, 0.7) * randomAround2_2(PARTICLE_SCALE, PARTICLE_SCALE_VAR, rootUV));
+distBloom = length(rotate(tempUV - pointUV, 0.7) * randomAround2_2(PARTICLE_BLOOM_SCALE, PARTICLE_BLOOM_SCALE_VAR, rootUV));
+particles += (1.0 - smoothstep(PARTICLE_SIZE * 0.6, PARTICLE_SIZE * 3.0, dist)) * float3(color1.rgb) * 1.5;
+particles += pow((1.0 - smoothstep(0.0, PARTICLE_SIZE * 6.0, distBloom)) * 1.0, 3.0) * float3(color2.rgb) * 0.8;
+float border = (hash1_2(rootUV) - 0.5) * 2.0;
+float disappear = 1.0 - smoothstep(border, border + 0.5, originalUV.y);
+border = (hash1_2(rootUV + 0.214) - 1.8) * 0.7;
+float appear = smoothstep(border, border + 0.4, originalUV.y);
+return particles * disappear * appear;
+}
+float3 layeredParticles(float2 uv, float sizeMod, float alphaMod, int layers, float smoke)
+{
+half3 particles = float3(0);
+float size = 1.0;
+float alpha = 1.0;
+float2 offset = float2(0.0);
+float2 noiseOffset;
+float2 bokehUV;
+for (int __n1 = 0; __n1 < 256; __n1++) { int i = (0) + (1) * __n1; if (!(i < layers)) break; 
+noiseOffset = (noise2_2(uv * size * 2.0 + 0.5) - 0.5) * 0.15;
+bokehUV = (uv * size + PROGRESS * MOVEMENT_DIRECTION * 1.0) + offset + noiseOffset;
+particles += fireParticles(bokehUV, uv) * alpha * (1.0 - smoothstep(0.0, 1.0, smoke) * (float(i) / float(layers)));
+offset += hash2_2(float2(alpha, alpha)) * 10.0;
+alpha *= alphaMod;
+size *= sizeMod;
+}
+return particles;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+ return image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy); 
+
+}

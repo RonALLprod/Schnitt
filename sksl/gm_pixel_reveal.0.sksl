@@ -1,0 +1,148 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float revealMode;
+uniform float progress;
+uniform float autoSpeed;
+uniform float blockSize;
+uniform float direction;
+uniform float randomness;
+uniform float seed;
+uniform float invert;
+uniform float softness;
+uniform float edgeGlow;
+uniform float mosaicStage;
+uniform float hiddenMode;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The block lattice is built layer space, so the reveal is
+// cut from the layer's own pixels.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+float3 strL(float2 lp){ half4 s = fetchL(lp); return s.rgb / max(s.a, 1e-4); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 2.29, float2(127.1, 311.7))) * 43758.5453123); }
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+
+// ---- block lattice ------------------------------------------------------
+// Scan Lines keeps a fine vertical resolution but a coarse one along the scan,
+// so the same block-size control gives lines instead of squares.
+float bx = blockSize;
+float by = blockSize;
+if (revealMode >= 5) by = max(blockSize * 0.18, 1.0);
+
+float cx = max(acLayerSize.x / max(bx, 1.0), 1.0);
+float cy = max(acLayerSize.y / max(by, 1.0), 1.0);
+
+// Each axis normalised by its own cell count, so a non-square block size stays
+// a non-square block instead of being stretched by the layer's aspect.
+float2 g  = float2(lp.x * cx, lp.y * cy);
+float2 id = floor(g);
+float2 f  = fract(g);
+
+// ---- per-block threshold ------------------------------------------------
+float ra = radians(direction);
+float2  ax = float2(cos(ra), sin(ra));
+
+float coord = dot(lp - float2(0.5), ax) + 0.5;
+float hv    = h21(id);
+float thr;
+
+if (revealMode <= 0){
+thr = hv;
+} else if (revealMode <= 1){
+thr = coord;
+} else if (revealMode <= 2){
+float2 d = lp - float2(0.5);
+thr = clamp(length(float2(d.x * asp, d.y)) * 1.35, 0.0, 1.0);
+} else if (revealMode <= 3){
+thr = h21(floor(id * 0.5));
+} else if (revealMode <= 4){
+thr = mod(id.x + id.y, 2.0) * 0.5 + (h21(id) - 0.5) * 0.12;
+} else {
+thr = fract(lp.y * 1.0);
+}
+
+// Randomness blends the structured order toward a fully scattered one.
+thr = mix(coord, thr, clamp(randomness, 0.0, 1.0));
+
+float pr = clamp(progress + autoSpeed * amTime, 0.0, 1.0);
+if (invert > 0.5) pr = 1.0 - pr;
+
+float sft = max(softness * 0.5, 0.0015);
+float on  = smoothstep(thr - sft, thr + sft, pr);
+
+// ---- revealed colour ----------------------------------------------------
+float2  blp = (id + float2(0.5)) / float2(cx, cy);
+half3  mcol = strL(blp);
+half3  shown = mix(sc, mcol, clamp(mosaicStage, 0.0, 1.0));
+
+// Frontier glow: peaks where on is mid-transition, which is exactly the band
+// of blocks currently opening.
+float frontier = on * (1.0 - on) * 4.0;
+shown += float3(1.00, 0.96, 0.82) * frontier * edgeGlow;
+
+// ---- hidden area --------------------------------------------------------
+half3 hiddenCol = float3(0.0);
+float hiddenA  = 0.0;
+if (hiddenMode >= 1 && hiddenMode <= 1){
+hiddenCol = float3(0.0);
+hiddenA   = 1.0;
+} else if (hiddenMode >= 2){
+hiddenCol = mcol * 0.55;
+hiddenA   = 1.0;
+}
+
+float vis = mix(hiddenA, 1.0, on);
+half3  c   = mix(hiddenCol, shown, on);
+
+c = sat3v(c);
+half3  col = mix(sc, c, mixAmt);
+float oA  = src.a * opacity * mix(1.0, vis, mixAmt);
+return float4(col * oA, oA);
+}

@@ -1,0 +1,90 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float width;
+uniform float angle;
+uniform float phase;
+uniform float4 color;
+uniform float punchout;
+uniform float smoothing;
+uniform float screenSpace;
+
+// O smoothstep do AM com as pontas em qualquer ordem (o GLSL não garante o resultado com e0 > e1). Com as
+// pontas iguais o AM divide por zero: ±infinito, preso em 0 ou 1 — o degrau x > e0 (a GPU do PC; no ponto
+// exato ela dá NaN e o pixel some, aqui fica 0).
+float degrau(float e0, float e1, float x) {
+    if (e1 == e0) return x > e0 ? 1.0 : 0.0;
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// UV do buffer → UV da tela, com Y para baixo (o do AM). O `acTela` devolve a UV da cena guardada de pé, a do GL
+// (t = 0 EMBAIXO: é com ela que o Copiar fundo amostra o fundo), e a cena de pé (grupo solto, modelo 3D, ajuste) já
+// é essa tela. Nos dois casos, inverter o t.
+float2 naTela(float2 uv) {
+    float2 t = 0 == 1 ? uv : acTela(uv);
+    return float2(t.x, 1.0 - t.y);
+}
+
+half4 main(float2 coord) {
+    float4 base = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);   // alfa reto
+    float2 tela = naTela(AcScreenNorm(coord));
+
+    // A conta na MESMA ordem do AM (em px da tela, a matriz por fora): na borda dura (Suavização 0) um pixel
+    // que cai em cima da borda vira para um lado ou o outro pelo arredondamento do float.
+    float2 st;
+    if (screenSpace > 0.5) {
+        st = tela;
+        st -= 0.5;
+        st.x *= acScreenSize.x / acScreenSize.y;
+    } else {
+        st = ((tela * acScreenSize) - naTela(acLayerCenterNorm) * acScreenSize) / length(acLayerSize);
+    }
+    float a = angle * 0.0174533;
+    st *= float2x2(
+        sin(a), -cos(a),
+        cos(a), sin(a)
+    );
+    float p = mod(st.x * amount + phase, 1.0);
+    p = degrau(width, width - smoothing, p) * degrau(0.0, smoothing, p);
+
+    half4 camada = float4(base.rgb * base.a, base.a);   // pré-multiplicada, como o AM
+    half4 saida;
+    if (punchout > 0.5) {
+        saida = camada * (1.0 - p);
+    } else {
+        half4 c = float4(color.rgb * color.a, color.a) * (p * base.a);
+        saida = c + camada * (1.0 - c.a);
+    }
+    return saida.a > 0.0 ? float4(saida.rgb / saida.a, saida.a) : float4(0.0);
+}
+    

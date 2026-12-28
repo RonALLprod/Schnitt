@@ -1,0 +1,62 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float autoTime;
+uniform float duration;
+uniform float progress;
+uniform float effectWidth;
+uniform float fadeInTimeFactor;
+uniform float maxTexelOffset;
+uniform float centerX;
+uniform float centerY;
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float2 uv = AcScreenNorm(coord);
+float pr = (autoTime > 0.5) ? mod(amTime, duration) / max(0.0001, duration) : clamp(progress, 0.0, 1.0);
+float2 center = float2(centerX, centerY);
+float minDim = min(res.x, res.y);
+float2 offsetFromCenter = (uv - center) * res / max(1.0, minDim);
+float lenO = length(offsetFromCenter);
+float2 offsetDir = lenO > 1e-6 ? normalize(-offsetFromCenter) : float2(0.0);
+float halfWidth = effectWidth * 0.5;
+float lower = 1.0 - smoothstep(pr - halfWidth, pr, lenO);
+float upper = smoothstep(pr, pr + halfWidth, lenO);
+float band = 1.0 - (upper + lower);
+float strength = 1.0 - pr;
+float fadeStrength = smoothstep(0.0, fadeInTimeFactor, pr);
+float distortion = band * strength * fadeStrength;
+float2 texelSize = 1.0 / acLayerSize;
+float2 uvOff = uv + texelSize * (offsetDir * maxTexelOffset * distortion);
+float2 halfTex = texelSize * 0.5;
+uvOff = clamp(uvOff, halfTex, 1.0 - halfTex);
+float4 col = image.eval((uvOff) * screen.zw + screen.xy);
+return col;
+}

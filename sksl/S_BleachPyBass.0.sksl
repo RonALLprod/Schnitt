@@ -1,0 +1,183 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float bypassStrength;
+uniform float blendMode;
+uniform float shadowContrast;
+uniform float highlightContrast;
+uniform float midContrast;
+uniform float blackPoint;
+uniform float whitePoint;
+uniform float shadowDesat;
+uniform float midDesat;
+uniform float highlightDesat;
+uniform float grainEnable;
+uniform float grainStrength;
+uniform float grainSize;
+uniform float grainSpeed;
+uniform float halationEnable;
+uniform float halationStrength;
+uniform float halationThreshold;
+uniform float4 halationColor;
+uniform float liftShadows;
+uniform float gainHighlights;
+uniform float gamma;
+uniform float4 shadowTint;
+uniform float shadowTintStr;
+uniform float4 highlightTint;
+uniform float highlightTintStr;
+uniform float overallStrength;
+uniform float bwPreview;
+const float PI = 3.14159265358979323846;
+float luminance(half3 c){
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 srgbToLinear(half3 c){
+half3 cut = step(float3(0.04045), c);
+return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), cut);
+}
+float3 linearToSrgb(half3 c){
+c = max(c, float3(0.0));
+half3 cut = step(float3(0.0031308), c);
+return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, cut);
+}
+float hash11(float n){
+return fract(sin(n) * 43758.5453123);
+}
+float hash21(float2 p){
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float3 blendOverlay(half3 base, half3 blend){
+half3 low  = 2.0 * base * blend;
+half3 high = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
+return mix(low, high, step(0.5, base));
+}
+float3 blendSoftLight(half3 base, half3 blend){
+half3 low  = 2.0 * base * blend + base * base * (1.0 - 2.0 * blend);
+half3 high = sqrt(base) * (2.0 * blend - 1.0) + 2.0 * base * (1.0 - blend);
+return mix(low, high, step(0.5, blend));
+}
+float3 blendHardLight(half3 base, half3 blend){
+half3 low  = 2.0 * base * blend;
+half3 high = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
+return mix(low, high, step(0.5, blend));
+}
+float toneCurve(float v, float lift, float gain, float gam){
+v = clamp(v, 0.0, 1.0);
+v = v * (gain - lift) + lift;
+v = pow(max(v, 0.0001), 1.0 / max(gam, 0.001));
+return clamp(v, 0.0, 1.0);
+}
+float filmContrast(float lum, float shadowC, float highlightC, float midC, float bPoint, float wPoint){
+lum = (lum - bPoint) / max(wPoint - bPoint, 0.0001);
+lum = clamp(lum, 0.0, 1.0);
+float shadowMask    = smoothstep(0.4, 0.0, lum);
+float highlightMask = smoothstep(0.6, 1.0, lum);
+float midMask       = 1.0 - shadowMask - highlightMask;
+midMask = clamp(midMask, 0.0, 1.0);
+float contMult = shadowMask * shadowC + highlightMask * highlightC + midMask * midC;
+lum = (lum - 0.5) * contMult + 0.5;
+return clamp(lum, 0.0, 1.0);
+}
+float3 applyDesat(half3 col, float lum, float shadowD, float midD, float highlightD){
+float shadowMask    = smoothstep(0.4, 0.0, lum);
+float highlightMask = smoothstep(0.6, 1.0, lum);
+float midMask       = clamp(1.0 - shadowMask - highlightMask, 0.0, 1.0);
+float desatAmt = shadowMask * shadowD + midMask * midD + highlightMask * highlightD;
+return mix(col, float3(lum), desatAmt);
+}
+float filmGrain(float2 uv, float time, float speed, float size){
+float t = floor(time * speed);
+float2 scaledUV = uv * (500.0 / max(size, 0.1));
+float n = hash21(scaledUV + float2(t * 1.7, t * 3.1));
+float n2 = hash21(scaledUV * 1.3 + float2(t * 2.3, t * 1.5));
+return (n + n2) * 0.5;
+}
+float3 applyHalation(half3 col, float lum, float strength, float threshold, half3 hColor){
+float halMask = smoothstep(threshold - 0.1, threshold + 0.1, lum);
+half3 halGlow = hColor * halMask * strength;
+return clamp(col + halGlow, 0.0, 1.0);
+}
+float3 applyTint(half3 col, float lum, half3 sTint, float sStr, half3 hTint, float hStr){
+float shadowMask    = smoothstep(0.4, 0.0, lum);
+float highlightMask = smoothstep(0.6, 1.0, lum);
+col = mix(col, col * sTint * 2.0, shadowMask * sStr);
+col = mix(col, col * hTint * 2.0, highlightMask * hStr);
+return clamp(col, 0.0, 1.0);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float t = amTime;
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 col = src.rgb;
+float lum = luminance(srgbToLinear(col));
+float lumContrast = filmContrast(
+lum,
+shadowContrast, highlightContrast, midContrast,
+blackPoint, whitePoint
+);
+lumContrast = toneCurve(lumContrast, liftShadows, gainHighlights, gamma);
+half3 bwHigh = float3(lumContrast);
+half3 colDesat = applyDesat(col, lum, shadowDesat, midDesat, highlightDesat);
+half3 blended;
+float bmf = float(blendMode);
+if(bmf < 1.5){
+blended = blendOverlay(colDesat, bwHigh);
+} else if(bmf < 2.5){
+blended = blendSoftLight(colDesat, bwHigh);
+} else {
+blended = blendHardLight(colDesat, bwHigh);
+}
+half3 result = mix(colDesat, blended, bypassStrength);
+float lumResult = luminance(srgbToLinear(result));
+if (halationEnable > 0.5){
+result = applyHalation(result, lumResult, halationStrength, halationThreshold, halationColor.rgb);
+}
+result = applyTint(result, lumResult, shadowTint.rgb, shadowTintStr, highlightTint.rgb, highlightTintStr);
+if (grainEnable > 0.5){
+float grain = filmGrain(uv, t, grainSpeed, grainSize);
+float grainMask = 1.0 - abs(lumResult - 0.5) * 0.5;
+result += (grain - 0.5) * grainStrength * grainMask;
+result = clamp(result, 0.0, 1.0);
+}
+result = mix(col, result, overallStrength);
+if (bwPreview > 0.5){
+float bwLum = filmContrast(
+luminance(srgbToLinear(col)),
+shadowContrast, highlightContrast, midContrast,
+blackPoint, whitePoint
+);
+bwLum = toneCurve(bwLum, liftShadows, gainHighlights, gamma);
+return float4(float3(bwLum), src.a);
+return half4(0.0);
+}
+return float4(result, src.a);
+}

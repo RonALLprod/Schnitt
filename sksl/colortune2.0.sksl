@@ -1,0 +1,99 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 lift;
+uniform float3 gamma;
+uniform float3 gain;
+uniform float3 offset;
+
+
+        float3 rotUV( float3 yuv, float degrees ) {
+            float rad = degrees * 0.0174533;
+             float3x3 rmat = float3x3(
+                1.0,  0.0,       0.0,
+                0.0,  cos(rad),  sin(rad),
+                0.0,  -sin(rad), cos(rad)
+            );
+            return yuv * rmat;
+        }
+
+        float3 hsv2rgb(half3 c)
+        {
+            half4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+            half3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+
+        half4 main(float2 coord) {
+            //float hue = lift.x;
+            //float strength = lift.y;
+             float3x3 rgb2yuv = float3x3(
+                 0.299,     0.587,    0.114,
+                -0.14713,  -0.28886,  0.436,
+                 0.615,    -0.51499, -0.10001
+            );
+             float3x3 yuv2rgb = float3x3(
+                1.0,  0.0,      1.13983,
+                1.0, -0.39465, -0.58060,
+                1.0,  2.03211,  0.0
+            );
+
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+             half3 rgb = texColor.rgb;
+             float a = texColor.a;
+             float3 yuv = rgb * rgb2yuv;
+
+             float3 liftYUV = (hsv2rgb(float3(lift.x/360.,1.,0.5)) * rgb2yuv) * lift.y;
+             float3 gammaYUV = (hsv2rgb(float3(gamma.x/360.,1.,0.5)) * rgb2yuv) * gamma.y;
+             float3 gainYUV = (hsv2rgb(float3(gain.x/360.,1.,0.5)) * rgb2yuv) * gain.y;
+             float3 offsetYUV = (hsv2rgb(float3(offset.x/360.,1.,0.5)) * rgb2yuv) * offset.y;
+
+            // -- Do work here YUV space ----
+
+            float y = yuv.x;
+
+            float ygamma = 1.-pow(abs((y-0.5)*2.),2.);
+
+            yuv.yz += liftYUV.yz * ((1.-y)*(1.-y)) * a;
+            yuv.x += ((1.-y)*(1.-y))*lift.z * a;
+            yuv.yz += gammaYUV.yz * ygamma * a;
+            yuv.x += gamma.z * ygamma * a;
+            yuv.yz += gainYUV.yz * (y*y) * a;
+            yuv.x += gain.z * (y*y) * a;
+            yuv.yz += offsetYUV.yz * a;
+            yuv.x += offset.z * a;
+
+            // -- Back to RGB and return result ---
+            rgb = yuv * yuv2rgb;
+            return float4(rgb,a);
+        }
+
+    

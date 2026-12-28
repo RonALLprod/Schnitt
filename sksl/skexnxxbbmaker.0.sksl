@@ -1,0 +1,72 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float start;
+uniform float angle;
+uniform float4 colorbg;
+uniform float startA;
+uniform float endA;
+uniform float angleA;
+uniform float featherA;
+float2 project(float2 a, float2 b) {
+return (dot(a,b)/dot(b,b)) * b;
+}
+float4 newLayer( half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float smoothstepRev(float edge0, float edge1, float x) {
+if(edge0 == edge1) return step(edge0, x);
+else return smoothstep(edge0, edge1, x);
+}
+half4 main(float2 coord) {
+float4 texColor = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+float adjStartA = startA;
+float adjEndA = endA;
+float adjFeatherA = featherA/100.0;
+float radA = angleA * 0.0174533;
+float2 vA = normalize(float2(cos(radA),-sin(radA)));
+float pA = dot(AcLayerNorm(coord).st-float2(0.5,0.5), vA)+0.5;
+float p0A = smoothstepRev(adjStartA-adjFeatherA,adjStartA,pA);
+float p1A = 1. - smoothstepRev(adjEndA,adjEndA+adjFeatherA,pA);
+half4 wipebb = (colorbg * texColor.a)*p0A*p1A;
+float adjStart = (0.0+start)/100.0;
+float adjEnd = (100.0-start)/100.0;
+float adjFeather = 0.0/100.0;
+float rad = angle * 0.0174533;
+adjStart = (-20.0+start)/100.0;
+adjEnd = (120.0-start)/100.0;
+float2 v = normalize(float2(cos(rad),-sin(rad)));
+float p = dot(AcLayerNorm(coord).st-float2(0.5,0.5), v)+0.5;
+float p0 = smoothstep(adjStart-adjFeather,adjStart,p);
+float p1 = 1. - smoothstep(adjEnd,adjEnd+adjFeather,p);
+float4 bbmaker = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy)*p0*p1;
+return newLayer(wipebb, bbmaker) * texColor.a;
+}

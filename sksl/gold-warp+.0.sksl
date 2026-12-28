@@ -1,0 +1,323 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float warpMode;
+uniform float warpAmount;
+uniform float warpRadius;
+uniform float warpSoftness;
+uniform float2 warpCenter;
+uniform float bendX;
+uniform float bendY;
+uniform float bendUniform;
+uniform float k1;
+uniform float k2;
+uniform float k3;
+uniform float twirlAngle;
+uniform float twirlRadius;
+uniform float waveAmplitude;
+uniform float waveFrequency;
+uniform float wavePhase;
+uniform float waveAngle;
+uniform float waveSpeed;
+uniform float rippleAmplitude;
+uniform float rippleFrequency;
+uniform float ripplePhase;
+uniform float rippleDecay;
+uniform float rippleSpeed;
+uniform float aspectX;
+uniform float aspectY;
+uniform float chromaWarp;
+uniform float edgeMode;
+uniform float globalMix;
+float2 applyEdge(float2 uv, float mode) {
+if (mode < 1.5) return uv;
+if (mode < 2.5) return fract(uv);
+if (mode < 3.5) {
+float2 r = uv;
+r.x = (mod(floor(r.x), 2.0) == 0.0) ? fract(r.x) : 1.0 - fract(r.x);
+r.y = (mod(floor(r.y), 2.0) == 0.0) ? fract(r.y) : 1.0 - fract(r.y);
+return r;
+}
+return clamp(uv, 0.0, 1.0);
+}
+float isInBounds(float2 uv) {
+return step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+}
+float2 warpFisheye(float2 p, float amount, float radius, float softness) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float normDist = dist / max(r, 0.00001);
+float power = 1.0 + amt * 2.0;
+float warpedDist = pow(normDist, power) * r;
+float blend = smoothstep(r, r * (1.0 - softness * 0.01), dist);
+float finalDist = mix(dist, warpedDist, blend);
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpAntiFisheye(float2 p, float amount, float radius, float softness) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float normDist = dist / max(r, 0.00001);
+float power = 1.0 / max(1.0 + amt * 2.0, 0.01);
+float warpedDist = pow(normDist, power) * r;
+float blend = smoothstep(r, r * (1.0 - softness * 0.01), dist);
+float finalDist = mix(dist, warpedDist, blend);
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpBarrel(float2 p, float k1v, float k2v, float k3v) {
+float r2 = dot(p, p);
+float r4 = r2 * r2;
+float r6 = r4 * r2;
+float distortion = 1.0 + k1v * r2 + k2v * r4 + k3v * r6;
+return p * distortion;
+}
+float2 warpPincushion(float2 p, float amount) {
+float dist = length(p);
+if (dist < 0.00001) return p;
+float amt = -amount / 100.0;
+float r2 = dot(p, p);
+float distortion = 1.0 + amt * r2 + amt * amt * r2 * r2;
+return p * distortion;
+}
+float2 warpBulge(float2 p, float amount, float radius, float softness) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float normDist = dist / max(r, 0.00001);
+float bulge = 1.0 + amt * (1.0 - normDist * normDist);
+bulge = max(bulge, 0.01);
+float blend = smoothstep(r, r * (1.0 - softness * 0.01), dist);
+float scale = mix(1.0, bulge, blend);
+return p * scale;
+}
+float2 warpBullseye(float2 p, float amount, float radius) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float normDist = dist / max(r, 0.00001);
+float ringDist = sin(normDist * 3.14159265359 * 3.0) * amt * 0.3;
+float finalDist = dist + ringDist * r;
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpUpperShell(float2 p, float amount, float radius, float softness) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float topMask = smoothstep(-0.1, 0.1, -p.y);
+float normDist = dist / max(r, 0.00001);
+float power = 1.0 + amt * 2.0 * topMask;
+float warpedDist = pow(normDist, power) * r;
+float blend = smoothstep(r, r * (1.0 - softness * 0.01), dist);
+float finalDist = mix(dist, warpedDist, blend * topMask);
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpLowerShell(float2 p, float amount, float radius, float softness) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float amt = amount / 100.0;
+float bottomMask = smoothstep(-0.1, 0.1, p.y);
+float normDist = dist / max(r, 0.00001);
+float power = 1.0 + amt * 2.0 * bottomMask;
+float warpedDist = pow(normDist, power) * r;
+float blend = smoothstep(r, r * (1.0 - softness * 0.01), dist);
+float finalDist = mix(dist, warpedDist, blend * bottomMask);
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpSpherize(float2 p, float amount, float radius) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001 || dist > r) return p;
+float amt = amount / 100.0;
+float normDist = dist / r;
+float z = sqrt(max(1.0 - normDist * normDist, 0.0));
+float sphereDist = asin(normDist) / max(3.14159265359 * 0.5, 0.00001);
+float finalDist = mix(normDist, sphereDist, amt) * r;
+return p * (finalDist / max(dist, 0.00001));
+}
+float2 warpTwirl(float2 p, float angle, float radius) {
+float dist = length(p);
+float r = radius * 0.5;
+if (dist < 0.00001) return p;
+float angRad = angle * 3.14159265359 / 180.0;
+float normDist = clamp(dist / max(r, 0.00001), 0.0, 1.0);
+float twirlAmt = angRad * (1.0 - normDist);
+float cs = cos(twirlAmt);
+float sn = sin(twirlAmt);
+return float2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+}
+float2 warpWave(float2 p, float amp, float freq, float phase, float angle, float time) {
+float angRad = angle * 3.14159265359 / 180.0;
+float phaseRad = phase * 3.14159265359 / 180.0;
+float2 dir = float2(cos(angRad), sin(angRad));
+float2 perp = float2(-dir.y, dir.x);
+float projection = dot(p, dir);
+float waveVal = sin(projection * freq * 6.28318530718 + phaseRad + time * 6.28318530718) * amp * 0.01;
+return p + perp * waveVal;
+}
+float2 warpRipple(float2 p, float amp, float freq, float phase, float decay, float time) {
+float dist = length(p);
+if (dist < 0.00001) return p;
+float phaseRad = phase * 3.14159265359 / 180.0;
+float decayFactor = 1.0;
+if (decay > 0.5) {
+decayFactor = exp(-dist * decay * 0.1);
+}
+float rippleVal = sin(dist * freq * 6.28318530718 - phaseRad - time * 6.28318530718) * amp * 0.01 * decayFactor;
+float2 dir = p / dist;
+return p + dir * rippleVal;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float em = float(edgeMode);
+float wm = float(warpMode);
+float2 imgSize = acLayerSize;
+float aspect = imgSize.x / max(imgSize.y, 1.0);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 baseRGB = original.rgb;
+float2 center = float2(0.5 + warpCenter.x, 0.5 + warpCenter.y);
+float2 p = uv - center;
+p.x *= aspect * aspectX;
+p.y *= aspectY;
+float radius = warpRadius / 100.0;
+float softness = warpSoftness;
+float amt = warpAmount;
+float t = amTime;
+float2 warped = p;
+if (wm < 1.5) {
+warped = warpFisheye(p, amt, radius, softness);
+} else if (wm < 2.5) {
+warped = warpAntiFisheye(p, amt, radius, softness);
+} else if (wm < 3.5) {
+warped = warpBarrel(p, k1 + amt * 0.01, k2, k3);
+} else if (wm < 4.5) {
+warped = warpPincushion(p, amt);
+} else if (wm < 5.5) {
+warped = warpBulge(p, amt, radius, softness);
+} else if (wm < 6.5) {
+warped = warpBullseye(p, amt, radius);
+} else if (wm < 7.5) {
+warped = warpUpperShell(p, amt, radius, softness);
+} else if (wm < 8.5) {
+warped = warpLowerShell(p, amt, radius, softness);
+} else if (wm < 9.5) {
+warped = warpSpherize(p, amt, radius);
+} else if (wm < 10.5) {
+warped = warpTwirl(p, twirlAngle + amt, twirlRadius / 100.0);
+} else if (wm < 11.5) {
+warped = warpWave(p, waveAmplitude + abs(amt) * 0.5, waveFrequency, wavePhase, waveAngle, t * waveSpeed);
+} else {
+warped = warpRipple(p, rippleAmplitude + abs(amt) * 0.5, rippleFrequency, ripplePhase, rippleDecay, t * rippleSpeed);
+}
+if (abs(bendX) > 0.5 || abs(bendY) > 0.5 || abs(bendUniform) > 0.5) {
+float bx = (bendX + bendUniform) / 100.0;
+float by = (bendY + bendUniform) / 100.0;
+warped.x += bx * warped.y * warped.y;
+warped.y += by * warped.x * warped.x;
+}
+if (wm > 3.5 || wm < 2.5) {
+if (abs(k1) > 0.00001 || abs(k2) > 0.00001 || abs(k3) > 0.00001) {
+float r2 = dot(warped, warped);
+float r4 = r2 * r2;
+float r6 = r4 * r2;
+float kDist = 1.0 + k1 * r2 + k2 * r4 + k3 * r6;
+warped *= kDist;
+}
+}
+warped.x /= aspect * aspectX;
+warped.y /= aspectY;
+float2 warpedUV = warped + center;
+float chromaStr = chromaWarp / 100.0;
+half3 result;
+if (chromaStr > 0.00001) {
+float2 pR = uv - center;
+pR.x *= aspect * aspectX;
+pR.y *= aspectY;
+float2 pB = pR;
+float rAmt = amt * (1.0 + chromaStr * 0.3);
+float bAmt = amt * (1.0 - chromaStr * 0.3);
+float2 warpedR = pR;
+float2 warpedB = pB;
+if (wm < 1.5) {
+warpedR = warpFisheye(pR, rAmt, radius, softness);
+warpedB = warpFisheye(pB, bAmt, radius, softness);
+} else if (wm < 2.5) {
+warpedR = warpAntiFisheye(pR, rAmt, radius, softness);
+warpedB = warpAntiFisheye(pB, bAmt, radius, softness);
+} else if (wm < 3.5) {
+warpedR = warpBarrel(pR, k1 + rAmt * 0.01, k2, k3);
+warpedB = warpBarrel(pB, k1 + bAmt * 0.01, k2, k3);
+} else if (wm < 5.5) {
+warpedR = warpBulge(pR, rAmt, radius, softness);
+warpedB = warpBulge(pB, bAmt, radius, softness);
+} else {
+warpedR = warped;
+warpedB = warped;
+}
+if (abs(bendX) > 0.5 || abs(bendY) > 0.5 || abs(bendUniform) > 0.5) {
+float bx = (bendX + bendUniform) / 100.0;
+float by = (bendY + bendUniform) / 100.0;
+warpedR.x += bx * warpedR.y * warpedR.y;
+warpedR.y += by * warpedR.x * warpedR.x;
+warpedB.x += bx * warpedB.y * warpedB.y;
+warpedB.y += by * warpedB.x * warpedB.x;
+}
+warpedR.x /= aspect * aspectX;
+warpedR.y /= aspectY;
+warpedB.x /= aspect * aspectX;
+warpedB.y /= aspectY;
+float2 uvR = warpedR + center;
+float2 uvB = warpedB + center;
+float inR = (em < 1.5) ? isInBounds(uvR) : 1.0;
+float inG = (em < 1.5) ? isInBounds(warpedUV) : 1.0;
+float inB = (em < 1.5) ? isInBounds(uvB) : 1.0;
+uvR = applyEdge(uvR, em); uvR = clamp(uvR, 0.0, 1.0);
+float2 uvG = applyEdge(warpedUV, em); uvG = clamp(uvG, 0.0, 1.0);
+uvB = applyEdge(uvB, em); uvB = clamp(uvB, 0.0, 1.0);
+result.r = image.eval((uvR) * screen.zw + screen.xy).r * inR;
+result.g = image.eval((uvG) * screen.zw + screen.xy).g * inG;
+result.b = image.eval((uvB) * screen.zw + screen.xy).b * inB;
+} else {
+float inBounds = (em < 1.5) ? isInBounds(warpedUV) : 1.0;
+warpedUV = applyEdge(warpedUV, em);
+warpedUV = clamp(warpedUV, 0.0, 1.0);
+result = image.eval((warpedUV) * screen.zw + screen.xy).rgb * inBounds;
+}
+result = mix(baseRGB, result, globalMix);
+result = clamp(result, 0.0, 1.0);
+return float4(result, original.a);
+}

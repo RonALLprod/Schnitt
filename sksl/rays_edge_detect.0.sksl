@@ -1,0 +1,68 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float edgeThreshold;
+uniform float brightThreshold;
+uniform float feather;
+uniform float useLuma;
+const half3 W = float3(0.2126,0.7152,0.0722);
+float4 s(float2 uv){ return image.eval((uv) * screen.zw + screen.xy); }
+float lum(half3 c){ return dot(c,W); }
+half4 main(float2 coord){
+float2 uv = AcLayerNorm(coord);
+float2 px = 1.0/acLayerSize;
+float4 c = s(uv);
+float a = c.a;
+float v = (useLuma > 0.5) ? lum(c.rgb) : a;
+float tl = (useLuma > 0.5) ?lum(s(uv+float2(-px.x,-px.y)).rgb):s(uv+float2(-px.x,-px.y)).a;
+float tc = (useLuma > 0.5) ?lum(s(uv+float2(0.0,-px.y)).rgb):s(uv+float2(0.0,-px.y)).a;
+float tr = (useLuma > 0.5) ?lum(s(uv+float2(px.x,-px.y)).rgb):s(uv+float2(px.x,-px.y)).a;
+float ml = (useLuma > 0.5) ?lum(s(uv+float2(-px.x,0.0)).rgb):s(uv+float2(-px.x,0.0)).a;
+float mr = (useLuma > 0.5) ?lum(s(uv+float2(px.x,0.0)).rgb):s(uv+float2(px.x,0.0)).a;
+float bl = (useLuma > 0.5) ?lum(s(uv+float2(-px.x,px.y)).rgb):s(uv+float2(-px.x,px.y)).a;
+float bc = (useLuma > 0.5) ?lum(s(uv+float2(0.0,px.y)).rgb):s(uv+float2(0.0,px.y)).a;
+float br = (useLuma > 0.5) ?lum(s(uv+float2(px.x,px.y)).rgb):s(uv+float2(px.x,px.y)).a;
+float gx = (tr + 2.0*mr + br) - (tl + 2.0*ml + bl);
+float gy = (bl + 2.0*bc + br) - (tl + 2.0*tc + tr);
+float g = length(float2(gx,gy));
+float e = smoothstep(edgeThreshold, 1.0, g);
+float b = smoothstep(brightThreshold-0.02, brightThreshold+0.02, v);
+float m = e*b;
+float f = feather;
+float2 k = f*px;
+float m1 = m;
+m1 = max(m1, ((useLuma > 0.5) ?lum(s(uv+float2(k.x,0.0)).rgb):s(uv+float2(k.x,0.0)).a) * m);
+m1 = max(m1, ((useLuma > 0.5) ?lum(s(uv+float2(-k.x,0.0)).rgb):s(uv+float2(-k.x,0.0)).a) * m);
+m1 = max(m1, ((useLuma > 0.5) ?lum(s(uv+float2(0.0,k.y)).rgb):s(uv+float2(0.0,k.y)).a) * m);
+m1 = max(m1, ((useLuma > 0.5) ?lum(s(uv+float2(0.0,-k.y)).rgb):s(uv+float2(0.0,-k.y)).a) * m);
+m1 *= a;
+return float4(float3(m1), m1);
+}

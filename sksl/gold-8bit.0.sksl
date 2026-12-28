@@ -1,0 +1,101 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mosaic;
+uniform float dithering;
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float4 color4;
+uniform float4 color5;
+uniform float4 color6;
+uniform float4 color7;
+uniform float blending;
+const float4x4 bayerMatrix = float4x4(
+0.0, 8.0, 2.0, 10.0,
+12.0, 4.0, 14.0, 6.0,
+3.0, 11.0, 1.0, 9.0,
+15.0, 7.0, 13.0, 5.0
+) / 16.0;
+float getDither(float2 pos) {
+int x = int(mod(pos.x, 4.0));
+int y = int(mod(pos.y, 4.0));
+if (x == 0) {
+if (y == 0) return bayerMatrix[0][0];
+if (y == 1) return bayerMatrix[0][1];
+if (y == 2) return bayerMatrix[0][2];
+return bayerMatrix[0][3];
+} else if (x == 1) {
+if (y == 0) return bayerMatrix[1][0];
+if (y == 1) return bayerMatrix[1][1];
+if (y == 2) return bayerMatrix[1][2];
+return bayerMatrix[1][3];
+} else if (x == 2) {
+if (y == 0) return bayerMatrix[2][0];
+if (y == 1) return bayerMatrix[2][1];
+if (y == 2) return bayerMatrix[2][2];
+return bayerMatrix[2][3];
+} else {
+if (y == 0) return bayerMatrix[3][0];
+if (y == 1) return bayerMatrix[3][1];
+if (y == 2) return bayerMatrix[3][2];
+return bayerMatrix[3][3];
+}
+}
+float colorDist(half3 c1, half3 c2) {
+return distance(c1, c2);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float resScale = acScreenSize.y / 1080.0;
+float2 pixelSize = (mosaic * resScale) / acScreenSize;
+float2 blockUv = floor(uv / pixelSize) * pixelSize + (pixelSize * 0.5);
+float4 src = image.eval((blockUv) * screen.zw + screen.xy);
+half3 col = src.rgb;
+float ditherValue = getDither(uv * acScreenSize / (mosaic * resScale));
+col += (ditherValue - 0.5) * dithering;
+half3 palette[7];
+palette[0] = color1.rgb; palette[1] = color2.rgb; palette[2] = color3.rgb;
+palette[3] = color4.rgb; palette[4] = color5.rgb; palette[5] = color6.rgb;
+palette[6] = color7.rgb;
+half3 closest = palette[0];
+float minDist = colorDist(col, palette[0]);
+for(int i = 1; i < 7; i++) {
+float d = colorDist(col, palette[i]);
+if (d < minDist) {
+minDist = d;
+closest = palette[i];
+}
+}
+half4 finalColor = float4(closest, src.a);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+return mix(original, finalColor, blending);
+}

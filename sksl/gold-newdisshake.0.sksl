@@ -1,0 +1,264 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float dissolveAmt;
+uniform float dissolveSpeed;
+uniform float dissolveCurve;
+uniform float amplitude;
+uniform float frequency;
+uniform float seed;
+uniform float smoothness;
+uniform float xRandAmp;
+uniform float xRandFreq;
+uniform float xWaveAmp;
+uniform float xWaveFreq;
+uniform float xPhase;
+uniform float yRandAmp;
+uniform float yRandFreq;
+uniform float yWaveAmp;
+uniform float yWaveFreq;
+uniform float yPhase;
+uniform float zRandAmp;
+uniform float zRandFreq;
+uniform float zWaveAmp;
+uniform float zWaveFreq;
+uniform float zPhase;
+uniform float tiltRandAmp;
+uniform float tiltRandFreq;
+uniform float tiltWaveAmp;
+uniform float tiltWaveFreq;
+uniform float tiltPhase;
+uniform float redAmp;
+uniform float greenAmp;
+uniform float blueAmp;
+uniform float redPhase;
+uniform float greenPhase;
+uniform float bluePhase;
+uniform float rgbRandomness;
+uniform float rgbFrequency;
+uniform float edgeMode;
+uniform float globalMix;
+float hash(float n) {
+return fract(sin(n) * 43758.5453123);
+}
+float hash2(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float smoothNoise(float t, float s) {
+float i = floor(t);
+float f = fract(t);
+float a = hash(i + s);
+float b = hash(i + 1.0 + s);
+float c = hash(i + 2.0 + s);
+float d = hash(i + 3.0 + s);
+float f2 = f * f;
+float f3 = f2 * f;
+float cr0 = -0.5*a + 1.5*b - 1.5*c + 0.5*d;
+float cr1 = a - 2.5*b + 2.0*c - 0.5*d;
+float cr2 = -0.5*a + 0.5*c;
+float cr3 = b;
+return cr0*f3 + cr1*f2 + cr2*f + cr3;
+}
+float layeredNoise(float t, float s, float smooth_amt) {
+float n = 0.0;
+float amp = 1.0;
+float totalAmp = 0.0;
+float freq = 1.0;
+int layers = 4;
+for (int i = 0; i < 4; i++) {
+float fi = float(i);
+float layerSeed = s + fi * 17.31;
+float rawNoise = smoothNoise(t * freq, layerSeed) * 2.0 - 1.0;
+n += rawNoise * amp;
+totalAmp += amp;
+amp *= mix(0.6, 0.3, smooth_amt);
+freq *= mix(2.1, 1.7, smooth_amt);
+}
+return n / max(totalAmp, 0.00001);
+}
+float getRandomShake(float time, float freq, float phase, float seedOffset, float smooth_amt) {
+float t = (time + phase) * freq;
+float s = seed + seedOffset;
+return layeredNoise(t, s, smooth_amt);
+}
+float getWaveShake(float time, float freq, float phase) {
+return sin((time + phase) * freq * 2.0 * 3.14159265359);
+}
+float getShakeAxis(float time, float masterAmp, float masterFreq,
+float randAmp, float randFreq,
+float waveAmp, float waveFreq,
+float phase, float seedOff) {
+float result = 0.0;
+if (randAmp > 0.00001) {
+float rnd = getRandomShake(time, masterFreq * randFreq, phase, seedOff, smoothness);
+result += rnd * randAmp;
+}
+if (waveAmp > 0.00001) {
+float wav = getWaveShake(time, waveFreq, phase);
+result += wav * waveAmp;
+}
+return result * masterAmp;
+}
+float2 applyEdge(float2 uv, float mode) {
+if (mode < 1.5) {
+return uv;
+} else if (mode < 2.5) {
+return fract(uv);
+} else {
+float2 r = uv;
+r.x = (mod(floor(r.x), 2.0) == 0.0) ? fract(r.x) : 1.0 - fract(r.x);
+r.y = (mod(floor(r.y), 2.0) == 0.0) ? fract(r.y) : 1.0 - fract(r.y);
+return r;
+}
+}
+float2 applyShakeToUV(float2 uv, float time, float channelAmp, float channelPhase,
+float rgbRandX, float rgbRandY, float rgbRandZ, float rgbRandTilt) {
+float t = time + channelPhase * 0.1;
+float shakeX = getShakeAxis(t, amplitude, frequency,
+xRandAmp, xRandFreq, xWaveAmp, xWaveFreq,
+xPhase, 0.0);
+float shakeY = getShakeAxis(t, amplitude, frequency,
+yRandAmp, yRandFreq, yWaveAmp, yWaveFreq,
+yPhase, 100.0);
+float shakeZ = getShakeAxis(t, amplitude, frequency,
+zRandAmp, zRandFreq, zWaveAmp, zWaveFreq,
+zPhase, 200.0);
+float shakeTilt = getShakeAxis(t, amplitude, frequency,
+tiltRandAmp, tiltRandFreq, tiltWaveAmp, tiltWaveFreq,
+tiltPhase, 300.0);
+shakeX += rgbRandX;
+shakeY += rgbRandY;
+shakeZ += rgbRandZ;
+shakeTilt += rgbRandTilt;
+shakeX *= channelAmp;
+shakeY *= channelAmp;
+shakeZ *= channelAmp;
+shakeTilt *= channelAmp;
+float2 center = float2(0.5);
+float2 result = uv - center;
+float tiltRad = shakeTilt * 3.14159265359 / 180.0;
+float cs = cos(tiltRad);
+float sn = sin(tiltRad);
+result = float2(result.x * cs - result.y * sn,
+result.x * sn + result.y * cs);
+float zoomFactor = 1.0 / max(1.0 + shakeZ, 0.1);
+result *= zoomFactor;
+result += center;
+result.x += shakeX * 0.01;
+result.y += shakeY * 0.01;
+return result;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float t = amTime;
+float em = float(edgeMode);
+float rgbRandXR = 0.0;
+float rgbRandYR = 0.0;
+float rgbRandZR = 0.0;
+float rgbRandTiltR = 0.0;
+float rgbRandXG = 0.0;
+float rgbRandYG = 0.0;
+float rgbRandZG = 0.0;
+float rgbRandTiltG = 0.0;
+float rgbRandXB = 0.0;
+float rgbRandYB = 0.0;
+float rgbRandZB = 0.0;
+float rgbRandTiltB = 0.0;
+if (rgbRandomness > 0.00001) {
+float rt = t * rgbFrequency;
+rgbRandXR = getRandomShake(rt, 1.0, 0.0, 400.0, smoothness) * rgbRandomness * xRandAmp * amplitude * 0.01;
+rgbRandYR = getRandomShake(rt, 1.0, 0.0, 410.0, smoothness) * rgbRandomness * yRandAmp * amplitude * 0.01;
+rgbRandZR = getRandomShake(rt, 1.0, 0.0, 420.0, smoothness) * rgbRandomness * zRandAmp * amplitude;
+rgbRandTiltR = getRandomShake(rt, 1.0, 0.0, 430.0, smoothness) * rgbRandomness * tiltRandAmp * amplitude;
+rgbRandXG = getRandomShake(rt, 1.0, 0.0, 500.0, smoothness) * rgbRandomness * xRandAmp * amplitude * 0.01;
+rgbRandYG = getRandomShake(rt, 1.0, 0.0, 510.0, smoothness) * rgbRandomness * yRandAmp * amplitude * 0.01;
+rgbRandZG = getRandomShake(rt, 1.0, 0.0, 520.0, smoothness) * rgbRandomness * zRandAmp * amplitude;
+rgbRandTiltG = getRandomShake(rt, 1.0, 0.0, 530.0, smoothness) * rgbRandomness * tiltRandAmp * amplitude;
+rgbRandXB = getRandomShake(rt, 1.0, 0.0, 600.0, smoothness) * rgbRandomness * xRandAmp * amplitude * 0.01;
+rgbRandYB = getRandomShake(rt, 1.0, 0.0, 610.0, smoothness) * rgbRandomness * yRandAmp * amplitude * 0.01;
+rgbRandZB = getRandomShake(rt, 1.0, 0.0, 620.0, smoothness) * rgbRandomness * zRandAmp * amplitude;
+rgbRandTiltB = getRandomShake(rt, 1.0, 0.0, 630.0, smoothness) * rgbRandomness * tiltRandAmp * amplitude;
+}
+bool needsSeparation = (abs(redAmp - 1.0) > 0.00001 || abs(greenAmp - 1.0) > 0.00001 || abs(blueAmp - 1.0) > 0.00001 ||
+abs(redPhase) > 0.00001 || abs(greenPhase) > 0.00001 || abs(bluePhase) > 0.00001 ||
+rgbRandomness > 0.00001);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 fin;
+if (needsSeparation) {
+float2 uvR = applyShakeToUV(uv, t, redAmp, redPhase,
+rgbRandXR, rgbRandYR, rgbRandZR, rgbRandTiltR);
+float2 uvG = applyShakeToUV(uv, t, greenAmp, greenPhase,
+rgbRandXG, rgbRandYG, rgbRandZG, rgbRandTiltG);
+float2 uvB = applyShakeToUV(uv, t, blueAmp, bluePhase,
+rgbRandXB, rgbRandYB, rgbRandZB, rgbRandTiltB);
+uvR = applyEdge(uvR, em);
+uvG = applyEdge(uvG, em);
+uvB = applyEdge(uvB, em);
+float outR = 1.0;
+float outG = 1.0;
+float outB = 1.0;
+if (em < 1.5) {
+outR = (uvR.x < 0.0 || uvR.x > 1.0 || uvR.y < 0.0 || uvR.y > 1.0) ? 0.0 : 1.0;
+outG = (uvG.x < 0.0 || uvG.x > 1.0 || uvG.y < 0.0 || uvG.y > 1.0) ? 0.0 : 1.0;
+outB = (uvB.x < 0.0 || uvB.x > 1.0 || uvB.y < 0.0 || uvB.y > 1.0) ? 0.0 : 1.0;
+}
+uvR = clamp(uvR, 0.0, 1.0);
+uvG = clamp(uvG, 0.0, 1.0);
+uvB = clamp(uvB, 0.0, 1.0);
+float r = image.eval((uvR) * screen.zw + screen.xy).r * outR;
+float g = image.eval((uvG) * screen.zw + screen.xy).g * outG;
+float b = image.eval((uvB) * screen.zw + screen.xy).b * outB;
+fin = float3(r, g, b);
+} else {
+float2 shakenUV = applyShakeToUV(uv, t, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+float outBounds = 1.0;
+if (em < 1.5) {
+outBounds = (shakenUV.x < 0.0 || shakenUV.x > 1.0 || shakenUV.y < 0.0 || shakenUV.y > 1.0) ? 0.0 : 1.0;
+}
+shakenUV = applyEdge(shakenUV, em);
+shakenUV = clamp(shakenUV, 0.0, 1.0);
+fin = image.eval((shakenUV) * screen.zw + screen.xy).rgb * outBounds;
+}
+float dissolve = 1.0;
+if (dissolveAmt > 0.00001) {
+float dRaw = dissolveAmt;
+float dSpeed = dissolveSpeed;
+float dCentered = (dRaw - 0.5) * dSpeed;
+dCentered = clamp(dCentered + 0.5, 0.0, 1.0);
+dissolve = 1.0 - pow(dCentered, dissolveCurve);
+}
+fin *= dissolve;
+float finalAlpha = original.a * dissolve;
+fin = mix(original.rgb, fin, globalMix);
+finalAlpha = mix(original.a, finalAlpha, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, finalAlpha);
+}

@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float spectrumScale;
+uniform float grooves;
+uniform float crumple;
+uniform float lightAngle;
+uniform float evolution;
+uniform float metallic;
+uniform float intensity;
+uniform float mixAmount;
+float h(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float4 src=image.eval((uv) * screen.zw + screen.xy);float2 cell=floor(uv*24.0);float wrinkle=(h(cell)-.5)*crumple;float phase=dot(uv,float2(cos(lightAngle),sin(lightAngle)))*spectrumScale+wrinkle+evolution;half3 rainbow=.5+.5*cos(6.2831853*(phase+float3(0,.333,.667)));float groove=.65+.35*pow(.5+.5*sin(dot(uv,float2(cos(lightAngle+1.5708),sin(lightAngle+1.5708)))*grooves),8.0);float l=dot(src.rgb,float3(.2126,.7152,.0722));half3 foil=mix(src.rgb,rainbow*groove*(.65+.7*l),metallic)*intensity;return float4(mix(src.rgb,foil,mixAmount),src.a);}

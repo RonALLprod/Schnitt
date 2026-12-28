@@ -1,0 +1,98 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float frequency;
+uniform float strokeLength;
+uniform float jitter;
+uniform float strokeWidth;
+float hash12(float2 p) {
+half3 p3  = fract(float3(p.xyx) * .1031);
+p3 += dot(p3, p3.yzx + 33.33);
+return fract((p3.x + p3.y) * p3.z);
+}
+float3 getSource(float2 uv) {
+return image.eval((uv) * screen.zw + screen.xy).rgb;
+}
+float getGray(half3 c) {
+return dot(c, float3(0.299, 0.587, 0.114));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float aspect = acScreenSize.x / acScreenSize.y;
+float2 scale = float2(frequency * aspect, frequency);
+float2 gridUV = uv * scale;
+float2 gridId = floor(gridUV);
+float3 pixelColor = getSource(uv);
+float bestPriority = -1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float y = (-2.0) + (1.0) * float(__i0); if (!(y <= 2.0)) break; 
+for (int __i1 = 0; __i1 < 512; __i1++) { float x = (-2.0) + (1.0) * float(__i1); if (!(x <= 2.0)) break; 
+float2 neighbor = float2(x, y);
+float2 id = gridId + neighbor;
+float timeOffset = (jitter > 0.5) ? floor(amTime * 12.0) : 0.0;
+float2 seed = id + float2(timeOffset * 0.1, timeOffset * 1.618);
+float2 rand = float2(hash12(seed), hash12(seed + 4.13));
+float2 centerGrid = neighbor + rand;
+float2 centerUV = (id + rand) / scale;
+if (centerUV.x < 0.0 || centerUV.x > 1.0 || centerUV.y < 0.0 || centerUV.y > 1.0) continue;
+float3 col = getSource(centerUV);
+float2 eps = float2(2.0 / acScreenSize.x, 2.0 / acScreenSize.y);
+float gC = getGray(col);
+float gH = getGray(getSource(centerUV + float2(eps.x, 0.0)));
+float gV = getGray(getSource(centerUV + float2(0.0, eps.y)));
+float dX = gH - gC;
+float dY = gV - gC;
+float angle = atan(dY, dX) + 1.5708;
+float2 p = fract(gridUV);
+float2 delta = p - centerGrid;
+float cs = cos(-angle);
+float sn = sin(-angle);
+float2 rotP = float2(delta.x * cs - delta.y * sn, delta.x * sn + delta.y * cs);
+float len = strokeLength * 0.8;
+float wid = strokeWidth * 0.3;
+float dx = max(abs(rotP.x) - len, 0.0);
+float dy = abs(rotP.y);
+float dist = length(float2(dx, dy));
+float mask = 1.0 - smoothstep(wid - 0.1, wid + 0.1, dist);
+float brushNoise = hash12(rotP * 10.0 + seed);
+mask *= 0.8 + 0.2 * brushNoise;
+if (mask > 0.01) {
+float depth = rand.x;
+float priority = depth * mask;
+if (priority > bestPriority) {
+bestPriority = priority;
+pixelColor = col;
+pixelColor *= 0.95 + 0.05 * mask;
+}
+}
+}
+}
+return float4(pixelColor, 1.0);
+}

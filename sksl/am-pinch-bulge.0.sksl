@@ -1,0 +1,101 @@
+#version 300
+bool amIsInf(float x) { return abs(x) > 3.0e38; }
+bool amIsNan(float x) { return !(x == x); }
+bool2 amIsInf(float2 x) { return greaterThan(abs(x), float2(3.0e38)); }
+bool2 amIsNan(float2 x) { return notEqual(x, x); }
+bool3 amIsInf(float3 x) { return greaterThan(abs(x), float3(3.0e38)); }
+bool3 amIsNan(float3 x) { return notEqual(x, x); }
+bool4 amIsInf(float4 x) { return greaterThan(abs(x), float4(3.0e38)); }
+bool4 amIsNan(float4 x) { return notEqual(x, x); }
+int2 amClampI2(int2 x, int2 lo, int2 hi) { return int2(x.x < lo.x ? lo.x : (x.x > hi.x ? hi.x : x.x), x.y < lo.y ? lo.y : (x.y > hi.y ? hi.y : x.y)); }
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 centerPoint;
+uniform float strength;
+uniform float radius;
+
+float4 preMultiplicada(half4 c) { return float4(c.rgb * c.a, c.a); }
+
+// O filtro linear da GPU, à mão, sobre a camada PRÉ-multiplicada (a textura do AM é assim): os 4 pixels em volta,
+// presos à borda como o CLAMP_TO_EDGE.
+float4 camadaNoPonto(float2 uv) {
+    ivec2 T = ivec2(acLayerSize);
+    float2 p = uv * float2(T) - 0.5;
+    float2 i = floor(p);
+    float2 f = p - i;
+    ivec2 a = ivec2(i);
+    ivec2 m = T - 1;
+    float4 c00 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a, ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c10 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 0), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c01 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(0, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    float4 c11 = preMultiplicada(image.eval(screen.xy + (vec2(amClampI2(a + ivec2(1, 1), ivec2(0), m)) + 0.5) * screen.zw / max(acLayerSize, float2(1.0))));
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// A volta do `acTela`: UV da tela → UV do buffer (no filho de grupo; na tela, a identidade).
+float2 daTela(float2 t) {
+    half3 c = inverse(acLayerToScreen) * float3(t, 1.0);
+    return c.xy / c.z;
+}
+
+half4 main(float2 coord) {
+    // O `AcScreenNorm(coord)` do AM: a UV da tela com t = 0 EMBAIXO. Na tela (`stage="screen"`) a entrada já é a tela, de
+    // pé; no filho de grupo, o `acTela` leva o buffer à tela do grupo (também de pé).
+    float2 UV = 0 == 1 ? AcScreenNorm(coord) : acTela(AcScreenNorm(coord));
+    float2 acScreenSize = acScreenSize;
+    // O `acLayerCenterNorm` do AM (`ssl/W.render`): o location em px da tela (Y para baixo) ÷ a tela, Y para cima.
+    float2 acLayerCenterNorm = float2(acLayerCenter.x / acScreenSize.x,
+                                  (acScreenSize.y - acLayerCenter.y) / acScreenSize.y);
+
+    // A conta do AM, linha por linha.
+    float2 center = acLayerCenterNorm-(centerPoint/1000. * float2(-1.,1.));
+
+    UV -= center;
+    UV.x *= acScreenSize.x / acScreenSize.y;
+    float dist = length(UV);
+    if ( dist < radius ) {
+        float p = dist / radius;
+        if(strength > 0.) {
+            UV *= mix(1.0, smoothstep(0.0, radius / dist, p), strength * 0.75);
+        } else {
+            UV *= mix(1.0, pow(p, 1.0 + strength * 0.75) * radius / dist, 1.0 - p);
+        }
+    }
+    UV.x /= acScreenSize.x / acScreenSize.y;
+    UV += center;
+
+    float2 uv = 0 == 1 ? UV : daTela(UV);
+    // NaN (o pixel bem no centro, 0 × ∞): a GPU decide, como no AM.
+    bool foraDaConta = any(amIsInf(uv)) || any(amIsNan(uv));
+    float4 c = foraDaConta ? preMultiplicada(image.eval((uv) * screen.zw + screen.xy)) : camadaNoPonto(uv);
+    return c.a > 0.0 ? float4(c.rgb / c.a, c.a) : float4(0.0);
+}
+    

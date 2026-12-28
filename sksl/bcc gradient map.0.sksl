@@ -1,0 +1,248 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 color1;
+uniform float4 color2;
+uniform float4 color3;
+uniform float4 color4;
+uniform float4 color5;
+uniform float stop1;
+uniform float stop2;
+uniform float stop3;
+uniform float stop4;
+uniform float stop5;
+uniform float lumMode;
+uniform float gradGamma;
+uniform float gradContrast;
+uniform float gradBrightness;
+uniform float gradInvert;
+uniform float gradReverse;
+uniform float mapStrength;
+uniform float blendMode;
+uniform float preserveLum;
+uniform float preserveSat;
+uniform float preserveHue;
+uniform float hueShift;
+uniform float satAdjust;
+uniform float lumAdjust;
+uniform float shadowsOnly;
+uniform float midtonesOnly;
+uniform float highlightsOnly;
+uniform float duotoneMode;
+uniform float4 duoShadow;
+uniform float4 duoHighlight;
+uniform float globalMix;
+float lum709(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getLum(half3 c, float mode) {
+if (mode < 1.5) return dot(c, float3(0.2126, 0.7152, 0.0722));
+if (mode < 2.5) return max(c.r, max(c.g, c.b));
+if (mode < 3.5) return (c.r + c.g + c.b) / 3.0;
+if (mode < 4.5) return pow(dot(pow(max(c, 0.0), float3(2.2)), float3(0.2126, 0.7152, 0.0722)), 1.0 / 2.2);
+if (mode < 5.5) return c.r;
+if (mode < 6.5) return c.g;
+if (mode < 7.5) return c.b;
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+return (mx + mn) * 0.5;
+}
+float3 rgb2hsl(half3 c) {
+float mx = max(c.r, max(c.g, c.b));
+float mn = min(c.r, min(c.g, c.b));
+float l = (mx + mn) * 0.5;
+float d = mx - mn;
+float s = 0.0;
+float h = 0.0;
+if (d > 0.00001) {
+s = (l > 0.5) ? d / max(2.0 - mx - mn, 0.00001) : d / max(mx + mn, 0.00001);
+if (mx == c.r) { h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0); }
+else if (mx == c.g) { h = (c.b - c.r) / d + 2.0; }
+else { h = (c.r - c.g) / d + 4.0; }
+h /= 6.0;
+}
+return float3(h, s, l);
+}
+float h2r(float p, float q, float t) {
+if (t < 0.0) t += 1.0;
+if (t > 1.0) t -= 1.0;
+if (t < 1.0/6.0) return p + (q - p) * 6.0 * t;
+if (t < 0.5) return q;
+if (t < 2.0/3.0) return p + (q - p) * (2.0/3.0 - t) * 6.0;
+return p;
+}
+float3 hsl2rgb(half3 c) {
+if (c.y < 0.00001) return float3(c.z);
+float q = (c.z < 0.5) ? c.z * (1.0 + c.y) : c.z + c.y - c.z * c.y;
+float p = 2.0 * c.z - q;
+return float3(h2r(p,q,c.x+1.0/3.0), h2r(p,q,c.x), h2r(p,q,c.x-1.0/3.0));
+}
+float3 sampleGradient(float t, half3 c1, half3 c2, half3 c3, half3 c4, half3 c5,
+float s1, float s2, float s3, float s4, float s5) {
+if (t <= s1) return c1;
+if (t >= s5) return c5;
+if (t < s2) {
+float f = (t - s1) / max(s2 - s1, 0.00001);
+f = f * f * (3.0 - 2.0 * f);
+return mix(c1, c2, f);
+}
+if (t < s3) {
+float f = (t - s2) / max(s3 - s2, 0.00001);
+f = f * f * (3.0 - 2.0 * f);
+return mix(c2, c3, f);
+}
+if (t < s4) {
+float f = (t - s3) / max(s4 - s3, 0.00001);
+f = f * f * (3.0 - 2.0 * f);
+return mix(c3, c4, f);
+}
+float f = (t - s4) / max(s5 - s4, 0.00001);
+f = f * f * (3.0 - 2.0 * f);
+return mix(c4, c5, f);
+}
+float3 blendColors(half3 base, half3 mapped, float mode) {
+if (mode < 1.5) {
+return mapped;
+}
+if (mode < 2.5) {
+return base * mapped;
+}
+if (mode < 3.5) {
+return 1.0 - (1.0 - base) * (1.0 - mapped);
+}
+if (mode < 4.5) {
+half3 r;
+r.r = (base.r < 0.5) ? 2.0*base.r*mapped.r : 1.0-2.0*(1.0-base.r)*(1.0-mapped.r);
+r.g = (base.g < 0.5) ? 2.0*base.g*mapped.g : 1.0-2.0*(1.0-base.g)*(1.0-mapped.g);
+r.b = (base.b < 0.5) ? 2.0*base.b*mapped.b : 1.0-2.0*(1.0-base.b)*(1.0-mapped.b);
+return r;
+}
+if (mode < 5.5) {
+half3 r;
+r.r = (mapped.r<0.5) ? 2.0*base.r*mapped.r+base.r*base.r*(1.0-2.0*mapped.r) : 2.0*base.r*(1.0-mapped.r)+sqrt(max(base.r,0.0))*(2.0*mapped.r-1.0);
+r.g = (mapped.g<0.5) ? 2.0*base.g*mapped.g+base.g*base.g*(1.0-2.0*mapped.g) : 2.0*base.g*(1.0-mapped.g)+sqrt(max(base.g,0.0))*(2.0*mapped.g-1.0);
+r.b = (mapped.b<0.5) ? 2.0*base.b*mapped.b+base.b*base.b*(1.0-2.0*mapped.b) : 2.0*base.b*(1.0-mapped.b)+sqrt(max(base.b,0.0))*(2.0*mapped.b-1.0);
+return r;
+}
+if (mode < 6.5) {
+half3 mappedHSL = rgb2hsl(mapped);
+half3 baseHSL = rgb2hsl(base);
+return hsl2rgb(float3(mappedHSL.x, mappedHSL.y, baseHSL.z));
+}
+half3 mappedHSL = rgb2hsl(mapped);
+half3 baseHSL = rgb2hsl(base);
+return hsl2rgb(float3(baseHSL.x, baseHSL.y, mappedHSL.z));
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(original.rgb, 0.0);
+half3 baseRGB = rgb;
+float lm = float(lumMode);
+float t = getLum(rgb, lm);
+if (abs(gradGamma - 1.0) > 0.00001) {
+t = pow(max(t, 0.0), 1.0 / max(gradGamma, 0.00001));
+}
+if (abs(gradContrast) > 0.5) {
+float gc = gradContrast / 100.0;
+t = clamp((t - 0.5) * (1.0 + gc) + 0.5, 0.0, 1.0);
+}
+if (abs(gradBrightness) > 0.5) {
+t = clamp(t + gradBrightness / 100.0 * 0.3, 0.0, 1.0);
+}
+if (gradInvert > 0.5) {
+t = 1.0 - t;
+}
+half3 c1 = color1.rgb;
+half3 c2 = color2.rgb;
+half3 c3 = color3.rgb;
+half3 c4 = color4.rgb;
+half3 c5 = color5.rgb;
+if (gradReverse > 0.5) {
+half3 tmp;
+tmp = c1; c1 = c5; c5 = tmp;
+tmp = c2; c2 = c4; c4 = tmp;
+}
+if (duotoneMode > 0.5) {
+c1 = duoShadow.rgb;
+c2 = mix(duoShadow.rgb, duoHighlight.rgb, 0.25);
+c3 = mix(duoShadow.rgb, duoHighlight.rgb, 0.5);
+c4 = mix(duoShadow.rgb, duoHighlight.rgb, 0.75);
+c5 = duoHighlight.rgb;
+}
+half3 mapped = sampleGradient(t, c1, c2, c3, c4, c5,
+stop1, stop2, stop3, stop4, stop5);
+float shadowMask = 1.0 - smoothstep(0.0, 0.4, t);
+float highlightMask = smoothstep(0.6, 1.0, t);
+float midtoneMask = 1.0 - shadowMask - highlightMask;
+midtoneMask = max(midtoneMask, 0.0);
+float zoneMask = shadowMask * shadowsOnly
++ midtoneMask * midtonesOnly
++ highlightMask * highlightsOnly;
+mapped = mix(rgb, mapped, zoneMask);
+mapped = mix(rgb, mapped, mapStrength);
+half3 blended = blendColors(rgb, mapped, float(blendMode));
+if (preserveHue > 0.00001) {
+half3 origHSL = rgb2hsl(rgb);
+half3 blendHSL = rgb2hsl(max(blended, 0.0));
+blendHSL.x = mix(blendHSL.x, origHSL.x, preserveHue);
+blended = hsl2rgb(blendHSL);
+}
+if (preserveSat > 0.00001) {
+half3 origHSL = rgb2hsl(rgb);
+half3 blendHSL = rgb2hsl(max(blended, 0.0));
+blendHSL.y = mix(blendHSL.y, origHSL.y, preserveSat);
+blended = hsl2rgb(blendHSL);
+}
+if (preserveLum > 0.00001) {
+float origLum = lum709(rgb);
+float blendLum = lum709(blended);
+if (blendLum > 0.00001) {
+blended *= mix(1.0, origLum / blendLum, preserveLum);
+}
+}
+if (abs(hueShift) > 0.5 || abs(satAdjust) > 0.5 || abs(lumAdjust) > 0.5) {
+half3 hsl = rgb2hsl(max(blended, 0.0));
+if (abs(hueShift) > 0.5) {
+hsl.x = fract(hsl.x + hueShift / 360.0);
+}
+if (abs(satAdjust) > 0.5) {
+hsl.y = clamp(hsl.y * (1.0 + satAdjust / 100.0), 0.0, 1.0);
+}
+if (abs(lumAdjust) > 0.5) {
+hsl.z = clamp(hsl.z + lumAdjust / 100.0 * 0.3, 0.0, 1.0);
+}
+blended = hsl2rgb(hsl);
+}
+half3 fin = mix(baseRGB, blended, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, original.a);
+}

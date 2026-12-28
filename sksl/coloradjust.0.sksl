@@ -1,0 +1,115 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader compSrc;
+uniform float2 compSrcSize;
+uniform shader refImg;
+uniform float2 refImgSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float useLayerBelowAsRef;
+uniform float strength;
+uniform float chromaStrength;
+uniform float preserveLuma;
+uniform float matchContrast;
+uniform float robustContrast;
+uniform float sampleGrid;
+uniform float halfSamples;
+uniform float alpha;
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+float3 rgb2yuv(half3 c){
+float y = dot(c, LUMA);
+float u = c.b - y;
+float v = c.r - y;
+return float3(y,u,v);
+}
+float3 yuv2rgb(float3 yuv){
+float y = yuv.x; float u = yuv.y; float v = yuv.z;
+float r = v + y;
+float b = u + y;
+float g = (y - 0.2126*r - 0.0722*b) / max(0.7152, 1e-6);
+return clamp(float3(r,g,b), 0.0, 1.0);
+}
+void accumStats(half3 c, inout half3 sum, inout half3 sum2, inout half3 minv, inout half3 maxv){
+sum += c; sum2 += c*c; minv = min(minv, c); maxv = max(maxv, c);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float3 srcRGB = compSrc.eval((uv) * compSrcSize).rgb;
+const int MAXN = 32;
+int N = int(floor(sampleGrid + 0.5));
+N = int(max(4.0, min(32.0, float(N))));
+bool halfFlag = (halfSamples > 0.5);
+half3 sumS=float3(0.0), sum2S=float3(0.0), minS=float3(1e9), maxS=float3(-1e9);
+half3 sumR=float3(0.0), sum2R=float3(0.0), minR=float3(1e9), maxR=float3(-1e9);
+int count=0;
+for (int __n0 = 0; __n0 < 256; __n0++) { int y = (0) + (1) * __n0; if (!(y < MAXN)) break; 
+if(y>=N) break;
+for (int __n1 = 0; __n1 < 256; __n1++) { int x = (0) + (1) * __n1; if (!(x < MAXN)) break; 
+if(x>=N) break;
+if(halfFlag && mod(float(x+y),2.0)>0.5) continue;
+float2 p=(float2(float(x)+0.5,float(y)+0.5)/float(N));
+float3 s = compSrc.eval((p) * compSrcSize).rgb;
+half3 r;
+if (useLayerBelowAsRef > 0.5){
+r = compSrc.eval((p) * compSrcSize).rgb;
+} else {
+r = refImg.eval((p) * refImgSize).rgb;
+}
+accumStats(rgb2yuv(s), sumS, sum2S, minS, maxS);
+accumStats(rgb2yuv(r), sumR, sum2R, minR, maxR);
+count++;
+}
+}
+float fcount=float(count);
+half3 meanS=sumS/max(fcount,1.0);
+half3 meanR=sumR/max(fcount,1.0);
+half3 varS=max(sum2S/max(fcount,1.0)-meanS*meanS, float3(0.0));
+half3 varR=max(sum2R/max(fcount,1.0)-meanR*meanR, float3(0.0));
+half3 stdS=sqrt(varS+float3(1e-6));
+half3 stdR=sqrt(varR+float3(1e-6));
+float3 yuvS = rgb2yuv(srcRGB);
+float3 yuv = yuvS;
+if (matchContrast > 0.5){
+float yMinS = (robustContrast > 0.5) ? (meanS.x - 2.0*stdS.x) : minS.x;
+float yMaxS = (robustContrast > 0.5) ? (meanS.x + 2.0*stdS.x) : maxS.x;
+float yMinR = (robustContrast > 0.5) ? (meanR.x - 2.0*stdR.x) : minR.x;
+float yMaxR = (robustContrast > 0.5) ? (meanR.x + 2.0*stdR.x) : maxR.x;
+float yNorm=(yuv.x - yMinS)/max(yMaxS - yMinS, 1e-5);
+float yMatched=mix(yMinR, yMaxR, clamp(yNorm,0.0,1.0));
+yuv.x = mix(yuv.x, yMatched, 0.7);
+}
+float3 z=(yuv - meanS)/stdS;
+float3 yuvT=z*stdR + meanR;
+if (preserveLuma > 0.5){ yuvT.x = yuvS.x; }
+yuvT.yz = mix(yuvS.yz, yuvT.yz, chromaStrength);
+float3 cMatch = yuv2rgb(yuvT);
+half3 outRGB = mix(srcRGB, cMatch, strength);
+return float4(outRGB, 1.0) * alpha;
+}

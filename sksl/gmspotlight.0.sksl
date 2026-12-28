@@ -1,0 +1,58 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float spotX;
+uniform float spotY;
+uniform float spotRadius;
+uniform float spotSoft;
+uniform float spotBoost;
+uniform float outerDim;
+uniform float4 dimTint;
+uniform float dimTintAmt;
+uniform float stageFlicker;
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+float aspect = max(acLayerSize.x / max(acLayerSize.y, 1.0), 0.5);
+float2 c = float2(spotX * 0.01, spotY * 0.01);
+float d = length((uv - c) * float2(1.0, aspect));
+float rad = spotRadius * 0.01;
+float soft = max(spotSoft, 0.03) * rad;
+float spot = 1.0 - smoothstep(rad - soft, rad, d);
+if (stageFlicker > 0.5) {
+spot *= 0.96 + 0.04 * sin(amTime * 47.0) * sin(amTime * 13.7);
+}
+half3 inside = src.rgb * (1.0 + spotBoost * spot);
+half3 outside = mix(src.rgb, dimTint.rgb * dot(src.rgb, float3(0.333)) * 2.2, dimTintAmt);
+outside *= (1.0 - outerDim * (1.0 - spot));
+half3 col = mix(outside, inside, spot);
+return float4(clamp(col, 0.0, 2.0) * src.a, src.a);
+}

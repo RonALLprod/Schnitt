@@ -1,0 +1,14 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float amTime;
+uniform float amDuration;
+uniform float start;
+uniform float end;
+uniform float cursor;
+uniform float blink;
+half4 main(float2 coord) {
+half4 c = image.eval(coord);
+float3 graded = float3(c.rgb) * float4(1.0).rgb;
+return half4(mix(float3(c.rgb), graded, clamp(1.0, 0.0, 1.0)), c.a);
+}

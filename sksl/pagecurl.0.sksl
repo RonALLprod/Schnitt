@@ -1,0 +1,198 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float radius;
+uniform float angle;
+uniform float alpha;
+uniform float strength;
+uniform float4 backColor;
+uniform float backAlpha;
+uniform float backBlendMode;
+uniform float4 shineColor;
+uniform float shineAlpha;
+uniform float shineSpec;
+uniform float shineBlendMode;
+uniform float4 dropShadowColor;
+uniform float dropShadowAlpha;
+uniform float softDropShadow;
+uniform float4 frontShadowColor;
+uniform float frontShadowAlpha;
+uniform float frontShadowBlendMode;
+uniform shader blurBuf;
+float2 amCoord;
+
+
+        float2x2 rot2(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(c,s,-s,c);
+        }
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+        
+        float4 composite(half4 a, half4 b) {
+            return a * (1.-b.a) + b;
+        }
+
+
+        // Created by Eduardo Castineyra - casty/2015
+        // Creative Commons Attribution 4.0 International License
+        // https://www.shadertoy.com/view/MtBSzR
+
+
+        /// 1D function x: cylFun(t); y: normal at that point.
+        float2 curlFun(float t, float maxt, half3 cyl) {
+            float2 ret = float2(t, 1.0);
+            if (t < (cyl.z) - radius)
+                return ret;                    /// Before the curl
+            if (t > (cyl.z) + radius)
+                return float2(-1.0);            /// After the curl
+            
+            /// Inside the curl
+            float a = asin((t - (cyl.z)) / radius);
+            float ca = -a + 3.141592;
+            ret.x = (cyl.z) + ca * radius;
+            ret.y = cos(ca);
+            
+            if (ret.x < maxt)
+                return ret;                    /// We see the back face
+
+            if (t < (cyl.z))
+                return float2(t, 1.0);        /// Front face before the curve starts
+            ret.y = cos(a);
+            ret.x = (cyl.z) + a * radius;
+            return ret.x < maxt ? ret : float2(-1.0);  /// Front face curve
+        }
+
+        float2 curlFunFront(float t, float maxt, half3 cyl) {
+            float2 ret = float2(t, 1.0);
+            if (t < (cyl.z) - radius)
+                return ret;                    /// Before the curl
+            if (t > (cyl.z) + radius)
+                return float2(-1.0);            /// After the curl
+
+            /// Inside the curl
+            float a = asin((t - (cyl.z)) / radius);
+            float ca = -a + 3.141592;
+            ret.x = (cyl.z) + ca * radius;
+            ret.y = cos(ca);
+
+            if (t < (cyl.z))
+                return float2(t, 1.0);        /// Front face before the curve starts
+            ret.y = cos(a);
+            ret.x = (cyl.z) + a * radius;
+            return ret.x < maxt ? ret : float2(-1.0);  /// Front face curve
+        }
+
+        float4 blendColor( half4 base, half4 color, int mode, float p) {
+            if( mode == 1 ) {           // Multiply
+                half3 aa = base.rgb / max(base.a,0.00001);
+                half3 bb = color.rgb / max(color.a,0.00001);
+                half3 cc = aa * bb;
+                half4 adjColor = float4(cc,1.) * color.a * p;
+                return base * (1.-adjColor.a) + adjColor;
+            } else if( mode == 2 ) {    // Screen
+                half3 aa = base.rgb / max(base.a,0.00001);
+                half3 bb = color.rgb / max(color.a,0.00001);
+                half3 cc = 1.-((1.-aa) * (1.-bb));
+                half4 adjColor = float4(cc,1.) * color.a * p;
+                return base * (1.-adjColor.a) + adjColor;
+            } else {                    // Normal
+                half4 adjColor = color * p;
+                return base * (1.-adjColor.a) + adjColor;
+            }
+        }
+
+        
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+        
+            float2 uv = AcLayerNorm(coord);
+            float2 ur = float2(1.0);//, acScreenSize.y/acScreenSize.x);
+            float h = sqrt(tan(3.141592/4.-abs(mod(angle*0.0174533,3.141592/2.)-3.141592/4.))+1.);
+            float d = (1.-progress) * h;//((progress-0.5) * h)+0.5;
+            d = 1.-((1.0-d) * (1.+radius));
+            float2 cd = float2(1.0,0.0)*rot2(angle*0.0174533);
+            float2 iv = step(cd,float2(0.));
+            uv = iv + uv * (1.-iv*2.);
+            
+            half3 cyl = float3(abs(cd),d);
+
+            d = dot(uv, cyl.xy);
+            float2 end = abs((ur - uv) / cyl.xy);
+            float maxt = d + min(end.x, end.y);
+            float2 cff = curlFunFront(d, maxt, cyl);
+            float2 cf = curlFun(d, maxt, cyl);
+            float2 tuv = uv + cyl.xy * (cf.x - d);
+            float2 tuvf = uv + cyl.xy * (cff.x - d);
+
+            tuv /= ur;
+            tuv = iv + tuv * (1.-iv*2.);
+            tuvf /= ur;
+            tuvf = iv + tuvf * (1.-iv*2.);
+
+            float shadow = 1.0 - smoothstep (0.0, radius * 2.0, -(d - (cyl.z)));
+            shadow *= (smoothstep(-radius, radius, (maxt - (cf.x + 1.5 * 3.141592 * radius + radius))));
+            
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float4 blurColor = blurBuf.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float4 frontColor = image.eval((l2s(tuvf)) * screen.zw + screen.xy);
+            float4 result = image.eval((l2s(tuv)) * screen.zw + screen.xy);
+
+            half4 front = blendColor(frontColor, frontShadowColor * frontShadowAlpha * frontColor.a, int(frontShadowBlendMode), saturate(1.0 - cff.y)  );
+            result = cf.y > 0.0
+                ? front
+                : blendColor(
+                    blendColor(
+                        composite(front,mix(texColor * (1.-blurColor.a)+blurColor,result,alpha)),
+                        backColor * backAlpha * result.a, backBlendMode, 1. * step(uv.x,1.) * step(uv.y,1.)
+                    ),
+                    shineColor * shineAlpha * result.a, int(shineBlendMode), pow(-cf.y,shineSpec) * step(uv.x,1.) * step(uv.y,1.)
+                );
+            
+            shadow = smoothstep (0.0, radius * 2.0, (d - (cyl.z)));
+            
+            if (softDropShadow > 0.5) {
+                shadow = saturate((1.-shadow)*2.) * (1.-pow(length(AcLayerNorm(coord)-0.5)*2.,2.) );
+                half4 adjShadowColor = dropShadowColor * dropShadowAlpha * shadow * (smoothstep(0.5,1.0,blurColor.a)) * texColor.a;
+                return (cf.x > 0.0 ? composite(adjShadowColor,result) : adjShadowColor) * step(uv.x,1.) * step(uv.y,1.);
+            } else {
+                return (cf.x > 0.0 ? result : dropShadowColor * dropShadowAlpha * saturate((1.-shadow)*2.) * texColor.a) * step(uv.x,1.) * step(uv.y,1.);
+            }
+            
+        
+}

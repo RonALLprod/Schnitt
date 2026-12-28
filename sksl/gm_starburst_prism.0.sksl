@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float rayLengthPx;
+uniform float blades;
+uniform float rotation;
+uniform float dispersion;
+uniform float intensity;
+uniform float4 rayColor;
+uniform float mixAmount;
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float4 src=image.eval((uv) * screen.zw + screen.xy);half3 rays=float3(0);float count=clamp(floor(blades+.5),2.0,12.0);for(int b=0;b<12;b++){if(float(b)>=count)break;float a=rotation+3.14159265*float(b)/count;float2 dir=float2(cos(a),sin(a));for(int j=1;j<=12;j++){float t=float(j)/12.0,w=(1.0-t)*(1.0-t);float2 off=dir*rayLengthPx*t/sz;float3 c=image.eval((clamp(uv+off,0.0,1.0)) * screen.zw + screen.xy).rgb;float l=max(max(c.r,c.g),c.b);float h=max(l-threshold,0.0);half3 spec=.6+.4*cos(float3(0,2.1,4.2)+t*dispersion*8.0);rays+=c*h*w*spec;}}rays*=intensity/max(count*3.0,1.0)*rayColor.rgb;half3 outRgb=1.0-(1.0-src.rgb)*(1.0-clamp(rays,0.0,1.0));return float4(mix(src.rgb,outRgb,mixAmount),src.a+clamp(max(max(rays.r,rays.g),rays.b),0.0,1.0)*mixAmount*(1.0-src.a));}

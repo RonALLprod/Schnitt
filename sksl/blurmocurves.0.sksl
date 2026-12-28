@@ -1,0 +1,79 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float posz;
+uniform float posx;
+uniform float posy;
+uniform float angle;
+uniform float zinv;
+uniform float xinv;
+uniform float yinv;
+uniform float ainv;
+uniform float tileEnable;
+uniform float tileStrength;
+uniform float tileAmount;
+uniform float tileSeed;
+uniform float motionBlurAmount;
+half4 pass0(float2 uv);
+half4 pass1(float2 uv);
+half4 pass0(float2 uv) {
+float2 uv_out = uv;
+if ((tileEnable > 0.5)) {
+float2 st = uv - 0.5;
+float px = floor(st.x * tileAmount);
+float py = floor(st.y * tileAmount);
+float dx = rand(float2(px, py + 3937.7249 * tileSeed));
+float dy = rand(float2(px + 328.7319 + 432.7249 * tileSeed, py - 971.382));
+float2 dv = (float2(dx, dy) - 0.5) * 2.0;
+uv_out += dv * tileStrength;
+uv_out = abs(mod(uv_out - 1.0, 2.0) - 1.0);
+}
+return image.eval((uv_out) * screen.zw + screen.xy);
+
+}
+half4 pass1(float2 uv) {
+float2 uv_out = uv;
+if ((tileEnable > 0.5)) {
+float2 st = uv - 0.5;
+float px = floor(st.x * tileAmount);
+float py = floor(st.y * tileAmount);
+float dx = rand(float2(px, py + 3937.7249 * tileSeed));
+float dy = rand(float2(px + 328.7319 + 432.7249 * tileSeed, py - 971.382));
+float2 dv = (float2(dx, dy) - 0.5) * 2.0;
+uv_out += dv * tileStrength;
+uv_out = abs(mod(uv_out - 1.0, 2.0) - 1.0);
+}
+return image.eval((uv_out) * screen.zw + screen.xy);
+
+}
+half4 main(float2 coord) {
+return pass1(AcScreenNorm(coord));
+}

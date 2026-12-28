@@ -1,0 +1,145 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float rainbowMode;
+uniform float cycles;
+uniform float angle;
+uniform float phase;
+uniform float hueShift;
+uniform float hueRange;
+uniform float lumaWeight;
+uniform float2 centre;
+uniform float saturation;
+uniform float brightness;
+uniform float grain;
+uniform float blendMode;
+uniform float blendAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+float lum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+// LAYER -> SCREEN. Every read of the source goes through the layer transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+
+// HSV -> RGB. The smoothstep on the ramp removes the hard kinks the naive
+// piecewise version prints at every 60 degrees.
+float3 hsv2rgb(half3 c){
+half3 rgb = clamp(abs(mod(c.x * 6.0 + float3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+rgb = rgb * rgb * (3.0 - 2.0 * rgb);
+return c.z * mix(float3(1.0), rgb, clamp(c.y, 0.0, 1.0));
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float a  = max(src.a, 1e-4);
+half3 sc  = src.rgb / a;
+float l  = lum(sc);
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  c0  = centre - float2(0.5);
+c0.x *= asp;
+float2  q   = lp - float2(0.5);
+q.x *= asp;
+q -= c0;
+
+float ang = radians(angle);
+float2  ax  = float2(cos(ang), sin(ang));
+
+// ---- hue driver ---------------------------------------------------------
+float h;
+if (rainbowMode <= 0){
+h = l;
+} else if (rainbowMode <= 1){
+// Position Axis - the projection of the layer coordinate onto a rotatable
+// direction, so the bands can be laid down at any angle.
+h = dot(lp - float2(0.5), ax) + 0.5;
+} else if (rainbowMode <= 2){
+h = length(q) * 1.6;
+} else if (rainbowMode <= 3){
+// Angle - atan2 around the centre. Wrapping is handled by fract() below, so
+// the seam at -pi never shows as a hard edge.
+h = atan(q.y, q.x) / 6.2831853 + 0.5;
+} else if (rainbowMode <= 4){
+h = fract(amTime * 0.15);
+} else {
+h = (l + dot(lp - float2(0.5), ax) + 0.5) * 0.5;
+}
+
+h = mix(h, l, clamp(lumaWeight, 0.0, 1.0));
+
+// Grain breaks the banding a pure gradient shows on 8-bit output.
+if (grain > 0.001){
+h += (h21(floor(lp * max(acLayerSize.y, 1.0) * 0.5)) - 0.5) * grain * 0.08;
+}
+
+// ---- hue shaping --------------------------------------------------------
+// hueRange compresses the sweep around the midpoint; above 1.0 it over-extends
+// so the spectrum wraps past red back into red.
+h = 0.5 + (h - 0.5) * hueRange;
+h = h * cycles + phase / 360.0 + hueShift / 360.0;
+
+half3 rainbow = hsv2rgb(float3(fract(h), saturation, brightness));
+
+// ---- composite ----------------------------------------------------------
+half3 blended;
+if (blendMode <= 0){
+blended = rainbow;
+} else if (blendMode <= 1){
+blended = sc * rainbow * 2.0;
+} else if (blendMode <= 2){
+blended = float3(1.0) - (float3(1.0) - sc) * (float3(1.0) - rainbow);
+} else if (blendMode <= 3){
+blended = sc + rainbow;
+} else {
+// Soft Light, softened transition instead of a hard step at 0.5.
+half3 m = smoothstep(float3(0.45), float3(0.55), rainbow);
+blended = mix(2.0 * sc * rainbow + sc * sc * (1.0 - 2.0 * rainbow),
+              sqrt(max(sc, float3(0.0))) * (2.0 * rainbow - 1.0) + 2.0 * sc * (1.0 - rainbow),
+              m);
+}
+blended = sat3v(blended);
+
+half3  col = mix(sc, blended, clamp(blendAmt, 0.0, 1.0));
+float oA  = src.a * opacity;
+return float4(col * oA, oA);
+}

@@ -1,0 +1,85 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float aAmplitude;
+uniform float aFrequency;
+uniform float aAngle;
+uniform float aDisplaceAngle;
+uniform float aPhaseStart;
+uniform float aPhaseSpeed;
+uniform float bAmplitude;
+uniform float bFrequency;
+uniform float bAngle;
+uniform float bDisplaceAngle;
+uniform float bPhaseStart;
+uniform float bPhaseSpeed;
+uniform float zDist;
+uniform float wrapMode;
+uniform float followLayer;
+uniform float blend;
+float2 applyWrap(float2 uv, int mode) {
+if (mode == 1) return fract(uv);
+if (mode == 2) return abs(mod(uv - 1.0, 2.0) - 1.0);
+return uv;
+}
+float2 getWaveOffset(float2 p, float amp, float freq, float angle, float dispAngle, float pStart, float pSpeed, float time, float aspect) {
+float rad = angle * (3.14159265359 / 180.0);
+float dispRad = dispAngle * (3.14159265359 / 180.0);
+float2 waveDir = float2(cos(rad), sin(rad));
+float2 dispDir = float2(cos(rad + dispRad), sin(rad + dispRad));
+float2 pCorrected = p;
+pCorrected.x *= aspect;
+float phase = dot(pCorrected, waveDir) * freq + pStart + time * pSpeed;
+return dispDir * sin(phase) * amp;
+}
+half4 main(float2 coord) {
+float2 luv = AcLayerNorm(coord).xy;
+float2 suv = AcScreenNorm(coord).xy;
+float2 uv;
+float2 aspect;
+if (followLayer > 0.5) {
+uv = luv;
+aspect = float2(acLayerSize.x / acLayerSize.y, 1.0);
+} else {
+uv = suv;
+aspect = float2(acScreenSize.x / acScreenSize.y, 1.0);
+}
+float2 p = (uv - 0.5) * zDist + 0.5;
+float2 offsetA = getWaveOffset(p, aAmplitude, aFrequency, aAngle, aDisplaceAngle, aPhaseStart, aPhaseSpeed, amTime, aspect.x);
+float2 offsetB = getWaveOffset(p, bAmplitude, bFrequency, bAngle, bDisplaceAngle, bPhaseStart, bPhaseSpeed, amTime, aspect.x);
+float2 totalOffset = offsetA + offsetB;
+totalOffset.x /= aspect.x;
+float2 warpedUV = p + totalOffset;
+warpedUV = applyWrap(warpedUV, int(wrapMode));
+float4 color = image.eval((warpedUV) * screen.zw + screen.xy);
+float4 base = image.eval((suv) * screen.zw + screen.xy);
+return mix(base, color, blend);
+}

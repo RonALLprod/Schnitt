@@ -1,0 +1,55 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float layers;
+uniform float spread;
+uniform float direction;
+uniform float lumaDepth;
+uniform float fade;
+uniform float mixAmount;
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord),dir=float2(cos(direction),sin(direction));
+float4 src=image.eval((uv) * screen.zw + screen.xy); float lum=dot(src.rgb,float3(0.299,0.587,0.114));
+half3 acc=float3(0.0); float weight=0.0;
+for(int i=0;i<8;i++){
+float fi=float(i),enabled=step(fi+0.5,layers);
+float z=fi/max(layers-1.0,1.0), w=pow(fade,fi)*enabled;
+float2 off=dir*spread*z*(0.35+lum*lumaDepth);
+float4 cr=image.eval((clamp(uv-off*1.12,0.0,1.0)) * screen.zw + screen.xy);
+float4 cg=image.eval((clamp(uv-off,0.0,1.0)) * screen.zw + screen.xy);
+float4 cb=image.eval((clamp(uv-off*0.88,0.0,1.0)) * screen.zw + screen.xy);
+acc+=float3(cr.r,cg.g,cb.b)*w; weight+=w;
+}
+half3 stacked=acc/max(weight,0.001);
+float rim=clamp(length(stacked-src.rgb)*2.2,0.0,1.0);
+stacked+=float3(0.12,0.05,0.18)*rim;
+return float4(mix(src.rgb,stacked,mixAmount),src.a);
+}

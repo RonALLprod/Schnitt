@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float warp;
+uniform float frequency;
+uniform float detail;
+uniform float brightness;
+uniform float2 stretch;
+uniform float blend;
+uniform float4 bgColor;
+uniform float4 wavesColor;
+
+float waterHighlight(float2 p, float time, float foaminess, float detail) {
+float2 i = float2(p);
+float c = 0.0;
+float foaminess_factor = mix(1.0, 6.0, foaminess);
+float inten = .005 * foaminess_factor;
+int iterations = int(clamp(detail, 1.0, float(12)));
+for (int n = 0; n < 12; n++) {
+if (n >= iterations) break;
+float f_n = float(n + 1);
+float t = time * (0.0 - (3.5 / f_n));
+i = p + float2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
+c += 1.0 / length(float2(p.x / (sin(i.x + t)), p.y / (cos(i.y + t))));
+}
+c = 0.2 + c / (inten * float(iterations));
+c = 1.17 - pow(abs(c), 1.4);
+c = pow(abs(c), 8.0);
+return c / sqrt(foaminess_factor);
+}
+half4 main(float2 coord) {
+float2 uv = AcLayerNorm(coord).xy;
+float boundsMask = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+float aspect = acLayerSize.x / acLayerSize.y;
+float2 uv_square = float2(uv.x * aspect, uv.y);
+float dist_center = pow(1.0 * length(uv - 0.5), 0.5);
+float foaminess = smoothstep(0.4, 8.0, dist_center);
+float clearness = 0.9 + 0.5 * smoothstep(0.5, 0.1, dist_center);
+float time = (amTime * 0.02) + (progress * 0.1) + 23.0;
+float2 stretchFactor = stretch / 500.0;
+float2 p_uv = (uv_square / max(stretchFactor, 0.01)) * 6.28318530718 * frequency;
+float2 p = mod(p_uv, 6.28318530718) - 250.0;
+float c = waterHighlight(p, time, foaminess, detail);
+float eps = 0.05;
+float c_x = waterHighlight(p + float2(eps, 0.0), time, foaminess, detail);
+float c_y = waterHighlight(p + float2(0.0, eps), time, foaminess, detail);
+float2 displacement = float2(c - c_x, c - c_y) * warp;
+displacement.x /= aspect;
+float2 distortedUV = uv + displacement;
+float4 base = image.eval((distortedUV) * screen.zw + screen.xy);
+if (distortedUV.x > 1.0 || distortedUV.x < 0.0 || distortedUV.y > 1.0 || distortedUV.y < 0.0) {
+base = float4(0.0);
+}
+half3 highlightColor = mix(bgColor.rgb, wavesColor.rgb, clamp(c, 0.0, 1.0));
+highlightColor = mix(bgColor.rgb, highlightColor, clearness);
+half3 finalColor = mix(base.rgb, highlightColor * brightness, blend);
+float finalAlpha = base.a * boundsMask;
+return float4(finalColor, finalAlpha);
+}

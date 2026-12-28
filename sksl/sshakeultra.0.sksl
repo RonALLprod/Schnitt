@@ -1,0 +1,371 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amplitude;
+uniform float frequency;
+uniform float phase;
+uniform float globalAngle;
+uniform float seed;
+uniform float smoothness;
+uniform float shakeMode;
+uniform float modeIntensity;
+uniform float decayAmount;
+uniform float decaySpeed;
+uniform float rampAmount;
+uniform float rampSpeed;
+uniform float lowFreqAmp;
+uniform float midFreqAmp;
+uniform float highFreqAmp;
+uniform float xRandAmp;
+uniform float xRandFreq;
+uniform float xWaveAmp;
+uniform float xWaveFreq;
+uniform float xPhase;
+uniform float yRandAmp;
+uniform float yRandFreq;
+uniform float yWaveAmp;
+uniform float yWaveFreq;
+uniform float yPhase;
+uniform float zRandAmp;
+uniform float zRandFreq;
+uniform float zWaveAmp;
+uniform float zWaveFreq;
+uniform float zPhase;
+uniform float tiltRandAmp;
+uniform float tiltRandFreq;
+uniform float tiltWaveAmp;
+uniform float tiltWaveFreq;
+uniform float tiltPhase;
+uniform float redAmp;
+uniform float greenAmp;
+uniform float blueAmp;
+uniform float redPhase;
+uniform float greenPhase;
+uniform float bluePhase;
+uniform float rgbRandomness;
+uniform float rgbFrequency;
+uniform float mbEnable;
+uniform float mbShutter;
+uniform float mbSamples;
+uniform float mbShape;
+uniform float mbBias;
+uniform float mbDither;
+uniform float mbMix;
+uniform float edgeMode;
+uniform float globalMix;
+
+// The shake geometry is anchored to the LAYER, not the frame. The original
+// pivoted tilt/zoom on float2(0.5) screen space, so a layer sitting away from
+// the middle of the frame swung through a huge arc instead of shaking place.
+// The edge test is layer-relative too: screen-normal 0..1 is the whole frame,
+// so the "Black" edge mode could never fire and the layer never frayed.
+float2 lpToScreen(float2 v){ return (float3(v, 1.0) * acLayerToScreen).xy; }
+
+float hash(float n) {
+return fract(sin(n) * 43758.5453123);
+}
+float hash21(float2 p) {
+return fract(sin(dot(p, float2(41.317, 289.113))) * 43758.5453123);
+}
+float catmullRom(float t, float s) {
+float i = floor(t);
+float f = fract(t);
+float a = hash(i - 1.0 + s);
+float b = hash(i + s);
+float c = hash(i + 1.0 + s);
+float d = hash(i + 2.0 + s);
+float f2 = f * f;
+float f3 = f2 * f;
+float cr0 = -0.5*a + 1.5*b - 1.5*c + 0.5*d;
+float cr1 = a - 2.5*b + 2.0*c - 0.5*d;
+float cr2 = -0.5*a + 0.5*c;
+float cr3 = b;
+return cr0*f3 + cr1*f2 + cr2*f + cr3;
+}
+float bandedNoise(float t, float s, float sm, float lowAmp, float midAmp, float highAmp) {
+float n = 0.0;
+float low = catmullRom(t * 0.7, s) * 2.0 - 1.0;
+float mid = catmullRom(t * 2.1, s + 50.0) * 2.0 - 1.0;
+float high1 = catmullRom(t * 5.3, s + 100.0) * 2.0 - 1.0;
+float high2 = catmullRom(t * 11.7, s + 150.0) * 2.0 - 1.0;
+float highBlend = mix(high1, high2, 0.5) * mix(0.3, 0.15, sm);
+n = low * lowAmp * 1.0
++ mid * midAmp * mix(0.5, 0.3, sm)
++ highBlend * highAmp;
+return n;
+}
+float getRandomShake(float time, float freq, float ph, float seedOff, float sm) {
+float t = (time + ph) * freq;
+float s = seed + seedOff;
+return bandedNoise(t, s, sm, lowFreqAmp, midFreqAmp, highFreqAmp);
+}
+float getWaveShake(float time, float freq, float ph) {
+return sin((time + ph) * freq * 2.0 * 3.14159265359);
+}
+float getEnvelope(float time) {
+float env = 1.0;
+if (decayAmount > 0.00001) {
+float decay = exp(-time * decaySpeed);
+env *= mix(1.0, decay, decayAmount);
+}
+if (rampAmount > 0.00001) {
+float ramp = 1.0 - exp(-time * rampSpeed);
+env *= mix(1.0, ramp, rampAmount);
+}
+return clamp(env, 0.0, 1.0);
+}
+float applyMode(float value, float time, float seedOff) {
+float md = float(shakeMode);
+if (md < 1.5) {
+return value;
+}
+if (md < 2.5) {
+float drift = catmullRom(time * 0.3, seed + seedOff + 700.0) * 2.0 - 1.0;
+float micro = catmullRom(time * 8.0, seed + seedOff + 800.0) * 2.0 - 1.0;
+float breathe = sin(time * 0.8 * 3.14159265359) * 0.1;
+return value * 0.6 + (drift * 0.3 + micro * 0.08 + breathe) * modeIntensity * amplitude * 0.01;
+}
+if (md < 3.5) {
+float rumble = catmullRom(time * 1.5, seed + seedOff + 900.0) * 2.0 - 1.0;
+float spike = catmullRom(time * 12.0, seed + seedOff + 950.0) * 2.0 - 1.0;
+spike = spike * spike * sign(spike);
+return value * (1.0 + modeIntensity * 0.5) + (rumble * 0.4 + spike * 0.15) * modeIntensity * amplitude * 0.01;
+}
+if (md < 4.5) {
+float whipBase = sin(time * frequency * 3.14159265359 * 2.0);
+float whipSnap = pow(abs(whipBase), 3.0) * sign(whipBase);
+float whipNoise = catmullRom(time * 6.0, seed + seedOff + 1000.0) * 2.0 - 1.0;
+return whipSnap * modeIntensity * amplitude * 0.015 + whipNoise * modeIntensity * 0.003 * amplitude;
+}
+if (md < 5.5) {
+float bounceT = time * frequency * 1.5;
+float bounce = abs(sin(bounceT * 3.14159265359)) * exp(-bounceT * 0.3);
+float bounceNoise = catmullRom(time * 4.0, seed + seedOff + 1100.0) * 2.0 - 1.0;
+float dir = (mod(floor(bounceT), 2.0) == 0.0) ? 1.0 : -1.0;
+return (bounce * dir * modeIntensity + bounceNoise * 0.1 * modeIntensity) * amplitude * 0.01;
+}
+return value;
+}
+float getShakeAxis(float time, float rAmp, float rFreq,
+float wAmp, float wFreq, float ph, float seedOff) {
+float result = 0.0;
+if (rAmp > 0.00001) {
+float rnd = getRandomShake(time, frequency * rFreq, ph + phase, seedOff, smoothness);
+result += rnd * rAmp;
+}
+if (wAmp > 0.00001) {
+float wav = getWaveShake(time, wFreq, ph + phase);
+result += wav * wAmp;
+}
+result *= amplitude * 0.01;
+result = applyMode(result, time, seedOff);
+return result;
+}
+float2 applyEdge(float2 uv, float mode) {
+if (mode < 1.5) {
+return uv;
+} else if (mode < 2.5) {
+return fract(uv);
+} else {
+float2 r = uv;
+r.x = (mod(floor(r.x), 2.0) == 0.0) ? fract(r.x) : 1.0 - fract(r.x);
+r.y = (mod(floor(r.y), 2.0) == 0.0) ? fract(r.y) : 1.0 - fract(r.y);
+return r;
+}
+}
+float2 computeShakeUV(float2 base, float2 piv, float time, float chAmp, float chPhase,
+float rgbRX, float rgbRY, float rgbRZ, float rgbRT) {
+float t = time + chPhase * 0.1;
+float env = getEnvelope(t);
+float sX = getShakeAxis(t, xRandAmp, xRandFreq, xWaveAmp, xWaveFreq, xPhase, 0.0);
+float sY = getShakeAxis(t, yRandAmp, yRandFreq, yWaveAmp, yWaveFreq, yPhase, 100.0);
+float sZ = getShakeAxis(t, zRandAmp, zRandFreq, zWaveAmp, zWaveFreq, zPhase, 200.0);
+float sT = getShakeAxis(t, tiltRandAmp, tiltRandFreq, tiltWaveAmp, tiltWaveFreq, tiltPhase, 300.0);
+sX += rgbRX;
+sY += rgbRY;
+sZ += rgbRZ;
+sT += rgbRT;
+sX *= chAmp * env;
+sY *= chAmp * env;
+sZ *= chAmp * env;
+sT *= chAmp * env;
+float angRad = globalAngle * 3.14159265359 / 180.0;
+float cosA = cos(angRad);
+float sinA = sin(angRad);
+float rX = sX * cosA - sY * sinA;
+float rY = sX * sinA + sY * cosA;
+sX = rX;
+sY = rY;
+float2 result = base - piv;
+float tiltRad = sT * 3.14159265359 / 180.0;
+float cs = cos(tiltRad);
+float sn = sin(tiltRad);
+result = float2(result.x*cs - result.y*sn, result.x*sn + result.y*cs);
+float zm = 1.0 / max(1.0 + sZ, 0.1);
+result *= zm;
+result += piv;
+result.x += sX;
+result.y += sY;
+return result;
+}
+float2 toLayerUv(float2 shaken, float2 lo, float2 hi) {
+return (shaken - lo) / max(hi - lo, float2(1e-5));
+}
+// One temporal tap. The shake is evaluated at the sub-frame time tt, so the
+// trail follows the path the shake actually took. A fixed directional smear
+// would ignore the fact that this shake reverses direction several times
+// inside a single frame, which is exactly what produced the stutter.
+float4 tapCol(float2 base, float2 piv, float2 lo, float2 hi, float em, float tt,
+float chAmp, float chPhase, float rX, float rY, float rZ, float rT,
+out float outside) {
+float2 sh = computeShakeUV(base, piv, tt, chAmp, chPhase, rX, rY, rZ, rT);
+float2 q = toLayerUv(sh, lo, hi);
+float o = 1.0;
+if (em < 1.5) {
+o = (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) ? 0.0 : 1.0;
+}
+q = clamp(applyEdge(q, em), 0.0, 1.0);
+outside = o;
+return image.eval((lpToScreen(q)) * screen.zw + screen.xy);
+}
+float mbWeight(float u) {
+float x = abs(u * 2.0 - 1.0);
+if (mbShape <= 0) return 1.0;
+if (mbShape <= 1) return 1.0 - x;
+if (mbShape <= 2) return max(cos((u - 0.5) * 3.14159265359), 0.0);
+return exp(-0.5 * x * x / 0.09);
+}
+half4 main(float2 coord) {
+float2 lp = AcLayerNorm(coord);
+float2 base = lpToScreen(lp);
+float2 piv = lpToScreen(float2(0.5));
+float2 c00 = lpToScreen(float2(0.0, 0.0));
+float2 c11 = lpToScreen(float2(1.0, 1.0));
+float2 lo = min(c00, c11);
+float2 hi = max(c00, c11);
+float t = amTime;
+float em = float(edgeMode);
+float rgbRXR=0.0; float rgbRYR=0.0; float rgbRZR=0.0; float rgbRTR=0.0;
+float rgbRXG=0.0; float rgbRYG=0.0; float rgbRZG=0.0; float rgbRTG=0.0;
+float rgbRXB=0.0; float rgbRYB=0.0; float rgbRZB=0.0; float rgbRTB=0.0;
+if (rgbRandomness > 0.00001) {
+float rt = t * rgbFrequency;
+float rScale = rgbRandomness * amplitude * 0.005;
+rgbRXR = getRandomShake(rt,1.0,0.0,400.0,smoothness) * rScale * xRandAmp;
+rgbRYR = getRandomShake(rt,1.0,0.0,410.0,smoothness) * rScale * yRandAmp;
+rgbRZR = getRandomShake(rt,1.0,0.0,420.0,smoothness) * rScale * zRandAmp * 10.0;
+rgbRTR = getRandomShake(rt,1.0,0.0,430.0,smoothness) * rScale * tiltRandAmp * 10.0;
+rgbRXG = getRandomShake(rt,1.0,0.0,500.0,smoothness) * rScale * xRandAmp;
+rgbRYG = getRandomShake(rt,1.0,0.0,510.0,smoothness) * rScale * yRandAmp;
+rgbRZG = getRandomShake(rt,1.0,0.0,520.0,smoothness) * rScale * zRandAmp * 10.0;
+rgbRTG = getRandomShake(rt,1.0,0.0,530.0,smoothness) * rScale * tiltRandAmp * 10.0;
+rgbRXB = getRandomShake(rt,1.0,0.0,600.0,smoothness) * rScale * xRandAmp;
+rgbRYB = getRandomShake(rt,1.0,0.0,610.0,smoothness) * rScale * yRandAmp;
+rgbRZB = getRandomShake(rt,1.0,0.0,620.0,smoothness) * rScale * zRandAmp * 10.0;
+rgbRTB = getRandomShake(rt,1.0,0.0,630.0,smoothness) * rScale * tiltRandAmp * 10.0;
+}
+bool needsSep = (abs(redAmp-1.0)>0.00001 || abs(greenAmp-1.0)>0.00001 || abs(blueAmp-1.0)>0.00001 ||
+abs(redPhase)>0.00001 || abs(greenPhase)>0.00001 || abs(bluePhase)>0.00001 ||
+rgbRandomness>0.00001);
+float4 original = image.eval((base) * screen.zw + screen.xy);
+float n = 1.0;
+float span = 0.0;
+if (mbEnable > 0.5) {
+n = clamp(floor(mbSamples + 0.5), 1.0, float(24));
+span = max(mbShutter, 0.0);
+}
+float bias = clamp(mbBias, -1.0, 1.0);
+float2 dj = base * 733.0;
+half3 fin;
+float finAlpha;
+float wsum = 0.0;
+if (needsSep) {
+float sr = 0.0; float sg = 0.0; float sb = 0.0;
+float ar = 0.0; float ag = 0.0; float ab = 0.0;
+for (int i = 0; i < 24; i++) {
+if (float(i) >= n) break;
+float u = (float(i) + 0.5) / n;
+if (mbDither > 0.5) u = clamp(u + (hash21(dj + float2(float(i) * 7.31, float(i) * 3.17)) - 0.5) / n, 0.0, 1.0);
+float tt = t - span * u + span * bias;
+float w = mbWeight(u);
+float o;
+half4 k1 = tapCol(base, piv, lo, hi, em, tt, redAmp, redPhase, rgbRXR, rgbRYR, rgbRZR, rgbRTR, o);
+sr += k1.r * w * o; ar += k1.a * w * o;
+half4 k2 = tapCol(base, piv, lo, hi, em, tt, greenAmp, greenPhase, rgbRXG, rgbRYG, rgbRZG, rgbRTG, o);
+sg += k2.g * w * o; ag += k2.a * w * o;
+half4 k3 = tapCol(base, piv, lo, hi, em, tt, blueAmp, bluePhase, rgbRXB, rgbRYB, rgbRZB, rgbRTB, o);
+sb += k3.b * w * o; ab += k3.a * w * o;
+wsum += w;
+}
+fin = float3(sr, sg, sb) / max(wsum, 1e-4);
+finAlpha = (ar + ag + ab) / max(3.0 * wsum, 1e-4);
+} else {
+half4 acc = float4(0.0);
+for (int i = 0; i < 24; i++) {
+if (float(i) >= n) break;
+float u = (float(i) + 0.5) / n;
+if (mbDither > 0.5) u = clamp(u + (hash21(dj + float2(float(i) * 7.31, float(i) * 3.17)) - 0.5) / n, 0.0, 1.0);
+float tt = t - span * u + span * bias;
+float w = mbWeight(u);
+float o;
+half4 s = tapCol(base, piv, lo, hi, em, tt, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, o);
+acc += s * (w * o);
+wsum += w;
+}
+fin = acc.rgb / max(wsum, 1e-4);
+finAlpha = acc.a / max(wsum, 1e-4);
+}
+if (mbMix < 0.999) {
+half3 sharp;
+float sharpA;
+float o;
+if (needsSep) {
+half4 k1 = tapCol(base, piv, lo, hi, em, t, redAmp, redPhase, rgbRXR, rgbRYR, rgbRZR, rgbRTR, o);
+half4 k2 = tapCol(base, piv, lo, hi, em, t, greenAmp, greenPhase, rgbRXG, rgbRYG, rgbRZG, rgbRTG, o);
+half4 k3 = tapCol(base, piv, lo, hi, em, t, blueAmp, bluePhase, rgbRXB, rgbRYB, rgbRZB, rgbRTB, o);
+sharp = float3(k1.r, k2.g, k3.b);
+sharpA = (k1.a + k2.a + k3.a) / 3.0;
+} else {
+half4 s = tapCol(base, piv, lo, hi, em, t, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, o);
+sharp = s.rgb;
+sharpA = s.a;
+}
+fin = mix(sharp, fin, mbMix);
+finAlpha = mix(sharpA, finAlpha, mbMix);
+}
+// Samples are premultiplied, so they are averaged premultiplied and only the
+// final alpha is normalised. Un-premultiplying per tap would let transparent
+// black taps drag the colour down and produce a dark fringe on the trail.
+fin = mix(original.rgb, fin, globalMix);
+finAlpha = mix(original.a, finAlpha, globalMix);
+fin = clamp(fin, 0.0, 1.0);
+return float4(fin, finAlpha);
+}

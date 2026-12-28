@@ -1,0 +1,143 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 position;
+uniform float progressc;
+uniform float progressd;
+uniform float progresse;
+uniform float progressa;
+uniform float progressb;
+uniform float alpha;
+uniform float4 color1;
+uniform float4 color3;
+uniform float4 color4;
+uniform float blendMode;
+const float PI = 3.14159265359;
+const half3 suncolor = float3(0.643,0.494,0.867);
+float getSun(float2 uv){ return (length(uv) < 0.009) ? 1.0 : 0.0; }
+float3 lensflares(float2 uv, float2 pos, out float3 sunflare, out float3 lensflare){
+float2 main = uv - pos;
+float2 uvd = uv * (length(uv));
+float ang = atan(main.y, main.x);
+float dist = length(main);
+dist = pow(dist, 0.1);
+float f0 = 1.0 / (length(uv - pos) * 25.0 + 1.0);
+f0 = pow(f0, 2.0);
+f0 = f0 + f0 * (sin((ang + 1.0/18.0) * 12.0) * 0.1 + dist * 0.1 + 0.8);
+float f2  = max(1.0/(1.0 + 32.0*pow(length(uvd + 0.8*pos),  2.0)), 0.0) * 0.25;
+float f22 = max(1.0/(1.0 + 32.0*pow(length(uvd + 0.85*pos), 2.0)), 0.0) * 0.23;
+float f23 = max(1.0/(1.0 + 32.0*pow(length(uvd + 0.9*pos),  2.0)), 0.0) * 0.21;
+float2 uvx = mix(uv, uvd, -0.5);
+float f4  = max(0.01 - pow(length(uvx + 0.4*pos),  2.4), 0.0) * 6.0;
+float f42 = max(0.01 - pow(length(uvx + 0.45*pos), 2.4), 0.0) * 5.0;
+float f43 = max(0.01 - pow(length(uvx + 0.5*pos),  2.4), 0.0) * 3.0;
+uvx = mix(uv, uvd, -0.4);
+float f5  = max(0.01 - pow(length(uvx + 0.2*pos),  5.5), 0.0) * 2.0;
+float f52 = max(0.01 - pow(length(uvx + 0.4*pos),  5.5), 0.0) * 2.0;
+float f53 = max(0.01 - pow(length(uvx + 0.6*pos),  5.5), 0.0) * 2.0;
+uvx = mix(uv, uvd, -0.5);
+float f6  = max(0.01 - pow(length(uvx - 0.3*pos), 1.6), 0.0) * 6.0;
+float f62 = max(0.01 - pow(length(uvx - 0.325*pos),1.6), 0.0) * 3.0;
+float f63 = max(0.01 - pow(length(uvx - 0.35*pos), 1.6), 0.0) * 5.0;
+sunflare = float3(f0);
+lensflare = float3(f2+f4+f5+f6, f22+f42+f52+f62, f23+f43+f53+f63);
+return sunflare + lensflare;
+}
+float3 anflares1(float2 uv, float intensity, float stretch, float brightness){
+uv.x *= 1.0 / max(intensity*stretch, 1e-3);
+uv.y *= 0.5;
+return float3(smoothstep(0.009, 0.0, length(uv))) * brightness;
+}
+float3 anflares2(float2 uv, float threshold, float intensity, float stretch, float brightness){
+threshold = 1.0 - threshold;
+float3 hdr = float3(getSun(uv));
+hdr = float3(floor(threshold + pow(hdr.r, 1.0)));
+float d = max(intensity, 1e-3);
+float c = max(intensity * stretch, 0.0);
+const int STEPS = 64;
+for (int __n0 = 0; __n0 < 256; __n0++) { int k = (0) + (1) * __n0; if (!(k <= STEPS)) break; 
+float i = float(k) * (c / float(STEPS));
+float texL = getSun(uv + float2(i/d, 0.0));
+float texR = getSun(uv - float2(i/d, 0.0));
+float w = (c > 0.0) ? (1.0 - i / c) : 0.0;
+hdr += floor(threshold + pow(max(texL, texR), 4.0)) * max(w, 0.0);
+}
+return hdr * brightness;
+}
+float3 applyBlend(half3 base, half3 over, float a, int mode){
+half3 outc = base;
+if (mode == 0){
+outc = mix(base, over, a);
+} else if (mode == 1){
+outc = mix(base, base * over, a);
+} else if (mode == 2){
+float3 screen = 1.0 - (1.0 - base) * (1.0 - over);
+outc = mix(base, screen, a);
+}
+return outc;
+}
+half4 main(float2 coord){
+float2 R = acScreenSize;
+float2 uv = AcScreenNorm(coord) - 0.5;
+uv.x *= R.x / max(R.y, 1.0);
+float2 pos01 = clamp(float2(position.x, position.y) / 100.0, 0.0, 1.0);
+float2 mouse = pos01 - 0.5;
+mouse.x *= R.x / max(R.y, 1.0);
+mouse += float2(progressc * 0.05, progressd * 0.05);
+half3 col = float3(0.0);
+half3 sun, sunflare, lensflare;
+float3 flare = lensflares(uv * 1.5, mouse * 1.5, sunflare, lensflare);
+float3 anflare = pow(anflares2(uv - mouse, 0.5, 400.0, 0.9, 0.1), float3(4.0));
+half3 tint1 = color1.rgb;
+half3 tintBase = color3.rgb;
+half3 tintSec = color4.rgb;
+float refl = progressa;
+float lumin = progressb;
+float Strength = progresse;
+half3 flareCol = (flare + anflare) * suncolor * 2.0;
+flareCol *= lumin;
+flareCol = mix(flareCol, flareCol * tint1, 0.6);
+flareCol += sunflare * tintBase * 0.5;
+flareCol += lensflare * tintSec * 0.25 * refl;
+float3 src = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy).rgb;
+flareCol = pow(max(flareCol, 0.0), float3(1.0/2.2));
+float a = clamp(alpha * Strength, 0.0, 1.0);
+float bmode = float(blendMode);
+float wN = 1.0 - step(0.5, abs(bmode - 0.0));
+float wM = 1.0 - step(0.5, abs(bmode - 1.0));
+float wS = 1.0 - step(0.5, abs(bmode - 2.0));
+half3 colNormal   = mix(src, flareCol, a);
+half3 colMultiply = mix(src, src * flareCol, a);
+float3 screenMix   = 1.0 - (1.0 - src) * (1.0 - flareCol);
+float3 colScreen   = mix(src, screenMix, a);
+float3 outc = colNormal * wN + colMultiply * wM + colScreen * wS;
+return float4(outc, 1.0);
+}

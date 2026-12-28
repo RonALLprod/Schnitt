@@ -1,0 +1,65 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float4 keyColor;
+uniform float tolerance;
+uniform float softness;
+uniform float lumaWeight;
+uniform float invertKey;
+uniform float despill;
+uniform float alpha;
+const half3 LUMA = float3(0.2126, 0.7152, 0.0722);
+float2 chroma(half3 c){
+float y = dot(c, LUMA);
+return float2(c.b - y, c.r - y);
+}
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 c = src.rgb;
+half3 k = keyColor.rgb;
+float y  = dot(c, LUMA);
+float yk = dot(k, LUMA);
+float2 cc = chroma(c);
+float2 ck = chroma(k);
+float chromaDist = length(cc - ck);
+float lumaDist   = abs(y - yk);
+float d = chromaDist + lumaWeight * lumaDist;
+float t = tolerance;
+float s = max(softness, 1e-5);
+float matte = 1.0 - smoothstep(t - s, t + s, d);
+if (invertKey > 0.5) matte = 1.0 - matte;
+float match = matte;
+half3 neutral = float3(y);
+half3 cDespill = mix(c, mix(c, neutral, 0.6), despill * match);
+float aOut = src.a * (1.0 - matte) * alpha;
+return float4(cDespill, 1.0) * aOut;
+}

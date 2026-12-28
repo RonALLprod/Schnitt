@@ -1,0 +1,137 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float2 position;
+uniform float size;
+uniform float2 stretch;
+uniform float angle;
+uniform float seed;
+uniform float screenSpace;
+uniform float maskToLayer;
+
+
+        const float PI = 3.14159;
+        const float ulp = PI/240.;
+
+        const float2 hexRatio = float2(1.0, 1.73);
+        const float2 hexRatioNorm = normalize(hexRatio);
+
+        float hexDist(float2 p) {
+            return max(dot(abs(p), hexRatioNorm), abs(p.x));
+        }
+
+        void hexTile(float2 st, out float2 uv, out float2 huv, out float2 id) {
+            float2 grid = mod(st, hexRatio)-hexRatio/2.;
+            float2 offsetGrid = mod(st-hexRatio/2., hexRatio)-hexRatio/2.;
+            uv = length(grid) < length(offsetGrid) ? grid : offsetGrid;
+            huv = float2(atan(uv.x, uv.y), (.5-hexDist(uv))*2.);
+            id = float2(st.x-uv.x, st.y-uv.y);
+        }
+
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        float2 l2s( float2 v, float4x4 acLTS ) {
+            return (float4(v,0.,1.)*acLTS).xy;
+        }
+
+        float rand(float2 co)
+        {
+            float a = 719.310;
+            float b = 178.233;
+            float c = 33758.5453;
+            float dt= dot(co.xy ,float2(a,b));
+            float sn= mod(dt,3.14);
+            return fract(sin(sn) * c);
+        }
+
+        half4 main(float2 coord) {
+            float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+            float2 st;
+            if (screenSpace > 0.5) {
+                st = AcScreenNorm(coord);
+                st -= 0.5;
+                st.x *= acScreenSize.x/acScreenSize.y;
+            } else {
+                st = AcLayerNorm(coord);
+                st -= 0.5;
+                st.x *= acLayerSize.x/acLayerSize.y;
+            }
+            
+            float2 scale = float2(size/100. * stretch.x, size/100. * stretch.y);
+            float2 pos = (position/500.) * float2(1., -1.);
+
+            st /= scale;
+
+            st *= rot(angle * 0.0174533);
+
+            pos *= rot(-angle * 0.0174533);
+
+            float2 modPos = mod(pos,hexRatio*2.);
+            float2 basePos = pos - modPos;
+            float2 stepPos = basePos;// hexRatio;
+            st -= modPos;
+
+            float2 uv;
+            float2 huv;
+            float2 id;
+            hexTile(st,uv,huv,id);
+
+            id -= stepPos;// * float2(1.,-1.);
+            id += 1000.;
+
+            float px = id.x;
+            float py = id.y;
+            float dx = rand(float2(px,py+3937.7249*(seed+0.01)));
+            float dy = rand(float2(px+328.7319+432.7249*(seed+0.01),py-971.382));
+            float2 dv = (float2(dx,dy) - 0.5)*2.0;
+            dv.x *= acScreenSize.x/acScreenSize.y;
+
+            float2 sampCoord = AcScreenNorm(coord)+dv*strength;
+            sampCoord = abs(mod(sampCoord-1.0,2.0)-1.0);
+            float4 sampColor = image.eval((sampCoord) * screen.zw + screen.xy);
+            if (maskToLayer > 0.5) {
+                sampColor *= texColor.a;
+                return texColor * (1.-sampColor.a) + sampColor;
+            } else {
+                return sampColor;
+            }
+
+        }
+
+    

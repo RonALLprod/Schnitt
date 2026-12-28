@@ -1,0 +1,169 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float curveMode;
+uniform float bend;
+uniform float bendAxis;
+uniform float profile;
+uniform float perspective;
+uniform float anchor;
+uniform float twist;
+uniform float shading;
+uniform float sheen;
+uniform float lightAngle;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The bend is computed from layer coordinates and every read
+// goes back through the layer transform.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(lp), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float2 rot2(float2 p, float a){ float c = cos(a); float s = sin(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+float asp = acLayerSize.x / max(acLayerSize.y, 1.0);
+float2  q   = float2((lp.x - 0.5) * asp, lp.y - 0.5);
+
+// ---- pick the bend axis -------------------------------------------------
+// u runs -1..1 along the bending axis, v is the perpendicular coordinate.
+float u;
+float v;
+if (bendAxis <= 0){
+u = (lp.x - anchor) * 2.0;
+v = lp.y;
+} else if (bendAxis <= 1){
+u = (lp.y - anchor) * 2.0;
+v = lp.x;
+} else {
+// Radial: bend outward from the centre, so u is the radius.
+u = length(q) * 2.0;
+v = atan(q.y, q.x) / 6.2831853 + 0.5;
+}
+
+// ---- half angle ---------------------------------------------------------
+// S-Curve flips the sign of the bend across the perpendicular axis. A smooth
+// flip rather than sign() so the reversal has no crease it.
+float th = bend * 2.60;
+if (curveMode >= 4 && curveMode <= 4){
+th *= mix(-1.0, 1.0, smoothstep(0.0, 1.0, clamp(v, 0.0, 1.0)));
+}
+
+// ---- cylindrical mapping ------------------------------------------------
+// R * sin(a) with R = 1/th keeps this an identity as th -> 0, so bend 0 is a
+// true no-op rather than a near-miss.
+float a    = u * th;
+float R    = 1.0 / max(abs(th), 1.0e-4);
+float X    = R * sin(a);
+float Z    = R * (cos(a) - 1.0);
+float pAmt = perspective;
+if (curveMode <= 1) pAmt *= 0.85;
+if (curveMode >= 2 && curveMode <= 2) pAmt *= 0.25;
+if (curveMode >= 5) pAmt = max(pAmt, 0.70);
+float persp = 1.0 / max(1.0 + Z * pAmt * 1.7, 0.06);
+
+// Profile blends between a flat linear map and the full arc, so the same bend
+// amount can be a gentle roll or a tight tube.
+float nu = mix(u, X * persp, clamp(profile, 0.0, 1.0));
+
+// ---- rebuild the sample coordinate -------------------------------------
+float su;
+float sv;
+if (bendAxis <= 0){
+su = anchor + nu * 0.5;
+sv = (v - 0.5) * persp + 0.5;
+} else if (bendAxis <= 1){
+sv = anchor + nu * 0.5;
+su = (v - 0.5) * persp + 0.5;
+} else {
+// Radial bend: keep the angle, bend the radius.
+float rad = clamp(nu * 0.5, 0.0, 1.4);
+su = 0.5 + cos(v * 6.2831853) * rad / max(asp, 1.0e-3);
+sv = 0.5 + sin(v * 6.2831853) * rad;
+}
+
+float2 sp = float2(su, sv);
+
+// ---- twist --------------------------------------------------------------
+if (abs(twist) > 0.001){
+sp = float2(0.5) + rot2(sp - float2(0.5), twist * nu * 0.85);
+}
+
+float4 got = image.eval((clamp(lpToScreen(edgeFix(sp)), 0.0, 1.0)) * screen.zw + screen.xy);
+float ga = max(got.a, 1.0e-4);
+half3 gc  = got.rgb / ga;
+
+// ---- shading ------------------------------------------------------------
+// The surface tangent is (dX, dZ) = (cos a, -sin a); rotating it 90 degrees // the x-z plane gives the normal, which is what the light is dotted against.
+float sh = 1.0;
+if (shading > 0.001 || sheen > 0.001){
+float2  nrm = normalize(float2(sin(a), cos(a)) + float2(1.0e-5));
+float la  = radians(lightAngle);
+half3  L   = normalize(float3(cos(la), 0.0, sin(la)));
+half3  N   = normalize(float3(nrm.x, 0.0, nrm.y));
+float dp  = clamp(dot(N, L), 0.0, 1.0);
+sh = mix(1.0, 0.42 + 1.00 * dp, clamp(shading, 0.0, 1.0));
+gc *= sh;
+if (sheen > 0.001){
+// A tight specular band that travels along the crest of the curve.
+float sp2 = pow(dp, 9.0) * sheen * 0.65;
+gc += float3(sp2);
+}
+}
+
+half3  col = mix(sc, gc, mixAmt);
+float oA  = got.a * opacity;
+return float4(col * oA, oA);
+}

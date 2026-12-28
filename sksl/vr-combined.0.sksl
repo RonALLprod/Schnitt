@@ -1,0 +1,122 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float4x4 orient;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float3 rotate;
+uniform float flatten;
+uniform float dist;
+uniform float w;
+uniform float h;
+
+
+        float4x4 rotationAxisAngle( half3 v, float angle )
+        {
+            float s = sin( angle );
+            float c = cos( angle );
+            float ic = 1.0 - c;
+
+            return float4x4( v.x*v.x*ic + c,     v.y*v.x*ic - s*v.z, v.z*v.x*ic + s*v.y, 0.0,
+                         v.x*v.y*ic + s*v.z, v.y*v.y*ic + c,     v.z*v.y*ic - s*v.x, 0.0,
+                         v.x*v.z*ic - s*v.y, v.y*v.z*ic + s*v.x, v.z*v.z*ic + c,     0.0,
+                         0.0,                0.0,                0.0,                1.0 );
+        }
+
+        float2 l2s( float2 v ) {
+            return (float3(v, 1.0) * acLayerToScreen).xy;
+        }
+
+
+
+        float hfovDegrees = 120.0;
+        float vfovDegrees = 60.0;
+
+        half4 main(float2 coord) {
+
+            float2 st = AcLayerNorm(coord);
+            if(flatten == false)
+            {
+                float lon = st.x * 3.14159265358979323846 * 2.0;
+                float lat = asin((st.y - 0.5) * 2.0);
+                half3 xyz = float3(cos(lon)*cos(lat), sin(lon)*cos(lat), sin(lat));
+
+                half3 r = rotate * 0.0174533;
+                float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+                float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+                float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+
+                xyz = (float4(xyz,0.) * orient * rz * rx * ry).xyz;
+                lat = asin(xyz.z);
+                lon = atan(xyz.y, xyz.x);
+                if(lon < 0.0)
+                    lon += (2.0 * 3.14159265358979323846);
+
+                float2 conv_uv = float2(lon/(3.14159265358979323846*2.0), sin(lat)/2.0 + 0.5);
+                float inside = step(0.,st.x) * step(st.x,1.) * step(0.,st.y) * step(st.y,1.);
+                return image.eval((l2s(conv_uv)) * screen.zw + screen.xy) * inside;
+            }
+            else
+            {
+                float2 uv = st.xy * 2.0 - 1.0;
+
+                //to spherical
+                float3 camDir = normalize(float3(uv.xy * float2(tan(0.5 * hfovDegrees * 0.01745329251994329576923690768489), tan(0.5 * vfovDegrees * 0.01745329251994329576923690768489)), 1.0 / dist));
+
+                half3 r = rotate * 0.0174533;
+                float4x4 rx = rotationAxisAngle(float3(1.,0.,0.),r.x);
+                float4x4 ry = rotationAxisAngle(float3(0.,1.,0.),r.y);
+                float4x4 rz = rotationAxisAngle(float3(0.,0.,1.),r.z);
+
+                half3 rd = (float4(camDir,0.) * orient * rz * rx * ry).xyz;
+
+                float2 cutting = float2(0.0, 0.0);
+                float2 imgSize = acLayerSize;
+                float asp_i = imgSize.y / imgSize.x;
+                float asp_o = h / w;
+
+                if(asp_i > asp_o)
+                {
+                    cutting.x = 0.0;
+                    cutting.y = 0.5 * (1.0 -  asp_o / asp_i);
+                }
+                else
+                {
+                    cutting.y = 0.0;
+                    cutting.x = 0.5 * (1.0 - (asp_i / asp_o));
+                }
+
+                //radial azmuth polar
+                float2 conv_uv = float2(atan(rd.z, rd.x) + 3.14159265358979323846, acos(-rd.y)) / float2(2.0 * 3.14159265358979323846, 3.14159265358979323846);
+                float inside = step(cutting.x,st.x) * step(st.x,1.0 - cutting.x) * step(cutting.y,st.y) * step(st.y,1.0 - cutting.y);
+                return image.eval((l2s(conv_uv)) * screen.zw + screen.xy) * inside;
+            }
+        }
+
+    

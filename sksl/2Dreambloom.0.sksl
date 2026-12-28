@@ -1,0 +1,111 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float strength;
+uniform float threshold;
+uniform float intensity;
+uniform float4 tint;
+uniform float colorR;
+uniform float colorG;
+uniform float colorB;
+uniform float dispersion;
+uniform float dispersionAngle;
+uniform float halo;
+uniform float blend;
+uniform float alpha;
+uniform shader downImg;
+uniform shader hblur;
+uniform shader vblur;
+float2 amCoord;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+float4 composite(half4 a, half4 b) {
+return a * (1. - b.a) + b;
+}
+float4 blurInternal(float2 texOffset, float2 st, float numBlurPixelsPerSide)
+{
+if(strength <= 0.0)
+return float4(0,0,0,0);
+const float PI = 3.14159265;
+float adjSigma = numBlurPixelsPerSide / 2.14596602;
+ half3 incrementalGaussian;
+incrementalGaussian.x = 1.0 / (sqrt(2.0 * PI) * adjSigma);
+incrementalGaussian.y = exp(-0.5 / (adjSigma * adjSigma));
+incrementalGaussian.z = incrementalGaussian.y * incrementalGaussian.y;
+half4 avgValue = float4(0.0);
+ float coefficientSum = 0.0;
+avgValue += ((0==1 ? downImg.eval((st) * screen.zw + screen.xy) : hblur.eval((st) * screen.zw + screen.xy)).rgba * incrementalGaussian.x);
+coefficientSum += incrementalGaussian.x;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= numBlurPixelsPerSide)) break; 
+float offset0 = i;
+float offset1 = i + 1.0;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight0 = incrementalGaussian.x;
+incrementalGaussian.xy *= incrementalGaussian.yz;
+coefficientSum += (2.0 * incrementalGaussian.x);
+float weight1 = incrementalGaussian.x;
+float weightL = weight0 + weight1;
+float offsetL = (offset0*weight0 + offset1*weight1) / weightL;
+float2 stL = clamp(st - offsetL * texOffset, float2(0.0), float2(1.0));
+float2 stR = clamp(st + offsetL * texOffset, float2(0.0), float2(1.0));
+avgValue += ((0==1 ? downImg.eval((stL) * screen.zw + screen.xy) : hblur.eval((stL) * screen.zw + screen.xy)) * weightL);
+avgValue += ((0==1 ? downImg.eval((stR) * screen.zw + screen.xy) : hblur.eval((stR) * screen.zw + screen.xy)) * weightL);
+}
+return avgValue / coefficientSum;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+
+float4 base = image.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+float4 blurTex = vblur.eval((AcScreenNorm(coord).st) * screen.zw + screen.xy);
+float blurAlpha = blurTex.a;
+float2 dir = float2(cos(dispersionAngle), sin(dispersionAngle));
+float2 offR = dir * dispersion * 0.5;
+float2 offG = -dir * dispersion * 0.25;
+float2 offB = dir * dispersion;
+float r = vblur.eval((clamp(AcScreenNorm(coord).st + offR, float2(0.0), float2(1.0))) * screen.zw + screen.xy).r;
+float g = vblur.eval((clamp(AcScreenNorm(coord).st + offG, float2(0.0), float2(1.0))) * screen.zw + screen.xy).g;
+float b = vblur.eval((clamp(AcScreenNorm(coord).st + offB, float2(0.0), float2(1.0))) * screen.zw + screen.xy).b;
+half3 glowRGB = float3(r * colorR, g * colorG, b * colorB);
+glowRGB *= intensity;
+float hsq = 0.15;
+float h = (1. - smoothstep(0.0, hsq, abs(blurAlpha - hsq))) * halo;
+half3 haloRGB = mix(glowRGB/hsq * halo, tint.rgb * halo, blend) * h;
+glowRGB += haloRGB;
+half3 baseRGB = base.rgb / max(base.a, 0.0001);
+half3 outRGB = 1.0 - (1.0 - baseRGB) * (1.0 - glowRGB);
+half4 outColor = float4(outRGB, 1.0) * min(base.a, blurAlpha) * alpha;
+return composite(base, outColor);
+
+
+}

@@ -1,0 +1,40 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float layers;
+uniform float shadowPx;
+uniform float angle;
+uniform float shadowStrength;
+uniform float bevel;
+uniform float4 shadowColor;
+uniform float sourceColor;
+uniform float mixAmount;
+float lum(half4 c){return dot(c.rgb,float3(.2126,.7152,.0722));}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0)),off=float2(cos(angle),sin(angle))*shadowPx/sz;float4 src=image.eval((uv) * screen.zw + screen.xy),back=image.eval((clamp(uv-off,0.0,1.0)) * screen.zw + screen.xy);float lv=max(floor(layers+.5),2.0),a=floor(lum(src)*lv)/lv,b=floor(lum(back)*lv)/lv;float shadow=smoothstep(0.0,1.0/lv,max(b-a,0.0))*shadowStrength;float edge=abs(a-b)*lv;half3 paper=mix(float3(a),src.rgb,sourceColor);paper=mix(paper,shadowColor.rgb,shadow);paper+=edge*bevel;return float4(mix(src.rgb,paper,mixAmount),src.a);}

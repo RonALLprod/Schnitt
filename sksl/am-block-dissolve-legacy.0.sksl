@@ -1,0 +1,86 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float size;
+uniform float stretch;
+uniform float seed;
+uniform float fade;
+uniform float2 offset;
+
+// O `rand` do AM, letra por letra.
+float rand(float2 co)
+{
+    float a = 719.310;
+    float b = 178.233;
+    float c = 33758.5453;
+    float dt= dot(co.xy ,float2(a,b));
+    float sn= mod(dt,3.14);
+    return fract(sin(sn) * c);
+}
+
+// Ver `am-block-dissolve.xml`.
+float2 naTela(float2 uv) {
+    float2 t = 0 == 1 ? uv : acTela(uv);
+    return float2(t.x, 1.0 - t.y);
+}
+
+half4 main(float2 coord) {
+    float4 texColor = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);   // alfa reto
+    float2 acScreenSize = acScreenSize;
+    float2 acLayerCenter = acLayerCenter;
+    float2 acLayerSize = acLayerSize;
+
+    float2 st = floor((naTela(AcScreenNorm(coord))*acScreenSize)-acLayerCenter)/acLayerSize;
+    float t = seed*3197.3791;
+    t = mod(t,2.8)+2.7;
+    float tileSize = min(acLayerSize.x, acLayerSize.y)/size;
+    st.x *= acLayerSize.x/acLayerSize.y;
+    st -= offset/1000.0;
+    st *= tileSize;
+    if( stretch < 0.0 ) {
+        st.x /= 1.0-stretch;
+    } else {
+        st.y /= 1.0+stretch;
+    }
+    st = floor(st);
+
+    float r = rand( st*t );
+    float adjFade = max(fade,0.00001);
+    float adjAmount = amount;
+    adjAmount -= 0.5;
+    adjAmount *= 1.0+(adjFade*2.0);
+    adjAmount += 0.5;
+    r = smoothstep(adjAmount-adjFade, adjAmount+adjFade, r);
+
+    return float4(texColor.rgb, texColor.a * r);
+}
+    

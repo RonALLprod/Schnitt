@@ -1,0 +1,86 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float hue;
+
+// k ÷ 255 com o arredondamento certo: o float EXATO que a textura de 8 bits devolve (o AM lê a camada assim). A
+// divisão do shader vai pelo recíproco e erra o último bit em metade dos k — e o giro leva esse bit até o meio nível
+// da saída (300 pixels opacos com 1 nível de diferença, medidos). n·2^e ÷ 255 pelo mais perto, em 24 bits, montado
+// direto nos bits do float (o mesmo do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+half4 main(float2 coord) {
+    float4 camada = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    float a = camada.a;
+    // O AM trabalha pré-multiplicado, e a camada dele chega pré-multiplicada EM 8 BITS: arredondada aqui do mesmo
+    // jeito (o premul do Android, pelo mais perto). No opaco a cor já é o float da textura, bit a bit.
+    //
+    // As PRECISÕES são as do AM, uma por uma: o shader dele não pede `precision`, e o AM então compila com
+    // `precision  float` (`ssl/BI`, lido do bytecode). A cor lida, o ângulo, o radiano e o seno/cosseno
+    // ficam no padrão dele, ; a cor que entra na conta, as matrizes e o YUV, , como ele escreve. No PC
+    // isso não muda nada (a GPU de mesa ignora ); numa GPU de celular que faz o  em 16 bits, o AM
+    // arredonda o ângulo e o seno/cosseno nesses 16 bits — e aqui também, nos mesmos lugares.
+     half3 cor = camada.rgb;
+    if (a < 1.0) {
+        half3 k = floor(camada.rgb * a * 255.0 + 0.5);
+        cor = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+    }
+     half3 pre = cor;
+
+    // RGB → YUV, nos números do BT.601 (os mesmos do AM).
+     float y = dot(pre, float3(0.299, 0.587, 0.114));
+     float u = dot(pre, float3(-0.14713, -0.28886, 0.436));
+     float v = dot(pre, float3(0.615, -0.51499, -0.10001));
+
+    // O croma gira; o brilho fica. O radiano pelo número do AM.
+     float graus = hue;
+     float giro = graus * 0.0174533;
+     float co = cos(giro);
+     float se = sin(giro);
+     float u2 = u * co + v * se;
+     float v2 = v * co - u * se;
+
+     half3 rgb = float3(y + 1.13983 * v2,
+                    y - 0.39465 * u2 - 0.58060 * v2,
+                    y + 2.03211 * u2);
+    half3 saida = clamp(rgb, 0.0, 1.0);                           // o buffer de 8 bits do AM corta em 0 e 1
+    return a > 0.0 ? float4(min(saida / a, float3(1.0)), a) : float4(0.0);
+}
+    

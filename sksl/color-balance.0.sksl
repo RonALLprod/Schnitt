@@ -1,0 +1,63 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float temperature;
+uniform float tint;
+uniform float lift;
+uniform float gammaValue;
+uniform float gain;
+
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+    half3 col = color.rgb;
+
+    // Temperatura empurra vermelho e azul em sentidos opostos: é assim que a
+    // imagem "esquenta" sem virar simplesmente mais clara.
+    //
+    // Era 0,12/0,10 — no máximo do controle (±100%) isso somava só ±0,12 num
+    // canal de 0 a 1, quase imperceptível. Relato do snow (25/09/2026): "isso
+    // acontece com basicamente todos os efeitos" — este e o "Temperatura de
+    // cor" tinham o mesmo problema, cada um com seu próprio multiplicador
+    // fraco. Com 0,5/0,4 o máximo empurra de verdade (e o `clamp` final
+    // continua garantindo que não estoura nem inverte).
+    col.r += temperature * 0.5;
+    col.b -= temperature * 0.5;
+    col.g += tint * 0.4;
+
+    col = col + lift * 0.2 * (1.0 - col);
+    col = pow(max(col, 0.0), float3(1.0 / max(gammaValue, 0.05)));
+    col = col * gain;
+
+    return float4(clamp(col, 0.0, 1.0), color.a);
+}
+
+    

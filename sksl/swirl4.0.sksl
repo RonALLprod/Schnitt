@@ -1,0 +1,87 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 centerPoint;
+uniform float strength;
+uniform float radius;
+
+
+        half4 main(float2 coord) {
+
+            // -- layer coordinates boilerplate --
+            // This get 0.0~1.0 coordinates inside layer (if layer is not square, one axis will be 1.0 and one will be larger)
+            //float2 st = (AcScreenNorm(coord).xy*acScreenSize-acLayerCenter)/acLayerSize;
+            //float2 ctr = acLayerCenter/acScreenSize;
+            //float2 st = ((float2(AcScreenNorm(coord).x,1.0-AcScreenNorm(coord).y)*acScreenSize)-acLayerCenter)/acLayerSize;
+            //st.y*=acLayerSize.y/acLayerSize.x;
+            // -- end boilerplate --
+
+            float Radius = radius;
+            float T = strength;
+
+            float2 UV = AcScreenNorm(coord); //-acLayerCenterNorm; //AcScreenNorm(coord).xy;
+
+            float2 CENTER = centerPoint*float2(-1,1);
+
+            //UV /= 2.0;
+
+            float2 diff1 = acLayerCenter-CENTER;
+            diff1.y = acScreenSize.y - diff1.y;
+            float2 diff = diff1 /acScreenSize;
+
+            UV -= diff;
+            float2 convRate = float2(1,1);
+            if(acScreenSize.y > acScreenSize.x)
+                convRate.y=(acScreenSize.y/acScreenSize.x);
+            else
+                convRate.x=(acScreenSize.x/acScreenSize.y);
+            UV *= convRate;
+
+            float Dist = length(UV);
+
+            if ( Dist < Radius )
+            {
+                float Percent = (Radius - Dist) / Radius;
+                float A = ( T <= 0.5 ) ? mix( 0.0, 1.0, T/0.5 ) : mix( 1.0, 0.0, (T-0.5)/0.5 );
+                float Theta = Percent * Percent * A * 8.0 * 3.14159;
+                float S = sin( Theta );
+                float C = cos( Theta );
+                UV = float2( dot(UV, float2(C, -S)), dot(UV, float2(S, C)) );
+            }
+
+            UV /= convRate;
+            UV += diff;
+
+            return image.eval((UV) * screen.zw + screen.xy);
+
+        }
+
+    

@@ -1,0 +1,46 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float angle;
+uniform float softness;
+uniform float blurPx;
+uniform float bokehShape;
+uniform float chromatic;
+
+float4 gmBokeh_inputImg(float2 uv,float2 size,float radius,float phase) {half4 sum=float4(0.0);float w=0.0;for(int i=0;i<16;i++){float a=6.2831853*(float(i)/16.0+phase);float r=radius*(0.35+0.65*fract(float(i)*0.618));float k=1.0+0.35*bokehShape*cos(a*6.0);sum+=image.eval((clamp(uv+float2(cos(a),sin(a))*r*k/size,0.0,1.0)) * screen.zw + screen.xy);w+=1.0;}return sum/w;}
+
+float4 gmBokeh_comp(float2 uv,float2 size,float radius,float phase) {half4 sum=float4(0.0);float w=0.0;for(int i=0;i<16;i++){float a=6.2831853*(float(i)/16.0+phase);float r=radius*(0.35+0.65*fract(float(i)*0.618));float k=1.0+0.35*bokehShape*cos(a*6.0);sum+=backdrop.eval((clamp(uv+float2(cos(a),sin(a))*r*k/size,0.0,1.0)) * screen.zw + screen.xy);w+=1.0;}return sum/w;}
+
+half4 main(float2 coord){float2 uv=AcScreenNorm(coord);float c=cos(angle),s=sin(angle);float axis=dot(uv-0.5,float2(c,s))+0.5;float edge=mix(-softness,1.0+softness,progress);float mask=1.0-smoothstep(edge-softness,edge+softness,axis);float focus=sin(clamp(progress,0.0,1.0)*3.14159265);float2 size=max(acScreenSize,float2(1.0));
+float4 a=gmBokeh_inputImg(uv,size,blurPx*focus,0.0),b=gmBokeh_comp(uv,size,blurPx*focus,0.17);float2 ca=float2(chromatic/size.x,0.0)*focus;
+a.r=image.eval((clamp(uv+ca,0.0,1.0)) * screen.zw + screen.xy).r;b.b=backdrop.eval((clamp(uv-ca,0.0,1.0)) * screen.zw + screen.xy).b;return mix(a,b,mask);}

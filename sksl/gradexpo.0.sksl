@@ -1,0 +1,192 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float gradientMode;
+uniform float gradAngle;
+uniform float gradCenterX;
+uniform float gradCenterY;
+uniform float gradScale;
+uniform float gradSoftness;
+uniform float gradOffset;
+uniform float gradInvert;
+uniform float gradAspect;
+uniform float brightExposure;
+uniform float brightContrast;
+uniform float brightSaturation;
+uniform float brightGamma;
+uniform float brightHighlights;
+uniform float brightShadows;
+uniform float4 brightTint;
+uniform float brightTintStr;
+uniform float brightTemp;
+uniform float darkExposure;
+uniform float darkContrast;
+uniform float darkSaturation;
+uniform float darkGamma;
+uniform float darkHighlights;
+uniform float darkShadows;
+uniform float4 darkTint;
+uniform float darkTintStr;
+uniform float darkTemp;
+uniform float masterExposure;
+uniform float masterContrast;
+uniform float masterSaturation;
+uniform float viewGradient;
+uniform float globalMix;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float getGradient(float2 uv) {
+float gm = float(gradientMode);
+float2 center = float2(gradCenterX, gradCenterY);
+float2 p = uv - center;
+p.x *= gradAspect;
+float g = 0.0;
+if (gm < 1.5) {
+float ang = gradAngle * 3.14159265359 / 180.0;
+float2 dir = float2(cos(ang), sin(ang));
+g = dot(p, dir) / max(gradScale, 0.00001) + 0.5;
+} else if (gm < 2.5) {
+float dist = length(p);
+g = dist / max(gradScale * 0.5, 0.00001);
+} else if (gm < 3.5) {
+float dist = length(p);
+float ang = gradAngle * 3.14159265359 / 180.0;
+float cs = cos(ang);
+float sn = sin(ang);
+float2 rp = float2(p.x * cs + p.y * sn, -p.x * sn + p.y * cs);
+rp.y *= 0.6;
+dist = length(rp);
+g = dist / max(gradScale * 0.5, 0.00001);
+} else if (gm < 4.5) {
+float ang = gradAngle * 3.14159265359 / 180.0;
+float cs = cos(ang);
+float sn = sin(ang);
+float2 rp = float2(p.x * cs + p.y * sn, -p.x * sn + p.y * cs);
+float dist = abs(rp.x) + abs(rp.y);
+g = dist / max(gradScale * 0.5, 0.00001);
+} else {
+float ang = atan(p.y, p.x + 0.00001);
+float targetAng = gradAngle * 3.14159265359 / 180.0;
+float diff = ang - targetAng;
+diff = mod(diff + 3.14159265359, 2.0 * 3.14159265359) - 3.14159265359;
+g = abs(diff) / 3.14159265359;
+}
+g += gradOffset;
+float soft = max(gradSoftness, 0.01);
+g = smoothstep(0.5 - soft, 0.5 + soft, g);
+if (gradInvert > 0.5) {
+g = 1.0 - g;
+}
+return clamp(g, 0.0, 1.0);
+}
+float3 gradeZone(half3 rgb, float exposure, float contrast, float saturation,
+float gamma, float highlights, float shadows,
+half3 tintCol, float tintStr, float temp) {
+half3 result = rgb;
+if (abs(exposure) > 0.00001) {
+result *= pow(2.0, exposure);
+}
+if (abs(contrast) > 0.5) {
+float c = contrast / 100.0;
+float factor = 1.0 + c;
+result = (result - 0.18) * factor + 0.18;
+if (c > 0.0) {
+float s = c * 0.3;
+result = result + s * (result - 0.5) * (1.0 - abs(result - 0.5) * 2.0);
+}
+}
+if (abs(highlights) > 0.5 || abs(shadows) > 0.5) {
+float l = lum(result);
+float hlMask = smoothstep(0.5, 1.0, l);
+hlMask *= hlMask;
+float shMask = 1.0 - smoothstep(0.0, 0.5, l);
+shMask *= shMask;
+float hlAdj = highlights / 100.0 * 0.4;
+float shAdj = shadows / 100.0 * 0.4;
+float origLum = max(l, 0.00001);
+float newLum = l + hlAdj * hlMask + shAdj * shMask;
+result *= max(newLum, 0.0) / origLum;
+}
+if (abs(gamma - 1.0) > 0.00001) {
+result = pow(max(result, 0.0), float3(1.0 / max(gamma, 0.00001)));
+}
+if (abs(saturation) > 0.5) {
+float s = 1.0 + saturation / 100.0;
+float l = lum(result);
+result = mix(float3(l), result, s);
+}
+if (abs(temp) > 0.5) {
+float t = temp / 100.0 * 0.08;
+result.r += t;
+result.b -= t;
+result.g += t * 0.15;
+}
+if (tintStr > 0.00001) {
+result = mix(result, result * tintCol, tintStr);
+}
+return result;
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(original.rgb, 0.0);
+half3 baseRGB = rgb;
+float grad = getGradient(uv);
+if (viewGradient > 0.5) {
+return float4(float3(grad), 1.0);
+return half4(0.0);
+}
+half3 brightGraded = gradeZone(rgb,
+brightExposure, brightContrast, brightSaturation,
+brightGamma, brightHighlights, brightShadows,
+brightTint.rgb, brightTintStr, brightTemp);
+half3 darkGraded = gradeZone(rgb,
+darkExposure, darkContrast, darkSaturation,
+darkGamma, darkHighlights, darkShadows,
+darkTint.rgb, darkTintStr, darkTemp);
+half3 result = mix(darkGraded, brightGraded, grad);
+if (abs(masterExposure) > 0.00001) {
+result *= pow(2.0, masterExposure);
+}
+if (abs(masterContrast) > 0.5) {
+float mc = masterContrast / 100.0;
+result = (result - 0.18) * (1.0 + mc) + 0.18;
+}
+if (abs(masterSaturation - 100.0) > 0.5) {
+float ms = masterSaturation / 100.0;
+float l = lum(result);
+result = mix(float3(l), result, ms);
+}
+result = mix(baseRGB, result, globalMix);
+result = clamp(result, 0.0, 1.0);
+return float4(result, original.a);
+}

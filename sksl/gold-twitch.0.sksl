@@ -1,0 +1,58 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amplitude;
+uniform float shakeInterval;
+uniform float samples;
+uniform float angle;
+float rand(float2 co) {
+return fract(sin(dot(co.xy, float2(12.9898, 78.233))) * 43758.5453);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float t = floor(amTime / shakeInterval);
+float rad = radians(angle);
+float2 dir = float2(cos(rad), sin(rad));
+float jitter = (rand(float2(t, 0.0)) - 0.5) * 2.0;
+float2 shakeVec = dir * jitter * amplitude;
+const int MAX_SAMPLES = 32;
+int N = int(clamp(float(samples), 1.0, float(MAX_SAMPLES)));
+half3 blurColor = float3(0.0);
+for (int __n0 = 0; __n0 < 256; __n0++) { int i = (0) + (1) * __n0; if (!(i < MAX_SAMPLES)) break; 
+if (i >= N) break;
+float factor = float(i) / float(N - 1);
+float2 sampleUV = uv + shakeVec * factor;
+sampleUV = clamp(sampleUV, 0.0, 1.0);
+blurColor += image.eval((sampleUV) * screen.zw + screen.xy).rgb;
+}
+blurColor /= float(N);
+return float4(blurColor, 1.0);
+}

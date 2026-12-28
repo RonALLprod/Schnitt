@@ -1,0 +1,39 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lineDensity;
+uniform float displacementPx;
+uniform float driftSpeed;
+uniform float interference;
+uniform float lineDarken;
+uniform float evolution;
+uniform float mixAmount;
+float h(float x){return fract(sin(x*12.9898)*43758.5453);}half4 main(float2 coord){float2 uv=AcScreenNorm(coord),sz=max(acLayerSize,float2(1.0));float t=amTime*driftSpeed+evolution,line=floor((uv.y+t*.03)*lineDensity),rnd=h(line+floor(t*12.0));float wave=sin(uv.y*lineDensity*.37+t*5.0)+sin(uv.y*lineDensity*.071-t*3.0);float shift=(rnd-.5+wave*interference*.25)*displacementPx/sz.x;float4 src=image.eval((uv) * screen.zw + screen.xy),dst=image.eval((clamp(uv+float2(shift,0),0.0,1.0)) * screen.zw + screen.xy);float scan=1.0-lineDarken*(.5+.5*sin(uv.y*lineDensity*3.14159265));dst.rgb*=scan;return mix(src,dst,mixAmount);}

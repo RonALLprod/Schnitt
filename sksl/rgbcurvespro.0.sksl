@@ -1,0 +1,196 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float mcBlacks;
+uniform float mcDarkShadows;
+uniform float mcShadows;
+uniform float mcMids;
+uniform float mcHighlights;
+uniform float mcBrightHighlights;
+uniform float mcWhites;
+uniform float rcBlacks;
+uniform float rcShadows;
+uniform float rcMids;
+uniform float rcHighlights;
+uniform float rcWhites;
+uniform float gcBlacks;
+uniform float gcShadows;
+uniform float gcMids;
+uniform float gcHighlights;
+uniform float gcWhites;
+uniform float bcBlacks;
+uniform float bcShadows;
+uniform float bcMids;
+uniform float bcHighlights;
+uniform float bcWhites;
+uniform float lumBlacks;
+uniform float lumShadows;
+uniform float lumMids;
+uniform float lumHighlights;
+uniform float lumWhites;
+uniform float satBlacks;
+uniform float satShadows;
+uniform float satMids;
+uniform float satHighlights;
+uniform float satWhites;
+uniform float4 shadowTint;
+uniform float shadowTintStr;
+uniform float4 midtoneTint;
+uniform float midtoneTintStr;
+uniform float4 highlightTint;
+uniform float highlightTintStr;
+uniform float globalMix;
+float lum(half3 c) {
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float curve7(float x, float b, float ds, float s, float m, float h, float bh, float w) {
+float result = x;
+float bN = b / 200.0;
+float dsN = ds / 200.0;
+float sN = s / 200.0;
+float mN = m / 200.0;
+float hN = h / 200.0;
+float bhN = bh / 200.0;
+float wN = w / 200.0;
+float wBlacks = smoothstep(0.08, 0.0, x);
+result += bN * wBlacks;
+float wDarkSh = smoothstep(0.0, 0.08, x) * smoothstep(0.22, 0.12, x);
+result += dsN * wDarkSh;
+float wShadows = smoothstep(0.05, 0.15, x) * smoothstep(0.38, 0.25, x);
+result += sN * wShadows;
+float wMids = smoothstep(0.18, 0.35, x) * smoothstep(0.82, 0.65, x);
+result += mN * wMids;
+float wHighs = smoothstep(0.58, 0.72, x) * smoothstep(0.95, 0.85, x);
+result += hN * wHighs;
+float wBrightH = smoothstep(0.78, 0.88, x) * smoothstep(1.0, 0.93, x);
+result += bhN * wBrightH;
+float wWhites = smoothstep(0.88, 1.0, x);
+result += wN * wWhites;
+return clamp(result, 0.0, 1.0);
+}
+float curve5(float x, float b, float s, float m, float h, float w) {
+float result = x;
+float bN = b / 200.0;
+float sN = s / 200.0;
+float mN = m / 200.0;
+float hN = h / 200.0;
+float wN = w / 200.0;
+float wBlacks = smoothstep(0.12, 0.0, x);
+result += bN * wBlacks;
+float wShadows = smoothstep(0.0, 0.12, x) * smoothstep(0.4, 0.22, x);
+result += sN * wShadows;
+float wMids = smoothstep(0.15, 0.35, x) * smoothstep(0.85, 0.65, x);
+result += mN * wMids;
+float wHighs = smoothstep(0.6, 0.78, x) * smoothstep(1.0, 0.88, x);
+result += hN * wHighs;
+float wWhites = smoothstep(0.88, 1.0, x);
+result += wN * wWhites;
+return clamp(result, 0.0, 1.0);
+}
+half4 main(float2 coord) {
+float2 uv = AcScreenNorm(coord);
+float4 original = image.eval((uv) * screen.zw + screen.xy);
+half3 rgb = max(original.rgb, 0.0);
+half3 baseRGB = rgb;
+float masterL = lum(rgb);
+float curvedL = curve7(masterL,
+mcBlacks, mcDarkShadows, mcShadows, mcMids,
+mcHighlights, mcBrightHighlights, mcWhites);
+float masterRatio = curvedL / max(masterL, 0.00001);
+rgb *= masterRatio;
+rgb.r = curve5(rgb.r, rcBlacks, rcShadows, rcMids, rcHighlights, rcWhites);
+rgb.g = curve5(rgb.g, gcBlacks, gcShadows, gcMids, gcHighlights, gcWhites);
+rgb.b = curve5(rgb.b, bcBlacks, bcShadows, bcMids, bcHighlights, bcWhites);
+float curLum = lum(rgb);
+bool lumActive = (abs(lumBlacks) > 0.5 || abs(lumShadows) > 0.5 ||
+abs(lumMids) > 0.5 || abs(lumHighlights) > 0.5 ||
+abs(lumWhites) > 0.5);
+if (lumActive) {
+float newLum = curve5(curLum, lumBlacks, lumShadows, lumMids, lumHighlights, lumWhites);
+float lumRatio = newLum / max(curLum, 0.00001);
+rgb *= lumRatio;
+}
+bool satActive = (abs(satBlacks) > 0.5 || abs(satShadows) > 0.5 ||
+abs(satMids) > 0.5 || abs(satHighlights) > 0.5 ||
+abs(satWhites) > 0.5);
+if (satActive) {
+float l = lum(rgb);
+float zBlacks = smoothstep(0.12, 0.0, l);
+float zShadows = smoothstep(0.0, 0.12, l) * smoothstep(0.4, 0.22, l);
+float zMids = smoothstep(0.15, 0.35, l) * smoothstep(0.85, 0.65, l);
+float zHighs = smoothstep(0.6, 0.78, l) * smoothstep(1.0, 0.88, l);
+float zWhites = smoothstep(0.88, 1.0, l);
+float satMod = 1.0;
+satMod += (satBlacks / 100.0) * zBlacks;
+satMod += (satShadows / 100.0) * zShadows;
+satMod += (satMids / 100.0) * zMids;
+satMod += (satHighlights / 100.0) * zHighs;
+satMod += (satWhites / 100.0) * zWhites;
+satMod = max(satMod, 0.0);
+rgb = mix(float3(l), rgb, satMod);
+}
+float zl = lum(rgb);
+if (shadowTintStr > 0.00001) {
+float shMask = 1.0 - smoothstep(0.0, 0.4, zl);
+shMask *= shMask;
+half3 shTint = (shadowTint.rgb - 0.5) * 2.0;
+float origLum = lum(rgb);
+rgb += shTint * shadowTintStr * shMask * 0.2;
+float newLum = lum(rgb);
+if (newLum > 0.00001) {
+rgb *= mix(1.0, origLum / newLum, 0.7);
+}
+}
+if (midtoneTintStr > 0.00001) {
+float midMask = smoothstep(0.0, 0.3, zl) * smoothstep(1.0, 0.7, zl);
+half3 midTint = (midtoneTint.rgb - 0.5) * 2.0;
+float origLum = lum(rgb);
+rgb += midTint * midtoneTintStr * midMask * 0.2;
+float newLum = lum(rgb);
+if (newLum > 0.00001) {
+rgb *= mix(1.0, origLum / newLum, 0.7);
+}
+}
+if (highlightTintStr > 0.00001) {
+float hlMask = smoothstep(0.6, 1.0, zl);
+hlMask *= hlMask;
+half3 hlTint = (highlightTint.rgb - 0.5) * 2.0;
+float origLum = lum(rgb);
+rgb += hlTint * highlightTintStr * hlMask * 0.2;
+float newLum = lum(rgb);
+if (newLum > 0.00001) {
+rgb *= mix(1.0, origLum / newLum, 0.7);
+}
+}
+rgb = mix(baseRGB, rgb, globalMix);
+rgb = clamp(rgb, 0.0, 1.0);
+return float4(rgb, original.a);
+}

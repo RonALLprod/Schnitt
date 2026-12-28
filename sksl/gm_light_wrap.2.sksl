@@ -1,0 +1,129 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader backdrop;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float radiusPx;
+uniform float amount;
+uniform float edgeGain;
+uniform float softness;
+uniform float saturation;
+uniform float exposure;
+uniform float blendMode;
+uniform float mixAmount;
+uniform shader maskH;
+float2 amCoord;
+const half3 GM_LUMA = float3(0.2126, 0.7152, 0.0722);
+
+float4 safeSample_inputImg(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return image.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 safeSample_maskH(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return maskH.eval((uv) * screen.zw + screen.xy);
+}
+
+float4 safeSample_maskV(float2 uv) {
+if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);
+return half4(0.0);
+}
+
+
+float4 gaussianAlpha_inputImg(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 24.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_inputImg( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 24.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_inputImg( uv + texel * offsetPx) +
+safeSample_inputImg( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 gaussianAlpha_maskH(float2 uv, float2 texel, float radius) {
+float support = max(radius, 0.5);
+float stridePx = max(support / 24.0, 1.0);
+float sigma = max(support / 3.0, 0.35);
+float4 sum = safeSample_maskH( uv);
+float weightSum = 1.0;
+for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (1.0) * float(__i0); if (!(i <= 24.0)) break; 
+float offsetPx = i * stridePx;
+if (offsetPx > support) break;
+float weight = exp(-0.5 * offsetPx * offsetPx / (sigma * sigma));
+sum += (safeSample_maskH( uv + texel * offsetPx) +
+safeSample_maskH( uv - texel * offsetPx)) * weight;
+weightSum += 2.0 * weight;
+}
+return sum / max(weightSum, 0.00001);
+}
+
+float4 blurredComposition(float2 uv, float2 radiusUv) {
+float4 sum = backdrop.eval((uv) * screen.zw + screen.xy) * 4.0;
+sum += backdrop.eval((clamp(uv + float2( radiusUv.x * 0.5, 0.0), 0.0, 1.0)) * screen.zw + screen.xy) * 2.0;
+sum += backdrop.eval((clamp(uv + float2(-radiusUv.x * 0.5, 0.0), 0.0, 1.0)) * screen.zw + screen.xy) * 2.0;
+sum += backdrop.eval((clamp(uv + float2(0.0,  radiusUv.y * 0.5), 0.0, 1.0)) * screen.zw + screen.xy) * 2.0;
+sum += backdrop.eval((clamp(uv + float2(0.0, -radiusUv.y * 0.5), 0.0, 1.0)) * screen.zw + screen.xy) * 2.0;
+float2 diagonal = radiusUv * 0.35355339;
+sum += backdrop.eval((clamp(uv + float2( diagonal.x,  diagonal.y), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2(-diagonal.x,  diagonal.y), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2( diagonal.x, -diagonal.y), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2(-diagonal.x, -diagonal.y), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2( radiusUv.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2(-radiusUv.x, 0.0), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2(0.0,  radiusUv.y), 0.0, 1.0)) * screen.zw + screen.xy);
+sum += backdrop.eval((clamp(uv + float2(0.0, -radiusUv.y), 0.0, 1.0)) * screen.zw + screen.xy);
+return sum / 20.0;
+}
+float3 adjustSaturation(half3 colorValue, float value) {
+float luminance = dot(colorValue, GM_LUMA);
+return mix(float3(luminance), colorValue, value);
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+float2 uv = AcScreenNorm(coord);
+float2 inputSize = max(acLayerSize, float2(1.0));
+
+float2 maskSize = max(screen.zw, float2(1.0));
+float sourceRadius = radiusPx * maskSize.y / inputSize.y;
+return gaussianAlpha_maskH( uv,
+float2(0.0, 1.0 / maskSize.y), sourceRadius);
+return half4(0.0);
+
+}

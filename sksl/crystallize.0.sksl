@@ -1,0 +1,88 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cellSize;
+uniform float irregularity;
+uniform float edgeWidth;
+uniform float4 edgeColor;
+
+
+float2 hash22(float2 p) {
+    float n = sin(dot(p, float2(41.0, 289.0)));
+    return fract(float2(262144.0, 32768.0) * n);
+}
+
+half4 main(float2 coord) {
+    float4 original = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float2 scaled = AcScreenNorm(coord) * acPreviewSize / (max(cellSize, 1.0) * (acLayerSize.x / max(screen.zw.x, 1.0)));
+    float2 cell = floor(scaled);
+    float2 local = fract(scaled);
+
+    float2 bestOffset = float2(0.0);
+    float bestDistance = 8.0;
+    float secondDistance = 8.0;
+
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 neighbour = float2(float(x), float(y));
+            // Semente no meio da casa quando a irregularidade é 0 — e aí o
+            // resultado degenera exatamente numa grade quadrada, o que é uma
+            // saída útil e não um defeito.
+            float2 seed = neighbour + mix(float2(0.5), hash22(cell + neighbour), irregularity);
+            float d = length(seed - local);
+            if (d < bestDistance) {
+                secondDistance = bestDistance;
+                bestDistance = d;
+                bestOffset = seed;
+            } else if (d < secondDistance) {
+                secondDistance = d;
+            }
+        }
+    }
+
+    // A cor da célula vem do CENTRO dela, não do pixel atual: é isso que faz a
+    // célula inteira ficar de uma cor só.
+    float2 centreUv = (cell + bestOffset) * (max(cellSize, 1.0) * (acLayerSize.x / max(screen.zw.x, 1.0))) / acPreviewSize;
+    float4 crystal = image.eval((clamp(centreUv, 0.0, 1.0)) * screen.zw + screen.xy);
+
+    if (edgeWidth > 0.0) {
+        // A diferença entre a menor e a segunda menor distância é pequena
+        // exatamente na fronteira entre duas células — é o jeito clássico de
+        // achar a borda de um Voronoi sem calcular geometria nenhuma.
+        float border = smoothstep(0.0, edgeWidth, secondDistance - bestDistance);
+        crystal.rgb = mix(edgeColor.rgb, crystal.rgb, border);
+    }
+
+    return crystal;
+}
+
+    

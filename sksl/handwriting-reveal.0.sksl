@@ -1,0 +1,134 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float duration;
+uniform float startDelay;
+uniform float angle;
+uniform float invert;
+uniform float feather;
+uniform float wobble;
+uniform float wobbleFreq;
+uniform float showTip;
+uniform float4 tipColor;
+uniform float tipSize;
+uniform float tipIntensity;
+
+
+float hash21(float2 p) {
+    p = fract(p * float2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float valueNoise(float2 p) {
+    float2 cell = floor(p);
+    float2 f = fract(p);
+    float2 w = f * f * (3.0 - 2.0 * f);
+    float a = hash21(cell);
+    float b = hash21(cell + float2(1.0, 0.0));
+    float c = hash21(cell + float2(0.0, 1.0));
+    float d = hash21(cell + float2(1.0, 1.0));
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+float fbm(float2 p) {
+    float soma = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < 3; i++) {
+        soma += amplitude * valueNoise(p);
+        p *= 2.07;
+        amplitude *= 0.5;
+    }
+    return soma;
+}
+
+half4 main(float2 coord) {
+    float4 source = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    float rad = radians(angle);
+    float2 axis = float2(cos(rad), sin(rad));
+    float2 perp = float2(-axis.y, axis.x);
+    float2 centred = (AcScreenNorm(coord) - 0.5) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+
+    // Mesma normalização de `linear-wipe.xml`: sem isso, a mesma duração
+    // revelaria mais rápido na diagonal do que na horizontal.
+    float support = max(0.5 * ((acPreviewSize.x / max(acPreviewSize.y, 1.0)) * abs(axis.x) + abs(axis.y)), 0.0001);
+
+    float progress = clamp((amTime - startDelay) / max(duration, 0.001), 0.0, 1.0);
+    if (invert > 0.5) progress = 1.0 - progress;
+
+    // A borda ondula por RUÍDO FRACTAL, não por seno — ruído não repete a
+    // própria forma, que é o que denunciava "cortina" na primeira versão. A
+    // segunda dimensão do ruído é o PROGRESSO: a forma muda enquanto a
+    // escrita anda, em vez de ser uma onda parada que só desliza de lugar.
+    float perpCoord = dot(centred, perp);
+    float ruido = fbm(float2(perpCoord * wobbleFreq, progress * 2.2)) * 2.0 - 1.0;
+
+    float along = dot(centred, axis) + ruido * wobble;
+    float position = (along + support) / (2.0 * support);
+
+    // Grão fino por pixel: quebra a aresta perfeitamente anti-serrilhada do
+    // `smoothstep` — tinta de verdade não tem borda de vetor.
+    float grao = (hash21(AcScreenNorm(coord) * acPreviewSize / (acLayerSize.x / max(screen.zw.x, 1.0)) * 0.5) - 0.5) * feather * 0.8;
+
+    // Ao contrário de `linear-wipe`, aqui não é a pessoa que anima "quanto
+    // esconder": é "quanto já foi escrito". Pixel revelado quando a escrita
+    // (progress) já passou da posição dele.
+    float soft = max(feather, 0.0005);
+    float mask = smoothstep(position - soft, position + soft, progress + grao);
+
+    half3 rgb = source.rgb;
+    float alpha = source.a * mask;
+
+    if (showTip > 0.5) {
+        // Onde a borda de revelação cruza o CENTRO da camada (perpCoord=0,
+        // sem a ondulação) — o lugar mais estável para a ponta seguir, sem
+        // ela mesma ondular feito a borda.
+        float tipAlong = support * (2.0 * progress - 1.0);
+        float2 tip = axis * tipAlong;
+        float2 delta = centred - tip;
+        float dist = length(delta);
+        float glow = exp(-dist * dist / max(tipSize * tipSize, 0.0001));
+
+        // Nasce com a escrita, some quando ela termina — sem isso, a ponta
+        // ficaria brilhando parada antes de começar e depois de acabar.
+        float fadeIn = smoothstep(0.0, 0.04, progress);
+        float fadeOut = 1.0 - smoothstep(0.94, 1.0, progress);
+        float tipVisible = fadeIn * fadeOut * tipColor.a;
+
+        rgb += tipColor.rgb * glow * tipVisible * tipIntensity;
+        alpha = max(alpha, glow * tipVisible);
+    }
+
+    return float4(rgb, alpha);
+}
+
+    

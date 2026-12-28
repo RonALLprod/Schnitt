@@ -1,0 +1,53 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float progress;
+uniform float crossfadeLength;
+uniform float textureZoom;
+uniform float invert;
+uniform float4 bgColor;
+uniform float bgStrength;
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float2 fragCoord = AcScreenNorm(coord) * res;
+float2 uv = fragCoord / res;
+float pr = progress * (1.0 + crossfadeLength) - crossfadeLength;
+if (invert > 0.5) {
+pr = 1.0 - (progress * (1.0 + crossfadeLength) - crossfadeLength);
+}
+float mask = smoothstep(uv.x - crossfadeLength, uv.x, pr);
+float n = fract(sin(dot(floor(uv * textureZoom * 1024.0), float2(12.9898,78.233))) * 43758.5453);
+float m = clamp(n * mask + mask, 0.0, 1.0);
+float3 a = image.eval((uv) * screen.zw + screen.xy).rgb;
+half3 b = bgColor.rgb;
+half3 col = mix(a, b, m * bgStrength);
+return float4(col, 1.0);
+}

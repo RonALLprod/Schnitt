@@ -1,0 +1,83 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float size;
+uniform float2 stretch;
+uniform float2 offset;
+uniform float angle;
+uniform float vignette;
+uniform float screenSpace;
+uniform float threshold;
+uniform float saturation;
+
+
+        float2x2 rot(float a) {
+            float c = cos(a);
+            float s = sin(a);
+            return float2x2(
+                c, -s,
+                s, c
+            );
+        }
+
+        half4 main(float2 coord) {
+        
+            float2 sizeVec = float2(size,size);
+            sizeVec.x *= stretch.x;
+            sizeVec.y *= stretch.y;
+            
+            float2 pixelSize = sizeVec / acScreenSize;
+            float2 st = AcScreenNorm(coord);
+            if (screenSpace <= 0.5)
+                st -= acLayerCenterNorm;
+            st *= rot(angle * 0.0174533);
+            st -= offset/1000.0;
+            float2 posInPixel = mod(st,pixelSize);
+            posInPixel -= pixelSize/2.0;
+            posInPixel *= rot(-angle * 0.0174533);
+            posInPixel += pixelSize/2.0;
+            float2 pixelCenter = AcScreenNorm(coord) - posInPixel + pixelSize / 2.0;
+
+            float distCenter = smoothstep(0.0, 1.0, length((posInPixel/pixelSize) - float2(0.5,0.5)));
+
+            float4 color = image.eval((pixelCenter) * screen.zw + screen.xy);
+            float tclamp = step(threshold, color.a);
+            if( color.a > 0.0 && saturation > 0.0 ) {
+                color /= color.a / max(color.a,saturation);
+            }
+            color = color * tclamp;
+            //color = mix(color, float4(0.0,0.0,0.0,color.a), vignette * distCenter);
+            color = mix(color, float4(min(color.rgb * color.rgb * color.rgb, float3(0.9, 0.9, 0.9)),color.a * color.a * color.a), step(1.5, size) * vignette * distCenter);
+            //color = float4(color.rgb * (1.0-(vignette*distCenter)), color.a);
+            return color;
+        }
+
+    

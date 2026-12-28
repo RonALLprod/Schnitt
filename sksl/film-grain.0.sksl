@@ -1,0 +1,73 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float amount;
+uniform float size;
+uniform float speed;
+uniform float colored;
+uniform float shadowBias;
+
+
+// Hash clássico de shader: barato, sem textura, e "aleatório o bastante".
+// Não serve para criptografia; serve perfeitamente para grão de filme.
+float hash(float2 p) {
+    return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+
+half4 main(float2 coord) {
+    float4 color = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+
+    // Quantizar o tempo faz o grão "trocar" em degraus, como quadros de filme,
+    // em vez de deslizar continuamente — que pareceria água, não película.
+    float frame = floor(amTime * speed);
+    float2 cell = floor(AcScreenNorm(coord) * acPreviewSize / max(size, 0.5));
+
+    half3 noise;
+    if (colored > 0.5) {
+        noise = float3(
+            hash(cell + frame),
+            hash(cell + frame + 37.0),
+            hash(cell + frame + 91.0)
+        );
+    } else {
+        noise = float3(hash(cell + frame));
+    }
+    noise = noise * 2.0 - 1.0;
+
+    // Filme real granula mais na sombra que na luz. Sem esse viés, o grão fica
+    // uniforme e denuncia que é digital.
+    float luma = dot(color.rgb, float3(0.299, 0.587, 0.114));
+    float weight = mix(1.0, 1.0 - luma, shadowBias);
+
+    return float4(clamp(color.rgb + noise * amount * weight, 0.0, 1.0), color.a);
+}
+
+    

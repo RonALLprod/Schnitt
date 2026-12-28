@@ -1,0 +1,28 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float amTime;
+uniform float amDuration;
+uniform float start;
+uniform float end;
+uniform float phase;
+uniform float component;
+uniform float anchor;
+uniform float2 offset;
+uniform float angle;
+uniform float scale;
+uniform float stretch;
+uniform float alpha;
+uniform float useFillColor;
+uniform float4 fillColor;
+uniform float easeIn;
+uniform float easeOut;
+uniform float overlap;
+uniform float shape;
+uniform float randomOrder;
+uniform float seed;
+half4 main(float2 coord) {
+half4 c = image.eval(coord);
+float3 graded = float3(c.rgb) * float4(1.0).rgb;
+return half4(mix(float3(c.rgb), graded, clamp(alpha, 0.0, 1.0)), c.a);
+}

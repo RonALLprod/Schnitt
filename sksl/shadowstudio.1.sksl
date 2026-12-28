@@ -1,0 +1,175 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float lightType;
+uniform float lightDirection;
+uniform float2 lightOrigin;
+uniform float lightSoftness;
+uniform float lightRadius;
+uniform float shadowLength;
+uniform float innerShadow;
+uniform float inverseShadow;
+uniform float opacityStart;
+uniform float opacityEnd;
+uniform float easeOpacity;
+uniform float4 color;
+uniform float alphaThreshold;
+uniform float sourceOpacity;
+uniform float shadowOpacity;
+float2 amCoord;
+
+// Medidos no plugin (tools/shadowstudio/benchmark):
+const int DIRECOES = 48;      // o máximo de direções da luz (o tamanho dela) que entram na média
+
+float2 tamanho() { return float2(ivec2(acLayerSize)); }
+
+/** 1 dentro da forma (o alfa passa do Alpha Threshold); com Inner Shadow, quem faz sombra é o lado de FORA. */
+float forma(float2 px) {
+    float2 R = tamanho();
+    float a = (px.x < 0.0 || px.y < 0.0 || px.x > R.x || px.y > R.y) ? 0.0 : image.eval((px / R) * screen.zw + screen.xy).a;
+    float dentro = step(alphaThreshold, a);
+    return (innerShadow > 0.5) ? 1.0 - dentro : dentro;
+}
+
+/**
+ * Os mapas de blocos (passes 0 e 1): "neste bloco há forma?" (R) e "há lado de fora?" (G). É o que
+ * deixa o raio andar de 24 em 24 px numa sombra de milhares de px sem pular um detalhe fino: só onde o
+ * bloco acusa alguma coisa ele desce para o mapa de 8 px, e daí para a imagem.
+ */
+float4 blocos(float2 uv, bool daImagem) {
+    float2 R = tamanho();
+    float temForma = 0.0, temFora = 0.0;
+    if (daImagem) {
+        float2 pe = R / acPreviewSize;                       // o bloco, em px da imagem
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+            float2 px = uv * R + ((float2(float(i), float(j)) + 0.5) / 8.0 - 0.5) * pe;
+            float a = (px.x < 0.0 || px.y < 0.0 || px.x > R.x || px.y > R.y) ? 0.0 : image.eval((px / R) * screen.zw + screen.xy).a;
+            float d = step(alphaThreshold, a);
+            temForma = max(temForma, d); temFora = max(temFora, 1.0 - d);
+        }
+    } else {
+        float2 pe = 1.0 / acPreviewSize;                     // o bloco, em UV
+        for (int j = 0; j < 6; j++) for (int i = 0; i < 6; i++) {
+            float4 m = half4(0.0);
+            temForma = max(temForma, m.r); temFora = max(temFora, m.g);
+        }
+    }
+    return float4(temForma, temFora, 0.0, 1.0);
+}
+
+/** O bloco em volta de `px` pode ter o que faz sombra? (filtro linear: acusa também os blocos vizinhos) */
+
+bool podeTer_grosso(float2 px) {
+    float2 R = tamanho();
+    if (px.x < 0.0 || px.y < 0.0 || px.x > R.x || px.y > R.y) return innerShadow;
+    half4 m = half4(0.0);
+    return ((innerShadow > 0.5) ? m.g : m.r) > 0.002;
+}
+
+bool podeTer_medio(float2 px) {
+    float2 R = tamanho();
+    if (px.x < 0.0 || px.y < 0.0 || px.x > R.x || px.y > R.y) return innerShadow;
+    half4 m = half4(0.0);
+    return ((innerShadow > 0.5) ? m.g : m.r) > 0.002;
+}
+
+
+/**
+ * A opacidade ao longo da sombra, x = 0 (encostada) a 1 (a ponta). Medido: vai de Opacity Start a
+ * Opacity End por x elevado a (100 − Ease Opacity) / Ease Opacity — com 0 não cai nunca, com 100 já
+ * começa no fim, com 60 (padrão) cai depressa no começo.
+ */
+float opacidade(float x) {
+    float e = clamp(easeOpacity, 0.0, 100.0);
+    float f = e < 0.01 ? 0.0 : e > 99.99 ? 1.0 : pow(x, (100.0 - e) / e);
+    return mix(opacityStart, opacityEnd, f) / 100.0;
+}
+
+/**
+ * A distância (px) do ponto até a forma andando contra a luz (`contra` unitário), até `L`; −1 = não achou.
+ * Três andares: o mapa de 32 px (passo de 24 px ou mais), o de 8 px e a imagem.
+ */
+float ateAForma(float2 p, float2 contra, float L) {
+    if (forma(p) > 0.5) return 0.0;
+    float pa = max(24.0, L / 128.0);
+    for (int i = 0; i < 128; i++) {
+        float ta = pa * (float(i) + 0.5);
+        if (ta - 0.5 * pa > L) break;
+        if (!podeTer_grosso( p + contra * ta)) continue;
+        float b0 = max(ta - 0.5 * pa - 4.0, 0.0), b1 = min(ta + 0.5 * pa + 4.0, L);
+        float pb = max(6.0, (b1 - b0) / 24.0);
+        for (int j = 0; j < 24; j++) {
+            float tb = b0 + pb * (float(j) + 0.5);
+            if (tb - 0.5 * pb > b1) break;
+            if (!podeTer_medio( p + contra * tb)) continue;
+            float f0 = max(tb - 0.5 * pb - 2.0, 0.0), f1 = min(tb + 0.5 * pb + 2.0, L);
+            float pf = max(1.5, (f1 - f0) / 10.0);
+            float antes = f0;
+            for (int m = 0; m < 10; m++) {
+                float tf = f0 + pf * (float(m) + 0.5);
+                if (tf - 0.5 * pf > f1) break;
+                if (forma(p + contra * tf) > 0.5) {
+                    // achou: afina entre o último ponto de fora e este
+                    float a = antes, b = tf;
+                    for (int k = 0; k < 4; k++) {
+                        float meio = 0.5 * (a + b);
+                        if (forma(p + contra * meio) > 0.5) b = meio; else a = meio;
+                    }
+                    return 0.5 * (a + b);
+                }
+                antes = tf;
+            }
+        }
+    }
+    return -1.0;
+}
+
+/**
+ * O peso de uma direção: a corda do disco da luz (raio `rho`, visto de uma distância 1) nessa direção.
+ * De fora do disco só as direções que o cortam contam; de dentro, todas.
+ */
+float corda(float rho, float ang, bool dentroDoDisco) {
+    float s = sin(ang), c = cos(ang);
+    float raiz = sqrt(max(rho * rho - s * s, 0.0));
+    if (dentroDoDisco) return max(c + raiz, 0.0);
+    return c > 0.0 ? 2.0 * raiz : 0.0;
+}
+
+
+
+half4 main(float2 coord) {
+amCoord = coord;
+
+    float2 uv = AcScreenNorm(coord);
+    float2 R = tamanho();
+    float2 p = uv * R;
+     return blocos(uv, true); return half4(0.0); 
+}

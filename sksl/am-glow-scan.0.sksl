@@ -1,0 +1,194 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float threshold;
+uniform float radius;
+uniform float power;
+uniform float strength;
+uniform float4 fillColor;
+uniform float blend;
+uniform float fill;
+uniform float alpha;
+
+const float PI = 3.14159265;
+const half3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);
+
+// O float que a textura de 8 bits devolve para o nível k (k/255 arredondado como o hardware), montado pelos bits: gravado
+// num alvo de 8 bits volta a ser k em qualquer GPU (o `oitoBits` do Equilíbrio de cor).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+// A gaussiana de meio-lado `lado` (em pixels de `img`) no eixo `passo`, na mesma ordem de contas do Gaussian do AM (a
+// do `am-gaussian-blur.xml`): os pesos tirados um do outro por multiplicação e duas amostras juntas numa leitura.
+
+float4 desfocar_downImg(float2 passo, float2 st, float lado) {
+    if (strength <= 0.0) return float4(0.0);
+    float sigma = lado / 2.14596602;
+     half3 g;
+    g.x = 1.0 / (sqrt(2.0 * PI) * sigma);
+    g.y = exp(-0.5 / (sigma * sigma));
+    g.z = g.y * g.y;
+    half4 soma = float4(0.0);
+     float total = 0.0;
+    soma += texture(downImg, st) * g.x;
+    total += g.x;
+    for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= lado)) break; 
+        float d0 = i;
+        float d1 = i + 1.0;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p0 = g.x;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p1 = g.x;
+        float par = p0 + p1;
+        float d = (d0 * p0 + d1 * p1) / par;
+        float2 stL = st - d * passo;
+        float2 stR = st + d * passo;
+        soma += texture(downImg, stL) * par;
+        soma += texture(downImg, stR) * par;
+    }
+    return soma / total;
+}
+
+float4 desfocar_blurH(float2 passo, float2 st, float lado) {
+    if (strength <= 0.0) return float4(0.0);
+    float sigma = lado / 2.14596602;
+     half3 g;
+    g.x = 1.0 / (sqrt(2.0 * PI) * sigma);
+    g.y = exp(-0.5 / (sigma * sigma));
+    g.z = g.y * g.y;
+    half4 soma = float4(0.0);
+     float total = 0.0;
+    soma += texture(blurH, st) * g.x;
+    total += g.x;
+    for (int __i0 = 0; __i0 < 512; __i0++) { float i = (1.0) + (2.0) * float(__i0); if (!(i <= lado)) break; 
+        float d0 = i;
+        float d1 = i + 1.0;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p0 = g.x;
+        g.xy *= g.yz;
+        total += 2.0 * g.x;
+        float p1 = g.x;
+        float par = p0 + p1;
+        float d = (d0 * p0 + d1 * p1) / par;
+        float2 stL = st - d * passo;
+        float2 stR = st + d * passo;
+        soma += texture(blurH, stL) * par;
+        soma += texture(blurH, stR) * par;
+    }
+    return soma / total;
+}
+
+
+// O meio-lado: Suavização ÷ 2 × 1,14 ÷ 4 ÷ 3 da diagonal da imagem CHEIA (o `acPreviewSize` do AM).
+float ladoDoDesfoque() {
+    return strength / 2.0 * 1.14 / 4.0 / 3.0 * length(float2(int2(max(acLayerSize, float2(1.0)))));
+}
+
+// O corte que o alvo de 8 bits do AM faz ao gravar: 0..1, e NaN vira 0. Escrito para o projeto de 32 bits sair igual e
+// para o NaN não depender do `clamp` (indefinido com NaN): a comparação com NaN é falsa e cai no 0.
+float4 corteDoAlvo(half4 c) {
+    half4 r;
+    for (int i = 0; i < 4; i++) r[i] = c[i] > 0.0 ? min(c[i], 1.0) : 0.0;
+    return r;
+}
+
+half4 main(float2 coord) {
+    // Na tela a entrada chega de pé (t = 0 embaixo, como no AM): "para cima" é +t. Deitada, vira para baixo.
+    float cima = 0 == 1 ? 1.0 : -1.0;
+
+    if (0 == 0) {
+        // A camada do AM chega pré-multiplicada EM 8 BITS, pelo mais perto (o premul do Android); no opaco a cor já é o
+        // float da textura, bit a bit.
+        float4 c = image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+        half3 p = c.rgb;
+        if (c.a < 1.0) {
+            half3 k = floor(c.rgb * c.a * 255.0 + 0.5);
+            p = float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+        }
+        return float4(p, c.a);
+        return half4(0.0);
+    }
+    if (0 == 1) {
+        return texture(pre, AcScreenNorm(coord));
+        return half4(0.0);
+    }
+    if (0 == 2) {
+        float2 passo = float2(1.0 / float2(int2(max(acLayerSize, float2(1.0)))).x, 0.0);
+        return desfocar_downImg( passo, AcScreenNorm(coord), ladoDoDesfoque());
+        return half4(0.0);
+    }
+    if (0 == 3) {
+        // O passo aponta para CIMA e a soma do par fica na mesma ordem da do AM (o de baixo primeiro).
+        float2 passo = float2(0.0, cima / float2(int2(max(acLayerSize, float2(1.0)))).y);
+        float4 r = desfocar_blurH( passo, AcScreenNorm(coord), ladoDoDesfoque());
+        // Suavização 0: o Gaussian do AM lê a entrada dele (a camada) aqui (na meia resolução: a média de 2 × 2).
+        return strength <= 0.0 ? texture(pre, AcScreenNorm(coord)) : r;
+        return half4(0.0);
+    }
+    if (0 == 4) {
+        return texture(blurV, AcScreenNorm(coord));
+        return half4(0.0);
+    }
+    if (0 == 5) {
+        // A conta do Glow Scan do AM, na mesma ordem, com as MESMAS expressões: onde o GLSL não define a resposta
+        // (`pow(0, 0)`, e o 0 ÷ 0 do Raio 0, que leva `pow(x, NaN)`), cada GPU dá aqui o que dá lá.
+        float4 baseColor = texture(hblur, AcScreenNorm(coord));
+        float4 mainColor = texture(pre, AcScreenNorm(coord)) * fill;
+        float luma = dot(baseColor.rgb, luminanceWeighting);
+        float adjThreshold = threshold * (1.0 + radius) - radius;
+        if (luma >= adjThreshold && luma <= adjThreshold + radius) {
+            float halfRadius = radius*0.5;
+            float linearPos = abs((luma - adjThreshold - halfRadius)/halfRadius);
+            // `pow(0, 0)` (Pena 0, ou o meio exato da faixa, num canal 0) é indefinido no GLSL: fica a MESMA expressão do
+            // AM, para cada GPU dar aqui o que dá lá (a do PC dá 1).
+            half4 glow = pow(mix(baseColor, fillColor*luma, blend*0.99), float4(power) * pow(linearPos, 2.0));
+            mainColor = mix(mainColor, baseColor + glow, alpha);
+        }
+        return corteDoAlvo(mainColor);
+        return half4(0.0);
+    }
+
+    // A saída do AM (já em 8 bits) em cor reta. A cor nunca passa do alfa (ver o cabeçalho): o `min` só guarda.
+    float4 q = texture(varredura, AcScreenNorm(coord));
+    return q.a > 0.0 ? float4(min(q.rgb / q.a, float3(1.0)), q.a) : float4(0.0);
+}
+    

@@ -1,0 +1,84 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+uniform shader inputA;
+uniform float2 inputASize;
+uniform shader inputB;
+uniform float2 inputBSize;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float phase;
+uniform float timeScale;
+uniform float rotSpeed;
+uniform float rippleFreq;
+uniform float rippleAmt;
+uniform float fadeSpeed;
+uniform float fadeMin;
+uniform float fadeMax;
+uniform float useSecondTexture;
+uniform float4 altColor;
+uniform float opacity;
+float2x2 rot(float a){
+float c = cos(a);
+float s = sin(a);
+return float2x2(c, s, -s, c);
+}
+float fx(float2 uv,float fadetime,float tt){
+float light = 0.05;
+float rip = 0.5+sin(length(uv)*rippleFreq+tt)*0.5;
+rip = 1.0+rip*rippleAmt;
+uv*=rip*0.5;
+uv *= rot(tt*rotSpeed);
+float vv2 = smoothstep(0.0,0.45,fadetime);
+float vv = mix(fadeMin,fadeMax,fadetime);
+float tth = tt*0.5;
+for (int i=0;i<12;i++){
+float x = 1.5 + 2.0*float(i);
+uv *= rot(x*4.0+length(uv)*0.126*sin(tth*0.05));
+float2 f = float2(cos(cos(tth*0.6+x + uv.x * x) - uv.y * dot(float2(x + uv.y), float2(sin(x), cos(x)))));
+light += (vv / distance(uv, f)) - (0.01 * distance(float2((cos(tth*0.3 + uv.y))), float2(uv)));
+light-=x*0.001 + 0.001;
+}
+light = clamp(light,0.0,1.0);
+return light*vv2;
+}
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float2 uv = AcScreenNorm(coord);
+float4 a = inputA.eval((uv) * inputASize);
+float4 bTex = inputB.eval((uv) * inputBSize);
+half3 bCol = (int(useSecondTexture)==1) ? bTex.rgb : altColor.rgb;
+float tt = phase * timeScale;
+float2 uvC = (uv*res - 0.5*res)/max(res.y,1.0);
+float fadetime = 0.5+sin(tt*fadeSpeed)*0.5;
+float fade = fx(uvC,fadetime,tt);
+half3 outRGB = mix(a.rgb, bCol, fade);
+float aOut = a.a * opacity;
+return float4(outRGB, 1.0) * aOut;
+}

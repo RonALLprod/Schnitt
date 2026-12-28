@@ -1,0 +1,56 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 center;
+uniform float repeats;
+uniform float travelSpeed;
+uniform float travel;
+uniform float spin;
+
+
+const float TAU = 6.28318530718;
+
+half4 main(float2 coord) {
+    float2 offset = (AcScreenNorm(coord) - center) * float2((acPreviewSize.x / max(acPreviewSize.y, 1.0)), 1.0);
+
+    float angle = atan(offset.y, offset.x) + radians(spin);
+    float radius = max(length(offset), 0.0001);
+
+    // O inverso do raio é o que faz o centro "sumir pra dentro" — perto
+    // dele, uma variação minúscula de raio já vale uma volta inteira na
+    // repetição, e é isso que lê como profundidade correndo.
+    float depth = repeats / radius - (amTime * travelSpeed + travel);
+
+    float2 tunnelUv = float2(fract(angle / TAU + 0.5), fract(depth));
+    return image.eval((tunnelUv) * screen.zw + screen.xy);
+}
+
+    

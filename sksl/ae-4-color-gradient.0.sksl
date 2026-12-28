@@ -1,0 +1,135 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float2 point1;
+uniform float4 color1;
+uniform float2 point2;
+uniform float4 color2;
+uniform float2 point3;
+uniform float4 color3;
+uniform float2 point4;
+uniform float4 color4;
+uniform float blend;
+uniform float jitter;
+uniform float opacity;
+uniform float blendingMode;
+
+float lum(half3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }      // medido (0,30 / 0,59 / 0,11 erra 0,3 nível)
+
+float3 prenderCor(half3 c) {
+    float l = lum(c), n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+    if (n < 0.0) c = l + (c - l) * l / max(l - n, 1e-9);
+    if (x > 1.0) c = l + (c - l) * (1.0 - l) / max(x - l, 1e-9);
+    return c;
+}
+
+float3 comLum(half3 c, float l) { return prenderCor(c + (l - lum(c))); }
+
+float sat(half3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+
+float3 comSat(half3 c, float s) {
+    float n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+    return x > n ? (c - n) * s / (x - n) : float3(0.0);
+}
+
+float3 luzSuave(half3 b, half3 s) {
+    half3 d = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, float3(lessThanEqual(b, float3(0.25))));
+    return mix(b + (2.0 * s - 1.0) * (d - b), b - (1.0 - 2.0 * s) * b * (1.0 - b), float3(lessThanEqual(s, float3(0.5))));
+}
+
+float3 subexpor(half3 b, half3 s) {          // Color Dodge
+    return mix(min(float3(1.0), b / max(1.0 - s, float3(1e-9))), float3(1.0), float3(greaterThanEqual(s, float3(1.0))));
+}
+
+float3 superexpor(half3 b, half3 s) {        // Color Burn
+    return mix(1.0 - min(float3(1.0), (1.0 - b) / max(s, float3(1e-9))), float3(0.0), float3(lessThanEqual(s, float3(0.0))));
+}
+
+/** O resultado do modo `m` com as duas cores retas (b: a fonte, s: o gradiente). */
+float3 misturar(int m, half3 b, half3 s) {
+    if (m == 3) return b * s;
+    if (m == 4) return 1.0 - (1.0 - b) * (1.0 - s);
+    if (m == 5) return mix(1.0 - 2.0 * (1.0 - b) * (1.0 - s), 2.0 * b * s, float3(lessThan(b, float3(0.5))));
+    if (m == 6) return luzSuave(b, s);
+    if (m == 7) return mix(1.0 - 2.0 * (1.0 - b) * (1.0 - s), 2.0 * b * s, float3(lessThan(s, float3(0.5))));
+    if (m == 10) return min(b, s);
+    if (m == 11) return max(b, s);
+    if (m == 13) return b + s - 2.0 * b * s;
+    if (m == 14) return comLum(comSat(s, sat(b)), lum(b));
+    if (m == 15) return comLum(comSat(b, sat(s)), lum(b));
+    if (m == 16) return comLum(s, lum(b));
+    if (m == 17) return comLum(b, lum(s));
+    return s;
+}
+
+float sorteio(float2 p, float k) {
+    half3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973) + k);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+half4 main(float2 coord) {
+    ivec2 T = ivec2(acLayerSize);
+    ivec2 pi = ivec2(min(floor(AcScreenNorm(coord) * float2(T)), float2(T) - 1.0));
+    float4 fonte = image.eval(screen.xy + (vec2(pi) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+
+    // Medido: peso = 1 / (distância² + Blend²), em px da composição, do canto do pixel.
+    float2 p = float2(pi) / (acLayerSize.x / max(screen.zw.x, 1.0));
+    float2 lado = float2(T) / (acLayerSize.x / max(screen.zw.x, 1.0));
+    float b2 = blend * blend;
+    float2 d1 = p - point1 * lado, d2 = p - point2 * lado, d3 = p - point3 * lado, d4 = p - point4 * lado;
+    float w1 = 1.0 / (dot(d1, d1) + b2), w2 = 1.0 / (dot(d2, d2) + b2), w3 = 1.0 / (dot(d3, d3) + b2), w4 = 1.0 / (dot(d4, d4) + b2);
+    half3 g = (color1.rgb * w1 + color2.rgb * w2 + color3.rgb * w3 + color4.rgb * w4) / (w1 + w2 + w3 + w4);
+
+    // Medido: ruído uniforme de ± Jitter/100 níveis em cada canal.
+    if (jitter > 0.0) {
+        half3 r = float3(sorteio(float2(pi), 0.11), sorteio(float2(pi), 0.37), sorteio(float2(pi), 0.73)) * 2.0 - 1.0;
+        g = clamp(g + r * (jitter / 100.0) / 255.0, 0.0, 1.0);
+    }
+
+    // O gradiente é uma camada com o alfa da fonte · Opacity (em passos de 1/256), posta sobre a fonte.
+    float q = floor(clamp(opacity, 0.0, 100.0) * 2.56 + 1e-4) / 256.0;
+    float ab = fonte.a, ag = ab * q;
+    half3 cb = fonte.rgb, pb = cb * ab, ps = g * ag;
+    float uni = ab + ag - ab * ag;
+    int m = int(blendingMode);
+
+    half3 cor;
+    float alfa = uni;
+    if (m == 0) { cor = ps; alfa = ag; }                                             // None: substitui a fonte
+    else if (m == 2) cor = min(pb + ps, float3(uni));                                  // Add, Color Dodge e Difference: nas pré-multiplicadas
+    else if (m == 8) cor = min(subexpor(pb, ps), float3(uni));
+    else if (m == 12) cor = abs(pb - ps);
+    else if (m == 9) cor = ab * superexpor(cb, 1.0 - (1.0 - g) * q) + (1.0 - ab) * ps;   // Color Burn: a Opacity clareia o gradiente
+    else cor = (1.0 - ag) * pb + (1.0 - ab) * ps + ab * ag * clamp(misturar(m, cb, g), 0.0, 1.0);
+
+    return alfa > 0.0 ? float4(clamp(cor / alfa, 0.0, 1.0), alfa) : float4(0.0);
+}

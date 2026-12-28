@@ -1,0 +1,50 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float angle;
+uniform float width;
+uniform float softness;
+uniform float irregularity;
+uniform float evolution;
+uniform float intensity;
+uniform float4 innerColor;
+uniform float4 outerColor;
+uniform float mixAmount;
+float gmHash(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
+float gmNoise(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gmHash(i),gmHash(i+float2(1,0)),f.x),mix(gmHash(i+float2(0,1)),gmHash(i+1.0),f.x),f.y);}
+half4 main(float2 coord){
+float2 uv=AcScreenNorm(coord); float c=cos(angle),s=sin(angle); float2 q=float2x2(c,-s,s,c)*(uv-0.5); float t=amTime*0.08+evolution;
+float noise=gmNoise(float2(q.y*4.0+t,q.x*2.0-t))*irregularity; float edge=(q.x+0.5)+noise*0.2;
+float leak=1.0-smoothstep(width,width+max(softness,0.001),edge); leak+=0.35*(1.0-smoothstep(width*0.35,width*1.8,abs(edge-width*0.35+noise*0.08)));
+leak=clamp(leak*intensity,0.0,3.0); half3 leakColor=mix(innerColor.rgb,outerColor.rgb,clamp(edge/max(width,0.001),0.0,1.0))*leak;
+float4 src=image.eval((uv) * screen.zw + screen.xy); half3 result=1.0-(1.0-src.rgb)*(1.0-clamp(leakColor,0.0,1.0)); result+=max(leakColor-1.0,0.0)*0.35;
+return float4(mix(src.rgb,result,mixAmount),src.a+clamp(leak,0.0,1.0)*mixAmount*(1.0-src.a));
+}

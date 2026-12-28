@@ -1,0 +1,181 @@
+#version 300
+float2 amCoord;
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float warpType;
+uniform float amount;
+uniform float scale;
+uniform float complexity;
+uniform float angle;
+uniform float speed;
+uniform float seed;
+uniform float chromaMode;
+uniform float rScale;
+uniform float gScale;
+uniform float bScale;
+uniform float dispersion;
+uniform float2 centre;
+uniform float falloff;
+uniform float falloffWidth;
+uniform float edgeMode;
+uniform float mixAmt;
+uniform float opacity;
+float gAsp = 1.0;
+float gT   = 0.0;
+
+float3 sat3v(half3 c){ return clamp(c, float3(0.0), float3(1.0)); }
+
+// LAYER -> SCREEN. The field and the falloff are both measured layer space,
+// so the split deforms the layer's own pixels and follows it around.
+// Positions are anchored on AcScreenNorm(coord) - the engine's own screen position for
+// this fragment - so the anchor never depends on the matrix. Only the DELTA goes
+// through acLayerToScreen, and the w=0 multiply cancels the translation, so a
+// layer-space offset becomes a screen-space offset exactly. fetchL(AcLayerNorm(coord))
+// therefore returns image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy), the engine idiom.
+float2 lpToScreen(float2 v){ return AcScreenNorm(amCoord) + (float3(v - AcLayerNorm(amCoord), 0.0) * acLayerToScreen).xy; }
+
+float2 edgeFix(float2 lp){
+if (edgeMode <= 0) return clamp(lp, 0.0, 1.0);
+if (edgeMode <= 1){
+float2 m = mod(lp, float2(2.0, 2.0));
+return abs(m - float2(1.0, 1.0)) * -1.0 + float2(1.0);
+}
+return fract(lp);
+}
+float4 fetchL(float2 lp){ return image.eval((clamp(lpToScreen(edgeFix(lp)), 0.0, 1.0)) * screen.zw + screen.xy); }
+
+float h21(float2 p){ return fract(sin(dot(p + seed * 3.7, float2(127.1, 311.7))) * 43758.5453123); }
+float vnoise2(float2 p){
+float2 i = floor(p);
+float2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+           mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+float fbm2(float2 p){
+float s = 0.0;
+float amp = 0.5;
+for (int i = 0; i < 6; i++){
+if (float(i) >= float(complexity)) break;
+s += amp * vnoise2(p);
+p *= 2.07;
+amp *= 0.5;
+}
+return s;
+}
+
+// The warp field, returned aspect-corrected layer units.
+float2 warpAt(float2 p){
+float ra = radians(angle);
+float2  ax = float2(cos(ra), sin(ra));
+float2  ay = float2(-ax.y, ax.x);
+float2  q  = float2(dot(p, ax), dot(p, ay));
+
+if (warpType <= 0){
+// Curl of the fbm. Taking the perpendicular of the gradient gives a field with
+// no divergence, so it swirls and folds instead of squashing everything into
+// sinks - that is what makes the separation read as dispersion.
+float e  = 0.012;
+float fx = fbm2((p + float2(e, 0.0)) * scale + gT) - fbm2((p - float2(e, 0.0)) * scale + gT);
+float fy = fbm2((p + float2(0.0, e)) * scale + gT) - fbm2((p - float2(0.0, e)) * scale + gT);
+return float2(fy, -fx) / max(e, 1.0e-5) * 0.02;
+} else if (warpType <= 1){
+return float2(sin(q.y * scale * 3.0 + gT * 2.0),
+            sin(q.x * scale * 2.2 - gT * 1.4)) * 0.5;
+} else if (warpType <= 2){
+float r = max(length(q), 1.0e-4);
+return (float2(-q.y, q.x) / r) * sin(r * scale * 2.0 + gT * 2.0) * smoothstep(0.0, 0.3, r);
+} else if (warpType <= 3){
+float r = max(length(q), 1.0e-4);
+return (q / r) * exp(-r * r * scale * 1.2) * (0.6 + 0.4 * sin(gT));
+} else if (warpType <= 4){
+float r = max(length(q), 1.0e-4);
+return (q / r) * sin(r * scale * 4.0 - gT * 3.0) * exp(-r * 1.6);
+}
+float r = max(length(q), 1.0e-4);
+return (q / r) * r * 0.5;
+}
+
+half4 main(float2 coord) {
+amCoord = coord;
+float2 lp  = AcLayerNorm(coord);
+half4 src = fetchL(lp);
+
+float al = max(src.a, 1.0e-4);
+half3 sc = src.rgb / al;
+
+gAsp = acLayerSize.x / max(acLayerSize.y, 1.0);
+gT   = speed * amTime;
+
+float2 p = lp - float2(0.5);
+p.x *= gAsp;
+
+float2 c0 = centre - float2(0.5);
+c0.x *= gAsp;
+float2 rel = p - c0;
+
+float2 w = warpAt(p);
+
+// ---- split mode ---------------------------------------------------------
+// Every mode ends up as one extra displacement vector, so the per-channel
+// multipliers below stay the single place where the split is decided.
+float2 extra = float2(0.0);
+if (chromaMode >= 1 && chromaMode <= 1){
+// Radial dispersion: separation grows with distance from the centre, the way a
+// real lens spreads the channels toward the corners.
+float rl = max(length(rel), 1.0e-4);
+extra = (rel / rl) * rl * dispersion;
+} else if (chromaMode >= 2 && chromaMode <= 2){
+extra = float2(1.0, 0.0) * dispersion;
+} else if (chromaMode >= 3){
+float rl = max(length(rel), 1.0e-4);
+extra = (float2(-rel.y, rel.x) / rl) * rl * dispersion;
+}
+
+// ---- falloff ------------------------------------------------------------
+float d    = length(rel);
+float gain = 1.0 - falloff * smoothstep(0.0, max(falloffWidth, 0.02), d);
+
+float2 disp = (w * gain + extra);
+
+// ---- per-channel displacement ------------------------------------------
+// One field, three multipliers. Green at zero keeps one channel anchored, so
+// the fringing reads as dispersion rather than as three copies of the picture.
+half4 got;
+got.r = fetchL(lp + disp * amount * rScale).r;
+got.g = fetchL(lp + disp * amount * gScale).g;
+got.b = fetchL(lp + disp * amount * bScale).b;
+got.a = fetchL(lp).a;
+
+half3 col = sat3v(mix(sc, got.rgb, mixAmt));
+float oA = src.a * opacity;
+return float4(col * oA, oA);
+}

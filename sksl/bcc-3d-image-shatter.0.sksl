@@ -1,0 +1,80 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float scatter;
+uniform float automate;
+uniform float particleX;
+uniform float shatter;
+uniform float shatterExtra;
+uniform float explosion;
+uniform float speed;
+uniform float light;
+uniform float lightAngle;
+uniform float4 lightColor;
+uniform float velocity;
+uniform float speedZ;
+uniform float variance;
+uniform float adjustment;
+uniform float velocityAngle;
+uniform float2 centerOfVelocity;
+uniform float radius;
+uniform float rotateMode;
+uniform float rotX;
+uniform float rotY;
+uniform float rotZ;
+uniform float rotateVariance;
+uniform float chaosWind;
+uniform float wipe;
+uniform float invertGradient;
+uniform float wipeAngle;
+uniform float wipeSpeed;
+uniform float gravity;
+uniform float gravityType;
+uniform float gravityAngle;
+uniform float2 centerOfGravity;
+uniform float velocity3d;
+uniform float grid;
+uniform float density;
+uniform float positionVariance;
+uniform float size;
+uniform float sizeVariance;
+uniform float xyRatio;
+uniform float opacity;
+uniform float opacityVariance;
+uniform float seed;
+uniform float frameSize;
+uniform float suppression;
+uniform float mixWithOriginal;
+
+half4 main(float2 coord) {
+    return image.eval((AcScreenNorm(coord)) * screen.zw + screen.xy);
+}
+    

@@ -1,0 +1,181 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float preset;
+uniform float cutoff;
+uniform float range;
+uniform float fade;
+uniform float distortion;
+uniform float frequency;
+uniform float phase;
+uniform float animSpeed;
+uniform float thickness;
+uniform float pitch;
+uniform float density;
+uniform float decay;
+uniform float glow;
+uniform float orientation;
+uniform float xShift;
+uniform float yShift;
+uniform float generators;
+uniform float compress;
+uniform float colorMode;
+uniform float colorR;
+uniform float colorG;
+uniform float colorB;
+uniform float blend;
+float hashV(float2 p) {
+return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+float noiseV(float2 p) {
+float2 i = floor(p);
+float2 f = fract(p);
+f = f*f*(3.0-2.0*f);
+return mix(
+mix(hashV(i),           hashV(i+float2(1,0)), f.x),
+mix(hashV(i+float2(0,1)), hashV(i+float2(1,1)), f.x),
+f.y
+);
+}
+float3 rainbow(float t) {
+t = fract(t);
+float r = abs(t * 6.0 - 3.0) - 1.0;
+float g = 2.0 - abs(t * 6.0 - 2.0);
+float b = 2.0 - abs(t * 6.0 - 4.0);
+return clamp(float3(r, g, b), 0.0, 1.0);
+}
+float2 getWaveDisplace(float2 dotIdx, float t) {
+float pr   = float(preset);
+float freq = frequency * 0.0001;
+float ph   = phase * 3.14159 / 180.0;
+float spd  = t * animSpeed;
+float col  = dotIdx.x;
+float row  = dotIdx.y;
+float ori  = float(orientation);
+float2  disp = float2(0.0);
+float axis = (ori < 0.5) ? col : row;
+if (pr < 0.5) {
+float w = sin(axis * freq * 50.0 + spd + ph) * distortion;
+disp = (ori < 0.5) ? float2(0.0, w) : float2(w, 0.0);
+} else if (pr < 1.5) {
+float w = sign(sin(axis * freq * 50.0 + spd + ph)) * distortion * 0.5;
+disp = (ori < 0.5) ? float2(0.0, w) : float2(w, 0.0);
+} else if (pr < 2.5) {
+float wx = sin(col * freq * 80.0 + spd + ph)        * distortion * 0.5
++ sin(col * freq * 130.0 + spd * 1.3)      * distortion * 0.3
++ noiseV(float2(col*freq*10.0, spd*0.3))     * distortion * 0.2;
+float wy = sin(row * freq * 70.0 + spd * 0.8 + ph)  * distortion * 0.4
++ sin(row * freq * 110.0 + spd * 1.1)      * distortion * 0.3;
+disp = float2(wx, wy);
+} else if (pr < 3.5) {
+float2 center = float2(acPreviewSize.x / pitch, acPreviewSize.y / pitch) * 0.5;
+float dist  = length(dotIdx - center);
+float w     = sin(dist * freq * 100.0 - spd + ph) * distortion;
+float2 dir    = normalize(dotIdx - center + float2(0.001));
+disp = dir * w;
+} else if (pr < 4.5) {
+disp = float2(0.0);
+} else if (pr < 5.5) {
+float gc  = floor(col / max(density, 1.0));
+float gt  = floor(spd * 3.0);
+float rnd = (hashV(float2(gc + gt, row)) * 2.0 - 1.0);
+float fired = step(0.6, hashV(float2(gc, gt + 1.0)));
+disp = float2(rnd * distortion * 2.0 * fired, 0.0);
+} else if (pr < 6.5) {
+float w = (fract(axis * freq * 30.0 + spd) * 2.0 - 1.0) * distortion;
+disp = (ori < 0.5) ? float2(0.0, w) : float2(w, 0.0);
+} else if (pr < 7.5) {
+float wx = sin(col * freq * 40.0 + spd)             * distortion * 0.4
++ sin(row * freq * 30.0 + spd * 0.7 + ph)  * distortion * 0.3;
+float wy = sin(row * freq * 40.0 + spd * 0.8)       * distortion * 0.4
++ sin(col * freq * 25.0 + spd * 1.1 + ph)  * distortion * 0.3;
+disp = float2(wx, wy);
+} else {
+float pt  = floor(spd * 2.0);
+float rdx = (hashV(float2(col + pt, row + 0.1)) * 2.0 - 1.0);
+float rdy = (hashV(float2(col + 0.2, row + pt)) * 2.0 - 1.0);
+float burst = step(0.5, hashV(float2(col * 0.1, row * 0.1 + pt)));
+disp = float2(rdx, rdy) * distortion * burst;
+}
+for (int g = 1; g < 10; g++) {
+if (float(g) >= generators) break;
+float gf = float(g);
+float gOff = gf * 0.618;
+disp += disp * sin(gOff * 3.14159 + animSpeed * amTime) * 0.2 / gf;
+}
+return disp;
+}
+half4 main(float2 coord) {
+float2 uv  = AcScreenNorm(coord);
+float t  = amTime;
+float4 src = image.eval((clamp(uv, 0.0, 1.0)) * screen.zw + screen.xy);
+float cellSize = pitch;
+float2 pixelPos  = uv * acPreviewSize;
+float2 dotIdx  = floor(pixelPos / cellSize);
+float2 cellUV  = fract(pixelPos / cellSize);
+float2 waveDisp   = getWaveDisplace(dotIdx, t);
+waveDisp += float2(xShift, yShift) * 0.01;
+waveDisp *= compress;
+float2 dotCenter  = (dotIdx + 0.5 + waveDisp) * cellSize / acPreviewSize;
+dotCenter       = clamp(dotCenter, 0.0, 1.0);
+float3 srcCol  = image.eval((dotCenter) * screen.zw + screen.xy).rgb;
+float luma   = dot(srcCol, float3(0.299, 0.587, 0.114));
+float lumaAdj = (luma - cutoff) / max(range, 0.001);
+lumaAdj = clamp(lumaAdj, 0.0, 1.0);
+lumaAdj = smoothstep(fade * 0.3, fade * 0.3 + 0.2, lumaAdj);
+lumaAdj = pow(lumaAdj, 1.0 + decay * 0.3);
+float baseRad  = thickness / cellSize * 0.45;
+baseRad        = clamp(baseRad, 0.01, 0.48);
+float dotRadius = baseRad * lumaAdj;
+dotRadius       = clamp(dotRadius, 0.0, 0.48);
+float2 fromCenter = cellUV - 0.5;
+float dist      = length(fromCenter);
+float dotMask = 1.0 - smoothstep(dotRadius * 0.7, dotRadius, dist);
+float cm = float(colorMode);
+half3 dotColor;
+if (cm < 0.5) {
+dotColor = srcCol;
+} else if (cm < 1.5) {
+dotColor = float3(colorR, colorG, colorB);
+} else {
+float rainbowT = (dotIdx.x + dotIdx.y * 0.3) / (acPreviewSize.x / cellSize);
+dotColor = rainbow(rainbowT + t * animSpeed * 0.1);
+}
+float glowRadius = dotRadius + (glow / cellSize) * 0.3;
+glowRadius       = clamp(glowRadius, dotRadius, 0.8);
+float glowFalloff = 1.0 - smoothstep(dotRadius, glowRadius, dist);
+glowFalloff = glowFalloff * glowFalloff;
+half3 result = float3(0.0);
+result += dotColor * glowFalloff * lumaAdj * glow * 0.15;
+result += dotColor * dotMask * lumaAdj;
+result = clamp(result, 0.0, 1.0);
+return float4(mix(src.rgb, result, blend), src.a);
+}

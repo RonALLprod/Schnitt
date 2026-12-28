@@ -1,0 +1,61 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float cpStrength;
+uniform float cpWarmth;
+uniform float cpContrast;
+uniform float cpSat;
+uniform float cpGrain;
+uniform float cpVignette;
+float gmLum(half3 c){ return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+float gmHash2(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123); }
+half4 main(float2 coord){
+float2 uv = AcScreenNorm(coord);
+float4 src = image.eval((uv) * screen.zw + screen.xy);
+half3 c = src.rgb;
+float l = gmLum(c);
+half3 cp;
+cp.r = clamp(c.r * 1.12 + c.g * 0.06 - c.b * 0.10 + 0.02, 0.0, 1.0);
+cp.g = clamp(c.g * 1.02 - c.r * 0.05 + c.b * 0.03, 0.0, 1.0);
+cp.b = clamp(c.b * 1.08 + c.r * 0.04 - c.g * 0.02 - 0.04, 0.0, 1.0);
+float sh = 1.0 - smoothstep(0.0, 0.5, l);
+float hi = smoothstep(0.5, 1.0, l);
+cp += float3(0.02, 0.05, 0.07) * sh * (1.0 - cpWarmth * 0.5) + float3(0.07, 0.035, 0.0) * hi * (0.5 + cpWarmth * 0.5);
+cp -= float3(0.03, 0.02, 0.05) * sh * cpWarmth * 0.5;
+cp = clamp((cp - 0.5) * cpContrast + 0.5, 0.0, 1.0);
+float lp = gmLum(cp);
+cp = clamp(mix(float3(lp), cp, cpSat), 0.0, 1.0);
+float g = gmHash2(uv * acLayerSize + fract(amTime) * 53.7);
+cp += (g - 0.5) * cpGrain * 0.4;
+cp *= 1.0 - cpVignette * 0.85 * smoothstep(0.32, 0.85, length(uv - 0.5));
+half3 col = mix(src.rgb, clamp(cp, 0.0, 1.0), cpStrength * 0.01);
+return float4(col * src.a, src.a);
+}

@@ -1,0 +1,168 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float intensity;
+float2 amCoord;
+
+// k/255 pelo mais perto, montado nos bits do float: o valor exato que a textura de 8 bits devolve (o
+// `floor(..)/255.0` vai pelo recíproco e erra o último bit — ver `am-color-balance.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+float3 oitoBits3(half3 k) {
+    return float3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+}
+
+float3 linear(half3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), c));
+}
+
+float3 srgb(half3 l) {
+    l = clamp(l, 0.0, 1.0);
+    return mix(l * 12.92, 1.055 * pow(l, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), l));
+}
+
+// Os bytes que um RT sRGB de 8 bits guarda para esta cor linear.
+float3 bytesSrgb(half3 l) {
+    return floor(srgb(l) * 255.0 + 0.5);
+}
+
+// O texel exato de uma imagem do tamanho da tela no pixel de pé (a linha 0 é a base, como nos RTs do Node): no
+// buffer de camada (`0` = 0, a linha 0 é o topo) a linha é espelhada. Lê a entrada para o RT de pé e o RT
+// de pé para a saída — os dois espelhos se desfazem, e a conta do meio é a da tela.
+
+float4 texelDePe_inputImg() {
+    ivec2 T = ivec2(acLayerSize);
+    ivec2 p = ivec2(min(floor(AcScreenNorm(amCoord) * float2(T)), float2(T) - 1.0));
+    if (0 != 1) p.y = T.y - 1 - p.y;
+    return image.eval(screen.xy + (vec2(p) + 0.5) * screen.zw / max(acLayerSize, float2(1.0)));
+}
+
+float4 texelDePe_saidaRt() {
+    ivec2 T = int2(max(acLayerSize, float2(1.0)));
+    ivec2 p = ivec2(min(floor(AcScreenNorm(amCoord) * float2(T)), float2(T) - 1.0));
+    if (0 != 1) p.y = T.y - 1 - p.y;
+    return half4(0.0);
+}
+
+
+// O programa do Node, conta por conta (o `_SourceTex` é o `camadaRt`, o `_intensity` é o `intensity`).
+// [vs_TEXCOORD0]: o UV do Node (cresce para cima). Sem a máscara interna: o ramo `_use_inner_mask` == 0.
+float4 manga(float2 vs_TEXCOORD0) {
+    half4 u_xlat0;
+    half3 u_xlat1;
+    half4 u_xlat2;
+    bvec2 u_xlatb2;
+    half4 u_xlat3;
+    half4 u_xlat4;
+    float u_xlat7;
+    bool u_xlatb7;
+    float u_xlat8;
+    float u_xlat13;
+    float u_xlat14;
+    float u_xlat19;
+    float u_xlat20;
+    u_xlat0 = half4(0.0);
+    u_xlat1.x = intensity * 0.125 + -0.200000018;
+    u_xlat1.x = u_xlat0.x + (-u_xlat1.x);
+    u_xlat1.x = u_xlat1.x * 3.33333349;
+    u_xlat1.x = clamp(u_xlat1.x, 0.0, 1.0);
+    u_xlat7 = u_xlat1.x * -2.0 + 3.0;
+    u_xlat1.x = u_xlat1.x * u_xlat1.x;
+    u_xlat13 = u_xlat1.x * u_xlat7;
+    u_xlat19 = 2136.28125 / intensity;
+    u_xlat19 = u_xlat19 * 1.66666663;
+    u_xlat2.xy = vs_TEXCOORD0.xy * float2(0.707106411, 0.707106411);
+    u_xlat2.x = u_xlat2.y + u_xlat2.x;
+    u_xlat2.x = u_xlat19 * u_xlat2.x;
+    u_xlat2.x = cos(u_xlat2.x);
+    u_xlat2.x = u_xlat2.x * 0.25 + 0.5;
+    u_xlat8 = vs_TEXCOORD0.x * 0.707106411 + (-u_xlat2.y);
+    u_xlat19 = u_xlat19 * u_xlat8;
+    u_xlat19 = cos(u_xlat19);
+    u_xlat19 = u_xlat19 * 0.25 + u_xlat2.x;
+    u_xlatb2.x = 0.300000012<u_xlat13;
+    u_xlat1.x = u_xlat7 * u_xlat1.x + u_xlat19;
+    u_xlat1.x = (u_xlatb2.x) ? u_xlat1.x : u_xlat13;
+    u_xlat2 = vs_TEXCOORD0.xyxy + float4(-0.00390625, -0.00390625, 0.00390625, -0.00390625);
+    u_xlat3 = half4(0.0);
+    u_xlat7 = dot(u_xlat3, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat2 = half4(0.0);
+    u_xlat13 = dot(u_xlat2, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat2 = vs_TEXCOORD0.xyxy + float4(-0.00390625, 0.0, -0.00390625, 0.00390625);
+    u_xlat3 = half4(0.0);
+    u_xlat2.x = dot(u_xlat3, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat3 = half4(0.0);
+    u_xlat8 = dot(u_xlat3, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat3 = vs_TEXCOORD0.xyxy + float4(0.0, 0.00390625, 0.00390625, 0.00390625);
+    u_xlat4 = half4(0.0);
+    u_xlat14 = dot(u_xlat4, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat3 = half4(0.0);
+    u_xlat20 = dot(u_xlat3, float4(0.300000012, 0.589999974, 0.109999999, 0.25));
+    u_xlat3.x = u_xlat13 + u_xlat20;
+    u_xlat3.x = u_xlat2.x * 2.0 + u_xlat3.x;
+    u_xlat3.x = (-u_xlat7) + u_xlat3.x;
+    u_xlat2.x = (-u_xlat2.x) * 2.0 + u_xlat3.x;
+    u_xlat2.x = (-u_xlat8) + u_xlat2.x;
+    u_xlat8 = u_xlat14 * 2.0 + u_xlat8;
+    u_xlat8 = u_xlat20 + u_xlat8;
+    u_xlat8 = (-u_xlat7) + u_xlat8;
+    u_xlat7 = (-u_xlat7) * 2.0 + u_xlat8;
+    u_xlat7 = (-u_xlat13) + u_xlat7;
+    u_xlat7 = u_xlat7 * u_xlat7;
+    u_xlat7 = u_xlat2.x * u_xlat2.x + u_xlat7;
+    u_xlatb7 = 0.0399999991<u_xlat7;
+    u_xlat7 = u_xlatb7 ? -1.0 : float(0.0);
+    u_xlat1.x = u_xlat7 * u_xlat19 + u_xlat1.x;
+    u_xlat1.z = u_xlat0.w;
+    return u_xlat1.xxxz;
+}
+
+
+    
+half4 main(float2 coord) {
+amCoord = coord;
+
+    
+        // A camada como o RT dela no Node: a cor em luz linear vezes o alfa, de pé; a GPU guarda em sRGB.
+        half4 c = texelDePe_inputImg();
+        return float4(linear(c.rgb) * c.a, c.a);
+        return half4(0.0);
+    
+}

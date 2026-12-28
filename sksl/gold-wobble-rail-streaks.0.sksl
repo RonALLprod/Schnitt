@@ -1,0 +1,107 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float SPEED;
+uniform float UV_SCALE;
+uniform float STEPS;
+uniform float DENOM_BIAS;
+uniform float GAIN;
+uniform float WOBBLE_FREQ;
+uniform float WOBBLE_AMP;
+uniform float PULL_MIN;
+uniform float PULL_ADD;
+uniform float DOT_MIN;
+uniform float DOT_ADD;
+uniform float PAT_MIN;
+uniform float PAT_ADD;
+uniform float PAT_BASE;
+uniform float PAT_GAIN;
+uniform float THRESH_1;
+uniform float THRESH_2;
+uniform float BRIGHT_1;
+uniform float BRIGHT_2;
+uniform float SHADOW_DECAY;
+uniform float SHADOW_GAIN;
+uniform float R_MIN;
+uniform float R_ADD;
+uniform float G_MIN;
+uniform float G_ADD;
+uniform float B_MIN;
+uniform float B_ADD;
+uniform float GAMMA;
+float rand21(float2 c){ return fract(sin(dot(c, float2(12.9898,78.233))) * 43758.5453); }
+half4 main(float2 coord){
+float2 R = acScreenSize;
+float2 frag = AcScreenNorm(coord) * R;
+float2 p = (2.0 * frag - R) / min(R.x, R.y) * UV_SCALE;
+float z0 = amTime * SPEED;
+float i = floor(z0);
+float offs = fract(z0);
+float shadow = 1.0;
+half3 outc = float3(0.0);
+int maxSteps = int(clamp(STEPS, 1.0, 300.0));
+const int MAX_IT = 300;
+for (int __n0 = 0; __n0 < 256; __n0++) { int zi = (1) + (1) * __n0; if (!(zi < MAX_IT)) break; 
+if (zi >= maxSteps) break;
+float z = float(zi);
+float z2 = z - offs;
+float randz = z + i;
+float dadt = (rand21(float2(randz, 1.0)) * 2.0 - 1.0) * 0.5;
+float a = rand21(float2(randz, 1.0)) * 2.0 * 3.14159265 + dadt * amTime;
+float pullback = rand21(float2(randz, 3.0)) * PULL_ADD + PULL_MIN;
+float r = rand21(float2(randz, 4.0)) * R_ADD + R_MIN;
+float g = rand21(float2(randz, 5.0)) * G_ADD + G_MIN;
+float b = rand21(float2(randz, 6.0)) * B_ADD + B_MIN;
+float2 origin = float2(sin(randz*0.005)+sin(randz*0.002), cos(randz*0.005)+cos(randz*0.002)) * z2 * 0.002;
+float2 dir = float2(cos(a), sin(a));
+float dist = dot(dir, p - origin) * z2;
+float xdist = dot(float2(-dir.y, dir.x), p - origin) * z2;
+float wobble = dist - pullback + sin(xdist * WOBBLE_FREQ) * WOBBLE_AMP;
+if (wobble > 0.0){
+float dotsize = rand21(float2(randz, 7.0)) * DOT_ADD + DOT_MIN;
+float patternsize = rand21(float2(randz, 8.0)) * PAT_ADD + PAT_MIN;
+float pattern = step(dotsize, length(fract(float2(dist, xdist) * patternsize) - 0.5)) * PAT_GAIN + PAT_BASE;
+float bright = 1.0;
+if (wobble < THRESH_1) bright = BRIGHT_1;
+else if (wobble < THRESH_2) bright = BRIGHT_2;
+else bright = pattern;
+half3 col = float3(r, g, b);
+half3 cacc = GAIN * col * shadow / (z2 + DENOM_BIAS) * bright;
+outc = cacc;
+outc = pow(max(outc, 0.0), float3(GAMMA));
+return float4(outc, 1.0);
+return half4(0.0);
+} else {
+shadow *= 1.0 - exp((dist - pullback) * SHADOW_DECAY) * SHADOW_GAIN;
+}
+}
+return float4(0.0, 0.0, 0.0, 1.0);
+}

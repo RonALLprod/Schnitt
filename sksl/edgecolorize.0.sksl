@@ -1,0 +1,150 @@
+#version 300
+uniform shader image;
+uniform float2 amSize;
+uniform float4 screen;
+uniform float2 layer;
+uniform float3x3 toLayer;
+uniform float3x3 fromLayer;
+uniform float2 acScreenSize;
+uniform float2 acLayerSize;
+uniform float2 acLayerCenter;
+uniform float2 acLayerCenterNorm;
+uniform float2 acLayerPivot;
+uniform float2 acVelocity;
+uniform float acScaleVelocity;
+uniform float acAngularVelocity;
+uniform float2 acProjectSize;
+uniform float acShowGuides;
+uniform float2 acPreviewSize;
+uniform float3x3 acLayerToScreen;
+uniform float3x3 acScreenToLayer;
+uniform float acLayerSizeNorm;
+uniform float amTime;
+uniform float amDuration;
+uniform float amDivisor;
+float2 AcScreenNorm(float2 p) { return (p - screen.xy) / max(screen.zw, float2(1.0)); }
+float2 AcLayerNorm(float2 p) {
+    float3 h = toLayer * float3(p, 1.0);
+    return h.xy / max(layer, float2(1.0));
+}
+float2 AcLayerNormFromScreen(float2 s) { return AcLayerNorm(s * screen.zw + screen.xy); }
+float2 acTela(float2 p) { return p; }
+uniform float edgeSmooth;
+uniform float subpixelSmooth;
+uniform float edgeThreshold;
+uniform float brightness;
+uniform float rotateColors;
+uniform float4 bgColor;
+uniform float4 colTop;
+uniform float4 colRight;
+uniform float4 colBottom;
+uniform float4 colLeft;
+uniform float opacity;
+float luminance(half3 c){
+return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+float3 sampleSrc(float2 uv){
+return image.eval((uv) * screen.zw + screen.xy).rgb;
+}
+float getBlurredLuminance(float2 uv, float2 texel, float radius){
+const float3x3 k = float3x3(
+1.0, 2.0, 1.0,
+2.0, 4.0, 2.0,
+1.0, 2.0, 1.0
+);
+const float w = 16.0;
+float acc = 0.0;
+for(int j=-1; j<=1; ++j){
+for(int i=-1; i<=1; ++i){
+float2 off = float2(float(i), float(j)) * texel * radius;
+float3 c = sampleSrc(uv + off);
+acc += luminance(c) * k[j+1][i+1];
+}
+}
+return acc / w;
+}
+void sobelOnBlur(float2 uv, float2 texel, float radius, out float gx, out float gy){
+float lum[9];
+int idx = 0;
+for(int j=-1; j<=1; ++j){
+for(int i=-1; i<=1; ++i){
+float2 off = float2(float(i), float(j)) * texel;
+lum[idx++] = getBlurredLuminance(uv + off, texel, radius);
+}
+}
+const float3x3 sx = float3x3(-1.0, 0.0, 1.0,
+-2.0, 0.0, 2.0,
+-1.0, 0.0, 1.0);
+const float3x3 sy = float3x3(-1.0, -2.0, -1.0,
+0.0,  0.0,  0.0,
+1.0,  2.0,  1.0);
+gx = 0.0; gy = 0.0;
+for(int j2=0; j2<3; ++j2){
+for(int i2=0; i2<3; ++i2){
+float L = lum[j2*3 + i2];
+gx += L * sx[i2][j2];
+gy += L * sy[i2][j2];
+}
+}
+}
+float2 rotate(float2 v, float a){
+float s = sin(a), c = cos(a);
+return float2x2(c, -s, s, c) * v;
+}
+float3 directionalColor(float2 grad, float mag, float th, float angle){
+if(mag <= th) return bgColor.rgb;
+float2 g = grad / max(1e-6, mag);
+float2 up    = rotate(float2(0.0, -1.0), angle);
+float2 right = rotate(float2(1.0,  0.0), angle);
+float2 down  = rotate(float2(0.0,  1.0), angle);
+float2 left  = rotate(float2(-1.0, 0.0), angle);
+float e = 3.0;
+float wUp    = pow(max(0.0, dot(g, up)),    e);
+float wRight = pow(max(0.0, dot(g, right)), e);
+float wDown  = pow(max(0.0, dot(g, down)),  e);
+float wLeft  = pow(max(0.0, dot(g, left)),  e);
+float wSum = max(1e-6, wUp + wRight + wDown + wLeft);
+half3 mixCol = (colTop.rgb    * wUp +
+colRight.rgb  * wRight +
+colBottom.rgb * wDown +
+colLeft.rgb   * wLeft) / wSum;
+return mixCol * mag * brightness;
+}
+float3 evalEdgeColor(float2 uv, float2 texel){
+float4 src4 = image.eval((uv) * screen.zw + screen.xy);
+half3 baseCol = bgColor.rgb;
+float gx, gy;
+sobelOnBlur(uv, texel, edgeSmooth, gx, gy);
+float mag = length(float2(gx, gy));
+float th = edgeThreshold;
+if (subpixelSmooth > 0.5){
+float soft = smoothstep(th - 0.02, th + 0.02, mag);
+float ang = radians(rotateColors);
+half3 col = directionalColor(float2(gx, gy), max(th, mag*soft), th, ang);
+return mix(baseCol, col, soft);
+} else {
+float ang = radians(rotateColors);
+half3 col = directionalColor(float2(gx, gy), mag, th, ang);
+float mask = step(th, mag);
+return mix(baseCol, col, mask);
+}
+}
+half4 main(float2 coord){
+float2 res = acScreenSize;
+float2 uv = AcScreenNorm(coord);
+float2 texel = 1.0 / res;
+half3 color;
+if (subpixelSmooth > 0.5){
+float2 o = 0.5 * texel;
+float3 c0 = evalEdgeColor(uv + float2(-o.x, -o.y), texel);
+float3 c1 = evalEdgeColor(uv + float2( o.x, -o.y), texel);
+float3 c2 = evalEdgeColor(uv + float2(-o.x,  o.y), texel);
+float3 c3 = evalEdgeColor(uv + float2( o.x,  o.y), texel);
+color = (c0 + c1 + c2 + c3) * 0.25;
+} else {
+color = evalEdgeColor(uv, texel);
+}
+float4 src4m = image.eval((uv) * screen.zw + screen.xy);
+float aOut = src4m.a * opacity;
+return float4(color, 1.0) * aOut;
+}
