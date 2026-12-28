@@ -15,6 +15,7 @@
 
 #include "easing.h"
 #include "engine.h"
+#include "effects.h"
 #include "gl_yuv.h"
 #include "scene.h"
 #include "text.h"
